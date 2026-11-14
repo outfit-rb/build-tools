@@ -137,7 +137,7 @@ components:
     binaries: [launcher, launcher.exe, launcherw.exe]
     # bin/ruby on macOS and Linux is Ruby's main.c with Fledge's code that
     # chooses its locale and hands an app's own program back to its
-    # launcher (runtime/launcher/ruby_main.c; ADR 087 and ADR 026), and so
+    # launcher (runtime/launcher/ruby_main.c; ADR 087 and ADR 096), and so
     # are ruby.exe and rubyw.exe on Windows, in place of RubyInstaller's
     # (runtime/launcher/windows_relaunch.c).
     embedded:
