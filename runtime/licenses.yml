@@ -130,10 +130,14 @@ components:
     notice: fledge
     ships: "the program the app's user runs; bin/ruby on macOS and Linux, and ruby/bin/ruby.exe and rubyw.exe on Windows, which hold Fledge's code beside Ruby's; and {prefix}lib/ruby/{abi}/rubygems/defaults/operating_system.rb"
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, aarch64-mingw-ucrt]
+    # RUBY_DESCRIPTION is what the build copies out of Ruby's program or
+    # library (tasks/runtime_builder/ruby_description.rb), for fledge
+    # build to read; no app holds it.
     files:
       - launcher
       - launcher.exe
       - launcherw.exe
+      - RUBY_DESCRIPTION
       - {glob: "{prefix}lib/ruby/{abi}/rubygems/defaults/operating_system.rb", contains: "Fledge's RubyGems defaults"}
     binaries: [launcher, launcher.exe, launcherw.exe]
     # bin/ruby on macOS and Linux is Ruby's main.c with Fledge's code that
@@ -161,6 +165,7 @@ components:
     ships: lib/ruby/{abi}/rubygems/defaults/operating_system.rb in the runtime's Ruby (in each slice of the XCFramework, on iOS), which RubyGems loads as the app's Ruby starts
     platforms: [ios, android]
     files:
+      - RUBY_DESCRIPTION
       - {glob: "{prefix}lib/ruby/{abi}/rubygems/defaults/operating_system.rb", contains: "Fledge's RubyGems defaults"}
 
   # The mobile runtimes' one library (ADR 079): Fledge's embedding API
