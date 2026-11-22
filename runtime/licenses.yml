@@ -714,7 +714,7 @@ components:
         evidence: "deflate 1.3.2 "
 
   # Zstandard names no version in its code, so its evidence is one of its
-  # own messages; LLVM's build script names 1.5.7.
+  # own messages; LLVM's build script names its version.
   - id: zstd-llvm-readobj
     name: Zstandard (libzstd), linked into llvm-readobj
     version: 1.5.7
