@@ -380,7 +380,20 @@ components:
     download: https://github.com/yaml/libyaml/releases/download/0.2.5/yaml-0.2.5.tar.gz
     notice: libyaml
     ships: "compiled into lib/ruby/{abi}/{arch}/psych.{so}"
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
+    platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
+    embedded:
+      - files: ["{prefix}lib/ruby/{abi}/{arch}/psych.{so}"]
+        evidence: "0.2.5\0"
+
+  - id: libyaml-musl
+    name: libyaml, compiled into Ruby's psych extension
+    version: 0.2.5
+    license: MIT
+    kind: program
+    download: https://github.com/yaml/libyaml/releases/download/0.2.5/yaml-0.2.5.tar.gz
+    notice: libyaml
+    ships: "compiled into lib/ruby/{abi}/{arch}/psych.{so}"
+    platforms: [x86_64-linux-musl, aarch64-linux-musl]
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/psych.{so}"]
         evidence: "0.2.5\0"
@@ -421,7 +434,20 @@ components:
     download: https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz
     notice: zlib
     ships: "compiled into lib/ruby/{abi}/{arch}/zlib.so"
-    platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
+    platforms: [x86_64-linux, aarch64-linux]
+    embedded:
+      - files: ["{prefix}lib/ruby/{abi}/{arch}/zlib.so"]
+        evidence: "deflate 1.3.2 "
+
+  - id: zlib-musl
+    name: zlib, compiled into Ruby's zlib extension
+    version: 1.3.2
+    license: Zlib
+    kind: program
+    download: https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz
+    notice: zlib
+    ships: "compiled into lib/ruby/{abi}/{arch}/zlib.so"
+    platforms: [x86_64-linux-musl, aarch64-linux-musl]
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/zlib.so"]
         evidence: "deflate 1.3.2 "
@@ -722,7 +748,20 @@ components:
     download: https://github.com/libffi/libffi/releases/download/v3.5.2/libffi-3.5.2.tar.gz
     notice: libffi
     ships: compiled into the fiddle gem's extension
-    platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
+    platforms: [x86_64-linux, aarch64-linux]
+    embedded:
+      - files: ["{prefix}lib/ruby/gems/{abi}/extensions/{gem_arch}/*/fiddle-*/fiddle.so"]
+        evidence: "3.5.2\0"
+
+  - id: libffi-musl
+    name: libffi, compiled into the fiddle gem's extension
+    version: 3.5.2
+    license: MIT
+    kind: program
+    download: https://github.com/libffi/libffi/releases/download/v3.5.2/libffi-3.5.2.tar.gz
+    notice: libffi
+    ships: compiled into the fiddle gem's extension
+    platforms: [x86_64-linux-musl, aarch64-linux-musl]
     embedded:
       - files: ["{prefix}lib/ruby/gems/{abi}/extensions/{gem_arch}/*/fiddle-*/fiddle.so"]
         evidence: "3.5.2\0"
