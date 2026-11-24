@@ -24,14 +24,16 @@
 #     doc/contributors/design/license-audit.md, "The policy and its
 #     categories").
 #
-# Fledge's rule (decisions 8 and 24 in doc/contributors/decisions.md;
-# design/license-audit.md): an app's developer must owe nothing beyond
-# notices for what Fledge copies into the app, Fledge's own MIT files among
-# them (decisions, 2026-11-07), except for LGPL libraries, which may ship
-# only as separate shared libraries the app's recipient can replace, with
-# their source (never the app's) in each runtime's notices/sources/, so in
-# every app, and published beside each runtime. RuntimeBuilder runs the
-# audit on every runtime it builds and refuses to archive one that fails
+# The rule (decisions 8 and 24, and the entries of
+# 2026-10-26, later, in doc/contributors/decisions.md; design/license-audit.md): an
+# app's developer must owe nothing beyond notices for what Fledge copies
+# into the app, Fledge's own MIT files among them (decisions,
+# 2026-11-07), except for LGPL libraries, which may ship only as
+# separate shared libraries the app's recipient can replace, with their
+# source (never the app's) in each runtime's notices/sources/, so in
+# every app, and published beside each runtime.
+# RuntimeBuilder runs the audit on every runtime it builds and
+# refuses to archive one that fails
 # (doc/contributors/design/license-audit.md).
 #
 # Patterns are File.fnmatch globs relative to the tree (** crosses

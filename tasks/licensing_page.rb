@@ -18,12 +18,13 @@ require_relative "../lib/fledge/version"
 # them, from the license audit of each platform's runtime
 # (doc/contributors/design/license-audit.md, "The licensing page").
 #
-# This page comes from the pipeline, never by hand, so it holds only what
-# the audit finds in the runtimes, what runtime/licenses.yml records of
-# each component, and prose that names license sections. Most of a change
-# to the page comes from the repository: Fledge's version, the map's
-# names, versions, licenses, and words for how each component ships, and
-# this file's prose. Only the rest comes from a runtime, and
+# This page comes from the pipeline, never by
+# hand (decisions.md, 2026-10-26, later), so it holds only what the
+# audit finds in the runtimes, what runtime/licenses.yml records of each
+# component, and prose that names license sections. Most of a change to
+# the page comes from the repository: Fledge's version, the map's names,
+# versions, licenses, and words for how each component ships, and this
+# file's prose. Only the rest comes from a runtime, and
 # runtime/audited.yml records it, as Findings: which of the map's
 # components a runtime lacks, the few files the page names, and the
 # runtime's gems. So the page is written from runtime/audited.yml and the
@@ -314,8 +315,8 @@ class LicensingPage
   end
 
   # What the page says of an app's own gems: that they, and their
-  # licenses, are the developer's (the decision of 2026-10-28), and where
-  # their own notices are in the app.
+  # licenses, are the developer's (decisions.md, 2026-10-28),
+  # and where their own notices are in the app.
   private def app_gems
     <<~GEMS
       ## Your app's own gems

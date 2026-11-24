@@ -9,9 +9,9 @@ module Fledge
   # Which licenses may ship inside a Fledge runtime.
   #
   # Everything Fledge itself copies into an app, its runtime, the app's
-  # developer gives to whoever receives the app. Fledge's rule is that a
-  # developer must be able to ship an app with no copyleft obligation
-  # beyond keeping notices (decisions 8 and 24 in
+  # developer gives to whoever receives the app. The rule is
+  # that a developer must be able to ship an app with no copyleft
+  # obligation beyond keeping notices (decisions 8 and 24 in
   # <tt>doc/contributors/decisions.md</tt>): permissive licenses ship
   # freely, Fledge's own files among them, which are MIT (decisions,
   # 2026-11-07); the LGPL ships only as a separate shared library whose
