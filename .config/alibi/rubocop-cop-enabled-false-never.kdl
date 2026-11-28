@@ -1,0 +1,10 @@
+// SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+// SPDX-License-Identifier: MIT
+
+// RuboCop's checks hold everywhere in Fledge, with no exception: fix the
+// code instead of turning a cop off. This bans Enabled: false in
+// .rubocop.yml, in .rubocop_todo.yml, and in any other file whose name starts
+// with .rubocop and ends with .yml. A comment, and a setting with another
+// name, such as EnabledByDefault, are left alone.
+files "**/.rubocop*.yml"
+pattern #"^[ \t]*Enabled[ \t]*:[ \t]*false\b"#

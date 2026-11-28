@@ -1,0 +1,40 @@
+// SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+// SPDX-License-Identifier: MIT
+
+// RuboCop's checks hold on every file Fledge tracks, with no exception: fix
+// the code instead of excluding it. This bans Exclude in .rubocop.yml, in
+// .rubocop_todo.yml, and in any other file whose name starts with .rubocop
+// and ends with .yml, so that every excluded path is on the record with the
+// reason it is not Fledge's code to check.
+files "**/.rubocop*.yml"
+pattern #"^[ \t]*Exclude[ \t]*:"#
+
+alibi ".rubocop.yml" {
+  snippet #"""
+    Exclude:
+      # Build staging directory
+      - "tmp/**/*"
+      # The gems tasks/setup.rb installs here on CI
+      - "vendor/bundle/**/*"
+      # What fledge build writes
+      - "dist/**/*"
+      # The recipes the package-manager proof installs, as each manager reads
+      # them: a Homebrew formula is not written in this repository's style.
+      - "test/fixtures/package_managers/**/*"
+    """#
+  reason """
+    `tmp/`, `vendor/bundle/`, and `dist/` are files `.gitignore` lists: what
+    a build writes, and the gems CI installs. No check judges them
+    (tasks/lint_files.rb passes RuboCop only the files git tracks), but
+    RuboCop run on its own lists them unless it excludes them, and this
+    RuboCop has no setting that reads `.gitignore`.
+
+    `test/fixtures/package_managers/` holds the recipes of each package
+    manager, which that manager reads, and Homebrew's formula in it is the
+    one Ruby file. The proof installs that file as it is, with Homebrew,
+    in CI's jobs, so a style change to it is not one to make for a linter
+    before a push. RuboCop finds two offenses in it today: a
+    missing `frozen_string_literal` comment, and no space around the `/` of
+    `libexec/"Hello"`.
+    """
+}
