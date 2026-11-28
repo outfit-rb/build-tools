@@ -135,10 +135,12 @@ module Fledge
     # project hosted on GitHub (<tt>io.github.OWNER.NAME</tt>), or else an
     # example one (<tt>com.example.NAME</tt>). Each element holds only ASCII
     # letters and digits and starts with a letter, which Android, iOS, and a
-    # Linux desktop entry all take, so the owner and the app's name lose
-    # their other characters. An owner left empty, or starting with a digit,
-    # gives the example identifier; a name starting with a digit gets
-    # +App+ before it, and a name left empty becomes +MyCoolApp+.
+    # Linux desktop entry all take, so the owner and the app's name become
+    # plain letters where they hold accented ones (<tt>Café</tt> gives
+    # +Cafe+) and lose their other characters. An owner left empty, or
+    # starting with a digit, gives the example identifier; a name starting
+    # with a digit gets +App+ before it, and a name left empty becomes
+    # +MyCoolApp+.
     #
     # === Example
     #
@@ -153,9 +155,9 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def suggestion
-      app = name.gsub(/[^A-Za-z0-9]/, "")
+      app = ascii_letters_and_digits(name)
       app = app.empty? ? "MyCoolApp" : app.sub(/\A(?=\d)/, "App")
-      owner = github_owner.to_s.gsub(/[^A-Za-z0-9]/, "")
+      owner = ascii_letters_and_digits(github_owner.to_s)
       owner.match?(/\A[A-Za-z]/) ? "io.github.#{owner}.#{app}" : "com.example.#{app}"
     end
 
@@ -174,6 +176,13 @@ module Fledge
     #++
     def windowed?
       kind == "windowed"
+    end
+
+    # +text+ with each accented letter folded to its plain letter (the
+    # combining marks of its canonical decomposition dropped), and then
+    # everything outside ASCII letters and digits dropped.
+    private def ascii_letters_and_digits(text)
+      text.unicode_normalize(:nfkd).gsub(/\p{Mn}/, "").gsub(/[^A-Za-z0-9]/, "")
     end
   end
 end

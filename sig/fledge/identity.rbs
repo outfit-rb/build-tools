@@ -27,5 +27,7 @@ module Fledge
     def suggestion: () -> String
 
     def windowed?: () -> bool
+
+    private def ascii_letters_and_digits: (String text) -> String
   end
 end
