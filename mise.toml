@@ -58,6 +58,10 @@ uv = "0.13.4"
 # shellcheck checking each step's script.
 actionlint = "1.7.12"
 shellcheck = "0.11.0"
+# usage checks the command line's Usage spec, docs/reference/fledge.usage.kdl
+# (rake usage:lint, in the gate), and its explain command reads the spec in
+# test/integration/command_line_contract_test.rb.
+usage = "7.4.1"
 # jq runs in .github/scripts/pin-prove.sh and in the stand-in for gh that
 # test/integration/pin_prove_test.rb writes, and a stock Windows computer
 # has none. From mise's aqua registry, where mise checks the SHA-256 in

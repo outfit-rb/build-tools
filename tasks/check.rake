@@ -14,11 +14,11 @@ require "stringio"
 # where the lint can be narrowed so: RuboCop (on every file when its
 # configuration or version changes), the shape of a Ruby file's header
 # (tasks/ruby_header.rb), shellcheck, actionlint, and
-# clang-format; then REUSE, Steep and the RBS checks when typed code
-# changes, RDoc's coverage when documented code changes, the unit
-# tests, and the package check (tasks/package.rake), which loads Fledge
-# as an installed gem with only its gemspec's gems, as nothing else here
-# does, in about two seconds. It runs each and then fails if any failed.
+# clang-format; then usage lint when the Usage spec changes, REUSE, Steep
+# and the RBS checks when typed code changes, RDoc's coverage when
+# documented code changes, the unit tests, and the package check
+# (tasks/package.rake), which loads Fledge as an installed gem with only
+# its gemspec's gems, as nothing else here does, in about two seconds. It runs each and then fails if any failed.
 # RubyCritic, which fails nothing, and the integration tests are the
 # gate's (rake), on every system, which CI runs after the push.
 desc "The fast check before a push, of the commits since BASE (default: the upstream, or origin/trunk); bin/check sets up and runs it"
@@ -66,7 +66,10 @@ task :check, [:base] do |_task, arguments|
     end
   end
 
+  # usage lint reads one spec a time, so a change to the spec runs the
+  # gate's task, which lints each.
   steps = [
+    *("usage:lint" unless check.among(LintFiles.usage_specs(root)).empty?),
     "reuse:lint",
     *(%w[steep rbs:validate rbs:parity] if check.typed?),
     *("lint:safe_rdoc_coverage" if check.documented?),

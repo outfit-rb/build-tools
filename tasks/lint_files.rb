@@ -5,8 +5,9 @@
 # SPDX-License-Identifier: MIT
 #++
 
-# The files the gate's lints of shell, workflows, and C read (lint:shell,
-# lint:workflows, and lint:c, in tasks/lint.rake), each a list of paths
+# The files the gate's lints of shell, workflows, C, and Usage specs read
+# (lint:shell, lint:workflows, lint:c, and usage:lint, in
+# tasks/lint.rake), each a list of paths
 # relative to the repository's +root+ that git tracks, which the fast
 # check (tasks/check.rake) narrows to those a change touches; and how
 # both find a tool on PATH.
@@ -27,6 +28,11 @@ module LintFiles
   # The GitHub Actions workflows actionlint checks.
   def workflows(root)
     tracked(root, ".github/workflows").grep(/\.ya?ml\z/)
+  end
+
+  # The Usage specs of the command line, which usage lint checks.
+  def usage_specs(root)
+    tracked(root, "docs/reference").grep(/\.usage\.kdl\z/)
   end
 
   # The C and its headers of the launcher and the mobile embedding API,

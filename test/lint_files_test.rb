@@ -34,6 +34,10 @@ class LintFilesTest < Minitest::Test
     assert_includes LintFiles.workflows(ROOT), ".github/workflows/fast.yml"
   end
 
+  def test_the_usage_specs_are_the_tracked_files_that_end_in_usage_kdl
+    assert_equal ["docs/reference/fledge.usage.kdl"], LintFiles.usage_specs(ROOT)
+  end
+
   def test_a_tool_is_found_on_path_with_windows_executable_extensions
     Dir.mktmpdir do |dir|
       name = Gem.win_platform? ? "shellcheck.exe" : "shellcheck"
