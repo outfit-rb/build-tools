@@ -4,7 +4,7 @@
 module Fledge
   class Config
     class Macos < Data
-      KEYS: Array[String]
+      NODES: Array[String]
       LIBRARY: Regexp
       BUILD: Regexp
 
@@ -13,11 +13,9 @@ module Fledge
 
       def self.new: (build: String?, carried_libraries: Array[String]) -> instance
 
-      def self.from: (Hash[Object, Object] data, String file) -> Macos?
+      def self.from: (Config::Node? node) -> Macos?
 
-      private def self.libraries: (Object value, String file) -> Array[String]
-
-      private def self.build: (Object value, String file) -> String?
+      private def self.build: (Config::Node? node) -> String?
     end
   end
 end

@@ -9,8 +9,8 @@ require "fileutils"
 
 module Fledge
   class Assembly
-    # The tools an app carries, when its <tt>fledge.yml</tt> sets
-    # +build_tools+, so that it can run <tt>fledge build --from</tt> on
+    # The tools an app carries, when its <tt>fledge.kdl</tt> sets
+    # +build-tools+, so that it can run <tt>fledge build --from</tt> on
     # itself where no runtime is at hand.
     #
     # <tt>fledge build --from</tt> runs nothing a system lacks on macOS,

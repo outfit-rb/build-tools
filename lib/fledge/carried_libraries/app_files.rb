@@ -10,8 +10,8 @@ require_relative "../error"
 
 module Fledge
   class CarriedLibraries
-    # A desktop app's files with the libraries its project lists under
-    # <tt>macos: carried_libraries</tt> (Config::Macos): the gems'
+    # A desktop app's files with the libraries its project lists in
+    # <tt>macos { carried-libraries }</tt> (Config::Macos): the gems'
     # files as Fledge::AppGems has them, as Fledge::Entry values, and
     # the project's path gems' files, by their paths in the project, as
     # a CarriedLibraries plan over them changes them.

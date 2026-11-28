@@ -58,7 +58,7 @@ module Fledge
       end
 
       # What runs before anything is installed, for an app built with
-      # <tt>windows: { visual_c_runtime: central }</tt>: when the native
+      # <tt>windows { visual-c-runtime central }</tt>: when the native
       # System32 lacks one of the DLLs its launcher looks for, it downloads
       # Microsoft's Redistributable into the setup program's own temporary
       # folder ($PLUGINSDIR), with URLDownloadToFileW through the System

@@ -81,7 +81,7 @@ module Fledge
       # SPDX-License-Identifier: MIT-0
       #++
       #   linkage = Fledge::MobileProject::AndroidLinkage.new(readers:, host: ["libgone.so"])
-      #   linkage.unused # => ["fledge.yml's android: host_libraries lists libgone.so, which none of ..."]
+      #   linkage.unused # => ["fledge.kdl's android host-libraries lists libgone.so, which none of ..."]
       #--
       # SPDX-SnippetEnd
       #++

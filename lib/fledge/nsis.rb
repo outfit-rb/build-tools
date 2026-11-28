@@ -88,8 +88,8 @@ module Fledge
     # which Visual C++ runtime DLLs its launcher looks for.
     CONFIG = "fledge.cfg"
 
-    # Where the setup program of an app built with <tt>windows: {
-    # visual_c_runtime: central }</tt> downloads Microsoft's Visual C++
+    # Where the setup program of an app built with <tt>windows {
+    # visual-c-runtime central }</tt> downloads Microsoft's Visual C++
     # Redistributable from, for each Windows platform: Microsoft's
     # permanent links to the latest supported one ("Latest supported
     # Visual C++ Redistributable downloads"), the ones the launcher's
@@ -210,7 +210,7 @@ module Fledge
     # The DLLs of Microsoft's Visual C++ runtime that the app's gems need
     # and the app does not carry, which its fledge.cfg names for the
     # launcher to look for in System32 (Assembly.launch_config): those of
-    # an app built with <tt>windows: { visual_c_runtime: central }</tt>,
+    # an app built with <tt>windows { visual-c-runtime central }</tt>,
     # and none for any other. Reading them there keeps the setup program
     # true to the folder it installs, one built with --from included.
     private def visual_c_runtime

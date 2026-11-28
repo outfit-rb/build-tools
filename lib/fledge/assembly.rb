@@ -42,7 +42,7 @@ module Fledge
   # ship; and a windowed app's installers (Fledge::Installers) are
   # written beside them, from the folder, with the installer files the
   # runtime keeps in its +tools+ folder, which no app holds unless its
-  # <tt>fledge.yml</tt> sets +build_tools+ (Assembly::BuildTools): then
+  # <tt>fledge.kdl</tt> sets +build-tools+ (Assembly::BuildTools): then
   # the app carries them, after its code is signed, as the runtime has
   # them, for <tt>fledge build --from</tt>.
   #
@@ -372,7 +372,7 @@ module Fledge
     # SPDX-License-Identifier: MIT-0
     #++
     #   Fledge::Assembly.app_entries(Fledge::App.at("examples/hello"), {}, skip: []).map(&:path)
-    #   # => ["app", "app/fledge.yml", "app/main.rb"]
+    #   # => ["app", "app/fledge.kdl", "app/main.rb"]
     #--
     # SPDX-SnippetEnd
     #++

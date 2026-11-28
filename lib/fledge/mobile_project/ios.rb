@@ -29,7 +29,7 @@ module Fledge
     # they run, which the project's build phase copies into the app's
     # bundle with ROOT for the SDK it builds for; the host app,
     # <tt>Host/main.m</tt>, with its <tt>Info.plist</tt> and its privacy
-    # manifest; and, when <tt>fledge.yml</tt> names an icon, an asset
+    # manifest; and, when <tt>fledge.kdl</tt> names an icon, an asset
     # catalog whose app icon is <tt>ICON-1024.png</tt>, from which Xcode
     # makes the rest.
     #

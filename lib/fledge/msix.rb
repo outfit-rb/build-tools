@@ -30,17 +30,18 @@ module Fledge
   # left unsigned, for the Store or for <tt>Add-AppxPackage
   # -AllowUnsigned</tt>. An unsigned package's publisher ends with
   # UNSIGNED_OID, which Microsoft requires of it (Microsoft Learn, "Run
-  # unsigned packages"), unless +windows+'s +msix_allow_unsigned+ is
-  # false, for a package that the developer signs after the build or
-  # that the Store signs, whose publisher is +msix_publisher+ as it
+  # unsigned packages"), unless the +msix+ node's <tt>allow-unsigned=</tt>
+  # is <tt>#false</tt>, for a package that the developer signs after the
+  # build or that the Store signs, whose publisher is its
+  # <tt>publisher=</tt> as it
   # stands.
   #
   # This class writes the package's manifest, <tt>AppxManifest.xml</tt>,
   # from the app's identity, as Microsoft's "Generating MSIX package
   # components" describes a desktop app's: a full-trust app
   # (<tt>runFullTrust</tt>, <tt>Windows.FullTrustApplication</tt>) for
-  # <tt>Windows.Desktop</tt>, whose identity is +windows+'s
-  # +msix_name+, or the identifier, and +msix_publisher+
+  # <tt>Windows.Desktop</tt>, whose identity is the +msix+ node's
+  # <tt>name=</tt>, or the identifier, and <tt>publisher=</tt>
   # (Config::Windows), and whose version is the app's first three
   # numbers and a 0, the fourth part the Store keeps for itself. Its
   # logos are the developer's own PNGs (Icon::MSIX), and each extension
@@ -54,7 +55,7 @@ module Fledge
   # manages.
   #
   # The manifest declares a <tt>PackageDependency</tt> on each framework
-  # package that +windows+ lists as +msix_dependencies+, such as
+  # package the +msix+ node gives with a +dependency+ node, such as
   # Microsoft's Windows App Runtime, which the Store or App Installer
   # installs with the package: the package carries none of its files.
   #
@@ -267,7 +268,7 @@ module Fledge
     end
 
     # Whether the app's gems need Microsoft's Visual C++ runtime and the
-    # app carries none of it: <tt>windows: { visual_c_runtime: central
+    # app carries none of it: <tt>windows { visual-c-runtime central
     # }</tt>, which its <tt>fledge.cfg</tt> records
     # (Assembly.launch_config).
     private def assumes_visual_c_runtime?
@@ -277,7 +278,7 @@ module Fledge
     # The attributes of each <tt>PackageDependency</tt>, as Microsoft's
     # schema names them (Microsoft Learn, "PackageDependency"): the Visual
     # C++ runtime's when the app assumes it, then each framework package
-    # <tt>windows: msix_dependencies</tt> lists. A manifest names a
+    # the +msix+ node's +dependency+ nodes give. A manifest names a
     # package once, so a listed one that has the Visual C++ runtime
     # package's name takes its place.
     private def dependencies
@@ -295,14 +296,14 @@ module Fledge
       return name if name.match?(Config::Windows::NAME)
 
       raise Error, "the identifier #{name} cannot name an MSIX package, whose name is 3 to 50 letters, digits, periods, and hyphens; " \
-        "give fledge.yml's windows an msix_name, such as Partner Center's Package/Identity/Name"
+        "give fledge.kdl's msix node a name=, such as Partner Center's Package/Identity/Name"
     end
 
     # The package's publisher, +msix_publisher+, followed by UNSIGNED_OID
     # when the package is unsigned. Raises Fledge::Error when
     # there is none.
     private def publisher
-      subject = @windows&.msix_publisher || raise(Error, "an msix installer needs fledge.yml's windows: msix_publisher, such as CN=Example")
+      subject = @windows&.msix_publisher || raise(Error, "an msix installer needs a publisher= on fledge.kdl's msix node, such as windows { msix publisher=\"CN=Example\" }")
       unsigned? ? "#{subject}, #{UNSIGNED_OID}" : subject
     end
 
@@ -316,7 +317,7 @@ module Fledge
     # The publisher's name as people see it: the app's publisher, which
     # Partner Center's Package/Properties/PublisherDisplayName must match.
     private def publisher_display_name
-      @identity.publisher || raise(Error, "an msix installer needs a publisher to show, which fledge.yml's publisher or the gemspec's authors give")
+      @identity.publisher || raise(Error, "an msix installer needs a publisher to show, which fledge.kdl's publisher or the gemspec's authors give")
     end
 
     # The package's version: the app's first three numbers and a 0.
@@ -332,7 +333,7 @@ module Fledge
     # The developer's logo for each of Icon::MSIX's names. Raises
     # Fledge::Error when the app has no icon or a logo is missing.
     private def logos
-      icon = @identity.icon || raise(Error, "an msix installer needs fledge.yml's icon. #{Icon::MAKE.fetch('msix')}")
+      icon = @identity.icon || raise(Error, "an msix installer needs fledge.kdl's icon. #{Icon::MAKE.fetch('msix')}")
       Icon::MSIX.to_h { |name, size| [name, icon.png(size, "msix")] }
     end
 

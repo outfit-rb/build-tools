@@ -27,7 +27,7 @@ module Fledge
   # subdirectory of +/usr/lib+), its desktop entry, with the program's
   # installed path as its +Exec+, in <tt>/usr/share/applications</tt>,
   # and its icons in <tt>/usr/share/icons</tt>, where desktops look; and
-  # a +control+ file from what <tt>fledge.yml</tt> says. Removing the
+  # a +control+ file from what <tt>fledge.kdl</tt> says. Removing the
   # package removes exactly those files.
   #
   # Use it through Fledge::Installers.
@@ -184,7 +184,7 @@ module Fledge
     # priority and section; the app's description, or else its name, for
     # its synopsis, and its long description after it (Policy 5.6.13);
     # its homepage, when it has one (5.6.23); and its publisher, or its
-    # name, for its maintainer, since <tt>fledge.yml</tt> has no
+    # name, for its maintainer, since <tt>fledge.kdl</tt> has no
     # address. +Depends+ is +depends+:
     # the glibc the app needs, so apt refuses an older Debian or Ubuntu,
     # saying why, and the packages of the libraries the gems load from

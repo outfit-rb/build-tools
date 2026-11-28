@@ -267,18 +267,18 @@ module Fledge
     #   linkage = Fledge::Linkage.new(os: "linux", system: ["libgtk-3.so.0"])
     #   linkage.problems("plain 1.0.0", { "lib/plain.rb" => "" }) # => []
     #   linkage.unused.first
-    #   # => "fledge.yml's linux: system_libraries lists libgtk-3.so.0, which none of the gems' compiled files needs ..."
+    #   # => "fledge.kdl's linux system-libraries lists libgtk-3.so.0, which none of the gems' compiled files needs ..."
     #--
     # SPDX-SnippetEnd
     #++
     def unused
       (@declared - @needed).map do |library|
         if @os == "android"
-          next "fledge.yml's android: host_libraries lists #{library}, which none of the app's native libraries, nor the gems' " \
+          next "fledge.kdl's android host-libraries lists #{library}, which none of the app's native libraries, nor the gems' " \
             "compiled files, needs beyond what Android, Fledge's runtime, and the app's own native libraries provide. Remove it."
         end
 
-        "fledge.yml's linux: system_libraries lists #{library}, which none of the gems' compiled files needs beyond what every " \
+        "fledge.kdl's linux system-libraries lists #{library}, which none of the gems' compiled files needs beyond what every " \
           "Linux distribution, Fledge's runtime, and the gems themselves provide. Remove it."
       end
     end
@@ -353,10 +353,10 @@ module Fledge
       case FORMATS.fetch(@os)
       when :elf
         "#{problem}, or, when every computer the app goes to has #{them} from its Linux distribution, list " \
-          "#{them} in fledge.yml as linux: { system_libraries: [#{libraries.join(', ')}] }."
+          "#{them} in fledge.kdl as linux { system-libraries #{libraries.map(&:inspect).join(' ')} }."
       when :macho
-        "#{problem}, or, if you may distribute #{them}, list #{them} in fledge.yml as macos: " \
-          "{ carried_libraries: [#{libraries.map { |library| File.basename(library) }.join(', ')}] } to have the app carry " \
+        "#{problem}, or, if you may distribute #{them}, list #{them} in fledge.kdl as macos " \
+          "{ carried-libraries #{libraries.map { |library| File.basename(library).inspect }.join(' ')} } to have the app carry " \
           "#{them} from this computer."
       else "#{problem}."
       end
@@ -374,7 +374,7 @@ module Fledge
     # load on musl Linux: once for the file, since what else it needs is
     # no matter while it was built for glibc, and with advice a
     # developer on musl can follow, which listing the library under
-    # <tt>linux: system_libraries</tt> is not. Bundler's
+    # <tt>linux { system-libraries }</tt> is not. Bundler's
     # +force_ruby_platform+ is its Gemfile option for installing a gem
     # from its source in place of a build for a platform
     # (<tt>bundler/man/gemfile.5.ronn</tt> in Bundler 4.0.20, lines 261
@@ -401,7 +401,7 @@ module Fledge
     private def refuse_android_host(label, path, libraries)
       them = libraries.one? ? "it" : "them"
       refuse_android(label, path, libraries).delete_suffix(".") + ", or, when the app's host adds #{them} through " \
-        "its own Gradle dependencies, list #{them} in fledge.yml as android: { host_libraries: [#{libraries.join(', ')}] }."
+        "its own Gradle dependencies, list #{them} in fledge.kdl as android { host-libraries #{libraries.map(&:inspect).join(' ')} }."
     end
 
     # Why the file at +path+ would not load +libraries+, DLLs of the
@@ -409,9 +409,9 @@ module Fledge
     # come by them.
     private def refuse_visual_c(label, path, libraries)
       "#{label}'s #{path} needs #{list(libraries)}, of Microsoft's Visual C++ runtime, which Windows does not include, so the app could " \
-        "not load #{libraries.one? ? 'it' : 'them'} on a computer without the Visual C++ Redistributable. Set windows: " \
-        "{ visual_c_runtime: local } in fledge.yml to copy the runtime from this computer into the app, if you may distribute it " \
-        "(Microsoft limits that to licensed Visual Studio users), or windows: { visual_c_runtime: central } if every computer the " \
+        "not load #{libraries.one? ? 'it' : 'them'} on a computer without the Visual C++ Redistributable. Write windows " \
+        "{ visual-c-runtime local } in fledge.kdl to copy the runtime from this computer into the app, if you may distribute it " \
+        "(Microsoft limits that to licensed Visual Studio users), or windows { visual-c-runtime central } if every computer the " \
         "app goes to has the Redistributable; or use a build of the gem that links the runtime statically (/MT)."
     end
 

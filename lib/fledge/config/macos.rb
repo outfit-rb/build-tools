@@ -9,9 +9,9 @@ require_relative "../error"
 
 module Fledge
   class Config
-    # What a project's <tt>fledge.yml</tt> says under +macos+: the build
-    # number of its macOS app, and the libraries from the developer's
-    # computer that the app carries.
+    # What a project's <tt>fledge.kdl</tt> says in its +macos+ node: the
+    # build number of its macOS app, and the libraries from the
+    # developer's computer that the app carries.
     #
     # A macOS app has two versions in its <tt>Info.plist</tt>:
     # +CFBundleShortVersionString+, the one people see, and
@@ -19,20 +19,20 @@ module Fledge
     # such as Sparkle compare to tell one upload or download from the
     # next. Fledge derives both from the app's +version+ (Fledge::MacBundle),
     # so two builds of one version cannot differ; +build+ sets the second,
-    # as Tauri's <tt>bundleVersion</tt> and Briefcase's +build+ do; the
-    # reserved <tt>ios: build</tt> takes the same shape.
+    # as Tauri's <tt>bundleVersion</tt> and Briefcase's +build+ do.
     #
     # A gem's compiled file may link a library the developer installed
     # with a package manager, such as Homebrew's SDL, which no Mac has
-    # from Apple. +carried_libraries+ names each library the app is to
+    # from Apple. +carried-libraries+ names each library the app is to
     # carry from this computer, by the file name the compiled files give
-    # it, as <tt>linux: system_libraries</tt> names the distribution's:
-    # the developer chooses every library the app distributes, and its
-    # license is the developer's to honor (Fledge::CarriedLibraries).
+    # it, as the +linux+ node's +system-libraries+ names the
+    # distribution's: the developer chooses every library the app
+    # distributes, and its license is the developer's to honor
+    # (Fledge::CarriedLibraries).
     #
-    # This class reads the mapping: its +build+, one to three whole
+    # This class reads the node's braces: its +build+, one to three whole
     # numbers between periods, Apple's rule for +CFBundleVersion+, and
-    # its +carried_libraries+, file names that end in <tt>.dylib</tt>.
+    # its +carried-libraries+, file names that end in <tt>.dylib</tt>.
     #
     # Use it through Fledge::Config#macos.
     #
@@ -43,10 +43,11 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   # fledge.yml:
-    #   #   macos:
-    #   #     build: "1.2.3"
-    #   #     carried_libraries: [libSDL3.0.dylib]
+    #   # fledge.kdl:
+    #   #   macos {
+    #   #       build "1.2.3"
+    #   #       carried-libraries "libSDL3.0.dylib"
+    #   #   }
     #   Fledge::Config.load("path/to/project").macos.build             # => "1.2.3"
     #   Fledge::Config.load("path/to/project").macos.carried_libraries # => ["libSDL3.0.dylib"]
     #--
@@ -63,8 +64,8 @@ module Fledge
       # The file names of the libraries the app carries from this
       # computer, or none.
 
-      # The keys the mapping may hold.
-      KEYS = %w[build carried_libraries].freeze
+      # The nodes the node's braces may hold.
+      NODES = %w[build carried-libraries].freeze
 
       # A library's file name as a Mach-O file names it, less its folder:
       # letters, digits, and <tt>. _ + -</tt>, ending in <tt>.dylib</tt>.
@@ -74,10 +75,9 @@ module Fledge
       # as Apple's Information Property List reference requires.
       BUILD = /\A[0-9]+(?:\.[0-9]+){0,2}\z/
 
-      # The mapping at +data+'s +macos+ key in the <tt>fledge.yml</tt> at
-      # +file+, or +nil+ when it has none. Raises Fledge::Error, naming the
-      # file and the key, when it is not a mapping of KEYS with the values
-      # they need.
+      # What the +macos+ +node+ says, or +nil+ when there is no such node.
+      # Raises Fledge::Error, naming the file and the line, when its
+      # braces hold a node Fledge does not know or a value it cannot take.
       #
       # === Example
       #
@@ -86,49 +86,38 @@ module Fledge
       # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
       # SPDX-License-Identifier: MIT-0
       #++
-      #   Fledge::Config::Macos.from({ "macos" => { "build" => "42" } }, "fledge.yml").build # => "42"
-      #   Fledge::Config::Macos.from({ "macos" => { "carried_libraries" => ["libSDL3.0.dylib"] } }, "fledge.yml").carried_libraries
-      #   # => ["libSDL3.0.dylib"]
+      #   # fledge.kdl:
+      #   #   macos {
+      #   #       build "42"
+      #   #       carried-libraries "libSDL3.0.dylib"
+      #   #   }
+      #   node = Fledge::Config::Document.read("path/to/project/fledge.kdl").one("macos")
+      #   Fledge::Config::Macos.from(node).build             # => "42"
+      #   Fledge::Config::Macos.from(node).carried_libraries # => ["libSDL3.0.dylib"]
       #--
       # SPDX-SnippetEnd
       #++
-      def self.from(data, file)
-        item = data["macos"]
-        return nil if item.nil?
-        raise Error, "#{file}: macos must be a mapping of build and carried_libraries, such as macos: { build: \"42\" }" unless item.is_a?(Hash)
+      def self.from(node)
+        return nil if node.nil?
 
-        unknown = item.keys - KEYS
-        unless unknown.empty?
-          raise Error, "#{file}: macos has #{unknown.map { |key| "'#{key}'" }.join(', ')}, which Fledge does not know. It knows build and carried_libraries."
-        end
-
-        new(build: build(item["build"], file), carried_libraries: libraries(item["carried_libraries"], file))
+        nodes = node.only(children: NODES).block('macos { build "42" }')
+        new(build: build(nodes.one("build")),
+          carried_libraries: nodes.matching("carried-libraries", LIBRARY, 'carried-libraries "libSDL3.0.dylib"',
+            "a library's name as compiled files give it, with no folder") || [])
       end
 
-      # The list at +carried_libraries+, each a LIBRARY, once each.
-      private_class_method def self.libraries(value, file) # :nodoc:
-        return [] if value.nil?
-        unless value.is_a?(Array) && value.all?(String)
-          raise Error, "#{file}: macos: carried_libraries must be a list of the names compiled files give libraries, such as [libSDL3.0.dylib]"
-        end
+      # The build at +node+: a string of BUILD's form, or +nil+ when there
+      # is no such node.
+      private_class_method def self.build(node) # :nodoc:
+        return nil if node.nil?
 
-        wrong = value.find { |name| !name.match?(LIBRARY) }
-        if wrong
-          raise Error, "#{file}: macos: carried_libraries has #{wrong.inspect}, which is not a library's name: name it as compiled files do, " \
-            "such as libSDL3.0.dylib, with no folder"
-        end
+        value = node.only.one('build "42"')
+        node.refuse("build takes a string; quote it, as in build \"#{value}\"") if value.is_a?(Numeric)
+        value = node.text('build "42"')
+        return value if value.match?(BUILD)
 
-        value.uniq
-      end
-
-      # The build at +value+: text of BUILD's form, or +nil+.
-      private_class_method def self.build(value, file) # :nodoc:
-        return nil if value.nil?
-        raise Error, "#{file}: macos: build must be text; quote it, as in build: \"#{value}\"" if value.is_a?(Numeric)
-        return value if value.is_a?(String) && value.match?(BUILD)
-
-        raise Error, "#{file}: macos: build must be one to three whole numbers between periods, as Apple's CFBundleVersion is, " \
-          "such as \"42\" or \"1.2.3\", not #{value}"
+        node.refuse("build must be one to three whole numbers between periods, as Apple's CFBundleVersion is, " \
+          "such as \"42\" or \"1.2.3\", not #{value.inspect}")
       end
     end
   end

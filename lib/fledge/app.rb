@@ -27,12 +27,12 @@ module Fledge
   # point. A folder means its project's only executable, as its gemspec
   # names it, or else its <tt>main.rb</tt>. The project's root is the
   # nearest folder, from the entry point's up, with a Gemfile, a
-  # <tt>gems.rb</tt>, a gemspec, or a <tt>fledge.yml</tt>, as Bundler
+  # <tt>gems.rb</tt>, a gemspec, or a <tt>fledge.kdl</tt>, as Bundler
   # looks for a Gemfile, stopping at a git repository's top; a script
   # with none of them is a project of its own folder. The app's name
   # comes from the gemspec's name, or else the root's folder, camelized
   # as Bundler names a gem's module (<tt>my_cool_app</tt> is
-  # +MyCoolApp+), unless <tt>fledge.yml</tt> names it.
+  # +MyCoolApp+), unless <tt>fledge.kdl</tt> names it.
   # Everything in the root ships but NEVER_SHIPPED and the build's own
   # output.
   #
@@ -78,7 +78,7 @@ module Fledge
     ##
     # :attr_reader: programs
     # The App::Program list the app ships, in the folder they share: one,
-    # or each of those <tt>fledge.yml</tt> lists.
+    # or each of those <tt>fledge.kdl</tt> names with a +program+ node.
 
     # What never ships, relative to the root: version control history,
     # Bundler's own settings for the developer's computer (.bundle), and
@@ -88,7 +88,7 @@ module Fledge
     NEVER_SHIPPED = %w[.git .bundle vendor/bundle vendor/cache].freeze
 
     # The files that make a folder a project's root, besides a gemspec.
-    MARKERS = ["Gemfile", "gems.rb", Config::FILE].freeze
+    MARKERS = ["Gemfile", "gems.rb", Config::FILE, Config::YAML_FILE].freeze
 
     # Names Windows keeps for devices, with or without an extension.
     RESERVED = /\A(?:con|prn|aux|nul|com\d|lpt\d)(?:\..*)?\z/i
@@ -96,7 +96,7 @@ module Fledge
     # The app whose entry point is the file +path+, or which the folder
     # +path+ holds. Raises Fledge::Error, saying what to do, when there is
     # no such file or folder, the folder names no one program, the
-    # project's root would be +home+, its <tt>fledge.yml</tt> is wrong or
+    # project's root would be +home+, its <tt>fledge.kdl</tt> is wrong or
     # leaves out what a windowed app needs, its icon cannot be used, or it
     # has a gemspec but no Gemfile.
     #
@@ -133,7 +133,7 @@ module Fledge
       new(root:, name:, gemfile:, config:, programs: [program])
     end
 
-    # The app of a project whose <tt>fledge.yml</tt> lists its programs:
+    # The app of a project whose <tt>fledge.kdl</tt> names its programs:
     # every one, for a folder, named as the project is, or the
     # one whose file +full+ is, named as it is.
     private_class_method def self.listed(path, full, root, config, gemspec, gemfile) # :nodoc:
@@ -159,7 +159,7 @@ module Fledge
     private_class_method def self.program_of(program, root, config, gemspec, project) # :nodoc:
       file = File.join(root, Config::FILE)
       unless File.file?(File.join(root, program.path))
-        raise Error, "#{file} lists the program #{program.path}, but the project has no such file. List the program you run, such as path: bin/cli."
+        raise Error, "#{file} lists the program #{program.path}, but the project has no such file. Name the program you run, such as program \"bin/cli\"."
       end
 
       name = program.name
@@ -167,8 +167,8 @@ module Fledge
       Program.new(name:, entry: program.path, identity: Identity.from(config: config.for_program(program.with(name:)), gemspec:, name:, root:))
     end
 
-    # Refuses two of +programs+ with one name, ignoring case, as Windows'
-    # and macOS's file systems do. Config refuses the names fledge.yml
+    # Refuses two of +programs+, App::Program values, with one name, ignoring case, as Windows'
+    # and macOS's file systems do. Config refuses the names fledge.kdl
     # gives; this finds the project's name, which a windowed program
     # takes, on another program too.
     private_class_method def self.unique(programs, file) # :nodoc:
@@ -299,7 +299,7 @@ module Fledge
     # +name+, when every operating system can name a program and a folder
     # with it. Raises Fledge::Error, beginning with +what+, otherwise.
     private_class_method def self.valid_name(name, what) # :nodoc:
-      fix = "Give the app a name in #{Config::FILE}, such as name: MyCoolApp."
+      fix = "Give the app a name in #{Config::FILE}, such as name \"Cool App\"."
       raise Error, "#{what} is empty. #{fix}" if name.strip.empty?
       raise Error, "#{what} holds a character some systems' file names cannot. #{fix}" if name.match?(%r{[/\\:*?"<>|\x00-\x1f]})
       raise Error, "#{what} is a name Windows keeps for itself. #{fix}" if name.match?(RESERVED) || name.end_with?(".", " ")

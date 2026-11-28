@@ -43,7 +43,7 @@ module Fledge
   # lockfile takes gems from. On Windows a program carries its app's
   # identity in its resources, which rcedit adds to but cannot take away,
   # so a new program and rcedit come from the app's own tools folder, which
-  # an app built with +build_tools+ carries (Assembly::BuildTools), or else
+  # an app built with +build-tools+ carries (Assembly::BuildTools), or else
   # from the runtime this Fledge would use, when this computer has it
   # (Runtimes#at_hand), and never from a download. The tools folder of the
   # app stays behind: a new app carries one only when it asks.
@@ -224,10 +224,10 @@ module Fledge
     # +app+, the project to build, as an app built from this one: with
     # this app's Gemfile, and on Linux the system libraries its gems load
     # and the typelibs they load, with those the project's own
-    # <tt>fledge.yml</tt> lists, which its program may load through the
+    # <tt>fledge.kdl</tt> lists, which its program may load through the
     # same gems.
     # Raises Fledge::Error when the project has gems of its own, a
-    # <tt>fledge.yml</tt> key that changes the runtime or the gems, or a
+    # <tt>fledge.kdl</tt> key that changes the runtime or the gems, or a
     # file where this app keeps one Bundler needs, or when this app's own
     # project is one of its gems.
     #
@@ -250,10 +250,10 @@ module Fledge
       libraries = config.system_libraries("linux")
       carried = config.carried_libraries("darwin")
       key = {
-"programs" => config.programs,
-"linux: system_libraries" => (libraries unless libraries.empty?),
-"macos: carried_libraries" => (carried unless carried.empty?),
-"windows: visual_c_runtime" => config.windows&.visual_c_runtime,
+"program nodes" => config.programs,
+"system-libraries" => (libraries unless libraries.empty?),
+"carried-libraries" => (carried unless carried.empty?),
+"visual-c-runtime" => config.windows&.visual_c_runtime,
 "ios" => config.ios,
 "android" => config.android,
 }.find { |_, value| value }&.first
@@ -324,7 +324,7 @@ module Fledge
 
       archive = @runtimes.at_hand(@platform)
       if archive.nil? && @platform.windows?
-        raise Error, "--from takes a Windows app's launchers and rcedit from the tools folder of an app built with build_tools: true, " \
+        raise Error, "--from takes a Windows app's launchers and rcedit from the tools folder of an app built with build-tools #true, " \
           "which #{@given} has not, or else from Fledge #{VERSION}'s runtime for #{@platform}, which this computer has not: " \
           "put #{Runtimes.file_name(@platform)} in FLEDGE_RUNTIME_DIR or #{@runtimes.cache}."
       end
@@ -337,7 +337,7 @@ module Fledge
       Tree.new(self, launchers: -> (_name) { copy }, tools: nil, app_names:)
     end
 
-    # The app's own tools folder, which an app built with +build_tools+
+    # The app's own tools folder, which an app built with +build-tools+
     # holds (Assembly::BuildTools), when it has what <tt>--from</tt>
     # needs of it here: on Windows, the launchers too.
     private def own_tools

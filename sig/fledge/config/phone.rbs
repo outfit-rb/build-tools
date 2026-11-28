@@ -4,7 +4,7 @@
 module Fledge
   class Config
     class Phone < Data
-      KEYS: Hash[String, Array[String]]
+      NODES: Hash[String, Array[String]]
 
       LIBRARY: Regexp
 
@@ -14,11 +14,9 @@ module Fledge
 
       def self.new: (host: String?, host_libraries: Array[String]) -> instance
 
-      def self.from: (Hash[Object, Object] data, String phone, String file) -> Phone?
+      def self.from: (Config::Node? node, String phone) -> Phone?
 
-      private def self.host: (Hash[Object, Object] item, String phone, String file) -> String?
-
-      private def self.libraries: (Object value, String file) -> Array[String]
+      private def self.host: (Config::Node? node, String phone) -> String?
     end
   end
 end

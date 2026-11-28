@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+# SPDX-License-Identifier: MIT
+
+module Fledge
+  class Config
+    class Document
+      def self.read: (String path) -> Config::Nodes
+
+      private def self.parse: (String text, String path) -> Array[KDL::Node]
+
+      private def self.convert: (KDL::Node node, String path) -> Config::Node
+
+      private def self.plain: (String | Numeric | bool | nil value) -> (String | Numeric | bool | nil)
+    end
+  end
+end

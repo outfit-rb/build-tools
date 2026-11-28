@@ -14,7 +14,7 @@ require_relative "linkage"
 
 module Fledge
   # The libraries from the developer's computer that a macOS app carries,
-  # when its project lists them under <tt>macos: carried_libraries</tt>
+  # when its project lists them in <tt>macos { carried-libraries }</tt>
   # (Config::Macos).
   #
   # A gem's compiled file may link a library the developer installed with
@@ -102,7 +102,7 @@ module Fledge
       unlisted = @unlisted.map do |carrier, source, need, found|
         where = found ? ", which is #{found} on this computer and" : ", which this computer does not have where dyld would look, and"
         "#{carrier}, which the app carries from #{source}, needs #{need}#{where} which neither macOS nor Fledge's runtime provides. " \
-          "If you may distribute it too, list it in fledge.yml as macos: { carried_libraries: [#{all_names.join(', ')}] }."
+          "If you may distribute it too, list it in fledge.kdl as macos { carried-libraries #{all_names.map(&:inspect).join(' ')} }."
       end
       [*@problems, *unlisted, *unused]
     end
@@ -222,14 +222,14 @@ module Fledge
       else
         "this computer has no file there"
       end
-      @problems << "#{needer} needs #{need}, which fledge.yml's macos: carried_libraries has the app carry, but #{where}, so there is " \
+      @problems << "#{needer} needs #{need}, which fledge.kdl's macos carried-libraries has the app carry, but #{where}, so there is " \
         "nothing to copy. Install it, or build the gem so that it names the library where it is."
     end
 
     # One sentence for each listed library nothing needs.
     private def unused
       (@names - @seen).map do |name|
-        "fledge.yml's macos: carried_libraries lists #{name}, which none of the gems' compiled files, nor the libraries the app " \
+        "fledge.kdl's macos carried-libraries lists #{name}, which none of the gems' compiled files, nor the libraries the app " \
           "carries, needs. Remove it."
       end
     end

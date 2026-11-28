@@ -10,7 +10,7 @@ require "yaml"
 require_relative "error"
 
 module Fledge
-  # What a project tells Fledge in its <tt>fledge.yml</tt>, when it needs
+  # What a project tells Fledge in its <tt>fledge.kdl</tt>, when it needs
   # to tell it anything.
   #
   # Fledge takes almost everything from the project as it already is: the
@@ -21,50 +21,35 @@ module Fledge
   # a terminal, the identifier the operating system knows it by, its
   # icon, and its copyright. A project that needs none of
   # it needs no file. Nor can it know which of a project's programs ship
-  # together: list them under +programs+ (Config::Program), each with its
+  # together: give each a +program+ node (Config::Program), with its
   # own path, name, kind, identifier, and icon, and they ship as one
   # folder that shares one runtime, one copy of the project, and one set
   # of gems. Nor can it know the files a phone's project needs
   # that no gem supplies, such as SDL3's host for a game whose SDL owns
-  # the main loop: name a folder of them under +ios+ or +android+
+  # the main loop: name a folder of them in an +ios+ or +android+ node
   # (Config::Phone), and <tt>fledge build ios</tt> or <tt>fledge build
   # android</tt> copies them over the project it writes. Nor
   # can it know which libraries a project's gems may load from a Linux
-  # distribution, such as a webview's WebKitGTK: list them under +linux+
-  # (Config::Linux), and the build accepts them, and a <tt>.deb</tt>
+  # distribution, such as a webview's WebKitGTK: list them in a +linux+
+  # node (Config::Linux), and the build accepts them, and a <tt>.deb</tt>
   # depends on them. Nor can it know the package identity of
   # a Windows app's MSIX package, which Partner Center gives an app for
-  # the Microsoft Store: name it under +windows+ (Config::Windows). Nor
+  # the Microsoft Store: name it in a +windows+ node (Config::Windows). Nor
   # can it know which files and folders a
-  # windowed app opens: list them under +file_associations+
+  # windowed app opens: give each kind a +file-association+ node
   # (Config::FileAssociation), and each system offers the app for them.
   # Nor can it know whether the app builds others from itself
-  # where nothing else is installed: set +build_tools+, and it carries
+  # where nothing else is installed: set +build-tools+, and it carries
   # the tools <tt>fledge build --from</tt> needs.
   #
-  # This class reads <tt>fledge.yml</tt> from the project's root, a YAML
-  # mapping as RuboCop's and Kamal's configuration are, checks each value,
-  # and refuses a key it does not know, so a typo fails the build instead
-  # of being ignored. The file also marks its folder as a project's root,
-  # for a script with no Gemfile or gemspec of its own.
-  #
-  # An editor can check the file as you type, before a build does.
-  # <tt>config.schema.json</tt>, beside this file, is a JSON Schema of
-  # these keys and rules. Name it on the file's first line, at
-  # the tag your Gemfile installs Fledge from, and an editor that runs
-  # Red Hat's YAML language server, such as VS Code with Red Hat's YAML
-  # extension, completes each key and value, shows what each means, and
-  # marks a typo, as the Fledge you build with reads them:
-  #
-  #--
-  # SPDX-SnippetBegin
-  # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-  # SPDX-License-Identifier: MIT-0
-  #++
-  #   # yaml-language-server: $schema=https://raw.githubusercontent.com/setdef/Fledge/v0.17.0/lib/fledge/config.schema.json
-  #--
-  # SPDX-SnippetEnd
-  #++
+  # This class reads <tt>fledge.kdl</tt> from the project's root, a
+  # {KDL 2}[https://kdl.dev] document (Config::Document), checks each
+  # value, and refuses a node or property it does not know, so a typo
+  # fails the build instead of being ignored, and says on which line. The
+  # file also marks its folder as a project's root, for a script with no
+  # Gemfile or gemspec of its own. A project whose root has no
+  # <tt>fledge.kdl</tt> but a <tt>fledge.yml</tt>, the YAML file Fledge
+  # read before, is read from that file.
   #
   # Use it through Fledge::App.
   #
@@ -75,11 +60,11 @@ module Fledge
   # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
   # SPDX-License-Identifier: MIT-0
   #++
-  #   # fledge.yml:
-  #   #   name: Cool App
-  #   #   kind: windowed
-  #   #   identifier: com.example.CoolApp
-  #   #   icon: icons/app
+  #   # fledge.kdl:
+  #   #   name "Cool App"
+  #   #   kind windowed
+  #   #   identifier "com.example.CoolApp"
+  #   #   icon "icons/app"
   #   config = Fledge::Config.load("path/to/project")
   #   config.name       # => "Cool App"
   #   config.kind       # => "windowed"
@@ -186,19 +171,42 @@ module Fledge
     # no runtime at hand; +nil+ for no.
 
     # The file's name, in the project's root.
-    FILE = "fledge.yml"
+    FILE = "fledge.kdl"
 
-    # The keys the file may hold.
-    KEYS = %w[name kind identifier version icon publisher copyright description long_description homepage license_file installers programs ios android linux macos windows file_associations build_tools].freeze
+    # The YAML file Fledge read before FILE, which it reads when a
+    # project's root has no FILE.
+    YAML_FILE = "fledge.yml"
 
-    # KEYS, as a sentence lists them.
-    KNOWN = "name, kind, identifier, version, icon, publisher, copyright, description, long_description, homepage, license_file, installers, programs, ios, android, linux, macos, windows, file_associations, and build_tools"
+    # The nodes the file may hold.
+    NODES = %w[
+      name
+      kind
+      identifier
+      version
+      icon
+      publisher
+      copyright
+      description
+      long-description
+      homepage
+      license-file
+      installers
+      program
+      ios
+      android
+      linux
+      macos
+      windows
+      file-association
+      build-tools
+    ].freeze
 
-    # The keys that, beside +programs+, belong to each program instead.
+    # The nodes that, beside +program+ nodes, belong to each program
+    # instead.
     PER_PROGRAM = %w[kind identifier icon].freeze
 
     # The phones whose projects a project's own files may change, each a
-    # key of its own (Config::Phone).
+    # node of its own (Config::Phone).
     PHONES = %w[ios android].freeze
 
     # The installers a windowed app may have: a disk image for macOS, an
@@ -207,7 +215,7 @@ module Fledge
     # Windows, which the Microsoft Store takes.
     INSTALLERS = %w[dmg nsis appimage deb msix].freeze
 
-    # The installers a windowed app gets when <tt>fledge.yml</tt> lists
+    # The installers a windowed app gets when <tt>fledge.kdl</tt> lists
     # none of its own: every one but +deb+, which needs dpkg-deb, a tool
     # not every Linux computer has, so a developer asks for it,
     # and +msix+, which needs the Windows SDK's MakeAppx and a publisher
@@ -230,7 +238,7 @@ module Fledge
     # angle bracket.
     HOMEPAGE = %r{\Ahttps?://[^\s<>"]+\z}
 
-    # The configuration of a project with no <tt>fledge.yml</tt>.
+    # The configuration of a project with no <tt>fledge.kdl</tt>.
     #
     # === Example
     #
@@ -248,9 +256,12 @@ module Fledge
         android: nil, linux: nil, macos: nil, windows: nil, file_associations: nil, build_tools: nil)
     end
 
-    # The configuration in +root+/fledge.yml, or Config.none when there is
-    # no such file. Raises Fledge::Error, naming the file, when it is not
-    # a YAML mapping of the keys in KEYS with the values they need.
+    # The configuration in +root+/fledge.kdl, or Config.none when there is
+    # no such file. Raises Fledge::Error, naming the file and the line,
+    # when it is not KDL 2 (Config::Document), or holds a node Fledge does
+    # not know or a value of the wrong kind. A root with no
+    # <tt>fledge.kdl</tt> is read from its <tt>fledge.yml</tt>, when it has
+    # one, as Config::Yaml reads it; a root with both is refused.
     #
     # === Example
     #
@@ -265,44 +276,41 @@ module Fledge
     #++
     def self.load(root)
       path = File.join(root, FILE)
-      return none unless File.file?(path)
+      yaml = File.join(root, YAML_FILE)
+      return none unless File.file?(path) || File.file?(yaml)
+      return from(Yaml.nodes(yaml), yaml) unless File.file?(path)
+      raise Error, "#{yaml}: Fledge reads #{path}, and this file beside it would be ignored; move what it says into #{FILE}, and delete it" if File.file?(yaml)
 
-      from(read(path), path)
+      from(Document.read(path), path)
     end
 
-    private_class_method def self.read(path) # :nodoc:
-      YAML.safe_load_file(path) || {}
-    rescue Psych::Exception => e
-      raise Error, "#{path} is not valid YAML: #{e.message}"
-    end
-
-    private_class_method def self.from(data, path) # :nodoc:
-      raise Error, "#{path} must be a mapping of #{KNOWN}" unless data.is_a?(Hash)
-
-      unknown = data.keys - KEYS
-      raise Error, "#{path} has #{unknown.map { |key| "'#{key}'" }.join(', ')}, which Fledge does not know. It knows #{KNOWN}." unless unknown.empty?
-
+    private_class_method def self.from(nodes, path) # :nodoc:
+      nodes.known(NODES)
+      programs = programs(nodes, path)
+      kind = text(nodes, "kind", "kind windowed") { |value, node| kind(value, node) }
+      windowed = programs ? programs.any?(&:windowed?) : kind == "windowed"
+      windows = Windows.from(nodes.one("windows"))
       new(
-        name: text(data, "name", path, "MyCoolApp"),
-        kind: kind(data, path),
-        identifier: identifier(data, path),
-        version: version(data, path),
-        icon: icon(data, path),
-        publisher: text(data, "publisher", path, "Example, Inc."),
-        copyright: text(data, "copyright", path, "\"Copyright 2026 Example, Inc.\""),
-        description: description(data, path),
-        long_description: text(data, "long_description", path, "\"Cool App keeps your notes.\""),
-        homepage: homepage(data, path),
-        license_file: file(data, "license_file", path, "LICENSE.txt"),
-        installers: installers(data, path),
-        programs: programs(data, path),
-        ios: Phone.from(data, "ios", path),
-        android: Phone.from(data, "android", path),
-        linux: Linux.from(data, path),
-        macos: Macos.from(data, path),
-        windows: Windows.from(data, path),
-        file_associations: file_associations(data, path),
-        build_tools: build_tools(data, path)
+        name: text(nodes, "name", 'name "Cool App"'),
+        kind:,
+        identifier: text(nodes, "identifier", 'identifier "com.example.CoolApp"') { |value, node| identifier(value, node) },
+        version: version(nodes.one("version")),
+        icon: text(nodes, "icon", 'icon "icons/app"') { |value, node| icon(value, node) },
+        publisher: text(nodes, "publisher", 'publisher "Example, Inc."'),
+        copyright: text(nodes, "copyright", 'copyright "© 2026 Example, Inc."'),
+        description: text(nodes, "description", 'description "Keeps your notes"') { |value, node| description(value, node) },
+        long_description: text(nodes, "long-description", 'long-description "Cool App keeps your notes."'),
+        homepage: text(nodes, "homepage", 'homepage "https://example.com/cool-app"') { |value, node| homepage(value, node) },
+        license_file: text(nodes, "license-file", 'license-file "LICENSE.txt"') { |value, node| file(value, node, 'license-file "LICENSE.txt"') },
+        installers: installers(nodes, windowed, windows),
+        programs:,
+        ios: Phone.from(nodes.one("ios"), "ios"),
+        android: Phone.from(nodes.one("android"), "android"),
+        linux: Linux.from(nodes.one("linux")),
+        macos: Macos.from(nodes.one("macos")),
+        windows:,
+        file_associations: file_associations(nodes, windowed),
+        build_tools: nodes.flag("build-tools", "build-tools #true")
       )
     end
 
@@ -328,7 +336,7 @@ module Fledge
 
     # The libraries the project's gems load from the system on +os+
     # (Fledge::Platform#os): on +linux+, glibc's or musl's, those its
-    # +linux+ mapping lists (Config::Linux), and none elsewhere.
+    # +linux+ node lists (Config::Linux), and none elsewhere.
     #
     # === Example
     #
@@ -351,7 +359,7 @@ module Fledge
 
     # The typelibs the project's gems load from the system on +os+
     # (Fledge::Platform#os), as #system_libraries answers for libraries:
-    # on +linux+, those its +linux+ mapping lists (Config::Linux), and
+    # on +linux+, those its +linux+ node lists (Config::Linux), and
     # none elsewhere.
     #
     # === Example
@@ -361,7 +369,7 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   # fledge.yml: linux: { system_typelibs: [GdkPixbuf-2.0] }
+    #   # fledge.kdl: linux { system-typelibs "GdkPixbuf-2.0" }
     #   config.system_typelibs("linux")  # => ["GdkPixbuf-2.0"]
     #   config.system_typelibs("darwin") # => []
     #--
@@ -375,7 +383,7 @@ module Fledge
 
     # The relationships a <tt>.deb</tt> for +os+ (Fledge::Platform#os)
     # adds to its +Depends+ for what the app's own Ruby opens: on
-    # +linux+, those its +linux+ mapping lists (Config::Linux), and none
+    # +linux+, those its +linux+ node lists (Config::Linux), and none
     # elsewhere.
     #
     # === Example
@@ -385,7 +393,7 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   # fledge.yml: linux: { deb_depends: [libgtk-4-1, libadwaita-1-0] }
+    #   # fledge.kdl: linux { deb-depends "libgtk-4-1" "libadwaita-1-0" }
     #   config.deb_depends("linux")  # => ["libgtk-4-1", "libadwaita-1-0"]
     #   config.deb_depends("darwin") # => []
     #--
@@ -398,7 +406,7 @@ module Fledge
     end
 
     # The libraries from this computer that the project's app carries on
-    # +os+ (Fledge::Platform#os): on +darwin+, those its +macos+ mapping
+    # +os+ (Fledge::Platform#os): on +darwin+, those its +macos+ node
     # lists (Config::Macos), and none elsewhere.
     #
     # === Example
@@ -420,21 +428,18 @@ module Fledge
       macos&.carried_libraries || []
     end
 
-    # The programs under +programs+: a list of at least one,
+    # The programs the +program+ nodes describe, or +nil+ for none:
     # with names and identifiers no two share, at most one windowed, and
-    # no kind, identifier, or icon beside them, which belong to each
+    # no kind, identifier, or icon node beside them, which belong to each
     # program.
-    private_class_method def self.programs(data, path) # :nodoc:
-      value = data["programs"]
-      return nil if value.nil?
-      unless value.is_a?(Array) && !value.empty?
-        raise Error, "#{path}: programs must be a list of at least one program, each a mapping such as - path: bin/cli"
-      end
+    private_class_method def self.programs(nodes, path) # :nodoc:
+      list = nodes.every("program")
+      return nil if list.empty?
 
-      misplaced = PER_PROGRAM.find { |key| !data[key].nil? }
-      raise Error, "#{path}: with programs, #{misplaced} belongs to each program; move it into the program it describes" if misplaced
+      misplaced = PER_PROGRAM.filter_map { |name| nodes.one(name) }.first
+      misplaced&.refuse("with program nodes, #{misplaced.name} belongs to each program; write it as #{misplaced.name}= on the program it describes")
 
-      programs = value.each_with_index.map { |item, index| Program.from(item, index + 1, path) }
+      programs = list.map { |node| Program.from(node) }
       unique(programs.select(&:name), path, "named") { |program| program.name.to_s }
       unique(programs.select(&:identifier), path, "identified as") { |program| program.identifier.to_s }
       windowed = programs.select(&:windowed?)
@@ -454,112 +459,84 @@ module Fledge
       end
     end
 
-    # The icon's path without an extension, as Briefcase's +icon+ is.
-    # One that ends in an icon's extension, as 0.0.1.pre.7's one PNG did,
-    # is refused with what to write instead.
-    def self.icon(data, path) # :nodoc:
-      value = text(data, "icon", path, "icons/app")
+    # The one string of the node named +name+ in +nodes+, or +nil+ when
+    # there is none, checked by the block, which takes the string and the
+    # node, when there is one.
+    private_class_method def self.text(nodes, name, example) # :nodoc:
+      node = nodes.one(name)
+      value = node&.text(example)
+      return value unless value && node && block_given?
+
+      yield value, node
+    end
+
+    # The icon's path without an extension, as Briefcase's +icon+ is,
+    # given at +node+ as +term+. One that ends in an icon's extension, as
+    # 0.0.1.pre.7's one PNG did, is refused with what to write instead.
+    def self.icon(value, node, term = "icon") # :nodoc:
       return value unless value&.match?(/\.(?:png|icns|ico)\z/i)
 
-      raise Error, "#{path}: icon names the icon's files without an extension, such as icon: #{value.sub(/\.[^.]+\z/, '')} " \
-        "for #{value.sub(/\.[^.]+\z/, '')}.icns, .ico, and -16.png to -512.png"
+      base = value.sub(/\.[^.]+\z/, "")
+      node.refuse("#{term} names the icon's files without an extension, such as #{(term == 'icon') ? 'icon ' : 'icon='}#{base.inspect} " \
+        "for #{base}.icns, .ico, and -16.png to -512.png")
     end
 
-    # The one-line description at +data+'s +description+, or +nil+: a
-    # desktop entry's +Comment+ and a <tt>.deb</tt>'s synopsis are one
-    # line (Debian Policy 5.6.13).
-    private_class_method def self.description(data, path) # :nodoc:
-      value = text(data, "description", path, "Keeps your notes")
-      return value unless value&.match?(/[\r\n]/)
+    # The one-line description +value+: a desktop entry's +Comment+ and a
+    # <tt>.deb</tt>'s synopsis are one line (Debian Policy 5.6.13).
+    private_class_method def self.description(value, node) # :nodoc:
+      return value unless value.match?(/[\r\n]/)
 
-      raise Error, "#{path}: description must be one line; put the rest in long_description"
+      node.refuse("description must be one line; put the rest in long-description")
     end
 
-    # The homepage at +data+'s +homepage+, or +nil+: an http or https URL
-    # with no space or angle bracket, as Debian Policy 5.6.23 asks of a
-    # <tt>.deb</tt>'s +Homepage+.
-    private_class_method def self.homepage(data, path) # :nodoc:
-      value = text(data, "homepage", path, "https://example.com/cool-app")
-      return value if value.nil? || value.match?(HOMEPAGE)
+    # The homepage +value+: an http or https URL with no space or angle
+    # bracket, as Debian Policy 5.6.23 asks of a <tt>.deb</tt>'s
+    # +Homepage+.
+    private_class_method def self.homepage(value, node) # :nodoc:
+      return value if value.match?(HOMEPAGE)
 
-      raise Error, "#{path}: homepage must be an http or https URL with no spaces, such as https://example.com/cool-app, not #{value}"
+      node.refuse("homepage must be an http or https URL with no spaces, such as \"https://example.com/cool-app\", not #{value.inspect}")
     end
 
     # The installers to build: a list of INSTALLERS, which may be empty,
-    # and only for a windowed app, since a console app gets none.
-    private_class_method def self.installers(data, path) # :nodoc:
-      value = data["installers"]
+    # and only for a +windowed+ app, since a console app gets none; and
+    # +msix+ only with a publisher in +windows+.
+    private_class_method def self.installers(nodes, windowed, windows) # :nodoc:
+      value = nodes.strings("installers", "installers dmg nsis appimage deb")
       return nil if value.nil?
 
-      known = INSTALLERS.join(", ")
-      unless value.is_a?(Array) && value.all? { |item| item.is_a?(String) }
-        raise Error, "#{path}: installers must be a list of #{known}, such as installers: [dmg, nsis, appimage, deb], or [] for none"
-      end
-
+      node = nodes.every("installers").fetch(0)
       unknown = value - INSTALLERS
-      raise Error, "#{path}: installers has #{unknown.join(', ')}, which Fledge does not build. It builds #{known}." unless unknown.empty?
-      if !value.empty? && !windowed?(data)
-        raise Error, "#{path}: only a windowed app has installers; a console app ships as its archive, so leave out installers"
-      end
-      if value.include?("msix") && !(data["windows"].is_a?(Hash) && data["windows"]["msix_publisher"])
-        raise Error, "#{path}: an msix installer needs windows: msix_publisher, the package's publisher: Partner Center's " \
-          "Package/Identity/Publisher for the Microsoft Store, or the subject of the certificate you sign with, such as CN=Example"
+      node.refuse("installers has #{unknown.join(', ')}, which Fledge does not build. It builds #{INSTALLERS.join(', ')}.") unless unknown.empty?
+      node.refuse("only a windowed app has installers; a console app ships as its archive, so leave out installers") if !value.empty? && !windowed
+      if value.include?("msix") && !windows&.msix_publisher
+        node.refuse("an msix installer needs the package's publisher, as windows { msix publisher=\"CN=Example\" }: Partner Center's " \
+          "Package/Identity/Publisher for the Microsoft Store, or the subject of the certificate you sign with")
       end
 
       value.uniq
     end
 
     # The files and folders the app opens (Config::FileAssociation), only
-    # for a windowed app, since only a windowed app has a bundle, a desktop
-    # entry, or a setup program to declare them in.
-    private_class_method def self.file_associations(data, path) # :nodoc:
-      list = FileAssociation.list(data, path)
-      if list && !list.empty? && !windowed?(data)
-        raise Error, "#{path}: only a windowed app opens files and folders a person gives it; leave out file_associations, or make the app windowed"
-      end
+    # for a +windowed+ app, since only a windowed app has a bundle, a
+    # desktop entry, or a setup program to declare them in.
+    private_class_method def self.file_associations(nodes, windowed) # :nodoc:
+      list = nodes.every("file-association")
+      return nil if list.empty?
 
-      list
+      associations = list.map { |node| FileAssociation.from(node) }
+      return associations if windowed
+
+      list.fetch(0).refuse("only a windowed app opens files and folders a person gives it; leave out file-association, or make the app windowed")
     end
 
-    # Whether the app carries the tools <tt>fledge build --from</tt> needs:
-    # +true+, +false+, or +nil+ for no.
-    private_class_method def self.build_tools(data, path) # :nodoc:
-      case data["build_tools"]
-      when true then true
-      when false then false
-      when nil then nil
-      else raise Error, "#{path}: build_tools must be true or false, such as build_tools: true"
-      end
-    end
-
-    # Whether the app, or one of its programs, is windowed.
-    private_class_method def self.windowed?(data) # :nodoc:
-      programs = data["programs"]
-      return data["kind"] == "windowed" unless programs.is_a?(Array)
-
-      programs.any? { |item| item.is_a?(Hash) && item["kind"] == "windowed" }
-    end
-
-    # The text at +key+ in +data+, or +nil+ when there is none. Raises
-    # Fledge::Error, beginning with +path+ and suggesting +example+, for
-    # anything else. Config::Program reads its keys with it too.
-    def self.text(data, key, path, example) # :nodoc:
-      value = data[key]
-      return nil if value.nil?
-      raise Error, "#{path}: #{key} must be text, such as #{key}: #{example}" unless value.is_a?(String) && !value.strip.empty?
-
-      value
-    end
-
-    # The path at +key+ in +data+ of a file in the project (Config.inside?),
-    # or +nil+. Raises Fledge::Error, beginning with +path+ and suggesting
-    # +example+, for anything else. Config::Linux reads its files with it
-    # too.
-    def self.file(data, key, path, example) # :nodoc:
-      value = text(data, key, path, example)
+    # The path +value+ of a file in the project (Config.inside?), given at
+    # +node+, or +nil+. Raises Fledge::Error, suggesting +example+, for
+    # any other. Config::Linux reads its files with it too.
+    def self.file(value, node, example) # :nodoc:
       return value if value.nil? || inside?(value)
 
-      raise Error, "#{path}: #{key}, #{value.inspect}, must name a file in the project, with / between folders, such as #{key}: #{example}"
+      node.refuse("#{value.inspect} must name a file in the project, with / between folders, such as #{example}")
     end
 
     # Whether +path+ names a file or folder in the project: relative to
@@ -571,42 +548,44 @@ module Fledge
       path == path.strip && !path.match?(/[\r\n\\]/) && path.split("/", -1).none? { |segment| ["", ".", ".."].include?(segment) }
     end
 
-    # The kind at +data+'s +kind+, one of KINDS, or +nil+.
-    def self.kind(data, path) # :nodoc:
-      value = text(data, "kind", path, "windowed")
+    # The kind +value+, given at +node+ as +term+: one of KINDS, or +nil+.
+    def self.kind(value, node, term = "kind") # :nodoc:
       return value if value.nil? || KINDS.include?(value)
 
-      raise Error, "#{path}: kind must be console or windowed, not #{value}"
+      node.refuse("#{term} must be console or windowed, not #{value}")
     end
 
-    # The reverse-DNS identifier at +data+'s +identifier+, or +nil+.
-    def self.identifier(data, path) # :nodoc:
-      value = text(data, "identifier", path, "com.example.MyCoolApp")
+    # The reverse-DNS identifier +value+, given at +node+ as +term+, or
+    # +nil+.
+    def self.identifier(value, node, term = "identifier") # :nodoc:
       return value if value.nil? || (value.match?(IDENTIFIER) && value.length <= IDENTIFIER_MAX)
 
-      raise Error, "#{path}: identifier must be reverse-DNS, such as com.example.MyCoolApp: letters, digits, and hyphens, " \
-        "in two or more parts between dots, in at most #{IDENTIFIER_MAX} characters, not #{value}"
+      node.refuse("#{term} must be reverse-DNS, such as \"com.example.CoolApp\": letters, digits, and hyphens, " \
+        "in two or more parts between dots, in at most #{IDENTIFIER_MAX} characters, not #{value}")
     end
 
-    # A version: text that begins with a number and that RubyGems reads as
-    # a version, such as 1.2.3 or 0.1.0.pre.1. YAML reads 1.2 as a number,
-    # which would make 1.10 into 1.1, so it must be quoted.
-    private_class_method def self.version(data, path) # :nodoc:
-      value = data["version"]
-      return nil if value.nil?
-      raise Error, "#{path}: version must be text; quote it, as in version: \"#{value}\"" if value.is_a?(Numeric)
+    # A version at +node+: a string that begins with a number and that
+    # RubyGems reads as a version, such as "1.2.3" or "0.1.0.pre.1". KDL
+    # reads 1.2 as a number, which would make 1.10 into 1.1, so it must
+    # be quoted.
+    private_class_method def self.version(node) # :nodoc:
+      return nil if node.nil?
 
-      value = text(data, "version", path, "1.2.3").to_s
+      value = node.only.one('version "1.2.3"')
+      node.refuse("version takes a string; quote it, as in version \"#{value}\"") if value.is_a?(Numeric)
+      value = node.text('version "1.2.3"')
       return value if value.match?(/\A\d/) && Gem::Version.correct?(value)
 
-      raise Error, "#{path}: version must be a version that begins with a number, such as 1.2.3, not #{value}"
+      node.refuse("version must be a version that begins with a number, such as \"1.2.3\", not #{value.inspect}")
     end
   end
 end
 
+require_relative "config/document"
 require_relative "config/file_association"
 require_relative "config/linux"
 require_relative "config/macos"
 require_relative "config/phone"
 require_relative "config/program"
 require_relative "config/windows"
+require_relative "config/yaml"

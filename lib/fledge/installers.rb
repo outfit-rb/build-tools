@@ -20,11 +20,11 @@ module Fledge
   # builds for has (<tt>bundle.targets: "all"</tt>), and so does Fledge:
   # a windowed app gets, beside each archive, a disk image for
   # macOS, an NSIS setup program for Windows, and an AppImage for Linux,
-  # and a <tt>.deb</tt> for Debian and Ubuntu when <tt>fledge.yml</tt> asks
+  # and a <tt>.deb</tt> for Debian and Ubuntu when <tt>fledge.kdl</tt> asks
   # for one, since not every Linux computer has dpkg-deb, and
   # an MSIX package for Windows, which the Microsoft Store takes, when it
   # asks for that, since it needs the Windows SDK's MakeAppx and a
-  # publisher only the developer can name, unless <tt>fledge.yml</tt>
+  # publisher only the developer can name, unless <tt>fledge.kdl</tt>
   # lists the ones it wants under +installers+, or none
   # (<tt>installers: []</tt>). A console app gets none: a terminal
   # tool is installed by putting its program on a +PATH+, which a disk
@@ -60,7 +60,7 @@ module Fledge
     SUFFIX = { "dmg" => ".dmg", "nsis" => "-setup.exe", "appimage" => ".AppImage", "deb" => ".deb", "msix" => ".msix" }.freeze
 
     # The installers +app+ gets for +platform+: those its
-    # <tt>fledge.yml</tt> lists, or Config::DEFAULT_INSTALLERS, for a
+    # <tt>fledge.kdl</tt> lists, or Config::DEFAULT_INSTALLERS, for a
     # windowed app, that are for the platform's operating system. A
     # +deb+ is for Debian and Ubuntu, which have glibc, so a musl platform
     # gets none, as a Mac gets no setup program from the same list.
@@ -156,7 +156,7 @@ module Fledge
         system_typelibs: app.config.system_typelibs(platform.os), deb_depends: app.config.deb_depends(platform.os), license: license(app), changelog: changelog && project_file(app, changelog, "linux: deb_changelog"))
     end
 
-    # The text of +app+'s <tt>license_file</tt>, or +nil+ when it names
+    # The text of +app+'s <tt>license-file</tt>, or +nil+ when it names
     # none. Raises Fledge::Error when it is missing or not UTF-8, which a
     # <tt>.deb</tt>'s copyright file must be (Debian Policy 12.5).
     #
@@ -175,14 +175,14 @@ module Fledge
       name = app.config.license_file
       return nil unless name
 
-      text = File.binread(project_file(app, name, "license_file")).force_encoding(Encoding::UTF_8).delete_prefix(Nsis::BOM)
-      raise Error, "#{File.join(app.root, Config::FILE)}: license_file names #{name}, which is not UTF-8 text. Save it as UTF-8." unless text.valid_encoding?
+      text = File.binread(project_file(app, name, "license-file")).force_encoding(Encoding::UTF_8).delete_prefix(Nsis::BOM)
+      raise Error, "#{File.join(app.root, Config::FILE)}: license-file names #{name}, which is not UTF-8 text. Save it as UTF-8." unless text.valid_encoding?
 
       text
     end
 
     # The path of the file +name+ in +app+'s project, which +key+ of its
-    # <tt>fledge.yml</tt> names. Raises Fledge::Error when it is no file.
+    # <tt>fledge.kdl</tt> names. Raises Fledge::Error when it is no file.
     private_class_method def self.project_file(app, name, key)
       path = File.join(app.root, name)
       return path if File.file?(path)

@@ -19,7 +19,7 @@ module Fledge
   # them.
   #
   # This class names those files as Briefcase does: <tt>icon:</tt> in
-  # <tt>fledge.yml</tt> is a path without an extension, and the build for
+  # <tt>fledge.kdl</tt> is a path without an extension, and the build for
   # each system takes the file it needs from beside it, as you made it:
   #
   # * <tt>ICON.icns</tt> on macOS, which <tt>iconutil -c icns
@@ -64,7 +64,7 @@ module Fledge
 
     ##
     # :attr_reader: name
-    # The icon's path as <tt>fledge.yml</tt> gives it, for messages.
+    # The icon's path as <tt>fledge.kdl</tt> gives it, for messages.
 
     # The sizes of a Linux app's icons, which Briefcase asks of an
     # AppImage, each in the hicolor theme's folder of that size.
@@ -177,7 +177,7 @@ module Fledge
     private def found(path, shown, system)
       return path if File.file?(path)
 
-      raise Error, "the icon #{shown} does not exist. fledge.yml's icon names the icon's files without an extension, " \
+      raise Error, "the icon #{shown} does not exist. fledge.kdl's icon names the icon's files without an extension, " \
         "as Briefcase's does. #{MAKE.fetch(system)}"
     end
   end

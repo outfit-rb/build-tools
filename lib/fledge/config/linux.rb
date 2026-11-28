@@ -9,7 +9,7 @@ require_relative "../error"
 
 module Fledge
   class Config
-    # What a project's <tt>fledge.yml</tt> says under +linux+: the
+    # What a project's <tt>fledge.kdl</tt> says in its +linux+ node: the
     # libraries and the GObject introspection data its gems load from the
     # Linux distribution, and the packages its <tt>.deb</tt> depends on
     # for what its own Ruby opens.
@@ -38,17 +38,18 @@ module Fledge
     #
     # An app whose Ruby opens a library by itself, with Fiddle or ffi, as
     # Basket opens GTK 4, has no compiled file that names it, so
-    # +system_libraries+ cannot list it. Its +deb_depends+ lists the
+    # +system-libraries+ cannot list it. Its +deb-depends+ lists the
     # packages a <tt>.deb</tt> depends on for it, as Debian Policy 7.1
     # writes a relationship, such as <tt>libgtk-4-1</tt>. Only a
     # <tt>.deb</tt> reads it.
     #
-    # This class reads the mapping: its +system_libraries+, each a name
-    # as a compiled file gives it (its soname, such as
-    # <tt>libgtk-3.so.0</tt>), its +system_typelibs+, each a
+    # This class reads the node's braces: its +system-libraries+, each a
+    # name as a compiled file gives it (its soname, such as
+    # <tt>libgtk-3.so.0</tt>), its +system-typelibs+, each a
     # namespace and its version as libgirepository names a typelib
-    # (such as <tt>Gtk-4.0</tt>), and its +deb_depends+, each a package
-    # and, if it has them, its version and alternatives, once each.
+    # (such as <tt>Gtk-4.0</tt>), its +deb-depends+, each a package
+    # and, if it has them, its version and alternatives, once each, and
+    # its +deb-changelog+, a file in the project.
     #
     # Use it through Fledge::Config#linux.
     #
@@ -59,11 +60,12 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   # fledge.yml:
-    #   #   linux:
-    #   #     system_libraries: [libwebkit2gtk-4.1.so.0, libgtk-3.so.0]
-    #   #     system_typelibs: [Gtk-4.0]
-    #   #     deb_depends: [libgtk-4-1, libadwaita-1-0]
+    #   # fledge.kdl:
+    #   #   linux {
+    #   #       system-libraries "libwebkit2gtk-4.1.so.0" "libgtk-3.so.0"
+    #   #       system-typelibs "Gtk-4.0"
+    #   #       deb-depends "libgtk-4-1" "libadwaita-1-0"
+    #   #   }
     #   linux = Fledge::Config.load("path/to/project").linux
     #   linux.system_libraries # => ["libwebkit2gtk-4.1.so.0", "libgtk-3.so.0"]
     #   linux.system_typelibs  # => ["Gtk-4.0"]
@@ -87,8 +89,11 @@ module Fledge
       # The relationships a <tt>.deb</tt> adds to its +Depends+, each a
       # package, as Debian Policy 7.1 writes one, or none.
 
-      # The keys the mapping may hold.
-      KEYS = %w[system_libraries system_typelibs deb_depends deb_changelog].freeze
+      # The nodes the node's braces may hold.
+      NODES = %w[system-libraries system-typelibs deb-depends deb-changelog].freeze
+
+      # How a +deb-changelog+ node is written.
+      CHANGELOG = 'deb-changelog "CHANGELOG.md"'
 
       # A library's name as an ELF file's <tt>DT_NEEDED</tt> gives it: a
       # file name, in letters, digits, and <tt>. _ + -</tt>, that ends in
@@ -118,13 +123,13 @@ module Fledge
       # in one.
       DEB_RELATIONSHIP = "#{DEB_PACKAGE}(?: ?\\((?:<<|<=|=|>=|>>) ?[0-9][A-Za-z0-9.+:~-]*\\))?"
 
-      # An entry of +deb_depends+: DEB_RELATIONSHIP, or several joined by
+      # A value of +deb-depends+: DEB_RELATIONSHIP, or several joined by
       # <tt>|</tt>.
       DEB_DEPENDENCY = /\A#{DEB_RELATIONSHIP}(?: ?\| ?#{DEB_RELATIONSHIP})*\z/
 
-      # The mapping at +data+'s +linux+ key in the <tt>fledge.yml</tt> at
-      # +file+, or +nil+ when it has none. Raises Fledge::Error, naming the
-      # file, when it is not a mapping of KEYS with the values they need.
+      # What the +linux+ +node+ says, or +nil+ when there is no such node.
+      # Raises Fledge::Error, naming the file and the line, when its
+      # braces hold a node Fledge does not know or a value it cannot take.
       #
       # === Example
       #
@@ -133,83 +138,51 @@ module Fledge
       # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
       # SPDX-License-Identifier: MIT-0
       #++
-      #   Fledge::Config::Linux.from({ "linux" => { "system_libraries" => ["libgtk-3.so.0"] } }, "fledge.yml").system_libraries
-      #   # => ["libgtk-3.so.0"]
+      #   # fledge.kdl:
+      #   #   linux {
+      #   #       system-libraries "libgtk-3.so.0"
+      #   #   }
+      #   node = Fledge::Config::Document.read("path/to/project/fledge.kdl").one("linux")
+      #   Fledge::Config::Linux.from(node).system_libraries # => ["libgtk-3.so.0"]
       #--
       # SPDX-SnippetEnd
       #++
-      def self.from(data, file)
-        item = data["linux"]
-        return nil if item.nil?
-        unless item.is_a?(Hash)
-          raise Error, "#{file}: linux must be a mapping of system_libraries, system_typelibs, deb_depends, and deb_changelog, such as linux: { system_libraries: [libgtk-3.so.0] }"
-        end
+      def self.from(node)
+        return nil if node.nil?
 
-        unknown = item.keys - KEYS
-        unless unknown.empty?
-          raise Error, "#{file}: linux has #{unknown.map { |key| "'#{key}'" }.join(', ')}, which Fledge does not know. " \
-            "It knows system_libraries, system_typelibs, deb_depends, and deb_changelog."
-        end
-
-        new(system_libraries: libraries(item["system_libraries"], file), system_typelibs: typelibs(item["system_typelibs"], file),
-          deb_depends: dependencies(item["deb_depends"], file), deb_changelog: Config.file(item, "deb_changelog", "#{file}: linux", "CHANGELOG.md"))
+        nodes = node.only(children: NODES).block('linux { system-libraries "libgtk-3.so.0" }')
+        changelog = nodes.one("deb-changelog")
+        new(
+          system_libraries: nodes.matching("system-libraries", SONAME, 'system-libraries "libgtk-3.so.0"',
+            "a library's name as compiled files give it, with no folder") || [],
+          system_typelibs: nodes.matching("system-typelibs", TYPELIB, 'system-typelibs "Gtk-4.0"',
+            "a namespace and its version, as its typelib file is named less .typelib") || [],
+          deb_depends: dependencies(nodes),
+          deb_changelog: changelog && Config.file(changelog.text(CHANGELOG), changelog, CHANGELOG)
+        )
       end
 
-      # The list at +system_libraries+, each a SONAME, once each.
-      private_class_method def self.libraries(value, file) # :nodoc:
-        return [] if value.nil?
-        unless value.is_a?(Array) && value.all?(String)
-          raise Error, "#{file}: linux: system_libraries must be a list of the names compiled files give libraries, such as [libgtk-3.so.0]"
+      # The values of +deb-depends+ in +nodes+, each a DEB_DEPENDENCY, once
+      # each.
+      private_class_method def self.dependencies(nodes) # :nodoc:
+        example = 'deb-depends "libgtk-4-1"'
+        nodes.every("deb-depends").each do |node|
+          wrong = node.strings(example).find { |name| !name.match?(DEB_DEPENDENCY) }
+          node.refuse(wrong_dependency(wrong)) if wrong
         end
-
-        wrong = value.find { |name| !name.match?(SONAME) }
-        if wrong
-          raise Error, "#{file}: linux: system_libraries has #{wrong.inspect}, which is not a library's name: name it as compiled files do, " \
-            "such as libgtk-3.so.0, with no folder"
-        end
-
-        value.uniq
+        (nodes.strings("deb-depends", example) || []).uniq
       end
 
-      # The list at +system_typelibs+, each a TYPELIB, once each.
-      private_class_method def self.typelibs(value, file) # :nodoc:
-        return [] if value.nil?
-        unless value.is_a?(Array) && value.all?(String)
-          raise Error, "#{file}: linux: system_typelibs must be a list of GObject introspection namespaces and their versions, such as [Gtk-4.0]"
-        end
-
-        wrong = value.find { |name| !name.match?(TYPELIB) }
-        if wrong
-          raise Error, "#{file}: linux: system_typelibs has #{wrong.inspect}, which is not a namespace and its version: name it as its typelib file " \
-            "is named, less .typelib, such as Gtk-4.0"
-        end
-
-        value.uniq
-      end
-
-      # The list at +deb_depends+, each a DEB_DEPENDENCY, once each.
-      private_class_method def self.dependencies(value, file) # :nodoc:
-        return [] if value.nil?
-        unless value.is_a?(Array) && value.all?(String)
-          raise Error, "#{file}: linux: deb_depends must be a list of the packages a .deb depends on, such as [libgtk-4-1]"
-        end
-
-        wrong = value.find { |name| !name.match?(DEB_DEPENDENCY) }
-        raise Error, wrong_dependency(wrong, file) if wrong
-
-        value.uniq
-      end
-
-      # The message for +wrong+, an entry of +deb_depends+ that is not a
+      # The message for +wrong+, a value of +deb-depends+ that is not a
       # DEB_DEPENDENCY: one that holds a soname gets the cure for that
       # mistake, the other the form it takes.
-      private_class_method def self.wrong_dependency(wrong, file) # :nodoc:
+      private_class_method def self.wrong_dependency(wrong) # :nodoc:
         if wrong.split("|").any? { |part| part.strip.match?(SONAME) }
-          return "#{file}: linux: deb_depends has #{wrong.inspect}, which is a library's soname and not a package: name the package that provides it, " \
-            "such as libgtk-4-1 for libgtk-4.so.1"
+          return "deb-depends has #{wrong.inspect}, which is a library's soname and not a package: name the package that provides it, " \
+            "such as \"libgtk-4-1\" for libgtk-4.so.1"
         end
 
-        "#{file}: linux: deb_depends has #{wrong.inspect}, which is not a package and, if it has one, its version: name it as Debian Policy 7.1 does, " \
+        "deb-depends has #{wrong.inspect}, which is not a package and, if it has one, its version: name it as Debian Policy 7.1 does, " \
           "such as \"libgtk-4-1 (>= 4.6)\" or \"libfoo1t64 | libfoo1\""
       end
     end

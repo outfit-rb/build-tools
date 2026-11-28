@@ -4,7 +4,8 @@
 module Fledge
   class Config
     class Linux < Data
-      KEYS: Array[String]
+      NODES: Array[String]
+      CHANGELOG: String
       SONAME: Regexp
       TYPELIB: Regexp
       DEB_PACKAGE: String
@@ -18,15 +19,11 @@ module Fledge
 
       def self.new: (system_libraries: Array[String], system_typelibs: Array[String], deb_depends: Array[String], deb_changelog: String?) -> instance
 
-      def self.from: (Hash[Object, Object] data, String file) -> Linux?
+      def self.from: (Config::Node? node) -> Linux?
 
-      private def self.libraries: (Object value, String file) -> Array[String]
+      private def self.dependencies: (Config::Nodes nodes) -> Array[String]
 
-      private def self.typelibs: (Object value, String file) -> Array[String]
-
-      private def self.dependencies: (Object value, String file) -> Array[String]
-
-      private def self.wrong_dependency: (String wrong, String file) -> String
+      private def self.wrong_dependency: (String wrong) -> String
     end
   end
 end

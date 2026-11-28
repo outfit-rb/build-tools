@@ -37,7 +37,7 @@ module Fledge
   # against it when the app has any, and puts a Ruby file where a
   # desktop has each linked one's file (MobileExtensions::Stub), fills in the app's identity where the
   # template marks it (<tt>@@NAME@@</tt>), and writes ROOT, with the
-  # runtime's notices, so the app carries them. When <tt>fledge.yml</tt>
+  # runtime's notices, so the app carries them. When <tt>fledge.kdl</tt>
   # names a host for the system (Config::Phone), it copies that folder's
   # files over the project, and leaves the folder out of the app's copy
   # of the project, before it fills the marks, so they replace Fledge's
@@ -152,7 +152,7 @@ module Fledge
 
     # Writes the project and returns its folder. Raises Fledge::Error when
     # the app has no identifier, or one the system cannot take, the host
-    # <tt>fledge.yml</tt> names is not a folder in the project, an icon
+    # <tt>fledge.kdl</tt> names is not a folder in the project, an icon
     # file is missing, the runtime is not the phone's, an added file would
     # replace one of the runtime's, or a tool fails.
     #
@@ -210,7 +210,7 @@ module Fledge
     end
 
     # The folder of the project's own files for this system's project,
-    # relative to the project's root, which <tt>fledge.yml</tt> names
+    # relative to the project's root, which <tt>fledge.kdl</tt> names
     # under +ios+ or +android+, or +nil+ for none. Raises
     # Fledge::Error when it is not a folder, or leads out of the project
     # through a link.
@@ -266,11 +266,11 @@ module Fledge
     end
 
     # The app's identifier, which each phone requires. Raises Fledge::Error
-    # when fledge.yml gives none.
+    # when fledge.kdl gives none.
     private def identifier
       @app.identity.identifier || raise(Error, "#{File.join(@app.root, Config::FILE)}: #{platform_title} needs an identifier, " \
-        "the reverse-DNS name the system and its store know the app by, such as identifier: " \
-        "com.example.#{@app.name.gsub(/[^A-Za-z0-9]/, '')}")
+        "the reverse-DNS name the system and its store know the app by, such as identifier " \
+        "\"com.example.#{@app.name.gsub(/[^A-Za-z0-9]/, '')}\"")
     end
 
     # What each system's writer says: its name, as MobilePlatform names

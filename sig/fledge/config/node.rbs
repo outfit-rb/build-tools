@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+# SPDX-License-Identifier: MIT
+
+module Fledge
+  class Config
+    type value = String | Numeric | bool | nil
+
+    class Node < Data
+      attr_reader name: String
+      attr_reader line: Integer?
+      attr_reader values: Array[value]
+      attr_reader properties: Hash[String, value]
+      attr_reader children: Config::Nodes
+      attr_reader file: String
+
+      def self.new: (name: String, line: Integer?, values: Array[value], properties: Hash[String, value], children: Config::Nodes, file: String) -> instance
+
+      def self.shown: (value value) -> String
+
+      def self.sentence: (Array[String] words) -> String
+
+      def where: () -> String
+
+      def refuse: (String message) -> bot
+
+      def only: (?properties: Array[String], ?children: Array[String]) -> Node
+
+      def one: (String example) -> value
+
+      def text: (String example) -> String
+
+      def strings: (String example) -> Array[String]
+
+      def flag: (String example) -> bool
+
+      def block: (String example) -> Config::Nodes
+
+      def text_property: (String key, String example) -> String?
+
+      def flag_property: (String key) -> bool?
+    end
+  end
+end

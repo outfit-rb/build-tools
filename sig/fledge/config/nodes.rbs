@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+# SPDX-License-Identifier: MIT
+
+module Fledge
+  class Config
+    class Nodes < Data
+      attr_reader list: Array[Config::Node]
+      attr_reader file: String
+
+      def self.new: (list: Array[Config::Node], file: String) -> instance
+
+      def known: (Array[String] names, ?String? owner) -> Nodes
+
+      def one: (String name) -> Config::Node?
+
+      def every: (String name) -> Array[Config::Node]
+
+      def text: (String name, String example) -> String?
+
+      def strings: (String name, String example) -> Array[String]?
+
+      def matching: (String name, Regexp rule, String example, String what) -> Array[String]?
+
+      def flag: (String name, String example) -> bool?
+
+      private def unknown_message: (String name, Array[String] names, String? owner) -> String
+    end
+  end
+end

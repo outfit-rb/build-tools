@@ -4,8 +4,8 @@
 module Fledge
   class Config
     class Program < Data
-      KEYS: Array[String]
-      KNOWN: String
+      PROPERTIES: Array[String]
+      EXAMPLE: String
 
       attr_reader path: String
       attr_reader name: String?
@@ -15,9 +15,9 @@ module Fledge
 
       def self.new: (path: String, name: String?, kind: String?, identifier: String?, icon: String?) -> instance
 
-      def self.from: (Object item, Integer number, String file) -> Program
+      def self.from: (Config::Node node) -> Program
 
-      private def self.path: (Hash[Object, Object] item, Integer number, String file) -> String
+      private def self.path: (Config::Node node) -> String
 
       def windowed?: () -> bool
     end

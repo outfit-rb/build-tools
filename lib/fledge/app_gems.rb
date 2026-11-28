@@ -80,7 +80,7 @@ module Fledge
     #            platform Fledge runs on, which is the one it builds for.
     # [system32] On Windows, the folder a Windows app copies Microsoft's
     #            Visual C++ runtime from when its project asks for
-    #            <tt>visual_c_runtime: local</tt>
+    #            <tt>windows { visual-c-runtime local }</tt>
     #            (Fledge::VisualCRuntime.system32).
     def initialize(app:, bundle:, fetcher:, checkouts:, compiler:, system32: VisualCRuntime.system32(ENV))
       @app = app
@@ -228,7 +228,7 @@ module Fledge
 
     # The DLLs of Microsoft's Visual C++ runtime the gems #for shipped
     # need, by their lowercase names, when the project says the computer
-    # the app goes to has them (<tt>windows: { visual_c_runtime: central
+    # the app goes to has them (<tt>windows { visual-c-runtime central
     # }</tt>, Config::Windows), which the launcher looks for in System32
     # before Ruby starts; empty for <tt>local</tt>, whose copies the app
     # carries, for gems that need none, and before #for.
@@ -240,7 +240,7 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   # fledge.yml: windows: { visual_c_runtime: central }, and LibUI's DLL
+    #   # fledge.kdl: windows { visual-c-runtime central }, and LibUI's DLL
     #   gems.for(Fledge::Platform.find("x64-mingw-ucrt"), runtime: contents)
     #   gems.visual_c_runtime # => ["msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"]
     #--
@@ -328,7 +328,7 @@ module Fledge
     # What keeps each gem from running on a desktop +platform+'s runtime:
     # the Ruby it asks for, and what its compiled files for the
     # platform's processor need (Linkage); on Linux,
-    # each library <tt>fledge.yml</tt> lists as the distribution's that
+    # each library <tt>fledge.kdl</tt> lists as the distribution's that
     # none of them needs (Config::Linux); and on Windows, each DLL of the
     # Visual C++ runtime they need that the app is to carry and this
     # computer lacks (Fledge::VisualCRuntime), whose copies the app

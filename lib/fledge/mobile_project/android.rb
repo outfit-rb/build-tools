@@ -32,7 +32,7 @@ module Fledge
     # app's identifier is its <tt>applicationId</tt>, its name its
     # label, its version its
     # <tt>versionName</tt> and, as a number, its <tt>versionCode</tt>
-    # (#version_code); and when <tt>fledge.yml</tt> names an icon,
+    # (#version_code); and when <tt>fledge.kdl</tt> names an icon,
     # <tt>ICON-48.png</tt> to <tt>ICON-192.png</tt> are its launcher icon
     # in each density's <tt>mipmap-</tt> folder.
     #

@@ -21,7 +21,7 @@ module Fledge
   # whether the app opens windows or runs in a terminal decides which of
   # them each operating system asks for.
   #
-  # This class gathers them from the project: what <tt>fledge.yml</tt>
+  # This class gathers them from the project: what <tt>fledge.kdl</tt>
   # says (Fledge::Config), and otherwise the gemspec's version and
   # authors, and the app's name, as Tauri's bundler takes a product's
   # version from its Cargo.toml. A windowed app needs an identifier, as
@@ -104,7 +104,7 @@ module Fledge
       identifier = config.identifier
       if identifier.nil? && kind == "windowed"
         raise Error, "#{File.join(root, Config::FILE)}: a windowed app needs an identifier, which macOS and Windows know it by: " \
-          "a reverse-DNS name of a domain you control, such as identifier: #{suggestion(gemspec, name)}"
+          "a reverse-DNS name of a domain you control, such as identifier #{suggestion(gemspec, name).inspect}"
       end
 
       authors = gemspec ? gemspec.authors.reject(&:empty?) : [] # : Array[String]

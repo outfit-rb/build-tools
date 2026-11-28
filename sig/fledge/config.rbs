@@ -4,8 +4,8 @@
 module Fledge
   class Config < Data
     FILE: String
-    KEYS: Array[String]
-    KNOWN: String
+    YAML_FILE: String
+    NODES: Array[String]
     KINDS: Array[String]
     INSTALLERS: Array[String]
 
@@ -43,9 +43,7 @@ module Fledge
 
     def self.load: (String root) -> Config
 
-    private def self.read: (String path) -> Object
-
-    private def self.from: (Object data, String path) -> Config
+    private def self.from: (Config::Nodes nodes, String path) -> Config
 
     def for_program: (Config::Program program) -> Config
 
@@ -57,34 +55,30 @@ module Fledge
 
     def carried_libraries: (String os) -> Array[String]
 
-    private def self.programs: (Hash[Object, Object] data, String path) -> Array[Config::Program]?
+    private def self.programs: (Config::Nodes nodes, String path) -> Array[Config::Program]?
 
     private def self.unique: (Array[Config::Program] programs, String path, String what) { (Config::Program) -> String } -> void
 
-    private def self.windowed?: (Hash[Object, Object] data) -> bool
+    private def self.text: (Config::Nodes nodes, String name, String example) ?{ (String value, Config::Node node) -> String? } -> String?
 
-    def self.text: (Hash[Object, Object] data, String key, String path, String example) -> String?
-
-    def self.file: (Hash[Object, Object] data, String key, String path, String example) -> String?
+    def self.file: (String? value, Config::Node node, String example) -> String?
 
     def self.inside?: (String path) -> bool
 
-    def self.kind: (Hash[Object, Object] data, String path) -> String?
+    def self.kind: (String? value, Config::Node node, ?String term) -> String?
 
-    def self.identifier: (Hash[Object, Object] data, String path) -> String?
+    def self.identifier: (String? value, Config::Node node, ?String term) -> String?
 
-    private def self.version: (Hash[Object, Object] data, String path) -> String?
+    def self.icon: (String? value, Config::Node node, ?String term) -> String?
 
-    private def self.description: (Hash[Object, Object] data, String path) -> String?
+    private def self.version: (Config::Node? node) -> String?
 
-    private def self.homepage: (Hash[Object, Object] data, String path) -> String?
+    private def self.description: (String value, Config::Node node) -> String
 
-    def self.icon: (Hash[Object, Object] data, String path) -> String?
+    private def self.homepage: (String value, Config::Node node) -> String
 
-    private def self.installers: (Hash[Object, Object] data, String path) -> Array[String]?
+    private def self.installers: (Config::Nodes nodes, bool windowed, Config::Windows? windows) -> Array[String]?
 
-    private def self.file_associations: (Hash[Object, Object] data, String path) -> Array[Config::FileAssociation]?
-
-    private def self.build_tools: (Hash[Object, Object] data, String path) -> bool?
+    private def self.file_associations: (Config::Nodes nodes, bool windowed) -> Array[Config::FileAssociation]?
   end
 end

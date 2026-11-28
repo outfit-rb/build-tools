@@ -137,7 +137,7 @@ module Fledge
 
     # The keys of the bundle's <tt>Info.plist</tt>: those Apple's
     # Information Property List reference requires of a macOS app, its
-    # identity, its build number (+fledge.yml+'s <tt>macos: build</tt>, or
+    # identity, its build number (+fledge.kdl+'s <tt>macos { build }</tt>, or
     # its version's), the oldest macOS its runtime runs on
     # (Platform::MACOS_MINIMUM), and that it draws at Retina resolution,
     # as Tauri's bundler writes them.
