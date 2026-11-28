@@ -244,9 +244,16 @@ jobs:
           run-id: ${{ env.RUN }}
           github-token: ${{ github.token }}
 
+      # Fledge's own gems, without its development group's, which read
+      # the examples' fledge.kdl below.
+      - name: Install Fledge's gems
+        run: |
+          bundle config set --local without development
+          bundle install
+
       - name: Check the examples are exactly the tagged commit's
         run: |
-          ruby tasks/release_examples.rb check release-examples
+          bundle exec ruby tasks/release_examples.rb check release-examples
           (cd release-examples && sha256sum -- * > "$RUNNER_TEMP/examples.sha256")
           mv "$RUNNER_TEMP/examples.sha256" release-examples/SHA256SUMS
           du -ch release-examples/fledge-example-* | tail -1
