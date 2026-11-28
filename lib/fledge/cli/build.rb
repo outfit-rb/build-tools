@@ -37,8 +37,8 @@ module Fledge
     #
     # This command builds for the computer it runs on, as Tauri's and
     # Briefcase's builds do, since each platform's app is made with that
-    # platform's own tools, or, given a phone's name first
-    # (<tt>fledge ios project</tt>), writes that phone's project, with
+    # platform's own tools, or, given a phone, as <tt>fledge ios
+    # project</tt> gives it (Fledge::CLI::Phone), writes that phone's project, with
     # Fledge::MobileProject, on a computer whose tools build it. It reads
     # <tt>--out</tt> and the program to ship from its arguments (Fledge::App),
     # finds this platform's runtime through Fledge::Runtimes, adds the gems the
@@ -128,8 +128,9 @@ module Fledge
         options = Options.parse(argv, phone: @phone&.name)
         host = Platform.local(@host)
         from = options.from&.then { |path| BuiltApp.at(path, platform: host, runtimes: Runtimes.new(env: @env, log: @err, pins: @pins)) }
+        phone = @phone
+        gone(options.path) unless phone
         app = App.at(options.path)
-        phone = @phone || MobilePlatform.find(options.phone.to_s)
         signing = phone ? nil : signing(options, host)
         if from then build_from(from.adopt(app), from, host, options.out, signing)
         # A phone's app runs one program: App#main.
@@ -142,6 +143,16 @@ module Fledge
       rescue Error => e
         e.message.each_line { |line| @err.puts "#{@name}: #{line.chomp}" }
         1
+      end
+
+      # Raises Fledge::UsageError for a +path+ that names a phone and no
+      # file, as <tt>fledge build ios</tt> did when it wrote the phone's
+      # project, and says which command writes it now.
+      private def gone(path)
+        return unless MobilePlatform.names.include?(path) && !File.exist?(path)
+
+        raise UsageError, "builds the app for this computer, and finds no #{path} here to build. " \
+          "Write the phone's project with fledge #{path} project."
       end
 
       # The signer +options+ ask for on +host+ (Fledge::Signing.for), or

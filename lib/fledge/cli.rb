@@ -8,7 +8,6 @@
 require_relative "version"
 require_relative "cli/build"
 require_relative "cli/phone"
-require_relative "cli/test"
 require_relative "mobile_platform"
 
 module Fledge
@@ -62,7 +61,6 @@ module Fledge
     # gives it.
     COMMANDS = {
       "build" => Build,
-      "test" => Test,
       **MobilePlatform.names.to_h { |name| [name, Phone::Command.new(phone: MobilePlatform.new(name:))] },
     }.freeze
 
