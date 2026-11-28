@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # The two lines CONTRIBUTING.md gives, for a habit's sake: tasks/setup.rb
 # holds every step, on every system.
