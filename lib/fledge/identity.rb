@@ -133,8 +133,12 @@ module Fledge
 
     # An identifier to suggest to an app that gives none: Flathub's for a
     # project hosted on GitHub (<tt>io.github.OWNER.NAME</tt>), or else an
-    # example one (<tt>com.example.NAME</tt>), with the app's name cut to
-    # letters, digits, and hyphens.
+    # example one (<tt>com.example.NAME</tt>). Each element holds only ASCII
+    # letters and digits and starts with a letter, which Android, iOS, and a
+    # Linux desktop entry all take, so the owner and the app's name lose
+    # their other characters. An owner left empty, or starting with a digit,
+    # gives the example identifier; a name starting with a digit gets
+    # +App+ before it, and a name left empty becomes +MyCoolApp+.
     #
     # === Example
     #
@@ -149,9 +153,10 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def suggestion
-      app = name.gsub(/[^A-Za-z0-9-]/, "")
-      app = "MyCoolApp" if app.empty?
-      github_owner ? "io.github.#{github_owner}.#{app}" : "com.example.#{app}"
+      app = name.gsub(/[^A-Za-z0-9]/, "")
+      app = app.empty? ? "MyCoolApp" : app.sub(/\A(?=\d)/, "App")
+      owner = github_owner.to_s.gsub(/[^A-Za-z0-9]/, "")
+      owner.match?(/\A[A-Za-z]/) ? "io.github.#{owner}.#{app}" : "com.example.#{app}"
     end
 
     # Whether the app opens its own windows and shows no terminal.
