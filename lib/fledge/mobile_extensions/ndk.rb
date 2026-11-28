@@ -81,7 +81,7 @@ module Fledge
         newest = candidates.max_by { |folder| Gem::Version.new(File.basename(folder)[/\A[\d.]+/] || "0") }
         return new(newest, host:) if newest
 
-        raise Error, "fledge build needs the Android NDK to compile a gem's extension for Android, and found none. Install it " \
+        raise Error, "fledge needs the Android NDK to compile a gem's extension for Android, and found none. Install it " \
           "with Android Studio's SDK Manager or sdkmanager \"ndk;#{RECOMMENDED}\", and set ANDROID_NDK_ROOT to its folder " \
           "if it is not in an SDK that ANDROID_HOME names. It looked in #{VARIABLES.join(', ')} and in " \
           "#{looked.map { |sdk| File.join(sdk, 'ndk') }.join(', ')}."
