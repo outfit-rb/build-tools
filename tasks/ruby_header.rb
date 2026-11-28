@@ -5,6 +5,8 @@
 # SPDX-License-Identifier: MIT
 #++
 
+require_relative "lint_files"
+
 # The rules that give a Ruby file's header its shape: frozen_string_literal
 # first, then an empty line, then the SPDX lines between "#--" and "#++"
 # (which RDoc leaves out of its output), then an empty line. The gate
@@ -30,9 +32,10 @@ module RubyHeader
     paths.select { |path| EXTENSIONS.include?(File.extname(path).delete(".")) && !path.match?(SKIPPED) }
   end
 
-  # The Ruby files under +root+ the rules apply to, relative to it.
+  # The Ruby files git tracks under +root+ that the rules apply to,
+  # relative to it.
   def files(root)
-    among(Dir.glob("**/*.{#{EXTENSIONS.join(',')}}", base: root))
+    among(LintFiles.tracked(root, "."))
   end
 
   # +content+ with its header in the shape, or +content+ itself when it

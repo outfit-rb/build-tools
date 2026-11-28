@@ -5,8 +5,6 @@
 # SPDX-License-Identifier: MIT
 #++
 
-require "stringio"
-
 # The fast check before a push (CONTRIBUTING.md, "Before a push"), which
 # bin/check runs once the checkout is set up: the Provenance trailer of
 # each commit about to be pushed (tasks/fast_check.rb), and each lint of
@@ -34,11 +32,7 @@ task :check, [:base] do |_task, arguments|
   failures = check.unmarked.map { |commit| check.problem(commit) }
   failures.each { |failure| warn "❌ #{failure}" }
 
-  listed = StringIO.new
-  saved, $stdout = $stdout, listed
-  RuboCop::CLI.new.run(["-L"])
-  $stdout = saved
-  targets = listed.string.lines.map(&:chomp)
+  targets = LintFiles.rubocop_inspects
   ruby = check.restyled? ? targets : check.among(targets)
   unless ruby.empty?
     puts "RuboCop on #{ruby.size} changed file(s)"

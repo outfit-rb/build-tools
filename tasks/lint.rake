@@ -5,17 +5,26 @@
 # SPDX-License-Identifier: MIT
 #++
 
-require "rubocop/rake_task"
 require "rubycritic/rake_task"
 require "inch/rake"
 require_relative "lint_files"
 require_relative "ruby_header"
 
-RuboCop::RakeTask.new
+# RuboCop reads the files git tracks, not what a build left in the
+# working copy (LintFiles.ruby), and runs in this process so that the
+# list of files is no limit on a command line.
+desc "Run RuboCop on the files git tracks"
+task :rubocop do
+  require "rubocop"
+  files = LintFiles.ruby(Dir.pwd)
+  next if files.empty?
+
+  RuboCop::CLI.new.run(["--force-exclusion", *files]).zero? or abort "❌ RuboCop found offenses"
+end
 
 # Run rubycritic in a shell to prevent it from exiting the rake process
 task :rubycritic do
-  sh "bundle exec rubycritic --no-browser exe lib sig"
+  sh "bundle", "exec", "rubycritic", "--no-browser", *LintFiles.rated(Dir.pwd)
 end
 
 Inch::Rake::Suggest.new("doc:suggest", "exe/**/*.rb", "lib/**/*.rb", "sig/**/*.rbs") do |suggest|
@@ -123,7 +132,11 @@ namespace :lint do
   namespace :fix do
     desc "Auto-fix RuboCop offenses (most aggressive)"
     task :rubocop do
-      sh "bundle exec rubocop --autocorrect-all"
+      require "rubocop"
+      files = LintFiles.ruby(Dir.pwd)
+      next if files.empty?
+
+      RuboCop::CLI.new.run(["--autocorrect-all", "--force-exclusion", *files]).zero? or abort "❌ RuboCop found offenses"
     end
 
     desc "Add SPDX headers and normalize Ruby file structure"

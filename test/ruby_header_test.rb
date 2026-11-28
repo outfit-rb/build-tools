@@ -6,6 +6,7 @@
 #++
 
 require_relative "test_helper"
+require "open3"
 require_relative "../tasks/ruby_header"
 
 # The rules the gate's normalizer (rake reuse:normalize_ruby) rewrites a
@@ -75,6 +76,17 @@ class RubyHeaderTest < Minitest::Test
     paths = %w[a.rb b.rake c.gemspec d.md vendor/e.rb tmp/f.rb dist/g.rb .h/i.rb lib/j.rb]
 
     assert_equal %w[a.rb b.rake c.gemspec lib/j.rb], RubyHeader.among(paths)
+  end
+
+  def test_the_files_are_the_ruby_files_git_tracks
+    in_tree("a.rb" => WRAPPED, "b.rb" => WRAPPED) do |root|
+      _out, status = Open3.capture2e("git", "init", "-q", chdir: root)
+      assert_predicate status, :success?
+      _out, status = Open3.capture2e("git", "add", "a.rb", chdir: root)
+      assert_predicate status, :success?
+
+      assert_equal %w[a.rb], RubyHeader.files(root)
+    end
   end
 
   private def in_tree(files)

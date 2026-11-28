@@ -6,6 +6,7 @@
 #++
 
 require "open3"
+require_relative "lint_files"
 
 # What the fast check before a push (bin/check, rake check;
 # CONTRIBUTING.md, "Before a push") reads from git: the commits about to
@@ -25,7 +26,7 @@ class FastCheck
   # The files Steep and the RBS checks read.
   TYPED = %r{\A(?:lib/|sig/|Steepfile\z|rbs_exceptions\.rb\z)}
   # The files RDoc's coverage counts (Rakefile, RDoc::Task).
-  DOCUMENTED = %r{\A(?:(?:lib|examples)/.*\.rb|README\.rdoc)\z}
+  DOCUMENTED = LintFiles::DOCUMENTED
   # The files that change what RuboCop asks of every file: its
   # configuration, and the lockfile that pins it and its plugins.
   RESTYLING = /\A(?:\.rubocop.*\.yml|Gemfile\.lock)\z/
