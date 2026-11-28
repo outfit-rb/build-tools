@@ -93,7 +93,7 @@ module Fledge
           next if owners.size < 2 || global.size < 2
 
           raise Error, "#{name} is defined by #{global.map(&:what).join(', and by ')}, and one app cannot link it twice: " \
-            "fledge build keeps apart only the names an extension's own code defines. " \
+            "fledge keeps apart only the names an extension's own code defines. " \
             "Leave one of their gems out of the phone's build with the Gemfile's platforms: option"
         end
         objects.map { |owner| (owner.names.uniq.select { |name| definers.fetch(name).size > 1 } - owner.keep).sort }

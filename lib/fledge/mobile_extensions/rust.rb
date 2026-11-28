@@ -243,7 +243,7 @@ module Fledge
           "library for #{rust}, which this computer's Rust does not have. Install Rust, and add the target with " \
           "rustup target add #{rust}."
       rescue SystemCallError
-        raise Error, "#{gem} is a Rust extension, and compiling it needs Rust and Cargo, which fledge build could not run " \
+        raise Error, "#{gem} is a Rust extension, and compiling it needs Rust and Cargo, which fledge could not run " \
           "here. Install Rust, and add the target with rustup target add #{rust}."
       end
     end

@@ -95,7 +95,7 @@ module Fledge
     # +error+, the SystemCallError Ruby raised, as the reason, and +install+,
     # which says how to get the tool, when it is given.
     def self.missing(command, error, install: nil)
-      Error.new(["fledge build needs #{File.basename(command.first.to_s)}, which it could not run (#{error.message}).", install].compact.join(" "))
+      Error.new(["fledge could not run #{File.basename(command.first.to_s)} (#{error.message}).", install].compact.join(" "))
     end
 
     # +output+, a tool's, as text: a tool writes in the encoding of its
