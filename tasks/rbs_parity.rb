@@ -250,18 +250,16 @@ class RbsParity
 end
 
 # Run as a script: load every file in the lib dirs, then report.
-#   ruby tasks/rbs_parity.rb --sig sig --lib lib \
-#     --allow rbs_exceptions.rb
+#   ruby tasks/rbs_parity.rb --sig sig --lib lib [--allow KEY]...
 if $PROGRAM_NAME == __FILE__
   require "optparse"
-  require_relative "lint"
 
-  options = { sig: [], lib: [], native: [], allow: nil }
+  options = { sig: [], lib: [], native: [], allow: [] }
   OptionParser.new do |parser|
     parser.on("--sig DIR") { |dir| options[:sig] << dir }
     parser.on("--lib DIR") { |dir| options[:lib] << dir }
     parser.on("--native PREFIX") { |prefix| options[:native] << prefix }
-    parser.on("--allow FILE") { |file| options[:allow] = file }
+    parser.on("--allow KEY") { |key| options[:allow] << key }
   end.parse!
 
   options[:lib].each { |dir| $LOAD_PATH.unshift(File.expand_path(dir)) }
@@ -269,15 +267,14 @@ if $PROGRAM_NAME == __FILE__
     Dir.glob("**/*.rb", base: dir).sort.each { |file| require File.expand_path(file, dir) }
   end
 
-  allowed = options[:allow] ? Lint.load(options[:allow]).keys(lint: :rbs_parity) : []
   found = RbsParity.new(sig_dirs: options[:sig], lib_dirs: options[:lib],
-    native_namespaces: options[:native], allowed:).violations
+    native_namespaces: options[:native], allowed: options[:allow]).violations
   abort <<~ERROR if found.any?
     ❌ Signatures and implementations disagree:
     #{found.map { |line| "  #{line}" }.join("\n")}
 
-    Fix the signature or the implementation. Add to #{options[:allow]} only
-    with a justification that no fix is possible.
+    Fix the signature or the implementation. Allow a key with --allow, in
+    tasks/steep.rake, only with a justification that no fix is possible.
   ERROR
 
   puts "✅ Every signature has an implementation and every public method a signature"

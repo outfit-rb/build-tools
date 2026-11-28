@@ -24,7 +24,7 @@ class FastCheck
   # Its value.
   PROVENANCE = "requested"
   # The files Steep and the RBS checks read.
-  TYPED = %r{\A(?:lib/|sig/|Steepfile\z|rbs_exceptions\.rb\z)}
+  TYPED = %r{\A(?:lib/|sig/|Steepfile\z)}
   # The files RDoc's coverage counts (Rakefile, RDoc::Task).
   DOCUMENTED = LintFiles::DOCUMENTED
   # The files that change what RuboCop asks of every file: its
