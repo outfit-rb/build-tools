@@ -120,14 +120,14 @@ class MobileParity
     end
 
     # What to say of +info+'s version when it is 0.0.0, which is what an
-    # app with no <tt>version</tt> in fledge.yml has: Apple's reference
+    # app with no <tt>version</tt> in fledge.kdl has: Apple's reference
     # for CFBundleVersion allows it ("0 specifies 0.0.0"), and no Apple
     # page says App Store Connect refuses it, so it is noted, not failed.
     # Nil for any other version.
     def self.version_note(info)
       return unless info["CFBundleShortVersionString"] == "0.0.0"
 
-      "its version is 0.0.0, since fledge.yml has no version; give it one before it goes in a store"
+      "its version is 0.0.0, since fledge.kdl has no version; give it one before it goes in a store"
     end
 
     # Whether the PNG at +path+ has an alpha channel: a color type of
@@ -213,7 +213,7 @@ class MobileParity
     end
 
     # The +app+ (a MobileParity::App) whose Xcode +project+ is archived,
-    # in +work+; +icon+ is whether its fledge.yml names an icon.
+    # in +work+; +icon+ is whether its fledge.kdl names an icon.
     def initialize(app:, project:, work:, icon:, out: $stdout)
       @app = app
       @project = project

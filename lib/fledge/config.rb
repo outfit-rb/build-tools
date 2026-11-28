@@ -6,7 +6,6 @@
 #++
 
 require "rubygems"
-require "yaml"
 require_relative "error"
 
 module Fledge
@@ -47,9 +46,9 @@ module Fledge
   # value, and refuses a node or property it does not know, so a typo
   # fails the build instead of being ignored, and says on which line. The
   # file also marks its folder as a project's root, for a script with no
-  # Gemfile or gemspec of its own. A project whose root has no
-  # <tt>fledge.kdl</tt> but a <tt>fledge.yml</tt>, the YAML file Fledge
-  # read before, is read from that file.
+  # Gemfile or gemspec of its own. A project whose root holds a
+  # <tt>fledge.yml</tt>, the YAML file Fledge read before, is refused,
+  # so that what it says is not quietly ignored.
   #
   # Use it through Fledge::App.
   #
@@ -173,9 +172,11 @@ module Fledge
     # The file's name, in the project's root.
     FILE = "fledge.kdl"
 
-    # The YAML file Fledge read before FILE, which it reads when a
-    # project's root has no FILE.
+    # The YAML file Fledge read before FILE, which it refuses.
     YAML_FILE = "fledge.yml"
+
+    # Where FILE's nodes are listed, for a message.
+    REFERENCE = "https://github.com/setdef/Fledge/blob/trunk/docs/reference/fledge-kdl.md"
 
     # The nodes the file may hold.
     NODES = %w[
@@ -259,9 +260,9 @@ module Fledge
     # The configuration in +root+/fledge.kdl, or Config.none when there is
     # no such file. Raises Fledge::Error, naming the file and the line,
     # when it is not KDL 2 (Config::Document), or holds a node Fledge does
-    # not know or a value of the wrong kind. A root with no
-    # <tt>fledge.kdl</tt> is read from its <tt>fledge.yml</tt>, when it has
-    # one, as Config::Yaml reads it; a root with both is refused.
+    # not know or a value of the wrong kind; and, naming the file, for a
+    # root that holds a <tt>fledge.yml</tt>, the YAML file Fledge read
+    # before, which would otherwise be ignored.
     #
     # === Example
     #
@@ -270,16 +271,16 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   Fledge::Config.load("examples/hello").name # => nil
+    #   Fledge::Config.load("examples/hello").identifier # => "com.setdef.fledge.Hello"
     #--
     # SPDX-SnippetEnd
     #++
     def self.load(root)
-      path = File.join(root, FILE)
       yaml = File.join(root, YAML_FILE)
-      return none unless File.file?(path) || File.file?(yaml)
-      return from(Yaml.nodes(yaml), yaml) unless File.file?(path)
-      raise Error, "#{yaml}: Fledge reads #{path}, and this file beside it would be ignored; move what it says into #{FILE}, and delete it" if File.file?(yaml)
+      raise Error, "#{yaml}: Fledge reads #{FILE}, a KDL 2 document, and not this file; write what it says as #{FILE}'s nodes, which #{REFERENCE} lists, and delete it" if File.file?(yaml)
+
+      path = File.join(root, FILE)
+      return none unless File.file?(path)
 
       from(Document.read(path), path)
     end
@@ -588,4 +589,3 @@ require_relative "config/macos"
 require_relative "config/phone"
 require_relative "config/program"
 require_relative "config/windows"
-require_relative "config/yaml"

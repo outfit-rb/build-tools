@@ -83,7 +83,7 @@ class Parity
       folder = File.join(@work, "project")
       FileUtils.mkdir_p(folder)
       FileUtils.cp(@script, folder)
-      File.write(File.join(folder, "fledge.yml"), "name: #{NAME}\nkind: windowed\nidentifier: #{IDENTIFIER}\ninstallers: []\n")
+      File.write(File.join(folder, "fledge.kdl"), "name #{NAME.inspect}\nkind windowed\nidentifier #{IDENTIFIER.inspect}\ninstallers\n")
       folder
     end
 

@@ -65,7 +65,7 @@ class MobileParity
   ROOT = Parity::ROOT
 
   # An app the check builds and runs: its project, the name and
-  # identifier its fledge.yml gives it, the line it must print, or nil
+  # identifier its fledge.kdl gives it, the line it must print, or nil
   # for the parity probe, whose report is compared instead, the phones
   # it runs on (default: both), whether it asks the check's HTTPS
   # server (HTTPS; default: no), the other lines it must print, if any,

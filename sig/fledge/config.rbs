@@ -5,6 +5,7 @@ module Fledge
   class Config < Data
     FILE: String
     YAML_FILE: String
+    REFERENCE: String
     NODES: Array[String]
     KINDS: Array[String]
     INSTALLERS: Array[String]

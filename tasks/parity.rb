@@ -315,14 +315,14 @@ class Parity
   # Writes the gem-shaped probe into the new folder +project+: a copy of
   # +source+ (test/fixtures/my_cool_app, unless given), without the
   # developer's .bundle, with the probe as its exe/PROGRAM, and with
-  # +name+, when given, as the app's name in its fledge.yml. Returns
+  # +name+, when given, as the app's name in its fledge.kdl. Returns
   # +project+. CI builds one for Delivery, and test/integration/built_app_test.rb for
   # the built app's tests.
   def self.gem_probe(project, name: nil, source: GEM_APP, program: "my_cool_app")
     FileUtils.cp_r(source, project)
     FileUtils.rm_rf(File.join(project, ".bundle"))
     FileUtils.cp(File.join(PROBE, "main.rb"), File.join(project, "exe", program))
-    File.write(File.join(project, "fledge.yml"), "name: #{name}\n") if name
+    File.write(File.join(project, "fledge.kdl"), "name #{name.inspect}\n") if name
     project
   end
 
