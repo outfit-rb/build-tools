@@ -10,20 +10,25 @@ source "https://rubygems.org"
 # Specify your gem's dependencies in fledge.gemspec
 gemspec
 
-gem "irb"
-gem "rake", "~> 13.0"
+# The tools that test, lint, and document Fledge. A computer that only
+# runs fledge from this checkout, as CI's Build jobs do, installs the
+# gemspec's gems alone with bundle config set without development.
+group :development do
+  gem "irb"
+  gem "rake", "~> 13.0"
 
-gem "minitest", "~> 6.0"
+  gem "minitest", "~> 6.0"
 
-gem "rubocop", "~> 1.21"
-gem "rubocop-minitest", "~> 0.38"
-gem "rubocop-rake", "~> 0.7"
-gem "rubycritic", "~> 4.11"
-gem "ostruct", "~> 0.6.3"
-gem "inch", "~> 0.4"
-gem "flog", "4.8.0"
-gem "steep"
-gem "rdoc", "~> 8.1"
+  gem "rubocop", "~> 1.21"
+  gem "rubocop-minitest", "~> 0.38"
+  gem "rubocop-rake", "~> 0.7"
+  gem "rubycritic", "~> 4.11"
+  gem "ostruct", "~> 0.6.3"
+  gem "inch", "~> 0.4"
+  gem "flog", "4.8.0"
+  gem "steep"
+  gem "rdoc", "~> 8.1"
+end
 
 # Lets test/basket_bridge_test.rb and test/basket_windows_test.rb load
 # Basket's bridges to the Objective-C runtime and to Win32, which need

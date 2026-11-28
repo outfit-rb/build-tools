@@ -128,7 +128,7 @@ class RuntimeProof
     bundle_probe = Parity.gem_probe(File.join(@work, "parity-bundle"), name: "ParityBundle", source: Parity.gem_app(platform.name))
     gem_app = Parity.gem_app(platform.name)
     ["examples/hello", Parity::PROBE, bundle_probe, gem_app].each do |app|
-      step("fledge build #{File.basename(app)}", env, RbConfig.ruby, "-I", "lib", "exe/fledge", "build", "-o", dist, app)
+      step("fledge build #{File.basename(app)}", env, RbConfig.ruby, "-I", "lib", "exe/fledge", "build", "-o", dist, app, bundled: true)
     end
     hello = capture(reference(runtimes), "examples/hello/main.rb")
     examples_bundle = { "BUNDLE_PATH" => File.join(@work, "examples-bundle") }
