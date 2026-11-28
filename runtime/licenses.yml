@@ -156,9 +156,9 @@ components:
         evidence: "ruby: could not run "
 
   # A phone's app has no Fledge launcher: the host app the project
-  # fledge build writes starts Ruby through the embedding API,
-  # so of this component a phone's runtime holds only the RubyGems
-  # defaults, in each Ruby it carries.
+  # fledge ios project or fledge android project writes starts Ruby through
+  # the embedding API, so of this component a phone's runtime holds only
+  # the RubyGems defaults, in each Ruby it carries.
   - id: fledge-mobile
     name: Fledge's RubyGems defaults
     version: "{fledge_version}"
