@@ -269,8 +269,7 @@ module Fledge
     # when fledge.kdl gives none.
     private def identifier
       @app.identity.identifier || raise(Error, "#{File.join(@app.root, Config::FILE)}: #{platform_title} needs an identifier, " \
-        "the reverse-DNS name the system and its store know the app by, such as identifier " \
-        "\"com.example.#{@app.name.gsub(/[^A-Za-z0-9]/, '')}\"")
+        "the reverse-DNS name the system and its store know the app by, such as identifier #{@app.identity.suggestion.inspect}")
     end
 
     # What each system's writer says: its name, as MobilePlatform names
