@@ -438,7 +438,7 @@ module Fledge
       return nil if list.empty?
 
       misplaced = PER_PROGRAM.filter_map { |name| nodes.one(name) }.first
-      misplaced&.refuse("with program nodes, #{misplaced.name} belongs to each program; write it as #{misplaced.name}= on the program it describes")
+      misplaced&.refuse("belongs to each program, since the project has program nodes; write it as #{misplaced.name}= on the program it describes")
 
       programs = list.map { |node| Program.from(node) }
       unique(programs.select(&:name), path, "named") { |program| program.name.to_s }
@@ -472,14 +472,20 @@ module Fledge
     end
 
     # The icon's path without an extension, as Briefcase's +icon+ is,
-    # given at +node+ as +term+. One that ends in an icon's extension, as
+    # given at +node+, or as the property +term+ of it. One that ends in an icon's extension, as
     # 0.0.1.pre.7's one PNG did, is refused with what to write instead.
-    def self.icon(value, node, term = "icon") # :nodoc:
+    def self.icon(value, node, term = nil) # :nodoc:
       return value unless value&.match?(/\.(?:png|icns|ico)\z/i)
 
       base = value.sub(/\.[^.]+\z/, "")
-      node.refuse("#{term} names the icon's files without an extension, such as #{(term == 'icon') ? 'icon ' : 'icon='}#{base.inspect} " \
-        "for #{base}.icns, .ico, and -16.png to -512.png")
+      node.refuse(said_of(term, "names the icon's files without an extension, such as #{term ? 'icon=' : 'icon '}#{base.inspect} " \
+        "for #{base}.icns, .ico, and -16.png to -512.png"))
+    end
+
+    # +predicate+, said of the property +term+ (such as <tt>kind=</tt>)
+    # when there is one, and else of the node whose refusal it is.
+    def self.said_of(term, predicate) # :nodoc:
+      term ? "#{term} #{predicate}" : predicate
     end
 
     # The one-line description +value+: a desktop entry's +Comment+ and a
@@ -487,7 +493,7 @@ module Fledge
     private_class_method def self.description(value, node) # :nodoc:
       return value unless value.match?(/[\r\n]/)
 
-      node.refuse("description must be one line; put the rest in long-description")
+      node.refuse("must be one line; put the rest in long-description")
     end
 
     # The homepage +value+: an http or https URL with no space or angle
@@ -496,7 +502,7 @@ module Fledge
     private_class_method def self.homepage(value, node) # :nodoc:
       return value if value.match?(HOMEPAGE)
 
-      node.refuse("homepage must be an http or https URL with no spaces, such as \"https://example.com/cool-app\", not #{value.inspect}")
+      node.refuse("must be an http or https URL with no spaces, such as \"https://example.com/cool-app\", not #{value.inspect}")
     end
 
     # The installers to build: a list of INSTALLERS, which may be empty,
@@ -508,10 +514,10 @@ module Fledge
 
       node = nodes.every("installers").fetch(0)
       unknown = value - INSTALLERS
-      node.refuse("installers has #{unknown.join(', ')}, which Fledge does not build. It builds #{INSTALLERS.join(', ')}.") unless unknown.empty?
-      node.refuse("only a windowed app has installers; a console app ships as its archive, so leave out installers") if !value.empty? && !windowed
+      node.refuse("has #{unknown.join(', ')}, which Fledge does not build. It builds #{INSTALLERS.join(', ')}.") unless unknown.empty?
+      node.refuse("are for a windowed app only; a console app ships as its archive, so leave them out") if !value.empty? && !windowed
       if value.include?("msix") && !windows&.msix_publisher
-        node.refuse("an msix installer needs the package's publisher, as windows { msix publisher=\"CN=Example\" }: Partner Center's " \
+        node.refuse("has msix, which needs the package's publisher, as windows { msix publisher=\"CN=Example\" }: Partner Center's " \
           "Package/Identity/Publisher for the Microsoft Store, or the subject of the certificate you sign with")
       end
 
@@ -528,7 +534,7 @@ module Fledge
       associations = list.map { |node| FileAssociation.from(node) }
       return associations if windowed
 
-      list.fetch(0).refuse("only a windowed app opens files and folders a person gives it; leave out file-association, or make the app windowed")
+      list.fetch(0).refuse("is for a windowed app only, since only a windowed app opens files and folders a person gives it; leave it out, or make the app windowed")
     end
 
     # The path +value+ of a file in the project (Config.inside?), given at
@@ -537,7 +543,7 @@ module Fledge
     def self.file(value, node, example) # :nodoc:
       return value if value.nil? || inside?(value)
 
-      node.refuse("#{value.inspect} must name a file in the project, with / between folders, such as #{example}")
+      node.refuse("must name a file in the project, with / between folders, such as #{example}, not #{value.inspect}")
     end
 
     # Whether +path+ names a file or folder in the project: relative to
@@ -549,20 +555,20 @@ module Fledge
       path == path.strip && !path.match?(/[\r\n\\]/) && path.split("/", -1).none? { |segment| ["", ".", ".."].include?(segment) }
     end
 
-    # The kind +value+, given at +node+ as +term+: one of KINDS, or +nil+.
-    def self.kind(value, node, term = "kind") # :nodoc:
+    # The kind +value+, given at +node+, or as the property +term+ of it: one of KINDS, or +nil+.
+    def self.kind(value, node, term = nil) # :nodoc:
       return value if value.nil? || KINDS.include?(value)
 
-      node.refuse("#{term} must be console or windowed, not #{value}")
+      node.refuse(said_of(term, "must be console or windowed, not #{value}"))
     end
 
-    # The reverse-DNS identifier +value+, given at +node+ as +term+, or
+    # The reverse-DNS identifier +value+, given at +node+, or as the property +term+ of it, or
     # +nil+.
-    def self.identifier(value, node, term = "identifier") # :nodoc:
+    def self.identifier(value, node, term = nil) # :nodoc:
       return value if value.nil? || (value.match?(IDENTIFIER) && value.length <= IDENTIFIER_MAX)
 
-      node.refuse("#{term} must be reverse-DNS, such as \"com.example.CoolApp\": letters, digits, and hyphens, " \
-        "in two or more parts between dots, in at most #{IDENTIFIER_MAX} characters, not #{value}")
+      node.refuse(said_of(term, "must be reverse-DNS, such as \"com.example.CoolApp\": letters, digits, and hyphens, " \
+        "in two or more parts between dots, in at most #{IDENTIFIER_MAX} characters, not #{value}"))
     end
 
     # A version at +node+: a string that begins with a number and that
@@ -573,11 +579,11 @@ module Fledge
       return nil if node.nil?
 
       value = node.only.one('version "1.2.3"')
-      node.refuse("version takes a string; quote it, as in version \"#{value}\"") if value.is_a?(Numeric)
+      node.refuse("takes a string; quote it, as in version \"#{value}\"") if value.is_a?(Numeric)
       value = node.text('version "1.2.3"')
       return value if value.match?(/\A\d/) && Gem::Version.correct?(value)
 
-      node.refuse("version must be a version that begins with a number, such as \"1.2.3\", not #{value.inspect}")
+      node.refuse("must be a version that begins with a number, such as \"1.2.3\", not #{value.inspect}")
     end
   end
 end

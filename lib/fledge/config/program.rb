@@ -114,11 +114,11 @@ module Fledge
       private_class_method def self.path(node) # :nodoc:
         value = node.one(EXAMPLE)
         unless value.is_a?(String) && !value.strip.empty?
-          node.refuse("program takes the program's file in the project, such as #{EXAMPLE}, not #{Node.shown(value)}")
+          node.refuse("takes the program's file in the project, such as #{EXAMPLE}, not #{Node.shown(value)}")
         end
         return value if Config.inside?(value)
 
-        node.refuse("program's path, #{value.inspect}, must name a file in the project, with / between folders, such as #{EXAMPLE}")
+        node.refuse("must name a file in the project, with / between folders, such as #{EXAMPLE}")
       end
 
       # Whether the program opens its own windows.

@@ -146,7 +146,7 @@ module Fledge
         node.only(properties: PROPERTIES, children: LISTS.keys)
         name = node.one(EXAMPLE)
         unless name.is_a?(String) && !name.strip.empty?
-          node.refuse("file-association takes the kind of document a person sees, such as #{EXAMPLE}, not #{Node.shown(name)}")
+          node.refuse("takes the kind of document a person sees, such as #{EXAMPLE}, not #{Node.shown(name)}")
         end
 
         lists = LISTS.to_h { |key, (rule, example, what)| [key, node.children.matching(key, rule, example, what) || []] }
@@ -169,7 +169,7 @@ module Fledge
         return false unless node.flag_property("defines-type")
         return true if lists.fetch("extensions").any? && lists.fetch("mime-types").size == 1
 
-        node.refuse("file-association defines a type, so give it the extensions its files end in and its one MIME type, " \
+        node.refuse("defines a type, so give it the extensions its files end in and its one MIME type, " \
           "such as extensions game and mime-types \"application/x-game\" in its braces")
       end
 
@@ -178,8 +178,8 @@ module Fledge
       private_class_method def self.folders(node, lists) # :nodoc:
         value = node.flag_property("folders")
         files = lists.values.any?(&:any?)
-        node.refuse("file-association is for folders and files; give the files a file-association of their own") if value && files
-        node.refuse("file-association names nothing to open: give it extensions, mime-types, or content-types in its braces, or folders=#true") unless value || files
+        node.refuse("has folders=#true and files; give the files a file-association of their own") if value && files
+        node.refuse("has nothing to open: give it extensions, mime-types, or content-types in its braces, or folders=#true") unless value || files
 
         value == true
       end

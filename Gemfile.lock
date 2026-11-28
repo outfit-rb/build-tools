@@ -9,7 +9,7 @@ PATH
   remote: .
   specs:
     fledge (0.17.0)
-      kdl (~> 2.2.0)
+      kdl (~> 2.2)
 
 GEM
   remote: https://rubygems.org/

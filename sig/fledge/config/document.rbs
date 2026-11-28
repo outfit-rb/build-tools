@@ -8,9 +8,7 @@ module Fledge
 
       private def self.parse: (String text, String path) -> Array[KDL::Node]
 
-      private def self.convert: (KDL::Node node, String path) -> Config::Node
-
-      private def self.plain: (String | Numeric | bool | nil value) -> (String | Numeric | bool | nil)
+      private def self.convert: (KDL::Node node, String path, ?Array[String] trail) -> Config::Node
     end
   end
 end

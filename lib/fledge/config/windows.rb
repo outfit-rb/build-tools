@@ -198,7 +198,7 @@ module Fledge
         value = msix&.text_property("name", 'name="Example.CoolApp"')
         return value if value.nil? || value.match?(NAME)
 
-        msix&.refuse("msix's name= must be 3 to 50 letters, digits, periods, and hyphens, as an MSIX package's name is, " \
+        msix&.refuse("name= must be 3 to 50 letters, digits, periods, and hyphens, as an MSIX package's name is, " \
           "such as Partner Center's Package/Identity/Name, not #{value.inspect}")
       end
 
@@ -208,7 +208,7 @@ module Fledge
         value = msix&.text_property("publisher", 'publisher="CN=Example"')
         return value if value.nil? || publisher?(value)
 
-        msix&.refuse("msix's publisher= must be a distinguished name, such as \"CN=Example\": Partner Center's " \
+        msix&.refuse("publisher= must be a distinguished name, such as \"CN=Example\": Partner Center's " \
           "Package/Identity/Publisher, or the subject of the certificate you sign with, not #{value.inspect}")
       end
 
@@ -234,7 +234,7 @@ module Fledge
         entries = msix.children.every("dependency").map { |node| dependency(node) }
         names = entries.map(&:name)
         twice = names.find { |name| names.count(name) > 1 }
-        msix.refuse("msix lists the dependency #{twice} twice, which a package manifest does not allow") if twice
+        msix.refuse("lists the dependency #{twice} twice, which a package manifest does not allow") if twice
 
         entries
       end
@@ -245,7 +245,7 @@ module Fledge
         node.only(properties: %w[publisher min-version])
         name = node.one(example)
         unless name.is_a?(String) && name.match?(NAME)
-          node.refuse("dependency takes the name of the dependency package's Identity: 3 to 50 letters, digits, periods, and hyphens, " \
+          node.refuse("takes the name of the dependency package's Identity: 3 to 50 letters, digits, periods, and hyphens, " \
             "such as #{example}, not #{Node.shown(name)}")
         end
 
@@ -258,7 +258,7 @@ module Fledge
         publisher = node.text_property("publisher", example)
         return publisher if publisher && publisher?(publisher)
 
-        node.refuse("dependency's publisher= must be the distinguished name the dependency package's Identity has, such as #{example}, " \
+        node.refuse("publisher= must be the distinguished name the dependency package's Identity has, such as #{example}, " \
           "not #{Node.shown(publisher)}")
       end
 
@@ -268,7 +268,7 @@ module Fledge
         value = node.text_property("min-version", example)
         return value if value&.match?(Dependency::VERSION)
 
-        node.refuse("dependency's min-version= must be four whole numbers between periods, each at most 65535, such as \"2.7.0.0\", " \
+        node.refuse("min-version= must be four whole numbers between periods, each at most 65535, such as \"2.7.0.0\", " \
           "not #{Node.shown(value)}")
       end
 
@@ -278,7 +278,7 @@ module Fledge
         value = node&.text("visual-c-runtime central")
         return value if value.nil? || VISUAL_C_RUNTIME.include?(value)
 
-        node&.refuse("visual-c-runtime must be local, to copy Microsoft's Visual C++ runtime from this computer into " \
+        node&.refuse("must be local, to copy Microsoft's Visual C++ runtime from this computer into " \
           "the app, or central, for computers that have the Visual C++ Redistributable, not #{value.inspect}")
       end
     end

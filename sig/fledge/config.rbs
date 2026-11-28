@@ -66,11 +66,13 @@ module Fledge
 
     def self.inside?: (String path) -> bool
 
-    def self.kind: (String? value, Config::Node node, ?String term) -> String?
+    def self.kind: (String? value, Config::Node node, ?String? term) -> String?
 
-    def self.identifier: (String? value, Config::Node node, ?String term) -> String?
+    def self.identifier: (String? value, Config::Node node, ?String? term) -> String?
 
-    def self.icon: (String? value, Config::Node node, ?String term) -> String?
+    def self.icon: (String? value, Config::Node node, ?String? term) -> String?
+
+    def self.said_of: (String? term, String predicate) -> String
 
     private def self.version: (Config::Node? node) -> String?
 

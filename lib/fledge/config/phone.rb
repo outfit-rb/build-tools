@@ -110,7 +110,7 @@ module Fledge
         value = node&.text(example)
         return value if value.nil? || Config.inside?(value)
 
-        node&.refuse("#{phone}'s host, #{value.inspect}, must name a folder in the project, with / between folders, such as #{example}")
+        node&.refuse("must name a folder in the project, with / between folders, such as #{example}, not #{value.inspect}")
       end
     end
   end

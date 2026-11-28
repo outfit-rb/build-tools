@@ -23,7 +23,7 @@ module Fledge
 
       def flag: (String name, String example) -> bool?
 
-      private def unknown_message: (String name, Array[String] names, String? owner) -> String
+      private def unknown_message: (Array[String] names, String? owner) -> String
     end
   end
 end

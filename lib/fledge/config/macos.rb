@@ -112,11 +112,11 @@ module Fledge
         return nil if node.nil?
 
         value = node.only.one('build "42"')
-        node.refuse("build takes a string; quote it, as in build \"#{value}\"") if value.is_a?(Numeric)
+        node.refuse("takes a string; quote it, as in build \"#{value}\"") if value.is_a?(Numeric)
         value = node.text('build "42"')
         return value if value.match?(BUILD)
 
-        node.refuse("build must be one to three whole numbers between periods, as Apple's CFBundleVersion is, " \
+        node.refuse("must be one to three whole numbers between periods, as Apple's CFBundleVersion is, " \
           "such as \"42\" or \"1.2.3\", not #{value.inspect}")
       end
     end

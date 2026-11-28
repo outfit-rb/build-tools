@@ -178,11 +178,11 @@ module Fledge
       # mistake, the other the form it takes.
       private_class_method def self.wrong_dependency(wrong) # :nodoc:
         if wrong.split("|").any? { |part| part.strip.match?(SONAME) }
-          return "deb-depends has #{wrong.inspect}, which is a library's soname and not a package: name the package that provides it, " \
+          return "has #{wrong.inspect}, which is a library's soname and not a package: name the package that provides it, " \
             "such as \"libgtk-4-1\" for libgtk-4.so.1"
         end
 
-        "deb-depends has #{wrong.inspect}, which is not a package and, if it has one, its version: name it as Debian Policy 7.1 does, " \
+        "has #{wrong.inspect}, which is not a package and, if it has one, its version: name it as Debian Policy 7.1 does, " \
           "such as \"libgtk-4-1 (>= 4.6)\" or \"libfoo1t64 | libfoo1\""
       end
     end

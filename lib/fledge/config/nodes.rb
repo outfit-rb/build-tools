@@ -46,21 +46,21 @@ module Fledge
       # The path of the file the nodes were read from.
 
       # The nodes themselves, once each is named in +names+. Raises
-      # Fledge::Error, at the line of the first that is not, saying what
-      # +owner+, the node whose braces hold them, takes, or for the file's
-      # own nodes, what Fledge knows.
+      # Fledge::Error, naming the first that is not, saying what +owner+,
+      # the node whose braces hold them, takes, or for the file's own
+      # nodes, what Fledge knows.
       def known(names, owner = nil)
         unknown = list.find { |node| !names.include?(node.name) }
         return self unless unknown
 
-        unknown.refuse(unknown_message(unknown.name, names, owner))
+        unknown.refuse(unknown_message(names, owner))
       end
 
       # The node named +name+, or +nil+ when there is none. Raises
-      # Fledge::Error, at the line of the second, when there are two.
+      # Fledge::Error, naming the second, when there are two.
       def one(name)
         first, second = every(name)
-        second&.refuse("#{name} is given twice, and takes one value; the first is on line #{first&.line}")
+        second&.refuse("is given twice, and takes one value")
         first
       end
 
@@ -84,13 +84,13 @@ module Fledge
 
       # The strings of every node named +name+, as #strings gives them,
       # each once, or +nil+ when there is no such node. Raises
-      # Fledge::Error, at the line of the node that has it, for a string
-      # that does not match +rule+, saying it is not +what+, and
-      # suggesting +example+.
+      # Fledge::Error, naming the node that has it, for a string that does
+      # not match +rule+, saying it is not +what+, and suggesting
+      # +example+.
       def matching(name, rule, example, what)
         every(name).each do |node|
           wrong = node.strings(example).find { |value| !value.match?(rule) }
-          node.refuse("#{name} has #{wrong.inspect}, which is not #{what}; write them as #{example}") if wrong
+          node.refuse("has #{wrong.inspect}, which is not #{what}; write them as #{example}") if wrong
         end
         strings(name, example)&.uniq
       end
@@ -101,11 +101,11 @@ module Fledge
         one(name)&.flag(example)
       end
 
-      private def unknown_message(name, names, owner)
-        return "Fledge does not know the node #{name}. It knows #{Node.sentence(names)}." unless owner
-        return "#{owner} takes no nodes in braces, and has #{name}" if names.empty?
+      private def unknown_message(names, owner)
+        return "is not a node Fledge knows. It knows #{Node.sentence(names)}." unless owner
+        return "has no place here; #{owner} takes no nodes in braces" if names.empty?
 
-        "#{owner} takes no node #{name}; it takes #{Node.sentence(names)}"
+        "is not a node #{owner} takes; it takes #{Node.sentence(names)}"
       end
     end
   end
