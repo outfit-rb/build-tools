@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Prints RUBY_PLATFORM as the runtime for PLATFORM, a Fledge target
 # such as arm64-darwin, reports it: the arch runtime/licenses.yml's

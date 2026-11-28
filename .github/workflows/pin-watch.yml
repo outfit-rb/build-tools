@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # Keeps the pins of runtime/sources.yml current, each day, with nobody
 # in the loop unless that fails. The watch asks every upstream whether it
 # has released a newer version than the pin (tasks/pin_watch.rb reads

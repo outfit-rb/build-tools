@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Publishes Fledge's own Ruby archives for glibc Linux, as
 # .github/scripts/ruby-archive.sh builds them, on a pre-release of this

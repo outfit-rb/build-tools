@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Builds a glibc Linux runtime (ruby tasks/runtime_builder.rb) in
 # manylinux_2_28, whose glibc 2.28 is the runtime's floor, so that the

@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Gives a Windows job, after jdx/mise-action has installed mise.toml's
 # Ruby and MSYS2 and exported their environment, what ruby/setup-ruby

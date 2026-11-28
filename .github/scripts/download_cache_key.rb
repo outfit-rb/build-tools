@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 # Readies the download cache (DownloadCache.folder) for CI to save, after
 # a job's downloads: removes the files of every SHA-256 that no pin in
 # runtime/sources.yml or tasks/ruby_spec.rb names any more, then writes

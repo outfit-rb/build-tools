@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Prints the Ruby a job's ruby/setup-ruby installs: mise.toml's pin, the
 # Ruby every other job and every contributor runs, since fledge build

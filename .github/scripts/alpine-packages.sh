@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Installs, in an Alpine 3.24 container, the packages each musl Linux job
 # needs, pinned by version as the Ubuntu jobs pin theirs:

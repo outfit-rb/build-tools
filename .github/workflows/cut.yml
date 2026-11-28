@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # Cuts a release of a commit CI has proven, off trunk, and records it on
 # trunk.
 # The release commit and the pin commit are made on the branch

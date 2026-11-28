@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # Builds Fledge's own Ruby for glibc Linux, tasks/ruby_archive.rb's
 # archive, on a runner of each architecture, in the Ubuntu 22.04 image
 # and with the packages and driver Ruby .github/scripts/ruby-archive.sh

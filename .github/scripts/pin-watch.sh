@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # pin-watch.yml's one step: runs tasks/pin_watch.rb, prints what it
 # found, adds it to the run's summary, and keeps it as
