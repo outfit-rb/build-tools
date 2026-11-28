@@ -257,3 +257,20 @@ jobs:
       # Stops before the tag until cut.yml has gone that far on GitHub
       # once, green (runtimes.md, "The proof"); then true.
       publish: false
+
+  # GitHub disables a public repository's scheduled workflows after 60
+  # days with no activity in it, and a disabled schedule fails no run.
+  # This step enables the workflow again each time its schedule starts
+  # it, which the action's README says keeps GitHub from disabling it
+  # (liskin/gh-workflow-keepalive, whose one step is a request to the
+  # workflow's enable endpoint). A workflow a person disabled never
+  # runs, so this leaves it disabled.
+  keepalive:
+    name: Keep this workflow enabled
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - uses: liskin/gh-workflow-keepalive@f72ff1a1336129f29bf0166c0fd0ca6cf1bcb38c # v1.2.1
