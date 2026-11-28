@@ -4,11 +4,11 @@ A runtime is the part of an app Fledge doesn't build per app: a relocatable CRub
 
 ## Where fledge build finds a runtime
 
-`Runtimes#archive(platform)` answers a path to the platform's archive, `fledge-runtime-VERSION-PLATFORM.tar.gz`:
+`Runtimes#archive(platform)` answers a path to the platform's archive, `fledge-runtime-VERSION-PLATFORM.tar.gz`. The name is the one the pins hold for that platform; with no pin, it is the name this Fledge's version builds:
 
 1. **`FLEDGE_RUNTIME_DIR`,** when set, is the only place it looks. A file there must match the pin, unless `FLEDGE_RUNTIME_DIR_UNCHECKED` is set; one with no pin is used, and said to be unchecked. This is how a contributor builds apps on a runtime built locally.
 2. **The cache,** `XDG_CACHE_HOME/fledge/runtimes` or `~/.cache/fledge/runtimes`, when its copy matches the pin. One that doesn't is downloaded again.
-3. **A download,** from `FLEDGE_RUNTIME_MIRROR/vVERSION` when set, or else from the release, into the cache, through `Download.save`: locked against a second process downloading the same file, retried on transient failures, given up when it stalls, and kept only once its SHA-256 matches.
+3. **A download,** from `FLEDGE_RUNTIME_MIRROR/vVERSION` when set, or else from the release, where VERSION is the one the name carries (`Runtimes.release_folder` is the one place a name maps to its release), into the cache, through `Download.save`: locked against a second process downloading the same file, retried on transient failures, given up when it stalls, and kept only once its SHA-256 matches.
 
 The pins are `lib/fledge/SHA256SUMS`, one release's `sha256sum` output, shipped in the gem. A Fledge that pins nothing for a runtime refuses to download it. `Runtimes#at_hand` is the no-network form, for `--from`, which must not download.
 

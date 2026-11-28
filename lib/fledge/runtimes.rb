@@ -100,6 +100,26 @@ module Fledge
       "fledge-runtime-#{version}-#{platform}#{EXTENSION}"
     end
 
+    # The folder, in a base that serves the releases' assets, of the
+    # release that holds the runtime +name+: the tag of the Fledge version
+    # a versioned name carries. The one place a runtime's name says which
+    # release holds it.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::Runtimes.release_folder("fledge-runtime-0.1.0-x86_64-linux.tar.gz") # => "v0.1.0"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def self.release_folder(name)
+      "v#{name[VERSIONED, :version]}"
+    end
+
     # Creates the finder.
     #
     # [env] The environment to read +FLEDGE_RUNTIME_DIR+,
@@ -290,21 +310,14 @@ module Fledge
 
     # Downloads +name+ from the folder of +base+ that its release has.
     private def from(base, name, destination, sha256)
-      folder = "#{base}/#{release_folder(name)}"
+      folder = "#{base}/#{self.class.release_folder(name)}"
       @log&.puts "Downloading #{name} from #{folder}"
       Download.save("#{folder}/#{name}", to: destination, sha256:, waits: @waits, log: @log)
     end
 
-    # The folder, in a base that serves the releases' assets, of the
-    # release that holds the runtime +name+: the tag of the Fledge version
-    # a versioned name carries.
-    private def release_folder(name)
-      "v#{name[VERSIONED, :version]}"
-    end
-
     # The SHA-256 this Fledge pins for +name+, or +nil+.
     private def pinned(name)
-      pins.each { |sha256, file| return sha256.downcase if file == name }
+      pins.each { |checksum, file| return checksum.downcase if file == name }
       nil
     end
 
@@ -318,8 +331,8 @@ module Fledge
       return [] unless File.file?(@pins)
 
       File.readlines(@pins, chomp: true).map do |line|
-        sha256, file = line.split(" ", 2)
-        [sha256.to_s, file.to_s.strip.delete_prefix("*")]
+        checksum, file = line.split(" ", 2)
+        [checksum.to_s, file.to_s.strip.delete_prefix("*")]
       end
     end
 
