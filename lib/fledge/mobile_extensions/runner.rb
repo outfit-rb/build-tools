@@ -6,6 +6,7 @@
 #++
 
 require "open3"
+require_relative "../command"
 require_relative "../error"
 require_relative "../native_build"
 
@@ -61,7 +62,7 @@ module Fledge
         end
         raise Error, "#{what} failed; the tools' output is above" unless status.success?
       rescue SystemCallError => e
-        raise Error, "fledge build needs #{File.basename(command.first.to_s)}, which it could not run (#{e.message})"
+        raise Command.missing(command, e)
       end
     end
   end

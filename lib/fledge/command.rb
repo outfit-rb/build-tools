@@ -64,7 +64,7 @@ module Fledge
 
       raise Error, "#{File.basename(command.first.to_s)} failed (#{status}):\n#{text(output)}"
     rescue SystemCallError => e
-      raise Error, "fledge build needs #{File.basename(command.first.to_s)}, which it could not run (#{e.message}). #{install}"
+      raise missing(command, e, install:)
     end
 
     # Runs +command+ as #run does, in the folder +chdir+, with the file
@@ -88,7 +88,14 @@ module Fledge
 
       raise Error, "#{File.basename(command.first.to_s)} failed (#{status}):\n#{text(error)}"
     rescue SystemCallError => e
-      raise Error, "fledge build needs #{File.basename(command.first.to_s)}, which it could not run (#{e.message}). #{install}"
+      raise missing(command, e, install:)
+    end
+
+    # The Fledge::Error that says +command+'s tool could not run, with
+    # +error+, the SystemCallError Ruby raised, as the reason, and +install+,
+    # which says how to get the tool, when it is given.
+    def self.missing(command, error, install: nil)
+      Error.new(["fledge build needs #{File.basename(command.first.to_s)}, which it could not run (#{error.message}).", install].compact.join(" "))
     end
 
     # +output+, a tool's, as text: a tool writes in the encoding of its

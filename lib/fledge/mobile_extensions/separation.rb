@@ -8,6 +8,7 @@
 require "fileutils"
 require "open3"
 require "shellwords"
+require_relative "../command"
 require_relative "../error"
 
 module Fledge
@@ -255,7 +256,7 @@ module Fledge
 
           output
         rescue SystemCallError => e
-          raise Error, "fledge build needs #{File.basename(command.first.to_s)}, which it could not run (#{e.message})"
+          raise Command.missing(command, e)
         end
 
         # Xcode's tools: <tt>ld -r</tt> keeping private externs, which is
