@@ -6,6 +6,7 @@
 #++
 
 require_relative "../error"
+require_relative "../mobile_platform"
 
 module Fledge
   class MobileExtensions
@@ -42,12 +43,13 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     module CMake
-      # What begins every toolchain file Fledge writes.
-      HEADER = <<~CMAKE
-        # Written by fledge build for one target of a phone: CMake reads it
-        # from CMAKE_TOOLCHAIN_FILE when an extconf.rb configures a new
-        # build folder.
-      CMAKE
+      private_class_method def self.header(phone)
+        <<~CMAKE
+          # Written by #{phone.project_command} for one target of a phone: CMake reads it
+          # from CMAKE_TOOLCHAIN_FILE when an extconf.rb configures a new
+          # build folder.
+        CMAKE
+      end
 
       # The toolchain file for the iOS slice whose clang target is
       # +triple+ (<tt>arm64-apple-ios15.0-simulator</tt>, which the slice's
@@ -70,7 +72,7 @@ module Fledge
       def self.ios(triple:, sysroot:, cc:, cxx:)
         match = /\A(?<arch>[^-]+)-apple-ios(?<version>[\d.]+)(?:-simulator)?\z/.match(triple) or
           raise Error, "#{triple} is not a target triple of iOS"
-        HEADER + <<~CMAKE
+        header(MobilePlatform.new("ios")) + <<~CMAKE
           set(CMAKE_SYSTEM_NAME iOS)
           set(CMAKE_OSX_SYSROOT #{string(sysroot)})
           set(CMAKE_OSX_ARCHITECTURES #{match[:arch]})
@@ -105,7 +107,7 @@ module Fledge
       #++
       def self.android(ndk:, abi:, compiler:)
         api = compiler[/android(\d+)-clang/, 1] or raise Error, "#{compiler} names no Android API level"
-        HEADER + <<~CMAKE
+        header(MobilePlatform.new("android")) + <<~CMAKE
           set(ANDROID_ABI #{abi})
           set(ANDROID_PLATFORM android-#{api})
           if(NOT DEFINED ANDROID_STL)

@@ -273,7 +273,7 @@ module Fledge
         @judged = libraries.judged
         source = File.join(project, "extensions", "fledge_extensions.c")
         FileUtils.mkdir_p(File.dirname(source))
-        File.write(source, MobileExtensions.registration_source(built.registrations))
+        File.write(source, MobileExtensions.registration_source(built.registrations, phone:))
         built.targets.each_value do |build|
           into = File.join(project, "src", "main", "jniLibs", build.target.abi.to_s, "lib#{EXTENSIONS}.so")
           compiler.shared_library(built, build, registration: source, into:)

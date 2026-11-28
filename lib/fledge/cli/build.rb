@@ -106,7 +106,7 @@ module Fledge
         @pins = pins
         @gemspec_loads = gemspec_loads
         @phone = phone
-        @name = name || (phone ? "fledge #{phone.name} project" : "fledge build")
+        @name = name || (phone ? phone.project_command : "fledge build")
       end
 
       # Runs the command with the arguments after +build+, and returns

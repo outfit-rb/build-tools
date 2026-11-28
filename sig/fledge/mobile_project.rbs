@@ -46,6 +46,8 @@ module Fledge
 
     private def system: () -> String
 
+    private def phone: () -> MobilePlatform
+
     private def template_files: () -> Array[String]
 
     private def tokens: () -> Hash[String, String]

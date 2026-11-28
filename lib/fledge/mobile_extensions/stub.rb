@@ -70,13 +70,13 @@ module Fledge
       #--
       # SPDX-SnippetEnd
       #++
-      def self.for(package, feature, root:, gem_dir:)
+      def self.for(package, feature, root:, gem_dir:, phone:)
         # The gemspec's own require paths: require_paths puts the
         # extension folder, an absolute path, before them.
         folders = package.spec.require_paths.reject { |path| File.absolute_path?(path) }
         return nil if folders.empty? || folders.any? { |folder| File.exist?(File.join(root, folder, "#{feature}.rb")) }
 
-        Entry.file("#{package.installed_path(gem_dir)}/#{folders.first}/#{feature}.rb", source(feature))
+        Entry.file("#{package.installed_path(gem_dir)}/#{folders.first}/#{feature}.rb", source(feature, phone))
       end
 
       # The file's Ruby: a require of +feature+ by its <tt>.so</tt> name,
@@ -95,11 +95,11 @@ module Fledge
       #--
       # SPDX-SnippetEnd
       #++
-      def self.source(feature)
+      def self.source(feature, phone)
         <<~RUBY
           # frozen_string_literal: true
 
-          # Written by fledge build. On a phone, the extension #{feature} is
+          # Written by #{phone.project_command}. On a phone, the extension #{feature} is
           # linked into the app, not a file here; this file stands where a
           # desktop has the extension's file, so that a require of this path,
           # such as require_relative, loads the extension as it does there.

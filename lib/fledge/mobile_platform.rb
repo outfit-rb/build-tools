@@ -108,6 +108,12 @@ module Fledge
       new(name:) if HOSTS.key?(name)
     end
 
+    # The command that writes this system's project, as a person types it:
+    # <tt>fledge ios project</tt> or <tt>fledge android project</tt>.
+    def project_command
+      "fledge #{name} project"
+    end
+
     # Raises Fledge::Error unless this system's project is built on the
     # computer whose Fledge::Platform is +host+.
     #

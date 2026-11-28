@@ -8,6 +8,7 @@
 require "digest"
 require "fileutils"
 require "json"
+require_relative "../mobile_platform"
 require_relative "ffi_library"
 
 module Fledge
@@ -134,7 +135,7 @@ module Fledge
       # is.
       DYLIB = <<~SH
         #!/bin/sh
-        # Written by fledge build: runs the compiler named first, with
+        # Written by #{MobilePlatform.new('ios').project_command}: runs the compiler named first, with
         # -dynamiclib in place of each -bundle, and, when it links, room in
         # the header for the install name the library's framework gives it.
         link=yes

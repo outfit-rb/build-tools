@@ -282,6 +282,10 @@ module Fledge
       raise(NotImplementedError, "#{self.class} names no system")
     end
 
+    private def phone
+      MobilePlatform.find(system) or raise(NotImplementedError, "#{self.class} names no phone")
+    end
+
     private def template_files
       raise(NotImplementedError, "#{self.class} names no template files")
     end

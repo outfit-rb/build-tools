@@ -196,7 +196,7 @@ module Fledge
           end
           Command.run("xcodebuild", "-create-xcframework", *slices, "-output", File.join(project, EXTENSIONS), install: Fledge::MobileExtensions::INSTALL_XCODE)
         end
-        File.write(File.join(project, "Host", "fledge_extensions.c"), MobileExtensions.registration_source(built.registrations, header:))
+        File.write(File.join(project, "Host", "fledge_extensions.c"), MobileExtensions.registration_source(built.registrations, phone:, header:))
       end
 
       # The name the app's build finds the embedding API's header by: in

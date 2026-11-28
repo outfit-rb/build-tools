@@ -70,7 +70,7 @@ module Fledge
 
     def self.rake?: (String path) -> bool
 
-    def self.registration_source: (Array[[String, String]] registrations, ?header: String) -> String
+    def self.registration_source: (Array[[String, String]] registrations, phone: MobilePlatform, ?header: String) -> String
 
     private def self.c_string: (String text) -> String
 

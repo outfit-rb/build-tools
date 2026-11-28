@@ -411,7 +411,7 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def self.registration_source(registrations, header: "fledge_ruby.h")
+    def self.registration_source(registrations, phone:, header: "fledge_ruby.h")
       declarations = registrations.map { |_, init| "extern void #{init}(void);\n" }.join
       calls = registrations.map { |feature, init| "    fledge_ruby_add_extension(#{c_string(feature)}, #{init});\n" }.join
       <<~C
@@ -421,7 +421,7 @@ module Fledge
          */
 
         /*
-         * Written by fledge build: registers the extensions of this app's
+         * Written by #{phone.project_command}: registers the extensions of this app's
          * gems, which are linked into it, so that require finds them.
          * Ruby registers them once it has booted, before the program runs.
          */
@@ -662,7 +662,7 @@ module Fledge
       end
       return ffi_library(target, package, extconf_build.ffi_library(target, gem, folder)) if !rust && target.abi.nil? && !init?(target, report)
 
-      stub = Stub.for(package, report.feature, root:, gem_dir: @gem_dir)
+      stub = Stub.for(package, report.feature, root:, gem_dir: @gem_dir, phone: @platform)
       @stubs[stub.path] = stub if stub
       report
     end
