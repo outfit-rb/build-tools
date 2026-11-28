@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 module Fledge
   module LicensePolicy
     type category = :notice_only | :file_level | :source_offer | :shared_library | :forbidden
