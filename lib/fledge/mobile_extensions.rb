@@ -69,8 +69,8 @@ module Fledge
   # x86-64 Linux. It refuses an extension that no <tt>extconf.rb</tt>
   # builds, naming the gem and what to do (.problems).
   #
-  # Use it once in <tt>fledge build ios</tt> and <tt>fledge build
-  # android</tt>, for an app with a gem that has an extension.
+  # Use it once in <tt>fledge ios project</tt> and <tt>fledge android
+  # project</tt>, for an app with a gem that has an extension.
   #
   # === Example
   #

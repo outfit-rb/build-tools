@@ -12,8 +12,8 @@ require "open3"
 require "rbconfig"
 require_relative "parity"
 
-# The mobile check: apps built as a developer builds them, with fledge build ios
-# and fledge build android, their projects built with xcodebuild and
+# The mobile check: apps built as a developer builds them, with fledge ios project
+# and fledge android project, their projects built with xcodebuild and
 # Gradle, and run in the iOS Simulator, on an iPhone and an iPad, and on
 # Android emulators, each app's output read back the way an app's
 # reaches its developer: from the system log the embedding API forwards
@@ -206,9 +206,9 @@ class MobileParity
       app.build_options.each do |name, options|
         own["BUNDLE_BUILD__#{name.upcase.tr('-', '_')}"] = format(options, app: File.expand_path(app.path, ROOT))
       end
-      printed, logged, status = Open3.capture3(env.merge(own), *fledge, "build", phone,
+      printed, logged, status = Open3.capture3(env.merge(own), *fledge, phone, "project",
         "-o", out, File.expand_path(app.path, ROOT), chdir: ROOT)
-      raise "fledge build #{phone} #{app.path} failed:\n#{printed}#{logged}" unless status.success?
+      raise "fledge #{phone} project #{app.path} failed:\n#{printed}#{logged}" unless status.success?
 
       project = File.expand_path(printed.strip, ROOT)
       HTTPS.trust(phone, project) if app.https

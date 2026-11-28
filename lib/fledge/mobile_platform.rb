@@ -25,7 +25,7 @@ module Fledge
   # This class names the two, says on which computers each is built, and
   # answers what Fledge::Bundle and Fledge::AppGems ask of a target.
   #
-  # Use it for <tt>fledge build ios</tt> and <tt>fledge build android</tt>.
+  # Use it for <tt>fledge ios project</tt> and <tt>fledge android project</tt>.
   #
   # === Examples
   #

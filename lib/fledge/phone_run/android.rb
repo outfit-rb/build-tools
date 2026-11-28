@@ -13,7 +13,7 @@ module Fledge
   class PhoneRun
     # An Android app on the device adb answers for, an emulator or a
     # phone, for Fledge::PhoneRun: the project's Gradle wrapper builds the
-    # debug APK of the project fledge build android wrote, and adb
+    # debug APK of the project fledge android project wrote, and adb
     # installs it, starts its activity, and reads logcat, as the mobile
     # parity check does (tasks/mobile_parity/android.rb). With several
     # devices attached, adb takes the one a serial number, or else
@@ -31,7 +31,7 @@ module Fledge
       # What a person installs to build and run an Android app.
       INSTALL = "Install the Android SDK, with its platform tools, and set ANDROID_HOME to it."
 
-      # The activity of every host fledge build android writes.
+      # The activity of every host fledge android project writes.
       ACTIVITY = "org.setdef.fledge.host.MainActivity"
 
       # What follows the app's identifier in the tag its host logs under.

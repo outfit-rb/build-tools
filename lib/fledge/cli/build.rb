@@ -38,7 +38,7 @@ module Fledge
     # This command builds for the computer it runs on, as Tauri's and
     # Briefcase's builds do, since each platform's app is made with that
     # platform's own tools, or, given a phone's name first
-    # (<tt>fledge build ios</tt>), writes that phone's project, with
+    # (<tt>fledge ios project</tt>), writes that phone's project, with
     # Fledge::MobileProject, on a computer whose tools build it. It reads
     # <tt>--out</tt> and the program to ship from its arguments (Fledge::App),
     # finds this platform's runtime through Fledge::Runtimes, adds the gems the

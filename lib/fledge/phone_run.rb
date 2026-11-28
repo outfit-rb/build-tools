@@ -10,7 +10,7 @@ require_relative "error"
 module Fledge
   # Follows a phone app as it runs on an iOS Simulator or an Android
   # emulator, prints what its program prints, and answers the program's
-  # exit status, for <tt>fledge test</tt>.
+  # exit status, for <tt>fledge ios run</tt> and <tt>fledge android run</tt>.
   #
   # A phone app's program writes to the system log, not to a terminal, and the
   # app outlives it, so nothing waits on the program the way a shell waits on
@@ -32,7 +32,7 @@ module Fledge
   # failed: without the host's line there is no status, and a process
   # that ended without one is an error.
   #
-  # Use it from <tt>fledge test</tt>.
+  # Use it from <tt>fledge ios run</tt> and <tt>fledge android run</tt>.
   #
   # === Example
   #

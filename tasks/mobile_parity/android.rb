@@ -10,7 +10,7 @@ require "open3"
 
 class MobileParity
   # The check on an Android emulator: each app's Gradle project, as fledge
-  # build android writes it, built with its own Gradle wrapper, debug and
+  # android project writes it, built with its own Gradle wrapper, debug and
   # unsigned release alike, as APKs and as the Android App Bundles Google
   # Play takes, and each APK checked for Play's 16 KB pages and target
   # API; each release bundle signed as a developer signs it for upload,

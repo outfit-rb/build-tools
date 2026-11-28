@@ -13,7 +13,7 @@ require_relative "ios_archive"
 
 class MobileParity
   # The check in the iOS Simulator, on an iPhone and an iPad: each app's
-  # Xcode project, as fledge build ios writes it, built with xcodebuild
+  # Xcode project, as fledge ios project writes it, built with xcodebuild
   # for the Simulator, and archived for devices, unsigned (IOSArchive), to
   # show that the device slice links, that the archive is the one App
   # Store Connect takes as far as no account shows, and that the privacy

@@ -460,7 +460,7 @@ nsis:
 # runs it, and Gradle, which packs the Android runtime's AAR with the
 # Android Gradle plugin at agp, by its distribution's SHA-256. Xcode is
 # chosen by version on the runner (ci.yml), since Apple publishes no
-# download to pin; XcodeGen, which fledge build ios runs to write an
+# download to pin; XcodeGen, which fledge ios project runs to write an
 # app's Xcode project, is pinned for CI's Mobile apps jobs, and
 # no runtime holds it; so is bundletool, Google's jar that makes the APKs
 # Google Play would serve from an app's bundle, which those jobs check

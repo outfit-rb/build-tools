@@ -10,8 +10,8 @@ require_relative "../error"
 module Fledge
   class Config
     # What a project's <tt>fledge.kdl</tt> says in its +ios+ or +android+
-    # node about the project <tt>fledge build ios</tt> or <tt>fledge
-    # build android</tt> writes.
+    # node about the project <tt>fledge ios project</tt> or <tt>fledge
+    # android project</tt> writes.
     #
     # Fledge writes each phone's project afresh on every build,
     # so a change made to it by hand lasts until the next build. Some apps

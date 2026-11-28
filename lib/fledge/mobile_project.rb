@@ -48,8 +48,8 @@ module Fledge
   # replacing an earlier one, refuses to let an added file replace one of
   # the runtime's, and removes what it wrote if the build fails.
   #
-  # Use it once in <tt>fledge build ios</tt> or <tt>fledge build
-  # android</tt>.
+  # Use it once in <tt>fledge ios project</tt> or <tt>fledge android
+  # project</tt>.
   #
   # === Example
   #

@@ -13,7 +13,7 @@ require_relative "../error"
 module Fledge
   class PhoneRun
     # An iOS app on the booted Simulator, for Fledge::PhoneRun: Xcode's
-    # +xcodebuild+ builds the project fledge build ios wrote, for the
+    # +xcodebuild+ builds the project fledge ios project wrote, for the
     # Simulator, unsigned, and +simctl+ installs and launches the app and
     # reads its unified log, as the mobile parity check does
     # (tasks/mobile_parity/ios.rb).
@@ -55,7 +55,7 @@ module Fledge
       # booted, or several are, since nothing then says which to run on.
       def self.booted(listed)
         devices = JSON.parse(listed).fetch("devices").values.flatten.select { |device| device["state"] == "Booted" }
-        raise Error, "No Simulator is booted. Boot one, such as with open -a Simulator, then run fledge test ios again." if devices.empty?
+        raise Error, "No Simulator is booted. Boot one, such as with open -a Simulator, then run fledge ios run again." if devices.empty?
 
         if devices.size > 1
           raise Error, "#{devices.size} Simulators are booted (#{devices.map { |device| device.fetch('name') }.join(', ')}): " \

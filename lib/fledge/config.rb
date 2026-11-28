@@ -26,8 +26,8 @@ module Fledge
   # of gems. Nor can it know the files a phone's project needs
   # that no gem supplies, such as SDL3's host for a game whose SDL owns
   # the main loop: name a folder of them in an +ios+ or +android+ node
-  # (Config::Phone), and <tt>fledge build ios</tt> or <tt>fledge build
-  # android</tt> copies them over the project it writes. Nor
+  # (Config::Phone), and <tt>fledge ios project</tt> or <tt>fledge android
+  # project</tt> copies them over the project it writes. Nor
   # can it know which libraries a project's gems may load from a Linux
   # distribution, such as a webview's WebKitGTK: list them in a +linux+
   # node (Config::Linux), and the build accepts them, and a <tt>.deb</tt>
@@ -135,12 +135,12 @@ module Fledge
 
     ##
     # :attr_reader: ios
-    # What <tt>fledge build ios</tt> lays over the project it writes
+    # What <tt>fledge ios project</tt> lays over the project it writes
     # (Config::Phone), or +nil+ for nothing.
 
     ##
     # :attr_reader: android
-    # What <tt>fledge build android</tt> lays over the project it writes
+    # What <tt>fledge android project</tt> lays over the project it writes
     # (Config::Phone), or +nil+ for nothing.
 
     ##
