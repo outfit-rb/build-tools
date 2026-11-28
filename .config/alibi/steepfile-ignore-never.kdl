@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-// SPDX-License-Identifier: MIT
-
 // Steep checks every file Fledge lists in its Steepfile, with no exception:
 // fix the code or its signature instead of telling Steep to look away. This
 // bans two settings of the Steepfile. ignore leaves a file out of the check,

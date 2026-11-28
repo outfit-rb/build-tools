@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-// SPDX-License-Identifier: MIT
-
 // RuboCop's checks hold on every file Fledge tracks, with no exception: fix
 // the code instead of excluding it. This bans Exclude in .rubocop.yml, in
 // .rubocop_todo.yml, and in any other file whose name starts with .rubocop

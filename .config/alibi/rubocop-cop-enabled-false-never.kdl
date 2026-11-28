@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-// SPDX-License-Identifier: MIT
-
 // RuboCop's checks hold everywhere in Fledge, with no exception: fix the
 // code instead of turning a cop off. This bans Enabled: false in
 // .rubocop.yml, in .rubocop_todo.yml, and in any other file whose name starts

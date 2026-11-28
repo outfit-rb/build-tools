@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-// SPDX-License-Identifier: MIT
-
 // shellcheck's checks hold in every script Fledge tracks, with no exception:
 // quote the expansion, or write the code another way, instead of telling
 // shellcheck to look away. This bans its disable directive, in the scripts

@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-// SPDX-License-Identifier: MIT
-
 // Every value in Fledge's signatures has a type, with no exception: name the
 // type, or write a type alias for it, instead of `untyped`, which Steep
 // accepts anywhere and checks nowhere. This bans the word in the files under

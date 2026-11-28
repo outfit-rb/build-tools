@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-// SPDX-License-Identifier: MIT
-
 // Tests cover every line and branch of Fledge, with no exception: test the
 // code, or delete it, instead of hiding it from SimpleCov. This bans the
 // :nocov: markers around code SimpleCov skips, and nocov_token, which

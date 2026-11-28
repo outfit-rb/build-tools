@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-// SPDX-License-Identifier: MIT
-
 // RuboCop's checks hold everywhere in Fledge, with no exception: fix the
 // code instead of switching a cop off. This bans the comments that switch a
 // cop off (disable, todo, push, next, and the -next forms of disable and

@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # The mise CI runs, the oldest known to read this file. Since 2026.8.9,
 # mise install and mise exec trust the config they load, as mise trust
 # would, because running them is already a decision to run the project

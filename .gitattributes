@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # Every text file is checked out with the LF the repository holds, on
 # Windows too, whatever core.autocrlf says, so the lint and the tests
 # read the same bytes on every system (.rubocop.yml, Layout/EndOfLine).
