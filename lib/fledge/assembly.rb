@@ -256,8 +256,11 @@ module Fledge
     # The contents of CONFIG for +app+ (#launch_config), which the
     # launcher reads, and on a phone the embedding API's
     # <tt>fledge_ruby_run_app</tt>, whose first line says it was
-    # written by fledge build, and, given +built+, which release and for
-    # which platform, such as <tt>0.5.0 for x86_64-linux</tt>. Given
+    # written by +writer+, the command a person typed, and, given +built+,
+    # which release and for which platform, such as
+    # <tt>0.5.0 for x86_64-linux</tt>. A phone's project says
+    # <tt>fledge ios project</tt> or <tt>fledge android project</tt>,
+    # which MobilePlatform#project_command answers. Given
     # +bundler+, a version, it names the Bundler the app's gems are set up
     # with, which the build installed in the runtime's gem folder, in place
     # of the runtime's own. Given +visual_c_runtime+, the DLLs of
@@ -304,8 +307,8 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def self.launch_config(app, system_libraries: [], system_typelibs: [], visual_c_runtime: [], built: nil, bundler: nil, glibc: nil)
-      by = built ? "fledge build #{built}" : "fledge build"
+    def self.launch_config(app, system_libraries: [], system_typelibs: [], visual_c_runtime: [], built: nil, writer: "fledge build", bundler: nil, glibc: nil)
+      by = built ? "#{writer} #{built}" : writer
       needs = glibc ? "# Needs glibc #{glibc} or newer, the newest any of its compiled files needs.\n" : ""
       programs = app.programs
       shared = library_config(system_libraries, system_typelibs, visual_c_runtime)

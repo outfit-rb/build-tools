@@ -192,7 +192,7 @@ module Fledge
       place_extensions(project) if @built
       root = File.join(project, ROOT)
       FileUtils.mkdir_p(root)
-      File.write(File.join(root, Assembly::CONFIG), Assembly.launch_config(@app, bundler: @bundler))
+      File.write(File.join(root, Assembly::CONFIG), Assembly.launch_config(@app, writer: phone.project_command, bundler: @bundler))
       FileUtils.cp_r(File.join(tree, "notices"), root)
       skip = [@out]
       skip << File.join(@app.root, host) if host
