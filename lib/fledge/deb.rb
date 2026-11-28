@@ -121,9 +121,10 @@ module Fledge
     end
 
     # +version+ as Debian Policy 5.6.12 spells an upstream version: a
-    # RubyGems pre-release's first letter-led part follows a tilde, which
-    # sorts before the release, as <tt>1.2.3.pre.4</tt> sorts before
-    # <tt>1.2.3</tt>.
+    # pre-release keeps the spelling it has in +version+, after a tilde,
+    # which sorts before the release, as <tt>1.2.3~beta.1</tt> sorts before
+    # <tt>1.2.3</tt>. A hyphen and a dot both begin it, so
+    # <tt>1.2.3-beta.1</tt> and <tt>1.2.3.beta.1</tt> give the same.
     #
     # === Example
     #
@@ -132,12 +133,12 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   Fledge::Deb.version("1.2.3.pre.4") # => "1.2.3~pre.4"
+    #   Fledge::Deb.version("1.2.3-beta.1") # => "1.2.3~beta.1"
     #--
     # SPDX-SnippetEnd
     #++
     def self.version(version)
-      Gem::Version.new(version).to_s.sub(/\.(?=[A-Za-z])/, "~")
+      Gem::Version.new(version.tr("-", ".")).to_s.sub(/\.(?=[A-Za-z])/, "~")
     end
 
     # The tree +dpkg-deb+ packs, without its +control+ file.
