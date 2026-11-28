@@ -79,13 +79,13 @@ module Fledge
     # The package's processor architecture for each Windows platform.
     ARCHITECTURES = { "x64-mingw-ucrt" => "x64", "aarch64-mingw-ucrt" => "arm64" }.freeze
 
-    # The oldest Windows the package installs on: Windows 10 1809, which
-    # electron-builder's MSIX target takes as its default, and the Store's
-    # minimum (electron-builder's website/docs/msix.md, "Version
-    # Targeting"). A manifest with EntryPoint, not uap10's
-    # RuntimeBehavior, installs there (Microsoft Learn, "Generating MSIX
-    # package components").
-    MIN_VERSION = "10.0.17763.0"
+    # The oldest Windows the package installs on: Windows 11, version
+    # 21H2, build 22000, its original release (Microsoft Learn, "Windows
+    # 11 release information"), because Fledge supports Windows 11 and
+    # later. A manifest with EntryPoint, not uap10's RuntimeBehavior,
+    # installs there (Microsoft Learn, "Generating MSIX package
+    # components").
+    MIN_VERSION = "10.0.22000.0"
 
     # The newest Windows the package was tested on: Windows 11 24H2.
     MAX_VERSION_TESTED = "10.0.26100.0"

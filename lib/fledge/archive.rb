@@ -17,7 +17,7 @@ module Fledge
   # a double-click. Every computer that builds an app has a tar that
   # reads and writes a <tt>.tar.gz</tt> without losing an executable bit
   # or a symbolic link: GNU tar on Linux, bsdtar (libarchive) on macOS,
-  # and on Windows 10 and 11 the bsdtar Windows ships as
+  # and on Windows 11 the bsdtar Windows ships as
   # <tt>System32\\tar.exe</tt>. Fledge wrote its own tar and ZIP formats
   # only so that one computer could build every platform.
   #
@@ -63,7 +63,7 @@ module Fledge
     ZIP = ".zip"
 
     # What to do when this computer has no tar.
-    INSTALL = "Every macOS, Linux, and Windows 10 or newer has one; install tar."
+    INSTALL = "Every macOS, Linux, and Windows 11 or newer has one; install tar."
 
     # Packs +folder+ into the archive +to+, whose extension, TAR_GZ or
     # ZIP, says which, under +folder+'s own name, and returns +to+.
