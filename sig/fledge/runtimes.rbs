@@ -12,6 +12,7 @@ module Fledge
     RELEASES: String
     EXTENSION: String
     PINS: String
+    VERSIONED: Regexp
 
     @env: _Env
     @release_url: String
@@ -25,6 +26,8 @@ module Fledge
     def initialize: (?env: _Env, ?release_url: String, ?log: CLI::_Output?, ?pins: String, ?waits: Array[Integer]) -> void
 
     def archive: (target platform) -> String
+
+    def archive_name: (target platform) -> String
 
     def at_hand: (Platform platform) -> String?
 
@@ -45,6 +48,10 @@ module Fledge
     private def from_mirror: (String mirror, String name, String destination, String sha256) -> String
 
     private def pinned: (String name) -> String?
+
+    private def pinned_names: () -> Array[String]
+
+    private def pins: () -> Array[[String, String]]
 
     private def pin: (String name) -> String
   end

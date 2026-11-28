@@ -82,6 +82,10 @@ module Fledge
     # The release's +SHA256SUMS+ is this file.
     PINS = File.join(File.dirname(__FILE__), "SHA256SUMS")
 
+    # A runtime archive's name when it carries the Fledge version that
+    # built it and the platform it is for.
+    VERSIONED = /\Afledge-runtime-(?<version>\d+\.\d+\.\d+(?:\.pre\.\d+)?)-(?<platform>.+)#{Regexp.escape(EXTENSION)}\z/
+
     # The file name of the runtime archive for +platform+ at +version+
     # (default: this Fledge's version).
     #
@@ -139,7 +143,27 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def archive(platform)
-      find(self.class.file_name(platform))
+      find(archive_name(platform))
+    end
+
+    # The file name of the runtime archive for +platform+: the one the
+    # pins name for it, or, when they name none, the one this Fledge's
+    # version builds (Runtimes.file_name).
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::Runtimes.new.archive_name(Fledge::Platform.find("x86_64-linux"))
+    #   # => "fledge-runtime-0.1.0-x86_64-linux.tar.gz"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def archive_name(platform)
+      pinned_names.find { |name| name[VERSIONED, :platform] == platform.to_s } || self.class.file_name(platform)
     end
 
     # The path of the runtime archive for +platform+ when this computer
@@ -160,7 +184,7 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def at_hand(platform)
-      name = self.class.file_name(platform)
+      name = archive_name(platform)
       directory = @env["FLEDGE_RUNTIME_DIR"].to_s
       return in_directory(directory, name) unless directory.empty?
 
@@ -273,13 +297,23 @@ module Fledge
 
     # The SHA-256 this Fledge pins for +name+, or +nil+.
     private def pinned(name)
-      return nil unless File.file?(@pins)
-
-      File.foreach(@pins, chomp: true) do |line|
-        sha256, file = line.split(" ", 2)
-        return sha256.to_s.downcase if file.to_s.strip.delete_prefix("*") == name
-      end
+      pins.each { |sha256, file| return sha256.downcase if file == name }
       nil
+    end
+
+    # The file names this Fledge pins a SHA-256 for.
+    private def pinned_names
+      pins.map(&:last)
+    end
+
+    # Each line of the pins as its SHA-256 and file name.
+    private def pins
+      return [] unless File.file?(@pins)
+
+      File.readlines(@pins, chomp: true).map do |line|
+        sha256, file = line.split(" ", 2)
+        [sha256.to_s, file.to_s.strip.delete_prefix("*")]
+      end
     end
 
     private def pin(name)
