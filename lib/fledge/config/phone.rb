@@ -74,7 +74,7 @@ module Fledge
 
       # What the +phone+'s +node+ says, where +phone+ is +ios+ or
       # +android+, or +nil+ when there is no such node. Raises
-      # Fledge::Error, naming the file and the line, when its braces hold
+      # Fledge::Error, naming the file and the node, when its braces hold
       # a node Fledge does not know or a value it cannot take.
       #
       # === Example

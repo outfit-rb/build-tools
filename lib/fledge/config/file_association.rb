@@ -124,7 +124,7 @@ module Fledge
       EXAMPLE = 'file-association "Project folder" folders=#true'
 
       # The kind of document the +file-association+ +node+ describes.
-      # Raises Fledge::Error, naming the file and the line, when it does
+      # Raises Fledge::Error, naming the file and the node, when it does
       # not give one name, or gives a property or a node Fledge does not
       # know or a value it cannot take.
       #

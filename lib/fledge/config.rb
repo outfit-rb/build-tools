@@ -44,7 +44,7 @@ module Fledge
   # This class reads <tt>fledge.kdl</tt> from the project's root, a
   # {KDL 2}[https://kdl.dev] document (Config::Document), checks each
   # value, and refuses a node or property it does not know, so a typo
-  # fails the build instead of being ignored, and says on which line. The
+  # fails the build instead of being ignored, and says which node. The
   # file also marks its folder as a project's root, for a script with no
   # Gemfile or gemspec of its own. A project whose root holds a
   # <tt>fledge.yml</tt>, the YAML file Fledge read before, is refused,

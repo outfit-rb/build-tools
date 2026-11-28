@@ -77,7 +77,7 @@ module Fledge
       EXAMPLE = 'program "bin/cli"'
 
       # The program the +program+ +node+ describes. Raises Fledge::Error,
-      # naming the file and the line, when it does not give one path, or
+      # naming the file and the node, when it does not give one path, or
       # gives a property Fledge does not know or a value it cannot take.
       #
       # === Example

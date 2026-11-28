@@ -163,7 +163,7 @@ module Fledge
       PUBLISHER_MAX = 8192
 
       # What the +windows+ +node+ says, or +nil+ when there is no such
-      # node. Raises Fledge::Error, naming the file and the line, when its
+      # node. Raises Fledge::Error, naming the file and the node, when its
       # braces hold a node or a property Fledge does not know or a value it
       # cannot take.
       #

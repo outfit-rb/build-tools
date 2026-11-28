@@ -76,7 +76,7 @@ module Fledge
       BUILD = /\A[0-9]+(?:\.[0-9]+){0,2}\z/
 
       # What the +macos+ +node+ says, or +nil+ when there is no such node.
-      # Raises Fledge::Error, naming the file and the line, when its
+      # Raises Fledge::Error, naming the file and the node, when its
       # braces hold a node Fledge does not know or a value it cannot take.
       #
       # === Example
