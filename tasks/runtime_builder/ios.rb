@@ -180,9 +180,9 @@ class RuntimeBuilder
     # The Info.plist of each extension's XCFramework, in the runtime's
     # Fledge::MobileProject::IOSRubyExtensions::INDEXES as NAME.plist:
     # what <tt>xcodebuild -create-xcframework</tt> writes for that
-    # extension's frameworks, made as fledge build makes them. It depends
+    # extension's frameworks, made as fledge ios project makes them. It depends
     # on no app, so the runtime's build starts Xcode's build tool once
-    # for each extension, and fledge build does not, for each app.
+    # for each extension, and fledge ios project does not, for each app.
     private def indexes(xcframework)
       extensions = Fledge::MobileProject::IOSRubyExtensions.new(xcframework)
       folder = File.join(xcframework, Fledge::MobileProject::IOSRubyExtensions::INDEXES)

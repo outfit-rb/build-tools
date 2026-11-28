@@ -26,7 +26,7 @@ class MobileParity
     # How long an app may take, from launch to its status.
     TIMEOUT = 300
 
-    # The host app's activity in every project fledge build writes.
+    # The host app's activity in every project fledge android project writes.
     ACTIVITY = "org.setdef.fledge.host.MainActivity"
 
     # KeyEvent.KEYCODE_ENTER, the key the check presses after typing an

@@ -129,7 +129,8 @@ class MobileParity
   # The line test/fixtures/sdl_phone prints for each touch that reaches it.
   SDL_TOUCH = /\ASdlDemo touch down at \d+, \d+ in \d+x\d+, frame \d+\z/
 
-  # The apps, each built with fledge build for each phone.
+  # The apps, each with the project fledge ios project or fledge android
+  # project writes for each phone.
   APPS = [
     App.new(path: "examples/hello", name: "Hello", identifier: "com.setdef.fledge.Hello",
       prints: /\AHello from Ruby 4\.1\.0 on (?:arm64-darwin|aarch64-linux-android|x86_64-linux-android)\z/),
@@ -161,15 +162,16 @@ class MobileParity
       touches: /\ASdlDemo drew 60 frames\z/, touched: SDL_TOUCH,
       also: [/\ASdlDemo recurses [1-9]\d{3} levels deep\z/, SDL_TOUCH, /\ASdlDemo drew \d+ frames in all, after a touch\z/]),
     # Not on iOS yet: Lota 0.8.0's host there is for the iOS runtime of Fledge
-    # v0.16.0, whose Ruby is not a framework, and fledge build refuses it. Pop
+    # v0.16.0, whose Ruby is not a framework, and fledge ios project refuses it. Pop
     # joins the iOS job when Lota has a host for this runtime.
     App.new(path: "examples/lota_pop", name: "Pop", identifier: "com.setdef.fledge.Pop", prepare: [".github/scripts/lota-pop.sh", "examples/lota_pop"],
       build_options: { "lota" => "--with-rice-dir=%<app>s/vendor/cache/rice-4.12.0" },
       prints: /\APop: 3 dots, \d+ popped\z/, stays_open: true, fullscreen: true, phones: %w[android]),
   ].freeze
 
-  # The line the host app of every project fledge build writes logs when
-  # the app's program ends, with its exit status.
+  # The line the host app of every project fledge ios project or fledge
+  # android project writes logs when the app's program ends, with its exit
+  # status.
   STATUS = / exited with status (-?\d+)\z/
 
   # What an app logged: every +entries+ (its lines, in order), for
@@ -189,10 +191,11 @@ class MobileParity
     APPS.select { |app| app.phones.include?(phone) && (paths.nil? || paths.include?(app.path)) }
   end
 
-  # Writes each app's project for +phone+ into +out+ with fledge build,
-  # as a developer would, taking the runtime from +runtimes+, and
-  # returns each app's project folder: what fledge build prints on
-  # standard output, as what it downloads goes to standard error.
+  # Writes each app's project for +phone+ into +out+ with fledge ios
+  # project or fledge android project, as a developer would, taking the
+  # runtime from +runtimes+, and returns each app's project folder: what
+  # that command prints on standard output, as what it downloads goes to
+  # standard error.
   # The runtime is one this checkout built, which its pins do not name,
   # so the build is told so (FLEDGE_RUNTIME_DIR_UNCHECKED).
   def self.projects(phone, runtimes:, out:, apps: self.apps(phone), env: {})
@@ -247,14 +250,15 @@ class MobileParity
   # anything Fledge adds to it, as no desktop's environment could show:
   # a phone starts an app with an environment of its own, which no
   # person's ruby main.rb has. The probe's host logs it, a line for each
-  # variable, before it calls anything of Fledge's: the host fledge
-  # build writes, but for that loop (Environment.record).
+  # variable, before it calls anything of Fledge's: the host a
+  # phone's project command writes, but for that loop (Environment.record).
   module Environment
     # What begins each of the host's lines.
     LINE = "FLEDGE-ENVIRON "
 
-    # Each host, by the phone it is for: the file fledge build writes it
-    # to in a project, the line before which the loop goes, and the loop.
+    # Each host, by the phone it is for: the file fledge ios project or fledge
+    # android project writes it to in a project, the line before which the
+    # loop goes, and the loop.
     HOSTS = {
       "ios" => [
         "Host/main.m",
@@ -269,8 +273,9 @@ class MobileParity
       ],
     }.freeze
 
-    # Has the host of the project fledge build wrote for +phone+ in
-    # +project+ log its environment as it starts.
+    # Has the host of the project fledge ios project or fledge android
+    # project wrote for +phone+ in +project+ log its environment as it
+    # starts.
     def self.record(phone, project)
       file, before, loop = HOSTS.fetch(phone)
       path = File.join(project, file)

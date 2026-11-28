@@ -62,7 +62,7 @@ class RuntimeBuilder
 
     # The file at the runtime's top that lists, for each ABI, each of
     # Ruby's extension files in the AAR and its path under the app's
-    # Ruby, as fledge build's own fledge.links does for an app's gems
+    # Ruby, as fledge android project's own fledge.links does for an app's gems
     # (Fledge::MobileProject::AndroidLibraries), which an app's
     # fledge.links begins with.
     LINKS = "fledge.links"
