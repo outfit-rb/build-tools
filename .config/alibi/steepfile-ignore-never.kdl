@@ -1,0 +1,10 @@
+// SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+// SPDX-License-Identifier: MIT
+
+// Steep checks every file Fledge lists in its Steepfile, with no exception:
+// fix the code or its signature instead of telling Steep to look away. This
+// bans two settings of the Steepfile. ignore leaves a file out of the check,
+// and configure_code_diagnostics changes how Steep reports a kind of error,
+// which can turn the report off.
+files "**/Steepfile"
+pattern #"^[ \t]*(ignore|configure_code_diagnostics)\b"#
