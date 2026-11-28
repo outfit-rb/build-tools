@@ -11,16 +11,11 @@ module Fledge
     #
     # The +kdl+ gem parses the text, through its public interface
     # (<tt>KDL.parse</tt>), and a message about a node names it by its
-    # path (Config::Node), since the gem's nodes carry no line. This
-    # class also reads three things the gem 2.2.0 gets wrong: a space or a
-    # comment after a block's closing brace, which the gem refuses though
-    # KDL 2 allows it, and a block comment with no end, on which the gem's
-    # tokenizer reads past the end of the text for ever (Document::EndOfText,
-    # read through Document::Mender);
-    # and a string that a backslash ends the text in, on which the gem
-    # raises a TypeError of Ruby's. The gem loads with the first file this
-    # class reads, so a build of a project with no <tt>fledge.kdl</tt>
-    # loads none of it.
+    # path (Config::Node), since the gem's nodes carry no line. It works
+    # around none of the gem's faults: the gem's refusal is the refusal,
+    # and so is a refusal of a text the gem raises a Ruby exception for.
+    # The gem loads with the first file this class reads, so a build of a
+    # project with no <tt>fledge.kdl</tt> loads none of it.
     #
     # It refuses a type annotation, such as <tt>(u8)5</tt>, which nothing
     # in the file takes, and a file that is not UTF-8.
@@ -54,7 +49,7 @@ module Fledge
         # read, so that a build of a project with no fledge.kdl runs on
         # Ruby's standard library alone, as on a computer whose Ruby has
         # none of Fledge's gems installed.
-        require_relative "document/mender"
+        require "kdl"
         text = File.binread(path).force_encoding(Encoding::UTF_8)
         broken = text.lines.index { |line| !line.valid_encoding? }
         raise Error, "#{path}:#{broken + 1}: #{File.basename(path)} must be UTF-8 text, and this line is not" if broken
@@ -64,13 +59,13 @@ module Fledge
 
       # The gem's nodes for +text+, read from +path+.
       private_class_method def self.parse(text, path) # :nodoc:
-        ::KDL.parse(Mender.new(text).text, version: 2, parse_types: false).nodes
-      rescue ::KDL::Error => e
+        ::KDL.parse(text, version: 2, parse_types: false).nodes
+      rescue ::KDL::ParseError => e
         said = e.message.delete_suffix(" (#{e.line}:#{e.column})")
         hint = said.include?("cannot be a literal") ? "; KDL 2 writes true, false, and null as #true, #false, and #null" : ""
         raise Error, "#{path}:#{e.line}: this is not KDL 2: #{said} at column #{e.column}#{hint}"
-      rescue TypeError
-        raise Error, "#{path}:#{text.lines.size}: this is not KDL 2: the text ends inside a string"
+      rescue => e
+        raise Error, "#{path}: this is not KDL 2: the kdl gem could not read it (#{e.class}: #{e.message})"
       end
 
       # The Config::Node for the gem's +node+, read from the file at

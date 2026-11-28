@@ -262,6 +262,9 @@ if $PROGRAM_NAME == __FILE__
     parser.on("--allow KEY") { |key| options[:allow] << key }
   end.parse!
 
+  # Fledge loads the kdl gem with the first fledge.kdl it reads, and
+  # sig/shims/kdl.rbs declares it, so it loads here too.
+  require "kdl"
   options[:lib].each { |dir| $LOAD_PATH.unshift(File.expand_path(dir)) }
   options[:lib].each do |dir|
     Dir.glob("**/*.rb", base: dir).sort.each { |file| require File.expand_path(file, dir) }
