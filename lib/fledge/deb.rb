@@ -124,7 +124,9 @@ module Fledge
     # pre-release keeps the spelling it has in +version+, after a tilde,
     # which sorts before the release, as <tt>1.2.3~beta.1</tt> sorts before
     # <tt>1.2.3</tt>. A hyphen and a dot both begin it, so
-    # <tt>1.2.3-beta.1</tt> and <tt>1.2.3.beta.1</tt> give the same.
+    # <tt>1.2.3-beta.1</tt> and <tt>1.2.3.beta.1</tt> give the same. A hyphen
+    # before a digit is RubyGems' own prerelease, so <tt>1.2.3-1</tt> gives
+    # <tt>1.2.3~pre.1</tt>.
     #
     # === Example
     #
@@ -138,7 +140,9 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def self.version(version)
-      Gem::Version.new(version.tr("-", ".")).to_s.sub(/\.(?=[A-Za-z])/, "~")
+      release, pre = version.split("-", 2)
+      spelled = pre&.match?(/\A[A-Za-z]/) ? "#{release}.#{pre.tr('-', '.')}" : version
+      Gem::Version.new(spelled).to_s.sub(/\.(?=[A-Za-z])/, "~")
     end
 
     # The tree +dpkg-deb+ packs, without its +control+ file.
