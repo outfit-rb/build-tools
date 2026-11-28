@@ -33,7 +33,7 @@ module Fledge
         FileUtils.mkdir_p(File.dirname(dir))
         case package
         when GemPackage
-          ::Gem::Package.new(package.path).extract_files(dir) # steep:ignore NoMethod
+          ::Gem::Package.new(package.path).extract_files(dir)
           dir
         when PathPackage
           package.copy_to(dir)

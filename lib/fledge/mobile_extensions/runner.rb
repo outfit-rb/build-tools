@@ -50,8 +50,7 @@ module Fledge
       # it fails, or naming the tool when it cannot be run.
       def call(env, *command, what:, chdir: nil)
         @log.puts "#{what[0]&.upcase}#{what[1..]}"
-        options = { chdir: chdir || Dir.pwd } # : Hash[Symbol, String]
-        status = Open3.popen2e(env, *command, **options) do |_, output, thread| # steep:ignore ArgumentTypeMismatch
+        status = Open3.popen2e(env, *command, chdir: chdir || Dir.pwd) do |_, output, thread|
           output.each_line { |line| @log.puts line }
           thread.value
         end

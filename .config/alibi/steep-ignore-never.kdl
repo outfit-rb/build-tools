@@ -1,0 +1,11 @@
+// SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+// SPDX-License-Identifier: MIT
+
+// Steep checks every call in Fledge, with no exception: fix the code or its
+// signature instead of telling Steep to look away. This bans its ignore
+// comments (steep:ignore, steep:ignore:start, steep:ignore:end) and its
+// @dynamic annotation, which tells Steep a method exists that it can't see,
+// so it stops checking that the method is defined. A string that opens with
+// the marker, such as "# steep:ignore", is left alone.
+files "{**/*.{rb,rbs,rake,gemspec,ru},**/{Gemfile,Rakefile,Steepfile},exe/*}"
+pattern #"(?<!["'])#\s*(steep:ignore|@dynamic)\b"#
