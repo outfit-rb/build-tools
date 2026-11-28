@@ -45,7 +45,7 @@ module Fledge
   #--
   # SPDX-SnippetEnd
   #++
-  class Identity < Data.define(:name, :kind, :identifier, :version, :publisher, :copyright, :icon, :description, :long_description, :homepage, :file_associations)
+  class Identity < Data.define(:name, :kind, :identifier, :version, :publisher, :copyright, :icon, :description, :long_description, :homepage, :file_associations, :github_owner)
     ##
     # :attr_reader: name
     # The app's name, as people see it.
@@ -80,6 +80,17 @@ module Fledge
     # The files and folders the app opens (Config::FileAssociation),
     # which only a windowed app declares; empty for none.
 
+    ##
+    # :attr_reader: github_owner
+    # The GitHub account or organization that owns the repository the
+    # gemspec's homepage names, or +nil+ when the homepage is not a GitHub
+    # repository or there is no gemspec. It shapes #suggestion.
+
+    # An Identity with +github_owner+ +nil+ unless it is given.
+    def initialize(github_owner: nil, **fields)
+      super
+    end
+
     # The version of an app that names none, and has no gemspec.
     DEFAULT_VERSION = "0.0.0"
 
@@ -101,31 +112,46 @@ module Fledge
     #++
     def self.from(config:, gemspec:, name:, root:)
       kind = config.kind || "console"
-      identifier = config.identifier
-      if identifier.nil? && kind == "windowed"
-        raise Error, "#{File.join(root, Config::FILE)}: a windowed app needs an identifier, which macOS and Windows know it by: " \
-          "a reverse-DNS name of a domain you control, such as identifier #{suggestion(gemspec, name).inspect}"
-      end
-
       authors = gemspec ? gemspec.authors.reject(&:empty?) : [] # : Array[String]
-      new(
-        name:, kind:, identifier:,
+      identity = new(
+        name:, kind:, identifier: config.identifier,
         version: config.version || gemspec&.version&.to_s || DEFAULT_VERSION,
         publisher: config.publisher || (authors.empty? ? nil : authors.join(", ")),
         copyright: config.copyright,
         icon: config.icon && Icon.new(base: File.expand_path(config.icon.to_s, root), name: config.icon.to_s),
         description: config.description, long_description: config.long_description, homepage: config.homepage,
-        file_associations: config.file_associations || []
+        file_associations: config.file_associations || [],
+        github_owner: gemspec&.homepage.to_s[%r{\Ahttps?://github\.com/([A-Za-z0-9-]+)/}, 1]
       )
+      if identity.identifier.nil? && identity.windowed?
+        raise Error, "#{File.join(root, Config::FILE)}: a windowed app needs an identifier, which macOS and Windows know it by: " \
+          "a reverse-DNS name of a domain you control, such as identifier #{identity.suggestion.inspect}"
+      end
+
+      identity
     end
 
-    # An identifier to suggest: Flathub's for a project hosted on GitHub
-    # (<tt>io.github.OWNER.NAME</tt>), or else an example one.
-    private_class_method def self.suggestion(gemspec, name) # :nodoc:
-      owner = gemspec&.homepage.to_s[%r{\Ahttps?://github\.com/([A-Za-z0-9-]+)/}, 1]
+    # An identifier to suggest to an app that gives none: Flathub's for a
+    # project hosted on GitHub (<tt>io.github.OWNER.NAME</tt>), or else an
+    # example one (<tt>com.example.NAME</tt>), with the app's name cut to
+    # letters, digits, and hyphens.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::Identity.from(config: Fledge::Config.none, gemspec: nil, name: "Hello World", root: "hello").suggestion
+    #   # => "com.example.HelloWorld"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def suggestion
       app = name.gsub(/[^A-Za-z0-9-]/, "")
       app = "MyCoolApp" if app.empty?
-      owner ? "io.github.#{owner}.#{app}" : "com.example.#{app}"
+      github_owner ? "io.github.#{github_owner}.#{app}" : "com.example.#{app}"
     end
 
     # Whether the app opens its own windows and shows no terminal.
