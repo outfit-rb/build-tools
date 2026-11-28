@@ -6,6 +6,7 @@ module Fledge
     class Build
       class Options < Data
         VALUES: Hash[String, String]
+        LONG: Hash[String, String]
 
         attr_reader out: String
         attr_reader path: String
@@ -20,7 +21,11 @@ module Fledge
 
         private def self.check: (Hash[String, String] values, String? phone) -> void
 
-        private def self.value_of: (String option, Array[String] arguments, String name) -> String
+        def self.value_of: (String option, Array[String] arguments, String name) -> String
+
+        private def self.attached_value_of: (String option, String? value, String name) -> String
+
+        private def self.article: (String name) -> String
       end
     end
   end

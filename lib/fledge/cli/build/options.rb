@@ -11,7 +11,9 @@ module Fledge
   class CLI
     class Build
       # What <tt>fledge build</tt>'s and a phone's +project+'s arguments
-      # ask for, read as GNU's conventions read options: the
+      # ask for, read as GNU's conventions read options, except that a
+      # separate value may not start with a dash (write it after
+      # <tt>=</tt>, as in <tt>--out=./-x</tt>): the
       # <tt>--out</tt> folder, the identity <tt>--sign</tt> signs a
       # desktop app with, or the developer's own command
       # <tt>--sign-command</tt> signs a Windows app with, the keychain
@@ -25,7 +27,8 @@ module Fledge
         # project</tt> gives it, the options that only a desktop app
         # takes are refused. Raises
         # Fledge::UsageError for an option it does not know, one without
-        # its value, or more than one PATH, and for the <tt>--target</tt>
+        # its value (its next word starting with a dash is no value), or
+        # more than one PATH, and for the <tt>--target</tt>
         # Fledge 0.0.1.pre.7 and earlier took, saying why it went.
         def self.parse(argv, phone: nil)
           values = {} # : Hash[String, String]
@@ -40,7 +43,7 @@ module Fledge
               raise UsageError, "#{option} is gone: a build is for this computer. Build each platform's app on that platform." if option == "--target"
               raise UsageError, "unrecognized option '#{argument}'" unless VALUES.key?(option)
 
-              values[option] = value_of(option, [::Regexp.last_match(2).to_s], VALUES.fetch(option))
+              values[option] = attached_value_of(option, ::Regexp.last_match(2).to_s, VALUES.fetch(option))
             when "--" then paths.concat(arguments.shift(arguments.size))
             when "-t", "--target" then raise UsageError, "#{argument} is gone: a build is for this computer. Build each platform's app on that platform."
             when /\A-./ then raise UsageError, "unrecognized option '#{argument}'"
@@ -69,12 +72,37 @@ module Fledge
           raise UsageError, "--from builds this computer's app from one fledge built; a phone's project is written from its project alone" if values["--from"]
         end
 
-        # The value after +option+ in +arguments+, which names a +name+.
-        private_class_method def self.value_of(option, arguments, name)
-          value = arguments.shift
-          raise UsageError, "#{option} needs #{name.match?(/\A[AEIOU]/) ? 'an' : 'a'} #{name}" if value.nil? || value.empty?
+        # The long spelling of each short flag, for a message that tells
+        # how to write a value that starts with a dash.
+        LONG = { "-o" => "--out", "-d" => "--device" }.freeze
+
+        # The value after +option+ in +arguments+, which names a +name+
+        # such as <tt>DIR</tt>, taken off the front of +arguments+. A word
+        # that starts with a dash is the next option, so it is refused,
+        # as are the empty word and a missing one; a value that starts
+        # with a dash is written after an equals sign, as in
+        # <tt>--out=./-x</tt>. Raises Fledge::UsageError.
+        def self.value_of(option, arguments, name)
+          word = arguments.shift
+          if word&.match?(/\A-./)
+            raise UsageError, "#{option} needs #{article(name)} #{name}, but the next word, '#{word}', starts with a dash; " \
+              "write a value that starts with a dash as #{LONG.fetch(option, option)}=VALUE"
+          end
+
+          attached_value_of(option, word, name)
+        end
+
+        # The value an equals sign attaches to +option+, a +name+ that
+        # is not empty. Raises Fledge::UsageError.
+        private_class_method def self.attached_value_of(option, value, name)
+          raise UsageError, "#{option} needs #{article(name)} #{name}" if value.nil? || value.empty?
 
           value
+        end
+
+        # "an" before the vowel +name+ starts with, and "a" before anything else.
+        private_class_method def self.article(name)
+          name.match?(/\A[AEIOU]/) ? "an" : "a"
         end
       end
     end

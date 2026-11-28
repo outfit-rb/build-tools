@@ -74,9 +74,9 @@ module Fledge
             device = nil # : String?
             while (argument = arguments.shift)
               case argument
-              when "-o", "--out" then out = value(argument, arguments, "a DIR")
+              when "-o", "--out" then out = Build::Options.value_of(argument, arguments, "DIR")
               when /\A--out=(.+)\z/m then out = ::Regexp.last_match(1).to_s
-              when "-d", "--device" then device = value(argument, arguments, "an ID")
+              when "-d", "--device" then device = Build::Options.value_of(argument, arguments, "ID")
               when /\A--device=(.+)\z/m then device = ::Regexp.last_match(1).to_s
               when "--" then paths.concat(arguments.shift(arguments.size))
               when /\A-./ then raise UsageError, "unrecognized option '#{argument}'"
@@ -86,14 +86,6 @@ module Fledge
             raise UsageError, "takes one PATH, but got #{paths.map { |p| "'#{p}'" }.join(' and ')}" if paths.size > 1
 
             new(path: paths.first || ".", out:, device:)
-          end
-
-          # The value after +option+ in +arguments+, which names +what+.
-          private_class_method def self.value(option, arguments, what)
-            value = arguments.shift
-            raise UsageError, "#{option} needs #{what}" if value.nil? || value.empty?
-
-            value
           end
         end
 
@@ -133,7 +125,7 @@ module Fledge
           options = Options.parse(argv)
           app = App.at(options.path)
           printed = StringIO.new
-          built = @build.call(["--out", options.out, "--", options.path], printed)
+          built = @build.call(["--out=#{options.out}", "--", options.path], printed)
           return built unless built.zero?
 
           status = @run.call(@phone, app, File.expand_path(printed.string.strip), options.device)
