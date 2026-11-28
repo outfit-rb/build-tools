@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 module Fledge
   # RubyGems' wrapper for one command of one gem: the file
   # <tt>gem install</tt> and <tt>bundle install</tt> write in Ruby's bin

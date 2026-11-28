@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 module Fledge
   # Keeps what a developer's Gemfile or gemspec prints out of standard
   # output, which <tt>fledge build</tt> keeps for the paths it prints.

@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 module Fledge
   # A path with every folder in it named by its long name, where Windows
   # gives a file a short 8.3 name too (+RUNNER~1+ for +runneradmin+).

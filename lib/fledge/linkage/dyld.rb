@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 module Fledge
   class Linkage
     # Where macOS's loader, dyld, would find each library a gem's Mach-O

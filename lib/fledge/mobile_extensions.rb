@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 require "fileutils"
 require_relative "archive"
 require_relative "entry"
@@ -415,11 +410,6 @@ module Fledge
       declarations = registrations.map { |_, init| "extern void #{init}(void);\n" }.join
       calls = registrations.map { |feature, init| "    fledge_ruby_add_extension(#{c_string(feature)}, #{init});\n" }.join
       <<~C
-        /*
-         * SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-         * SPDX-License-Identifier: MIT
-         */
-
         /*
          * Written by #{phone.project_command}: registers the extensions of this app's
          * gems, which are linked into it, so that require finds them.

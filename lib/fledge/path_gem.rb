@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 module Fledge
   # One gem an app's Gemfile.lock takes from a folder (<tt>gem "foo", path:
   # "../foo"</tt>) that needs more than the project's own files to ship: a
