@@ -37,51 +37,7 @@ namespace :reuse do
     sh "reuse lint"
   end
 
-  desc "Add SPDX headers to files missing them"
-  task :fix do
-    copyright = "setdef <kerrick@setdef.com>"
-
-    # Code files: MIT
-    code_extensions = %w[rb rbs c h rake gemspec toml yml yaml json lock].freeze
-    code_license = "MIT"
-
-    # Documentation files: CC-BY-SA-4.0
-    doc_extensions = %w[md txt].freeze
-    doc_license = "CC-BY-SA-4.0"
-
-    # Find files missing headers (listed after "no copyright and licensing" message)
-    puts "Checking for files missing REUSE headers..."
-    output = `reuse lint 2>&1`
-    in_missing_section = false
-    missing_files = output.lines.filter_map do |line|
-      in_missing_section = true if line.include?("no copyright and licensing")
-      in_missing_section = false if line.start_with?("# ") && !line.include?("copyright")
-      next unless in_missing_section
-
-      line.match(/^\* (.+)/)&.[](1)
-    end
-
-    if missing_files.empty?
-      puts "All files have REUSE headers!"
-    else
-      missing_files.each do |file|
-        ext = File.extname(file).delete(".")
-        license = if code_extensions.include?(ext)
-          code_license
-        elsif doc_extensions.include?(ext)
-          doc_license
-        else
-          puts "  Skipping #{file} (unknown extension: .#{ext})"
-          next
-        end
-
-        puts "  Annotating #{file} with #{license}"
-        sh "reuse annotate --license #{license} --copyright '#{copyright}' --skip-existing '#{file}'", verbose: false
-      end
-    end
-  end
-
-  desc "Normalize Ruby files: frozen_string_literal at top, SPDX in #--/#++ block (tasks/ruby_header.rb)"
+  desc "Normalize the SPDX headers Ruby files carry: frozen_string_literal first, SPDX in a #--/#++ block (tasks/ruby_header.rb)"
   task :normalize_ruby do
     fixed = RubyHeader.fix(".", RubyHeader.files("."))
     fixed.each { |file| puts "  Normalized #{file}" }
@@ -152,8 +108,8 @@ namespace :lint do
       RuboCop::CLI.new.run(["--autocorrect-all", "--force-exclusion", *files]).zero? or abort "❌ RuboCop found offenses"
     end
 
-    desc "Add SPDX headers and normalize Ruby file structure"
-    task reuse: %w[reuse:fix reuse:normalize_ruby]
+    desc "Normalize the SPDX headers that Ruby files carry"
+    task reuse: %w[reuse:normalize_ruby]
 
     desc "Run all auto-fix tasks"
     task all: %w[lint:fix:rubocop lint:fix:reuse]
