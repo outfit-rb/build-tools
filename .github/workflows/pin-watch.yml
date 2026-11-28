@@ -260,7 +260,7 @@ jobs:
 
   # GitHub disables a public repository's scheduled workflows after 60
   # days with no activity in it, and a disabled schedule fails no run.
-  # This step enables the workflow again each time its schedule starts
+  # This job enables the workflow again each time its schedule starts
   # it, which the action's README says keeps GitHub from disabling it
   # (liskin/gh-workflow-keepalive, whose one step is a request to the
   # workflow's enable endpoint). A workflow a person disabled never
