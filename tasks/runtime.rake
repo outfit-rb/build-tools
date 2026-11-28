@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 # Runtimes take minutes to build and download a hundred megabytes, so
 # rake runtime stays out of the gate; CI runs it on each platform's own
 # runner, and the Windows one on Linux (ci.yml), and

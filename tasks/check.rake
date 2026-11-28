@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 # The fast check before a push (CONTRIBUTING.md, "Before a push"), which
 # bin/check runs once the checkout is set up: the Provenance trailer of
 # each commit about to be pushed (tasks/fast_check.rb), and each lint of

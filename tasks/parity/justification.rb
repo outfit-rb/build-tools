@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 class Parity
   # The name of the folders a Ruby keeps its library and gems in, as a
   # pattern for a justification: its ruby_version, MAJOR.MINOR.0 for a

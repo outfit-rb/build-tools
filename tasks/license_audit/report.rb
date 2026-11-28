@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 class LicenseAudit
   # What the audit found: the components present, which file each
   # component owns, what each compiled file links and has compiled in,

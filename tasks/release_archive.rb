@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 require_relative "../lib/fledge/archive"
 
 # How the build tasks pack a runtime, as a release publishes it: a

@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 # docs/reference/licensing.md comes from the license audit of every platform's
 # runtime, which only CI builds together. runtime/audited.yml records
 # what the page reads of those runtimes, so without DIR this writes the

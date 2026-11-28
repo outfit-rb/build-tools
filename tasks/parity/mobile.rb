@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 class Parity
   # The mobile targets, on which the mobile parity check
   # (tasks/mobile_parity.rb) runs the probe.

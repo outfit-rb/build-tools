@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 class LicenseAudit
   # Raised by RuntimeBuilder when a runtime it built breaks the policy,
   # naming every violation, so that no such runtime is archived.

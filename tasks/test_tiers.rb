@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 # The two tiers of Fledge's tests (CONTRIBUTING.md, "The tests"). Every
 # test file under test/integration is an integration test: it builds or
 # runs a real runtime or app, compiles code, starts Ruby or a script, or
