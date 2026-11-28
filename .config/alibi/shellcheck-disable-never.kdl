@@ -1,0 +1,51 @@
+// SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+// SPDX-License-Identifier: MIT
+
+// shellcheck's checks hold in every script Fledge tracks, with no exception:
+// quote the expansion, or write the code another way, instead of telling
+// shellcheck to look away. This bans its disable directive, in the scripts
+// under bin/ and .github/scripts/ and in the workflows, whose run steps
+// actionlint passes to shellcheck.
+files "{bin/*,.github/scripts/*,.github/workflows/*.yml}"
+pattern #"#\s*shellcheck\s+disable\s*="#
+
+alibi ".github/scripts/deliver-deb.sh" {
+  snippet #"""
+    # shellcheck disable=SC2086 # $as is a command and its arguments
+    (cd / && env -i PATH="$empty" HOME="$work" TMPDIR="$work" "$@" $as "$program" "$report" 4) >"$work/out" 2>"$work/err"
+    """#
+  reason """
+    `$as` is empty, or the `setpriv` command that runs the program as the
+    user `nobody`, with its options, and the shell has to split it into
+    words, which quoting it would stop. The script is POSIX `sh`, which has
+    no array to hold a command in. `"$@"` before it is already the
+    caller's own words, so `set --` can't carry `$as` as well.
+    """
+}
+
+alibi ".github/scripts/gather-mesa.sh" {
+  snippet #"""
+    # shellcheck disable=SC2086 # the names hold no spaces
+    set -- $queue
+    """#
+  reason """
+    `queue` is the list of DLL names still to read, which the loop splits
+    into words, takes the first of, and puts the rest of back in `queue`.
+    A DLL's name holds no space, so splitting is exact. The script is
+    POSIX `sh`, which has no array to hold the list in.
+    """
+}
+
+alibi ".github/scripts/make-test-identity.sh" {
+  snippet #"""
+    # shellcheck disable=SC2046 # each keychain on the list is its own argument
+    security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+    """#
+  reason """
+    `security list-keychains -s` takes each keychain of the search list as
+    an argument of its own, and the shell has to split the old list, which
+    `security` prints a path a line, into them. Quoting it would pass the
+    whole list as one path. The script is POSIX `sh`, which has no array
+    to collect the paths in.
+    """
+}

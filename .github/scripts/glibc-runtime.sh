@@ -99,9 +99,8 @@ in_image() {
   PATH="$(dirname "$(find "$driver" -maxdepth 3 -path '*/bin/ruby' -print -quit)"):$PATH"
   export PATH CC=gcc
   ruby -v
-  while read -r keys; do
-    # shellcheck disable=SC2086 # the keys are words, one for each key
-    echo "$(pin $keys sha256)  ${packages[index]:?one PACKAGE for each almalinux-perl package}" | sha256sum --strict -c -
+  while read -ra keys; do
+    echo "$(pin "${keys[@]}" sha256)  ${packages[index]:?one PACKAGE for each almalinux-perl package}" | sha256sum --strict -c -
     index=$((index + 1))
   done < <(perl_packages)
   [ "$index" = "${#packages[@]}" ] || usage
@@ -130,9 +129,8 @@ on_host() {
   cache=${XDG_CACHE_HOME:-$HOME/.cache}/fledge/downloads
   mkdir -p "$cache"
   archive=$(ruby .github/scripts/fetch_pin.rb ruby platforms "$platform")
-  while read -r keys; do
-    # shellcheck disable=SC2086 # the keys are words, one for each key
-    packages+=("$(ruby .github/scripts/fetch_pin.rb $keys)")
+  while read -ra keys; do
+    packages+=("$(ruby .github/scripts/fetch_pin.rb "${keys[@]}")")
   done < <(perl_packages)
   for file in "$archive" "${packages[@]}"; do
     case $file in
@@ -167,10 +165,9 @@ unprivileged() {
   rootfs=$(mktemp -d "${TMPDIR:-/tmp}/manylinux.XXXXXX")
   crane export "$image" - | tar -x -C "$rootfs" --no-same-owner --delay-directory-restore --exclude='dev/*'
   local environment=()
-  # shellcheck disable=SC2016 # Ruby's $stdin, not the shell's
   while IFS= read -r variable; do
     environment+=(--setenv "${variable%%=*}" "${variable#*=}")
-  done < <(crane config "$image" | ruby -rjson -e 'puts JSON.parse($stdin.read).dig("config", "Env")')
+  done < <(crane config "$image" | ruby -rjson -e 'puts JSON.parse(STDIN.read).dig("config", "Env")')
   [ -z "${SOURCE_DATE_EPOCH:-}" ] || environment+=(--setenv SOURCE_DATE_EPOCH "$SOURCE_DATE_EPOCH")
   bwrap --unshare-user --uid 0 --gid 0 --unshare-pid --unshare-ipc --unshare-uts --die-with-parent \
     --bind "$rootfs" / --proc /proc --dev /dev --tmpfs /tmp --ro-bind /etc/resolv.conf /etc/resolv.conf \
