@@ -87,6 +87,29 @@ jq = "1.8.2"
 # Windows's toolchain and fail. Each tool here has one entry.
 rust = { version = "1.99.1", profile = "minimal", targets = "aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-linux-android,x86_64-linux-android", os = ["linux", "macos"] }
 
+# Alibi fails the gate on a banned way of switching a check off, such as a
+# steep:ignore comment, that has no alibi (rake lint:alibi, .config/alibi/).
+# From setdef/Alibi's releases, which mise checks against the SHA-256 that
+# GitHub records for each asset. Each release carries its own Ruby, which
+# strip_components and bin_path keep off PATH, so that Fledge's Ruby stays
+# first. The version is exact: mise holds "latest" back until a release is
+# a day old, and a gate that moves under a push is no gate. Alibi has no
+# build for an Intel Mac, so os leaves one out, where the entry would fail
+# every setup there; rake lint:alibi then fails, as it does for any tool
+# missing from PATH.
+[tools."github:setdef/Alibi"]
+version = "0.2.0"
+os = ["linux", "macos/arm64", "windows"]
+strip_components = 1
+bin_path = "."
+
+[tools."github:setdef/Alibi".platforms]
+macos-arm64 = { asset_pattern = "alibi-arm64-darwin.tar.gz" }
+linux-x64 = { asset_pattern = "alibi-x86_64-linux.tar.gz" }
+linux-arm64 = { asset_pattern = "alibi-aarch64-linux.tar.gz" }
+windows-x64 = { asset_pattern = "alibi-x64-mingw-ucrt.zip" }
+windows-arm64 = { asset_pattern = "alibi-aarch64-mingw-ucrt.zip" }
+
 # patchelf removes the RUNPATHs rv-ruby's build left in its extensions
 # when rake runtime builds a Linux runtime (tasks/runtime_builder/
 # linux.rb). The same release as CI's Ubuntu package, 0.18.0, from

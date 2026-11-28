@@ -12,7 +12,7 @@
 # where the lint can be narrowed so: RuboCop (on every file when its
 # configuration or version changes), the shape of a Ruby file's header
 # (tasks/ruby_header.rb), shellcheck, actionlint, and
-# clang-format; then usage lint when the Usage spec changes, REUSE, Steep
+# clang-format; then usage lint when the Usage spec changes, REUSE, Alibi, Steep
 # and the RBS checks when typed code changes, RDoc's coverage when
 # documented code changes, the unit tests, and the package check
 # (tasks/package.rake), which loads Fledge as an installed gem with only
@@ -65,6 +65,7 @@ task :check, [:base] do |_task, arguments|
   steps = [
     *("usage:lint" unless check.among(LintFiles.usage_specs(root)).empty?),
     "reuse:lint",
+    "lint:alibi",
     *(%w[steep rbs:validate rbs:parity] if check.typed?),
     *("lint:safe_rdoc_coverage" if check.documented?),
     "test",
