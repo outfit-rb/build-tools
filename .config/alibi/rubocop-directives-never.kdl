@@ -1,0 +1,22 @@
+// SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+// SPDX-License-Identifier: MIT
+
+// RuboCop's checks hold everywhere in Fledge, with no exception: fix the
+// code instead of switching a cop off. This bans the comments that switch a
+// cop off (disable, todo, push, next, and the -next forms of disable and
+// todo), with any spaces around the colon, as RuboCop allows. A comment that
+// only switches a cop back on (enable, pop) is left alone, and so is a
+// string that opens with the marker, such as "# rubocop:disable".
+files "{**/*.{rb,rbs,rake,gemspec,ru},**/{Gemfile,Rakefile,Steepfile},exe/*}"
+pattern #"(?<!["'])#\s*rubocop\s*:\s*(?:disable|todo|push|next)\b"#
+
+alibi "test/fixtures/parity/main.rb" {
+  snippet "binding.irb # rubocop:disable Lint/Debugger"
+  reason """
+    The `irb` command of this fixture is the app that
+    test_binding_irb_opens_irb_in_an_app_with_a_gemfile builds and runs,
+    to check that `binding.irb` opens IRB in a built app as it does under
+    `ruby main.rb`. Lint/Debugger refuses the call, and no other call
+    tests it.
+    """
+}
