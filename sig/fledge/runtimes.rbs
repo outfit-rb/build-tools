@@ -15,7 +15,7 @@ module Fledge
     VERSIONED: Regexp
 
     @env: _Env
-    @release_url: String
+    @releases: String
     @log: CLI::_Output?
     @pins: String
     @waits: Array[Integer]
@@ -23,7 +23,7 @@ module Fledge
 
     def self.file_name: (target platform, ?version: String) -> String
 
-    def initialize: (?env: _Env, ?release_url: String, ?log: CLI::_Output?, ?pins: String, ?waits: Array[Integer]) -> void
+    def initialize: (?env: _Env, ?releases: String, ?log: CLI::_Output?, ?pins: String, ?waits: Array[Integer]) -> void
 
     def archive: (target platform) -> String
 
@@ -46,6 +46,10 @@ module Fledge
     private def download: (String name, String destination, String sha256) -> String
 
     private def from_mirror: (String mirror, String name, String destination, String sha256) -> String
+
+    private def from: (String base, String name, String destination, String sha256) -> String
+
+    private def release_folder: (String name) -> String
 
     private def pinned: (String name) -> String?
 

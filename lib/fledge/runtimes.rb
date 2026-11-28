@@ -110,17 +110,18 @@ module Fledge
     # [env] The environment to read +FLEDGE_RUNTIME_DIR+,
     #       +FLEDGE_RUNTIME_MIRROR+, +XDG_CACHE_HOME+, and +HOME+ from
     #       (default: +ENV+).
-    # [release_url] Where this version's runtimes download from when no
-    #               mirror is set (default: its GitHub Release).
+    # [releases] Where Fledge's releases keep their assets, which a
+    #            runtime downloads from, in the folder its name says, when
+    #            no mirror is set (default: RELEASES).
     # [log] Where to say that a download is starting or trying again, or
     #       +nil+.
     # [pins] The file of SHA-256s to check runtimes against (default:
     #        PINS).
     # [waits] The seconds to wait before each try again of a download
     #         that failed for a moment (default: Download::WAITS).
-    def initialize(env: ENV, release_url: "#{RELEASES}/v#{VERSION}", log: nil, pins: PINS, waits: Download::WAITS)
+    def initialize(env: ENV, releases: RELEASES, log: nil, pins: PINS, waits: Download::WAITS)
       @env = env
-      @release_url = release_url
+      @releases = releases
       @log = log
       @pins = pins
       @waits = waits
@@ -277,22 +278,33 @@ module Fledge
       mirror = @env["FLEDGE_RUNTIME_MIRROR"].to_s.sub(%r{/+\z}, "")
       return from_mirror(mirror, name, destination, sha256) unless mirror.empty?
 
-      @log&.puts "Downloading #{name} from #{@release_url}"
-      Download.save("#{@release_url}/#{name}", to: destination, sha256:, waits: @waits, log: @log)
+      from(@releases, name, destination, sha256)
     end
 
-    # Downloads +name+ from the mirror, where this version's release
+    # Downloads +name+ from the mirror, where the release that holds it
     # keeps it under the mirror's base: MIRROR/vVERSION/NAME. A mirror
     # that fails is not passed over for the release.
     private def from_mirror(mirror, name, destination, sha256)
-      base = "#{mirror}/v#{VERSION}"
-      @log&.puts "Downloading #{name} from #{base}"
-      Download.save("#{base}/#{name}", to: destination, sha256:, waits: @waits, log: @log)
+      from(mirror, name, destination, sha256)
     rescue Download::Mismatch => e
       raise Error, "FLEDGE_RUNTIME_MIRROR is #{mirror}, whose #{name} has SHA-256 #{e.actual}, but Fledge #{VERSION} " \
         "pins #{e.expected} for it. The mirror does not hold the file this Fledge released; nothing was saved."
     rescue Error => e
       raise Error, "FLEDGE_RUNTIME_MIRROR is #{mirror}: #{e.message}"
+    end
+
+    # Downloads +name+ from the folder of +base+ that its release has.
+    private def from(base, name, destination, sha256)
+      folder = "#{base}/#{release_folder(name)}"
+      @log&.puts "Downloading #{name} from #{folder}"
+      Download.save("#{folder}/#{name}", to: destination, sha256:, waits: @waits, log: @log)
+    end
+
+    # The folder, in a base that serves the releases' assets, of the
+    # release that holds the runtime +name+: the tag of the Fledge version
+    # a versioned name carries.
+    private def release_folder(name)
+      "v#{name[VERSIONED, :version]}"
     end
 
     # The SHA-256 this Fledge pins for +name+, or +nil+.
