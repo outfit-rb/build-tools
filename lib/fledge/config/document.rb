@@ -20,7 +20,8 @@ module Fledge
     # class also reads three things the gem 2.2.0 gets wrong: a space or a
     # comment after a block's closing brace, which the gem refuses though
     # KDL 2 allows it, and a block comment with no end, on which the gem's
-    # tokenizer reads past the end of the text for ever (Document::Mender);
+    # tokenizer reads past the end of the text for ever (Document::EndOfText,
+    # read through Document::Mender);
     # and a string that a backslash ends the text in, on which the gem
     # raises a TypeError of Ruby's. The gem loads with the first file this
     # class reads, so a build of a project with no <tt>fledge.kdl</tt>
