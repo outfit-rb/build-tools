@@ -86,7 +86,7 @@ module Fledge
       # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
       # SPDX-License-Identifier: MIT-0
       #++
-      #   Fledge::MobileExtensions::Stub.source("adder/adder").lines.last # => "require \"adder/adder.so\"\n"
+      #   Fledge::MobileExtensions::Stub.source("adder/adder", Fledge::MobilePlatform.find("ios")).lines.last # => "require \"adder/adder.so\"\n"
       #--
       # SPDX-SnippetEnd
       #++
