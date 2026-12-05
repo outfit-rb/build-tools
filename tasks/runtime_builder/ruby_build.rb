@@ -16,9 +16,10 @@ class RuntimeBuilder
   # extension a shared object, and OpenSSL, libyaml, libffi, and zlib
   # built from their pins and linked statically into the extensions that
   # use them, with Mozilla's CA certificates as libexec/cert.pem, found
-  # as rv-ruby's Ruby finds them (Certificates). The musl recipe builds
-  # its Ruby with it, and RubyArchive the Rubies Fledge publishes for
-  # glibc Linux and macOS.
+  # as rv-ruby's Ruby finds them (Certificates) or as the computer's own
+  # programs do (SystemCertificates). The musl recipe builds its Ruby
+  # with it, and RubyArchive the Ruby of the macOS and glibc Linux
+  # runtimes, which Fledge also publishes for developers.
   #
   # Ruby is built in its source folder, as rv-ruby builds it
   # (Abstract/rv-ruby.rb, lines 157 to 174, at spinel-coop/rv-ruby
@@ -34,9 +35,11 @@ class RuntimeBuilder
     # Ruby links with, or +nil+ for none (macOS). A +library_path+ names a prefix of other libraries
     # Ruby's configure may find (libxcrypt's, on glibc Linux), and +env+
     # sets variables of every step's environment (the Rust compiler's
-    # PATH, say).
+    # PATH, say). +certificates+ edits OpenSSL's source and Ruby's
+    # openssl.rb for how the Ruby finds CA certificates: Certificates, as
+    # rv-ruby's Ruby finds them, or SystemCertificates.
     def initialize(builder:, build_dir:, pins:, edits:, openssl_target:, options: [], ldflags: "-static-libgcc",
-      library_path: nil, env: {}
+      library_path: nil, env: {}, certificates: Certificates
     )
       @builder = builder
       @build_dir = build_dir
@@ -47,6 +50,7 @@ class RuntimeBuilder
       @ldflags = ldflags
       @library_path = library_path
       @env = env
+      @certificates = certificates
     end
 
     # Builds the libraries and Ruby, installs Ruby into +prefix+, and
@@ -64,7 +68,7 @@ class RuntimeBuilder
       ca = @pins.fetch("ca-certificates")
       FileUtils.mkdir_p(File.join(prefix, "libexec"))
       FileUtils.cp(@builder.fetch(ca.fetch("url"), ca.fetch("sha256")), File.join(prefix, "libexec", "cert.pem"))
-      Certificates.point_openssl_rb(File.join(prefix, "lib", "ruby"))
+      @certificates.edit_ruby(File.join(prefix, "lib", "ruby"))
       prefix
     end
 
@@ -111,7 +115,7 @@ class RuntimeBuilder
 
     private def build_openssl(prefix)
       source = unpack(@pins.fetch("openssl"), "openssl")
-      Certificates.rename_variable(source)
+      @certificates.edit_openssl(source)
       logged("openssl-configure", "./Configure", @openssl_target, "no-shared", "no-tests", "no-apps", "no-docs", "no-module",
         "-fPIC", "--prefix=#{prefix}", "--libdir=lib", "--openssldir=/etc/ssl", chdir: source)
       logged("openssl-make", "make", "-j#{Etc.nprocessors}", "build_libs", chdir: source)
@@ -123,7 +127,10 @@ class RuntimeBuilder
       folder = File.join(@build_dir, "sources", name)
       FileUtils.rm_rf(folder)
       FileUtils.mkdir_p(folder)
-      @builder.run("tar", "-xzf", tarball, "-C", folder, "--strip-components=1")
+      # The build owns what it unpacks: as root of a user namespace (the
+      # glibc runtimes' image, entered with bubblewrap), tar otherwise
+      # keeps the archive's owners, which the namespace cannot map.
+      @builder.run("tar", "-xzf", tarball, "-C", folder, "--strip-components=1", "--no-same-owner")
       folder
     end
 

@@ -359,13 +359,13 @@ watched:
     pins: [mobile.libffi, musl-ruby.libffi]
     github: libffi/libffi
     tag: '\Av(?<version>\d+\.\d+\.\d+)\z'
-    licenses: [libffi-mobile, libffi-musl]
+    licenses: [libffi-mobile, libffi-musl, libffi-fledge]
   zlib:
     pins: [musl-ruby.zlib]
     github: madler/zlib
     tag: '\Av(?<version>\d+\.\d+(?:\.\d+)*)\z'
     line: 1
-    licenses: [zlib-musl]
+    licenses: [zlib-musl, zlib-fledge]
     named: [mise.toml]
   # curl's page of Mozilla's CA certificates, which links every dated
   # extract it has published.
@@ -441,6 +441,7 @@ unwatched:
   replaceability.gmp: CI's stand-in for an older GMP in the replaceability proof, which must stay older.
   mobile.xcode: Apple publishes no download to pin; CI chooses Xcode by version on the runner.
   ruby-build.rust: Builds no runtime; it follows the Rust that mise.toml pins.
+  manylinux-ruby: Runs the glibc runtimes' builder and fledge build in the manylinux image, and ships nothing; it moves with the Ruby mise.toml pins.
   almalinux-perl.perl-open: AlmaLinux's repository keeps every build it has published, of this Perl's stream and of module streams for other Perls, so the pinned build keeps resolving and a newer one is a choice of stream, which the move cannot make; and its version-release (1.11-423.el8_10.1) is no version Ruby's Gem::Version can order. A person moves the three AlmaLinux Perl packages together when the image's Perl needs it (runtimes.md, "Alpine's packages").
   almalinux-perl.perl-encoding: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
   almalinux-perl.perl-Filter: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.

@@ -118,7 +118,7 @@ class MobileParity
       end
       apps = projects.to_h { |app, project| [app, build_app(app, project)] }
       @ui_tests = build_ui_tests if apps.keys.any?(&:adds)
-      parity = MobileParity.new(target: TARGET, work: @work, out: @out)
+      parity = MobileParity.new(target: TARGET, work: @work, out: @out, runtimes: @runtimes)
       HTTPS.serving(apps.keys) do |url|
         @https_url = url
         FAMILIES.map { |family| on_simulator(family, apps) { |app, logged, device| parity.check(app, logged, device) } }.all?

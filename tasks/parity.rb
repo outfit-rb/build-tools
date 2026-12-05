@@ -433,13 +433,14 @@ class Parity
   end
 
   # Unpacks the Ruby the runtime came from into the work folder, which
-  # must exist, as it ships, and returns its ruby program: rv-ruby's or
-  # RubyInstaller's release, or for musl Linux, whose Ruby the runtime
-  # build compiles from source, the runtime itself, whose
-  # bin/ruby is Ruby's own main.c linked against the same libruby. The
-  # ruby/spec comparison runs its stock Ruby with it.
+  # must exist, as it ships, and returns its ruby program: RubyInstaller's
+  # release, or, where the runtime build compiles Ruby from source (musl
+  # Linux, macOS, glibc Linux), the runtime itself, whose bin/ruby is
+  # Ruby's own main.c linked against the same libruby. The ruby/spec
+  # comparison runs its stock Ruby with it.
   def unpack_reference
-    archive = if platform.musl?
+    built = @builder.ruby_built_here?
+    archive = if built
       File.join(@runtimes, Fledge::Runtimes.file_name(platform))
     else
       pin = @builder.sources.fetch("ruby").fetch("platforms").fetch(platform.name)
@@ -458,7 +459,7 @@ class Parity
     else
       system("tar", "-xzf", archive, "-C", into, exception: true)
     end
-    if platform.musl?
+    if built
       # Fledge's RubyGems defaults are Fledge's, not the Ruby's it built.
       FileUtils.rm_f(Dir.glob(File.join(into, "**", "rubygems", "defaults", "operating_system.rb")))
     end

@@ -69,7 +69,7 @@ class LicenseAudit
     @sources = YAML.safe_load_file(sources)
     @fledge_version = fledge_version || fledge_version_from_source
     @facts = @map.fetch("platforms").fetch(platform) { raise ArgumentError, "no platform #{platform} in #{map}" }
-    @facts = archive_facts(@facts) if archive
+    @facts = tree_facts(@facts)
     @violations = []
     @archived = {}
   end
@@ -174,12 +174,13 @@ class LicenseAudit
     end
   end
 
-  # The platform's facts for an archive. Ruby names its architecture
-  # folder for the Darwin of the Mac that built it (arm64-darwin25 for
-  # jdx/ruby's builds, which the map records), and Fledge's own archive is
-  # built on whichever Mac builds it, so a Mac's archive says its own
-  # arch and gem_arch, as the tree holds them.
-  private def archive_facts(facts)
+  # The platform's facts, as the tree holds them. Ruby names its
+  # architecture folder for the Darwin of the Mac that built it
+  # (arm64-darwin25 for one built on macOS 26), and Fledge builds the
+  # Mac's Ruby on whichever Mac builds the runtime or the archive, so a
+  # Mac's tree says its own arch and gem_arch, where it holds one; the
+  # map's are the ones CI's Mac gives.
+  private def tree_facts(facts)
     return facts unless facts.fetch("os") == "darwin"
 
     found = Dir.glob("lib/ruby/[0-9]*.*/arm64-darwin*", base: tree).map { |path| File.basename(path) }.uniq

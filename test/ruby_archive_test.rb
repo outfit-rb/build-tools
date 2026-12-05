@@ -144,7 +144,7 @@ class RubyArchiveTest < Minitest::Test
       files = {
         "bin/ruby" => Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "ruby (revision 2d08b5f42f) #{rust} GCC: (Ubuntu 11.4.0)"),
         "lib/libcrypt.so.2" => Binaries.elf(needed: %w[libc.so.6], payload: "XCRYPT_4.4\0yescrypt-ROMhash"),
-        "lib/ruby/4.1.0+5/x86_64-linux/openssl.so" => Binaries.elf(needed: %w[libc.so.6], payload: "OpenSSL #{openssl} "),
+        "lib/ruby/4.1.0+5/x86_64-linux/openssl.so" => Binaries.elf(needed: %w[libc.so.6], payload: "OpenSSL #{openssl} JDX_RUBY_SSL_CERT_FILE"),
         "lib/ruby/4.1.0+5/set.rb" => "class Set; end\n",
         "libexec/cert.pem" => CaBundles.curl,
       }

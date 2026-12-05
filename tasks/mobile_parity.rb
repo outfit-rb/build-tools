@@ -395,10 +395,14 @@ class MobileParity
   # runs ruby and a gem's command by name, which iOS lets no app do.
   NOT_YET = ["gem commands"].freeze
 
-  def initialize(target:, work: File.join(ROOT, "tmp", "mobile-parity"), out: $stdout)
+  # +runtimes+ is the folder that holds this computer's desktop runtime,
+  # whose Ruby is the reference where the runtime build compiled it
+  # (Parity#unpack_reference), or nil for the one Parity looks in.
+  def initialize(target:, work: File.join(ROOT, "tmp", "mobile-parity"), out: $stdout, runtimes: nil)
     @target = target
     @work = File.expand_path(work)
     @out = out
+    @runtimes = runtimes
   end
 
   # Compares the probe's +report+ from the phone with the reference
@@ -456,19 +460,15 @@ class MobileParity
     Fledge::Platform.local
   end
 
-  # The probe's report under the pinned desktop Ruby of this computer,
-  # run as ruby main.rb from a copy of the probe's folder, with no
-  # arguments, as the host app passes none.
+  # The probe's report under the desktop Ruby of this computer that its
+  # parity check compares with (Parity#unpack_reference), run as ruby
+  # main.rb from a copy of the probe's folder, with no arguments, as the
+  # host app passes none.
   private def reference_report
     @reference_report ||= begin
-      builder = RuntimeBuilder.new(platform: desktop)
-      pin = builder.sources.fetch("ruby").fetch("platforms").fetch(desktop.name)
-      archive = builder.fetch_pin(pin)
-      into = File.join(@work, "reference")
-      FileUtils.rm_rf(into)
-      FileUtils.mkdir_p([into, File.join(@work, "home")])
-      system("tar", "-xzf", archive, "-C", into, exception: true)
-      ruby = Dir.glob(File.join(into, "**", "bin", "ruby")).first or raise "#{archive} holds no ruby"
+      FileUtils.rm_rf(File.join(@work, "reference"))
+      FileUtils.mkdir_p([File.join(@work, "reference"), File.join(@work, "home")])
+      ruby = Parity.new(platform: desktop, work: @work, **{ runtimes: @runtimes }.compact).unpack_reference
       app = File.join(@work, "reference-app")
       FileUtils.rm_rf(app)
       FileUtils.cp_r(Parity::PROBE, app)

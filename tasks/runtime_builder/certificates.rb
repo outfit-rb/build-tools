@@ -48,6 +48,13 @@ class RuntimeBuilder
         require 'openssl.so'
       RUBY
     end
+
+    # The edits RubyBuild makes, by the names SystemCertificates gives
+    # its own: the variable's in OpenSSL's +source+, and openssl.rb's in
+    # +ruby+.
+    def self.edit_openssl(source) = rename_variable(source)
+
+    def self.edit_ruby(ruby) = point_openssl_rb(ruby)
   end
   #--
   # SPDX-SnippetEnd

@@ -42,13 +42,34 @@ class RubyArchive
   # Builds, prunes, checks, audits, and archives the Ruby, and returns the
   # archive's path.
   def call
+    prefix = ruby
+    license(prefix)
+    ReleaseArchive.pack(File.dirname(prefix), File.join(@work, "ruby-#{version}-#{@platform.name}.tar.gz"), top: "ruby")
+  end
+
+  # Builds, prunes, and checks the Ruby, and returns its prefix, which a
+  # macOS or glibc Linux runtime copies its Ruby from, as it would from
+  # an unpacked archive (RuntimeBuilder::Unix).
+  def ruby
     FileUtils.rm_rf(build_dir)
-    top = File.join(build_dir, "ruby")
-    prefix = build(File.join(top, version))
+    prefix = build(File.join(build_dir, "ruby", version))
     prune(prefix)
     check(prefix)
-    license(prefix)
-    ReleaseArchive.pack(top, File.join(@work, "ruby-#{version}-#{@platform.name}.tar.gz"), top: "ruby")
+    prefix
+  end
+
+  # The prefix the libraries Ruby's extensions link statically were
+  # built into, with their headers, static libraries, and pkg-config
+  # files, which a runtime keeps for gems to compile against
+  # (RuntimeBuilder::Unix::GEM_LIBRARIES) and the archive leaves out.
+  def deps
+    File.join(build_dir, "deps")
+  end
+
+  # The prefix libxcrypt was built into on glibc Linux, whose library a
+  # runtime's launcher links too.
+  def xcrypt
+    File.join(build_dir, "libxcrypt-prefix")
   end
 
   # Removes from +prefix+ what a runtime removes from the Ruby it copies,
@@ -107,7 +128,7 @@ class RubyArchive
   def ruby_build(xcrypt)
     RuntimeBuilder::RubyBuild.new(builder: @builder, build_dir:, pins:, edits: [],
       openssl_target: OPENSSL_TARGETS.fetch(@platform.name), options: ["--enable-zjit"], library_path: xcrypt,
-      ldflags: linux? ? "-static-libgcc" : nil,
+      ldflags: linux? ? "-static-libgcc" : nil, certificates: RuntimeBuilder::SystemCertificates,
       env: environment(xcrypt))
   end
 
@@ -152,7 +173,7 @@ class RubyArchive
   end
 
   private def rewrite(path, xcrypt, libdir:)
-    deps = Regexp.escape(File.join(build_dir, "deps"))
+    deps = Regexp.escape(self.deps)
     text = File.read(path).gsub(/ ?'--with-[\w-]+-dir=#{deps}'/, "")
     if xcrypt
       text = text.gsub("-L#{File.join(xcrypt, 'lib')}", "-L#{libdir}").gsub(/-I#{Regexp.escape(File.join(xcrypt, 'include'))} ?/, "")
@@ -181,7 +202,8 @@ class RubyArchive
     @builder.sources.fetch("ruby-build").fetch("rust").fetch("platforms").fetch(@platform.name).each do |name, pin|
       source = File.join(build_dir, "sources", name)
       FileUtils.mkdir_p(source)
-      @builder.run("tar", "-xJf", @builder.fetch(pin.fetch("url"), pin.fetch("sha256")), "-C", source, "--strip-components=1")
+      @builder.run("tar", "-xJf", @builder.fetch(pin.fetch("url"), pin.fetch("sha256")), "-C", source, "--strip-components=1",
+        "--no-same-owner")
       @builder.run("sh", "install.sh", "--prefix=#{rust}", "--disable-ldconfig", chdir: source)
     end
     rust

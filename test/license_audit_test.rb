@@ -263,7 +263,7 @@ class LicenseAuditTest < Minitest::Test
     write("launcher", Binaries.elf(needed: %w[libcrypt.so.2 libm.so.6 libc.so.6 ld-linux-x86-64.so.2],
       payload: "ruby 4.1.0preview1 (revision 2d08b5f42f) /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/ GCC: (Ubuntu 13.3.0)"))
     openssl = YAML.safe_load_file(File.expand_path("../runtime/sources.yml", __dir__)).dig("musl-ruby", "openssl", "version")
-    write("#{ARCH}/openssl.so", Binaries.elf(needed: %w[libc.so.6], payload: "OpenSSL #{openssl} "))
+    write("#{ARCH}/openssl.so", Binaries.elf(needed: %w[libc.so.6], payload: "OpenSSL #{openssl} JDX_RUBY_SSL_CERT_FILE"))
     stale = [["stale", "launcher"], ["stale", "#{ARCH}/openssl.so"]]
 
     assert_equal stale, rules(audit) & stale
@@ -290,7 +290,7 @@ class LicenseAuditTest < Minitest::Test
     libyaml = pins.dig("libyaml", "version")
     FileUtils.rm_f(File.join(@tree, "launcher"))
     write("bin/ruby", Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "ruby 4.1.0preview1 (revision 2d08b5f42f) #{FLEDGE_RUST} GCC: (Ubuntu 11.4.0)"))
-    write("#{ARCH}/openssl.so", Binaries.elf(needed: %w[libc.so.6], payload: "OpenSSL #{openssl} "))
+    write("#{ARCH}/openssl.so", Binaries.elf(needed: %w[libc.so.6], payload: "OpenSSL #{openssl} JDX_RUBY_SSL_CERT_FILE"))
     write("#{ARCH}/psych.so", Binaries.elf(needed: %w[libc.so.6], payload: "#{libyaml}\0"))
     write("libexec/cert.pem", CaBundles.curl)
     FileUtils.ln_s("libcrypt.so.2", File.join(@tree, "lib/libcrypt.so"))
@@ -307,7 +307,8 @@ class LicenseAuditTest < Minitest::Test
     _run, report = archive_audit
 
     assert_empty report.violations.map(&:to_s)
-    assert_equal %w[ca-certificates gcc-runtime gem-csv-3.3.5 libxcrypt libyaml-fledge openssl-fledge ruby rust-std-fledge], report.present.map(&:id).sort
+    assert_equal %w[ca-certificates gcc-runtime gem-csv-3.3.5 jdx-ruby-certificates libxcrypt libyaml-fledge openssl-fledge ruby rust-std-fledge],
+      report.present.map(&:id).sort
   end
 
   # A symbolic link holds no code, so the LGPL library may own the one a
@@ -340,7 +341,7 @@ class LicenseAuditTest < Minitest::Test
       end
       report = LicenseAudit.new(platform: "arm64-darwin", tree:, fledge_version: "0.0.0", archive: true).call
 
-      assert_includes report.present.map(&:id), "zlib"
+      assert_includes report.present.map(&:id), "zlib-fledge"
       assert_empty rules(report).select { |rule, _path| rule == "unlisted-binary" }
     end
   end

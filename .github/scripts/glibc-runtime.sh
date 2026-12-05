@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 
 # Builds a glibc Linux runtime (ruby tasks/runtime_builder.rb) in
-# manylinux_2_28, whose glibc 2.28 is the runtime's floor, so that the
-# launcher, bin/ruby, and libxcrypt, which the builder compiles, need no
-# newer glibc than that. The Ruby they link, jdx/ruby's, is built in
-# manylinux2014 and needs only glibc 2.17.
+# manylinux_2_28, whose glibc 2.28 is the runtime's floor, so that
+# what the builder compiles there (the launcher, bin/ruby, libxcrypt,
+# and Ruby itself, where the platform's Ruby pin names no archive)
+# needs no newer glibc than that.
 #
 #   .github/scripts/glibc-runtime.sh PLATFORM
 #
@@ -18,15 +18,15 @@
 # kernel lets users make user namespaces, as root of a namespace of its
 # own, with the checkout and the downloads bound in as docker binds
 # them. It first downloads the
-# platform's Ruby pin and its AlmaLinux Perl packages into the folder
-# Fledge's builds keep downloads in ($XDG_CACHE_HOME/fledge/downloads),
-# each checked by its SHA-256, with the computer's own Ruby, since that
-# pin is also the Ruby that runs the build in the image, which has no
-# Ruby of its own.
+# Ruby that runs the build in the image, which has no Ruby of its own
+# (runtime/sources.yml's manylinux-ruby), and the AlmaLinux Perl
+# packages into the folder Fledge's builds keep downloads in
+# ($XDG_CACHE_HOME/fledge/downloads), each checked by its SHA-256, with
+# the computer's own Ruby.
 #
 #   .github/scripts/glibc-runtime.sh --in-image PLATFORM ARCHIVE PACKAGE...
 #
-# is what runs in the image: it checks ARCHIVE, the Ruby pin as the image
+# is what runs in the image: it checks ARCHIVE, that Ruby as the image
 # sees it, and each PACKAGE, runtime/sources.yml's almalinux-perl in its
 # order, by their SHA-256 again, installs the packages together, and
 # runs the builder with that Ruby. It is for this image only.
@@ -90,7 +90,8 @@ in_image() {
   local archive=$1 sha256 driver=/tmp/driver keys index=0
   shift
   local packages=("$@")
-  sha256=$(sed -n "/^    $platform:\$/,/sha256:/{/sha256:/{s/^ *sha256: *//p;q;};}" runtime/sources.yml)
+  sha256=$(sed -n '/^manylinux-ruby:$/,/^[a-z]/p' runtime/sources.yml |
+    sed -n "/^    $platform:\$/,/sha256:/{/sha256:/{s/^ *sha256: *//p;q;};}")
   echo "$sha256  $archive" | sha256sum --strict -c -
   mkdir -p "$driver"
   tar -xzf "$archive" -C "$driver" --no-same-owner
@@ -126,7 +127,7 @@ on_host() {
   cd "$root"
   cache=${XDG_CACHE_HOME:-$HOME/.cache}/fledge/downloads
   mkdir -p "$cache"
-  archive=$(ruby .github/scripts/fetch_pin.rb ruby platforms "$platform")
+  archive=$(ruby .github/scripts/fetch_pin.rb manylinux-ruby platforms "$platform")
   while read -ra keys; do
     packages+=("$(ruby .github/scripts/fetch_pin.rb "${keys[@]}")")
   done < <(perl_packages)

@@ -523,6 +523,45 @@ class RuntimeBuilderTest < Minitest::Test
     end
   end
 
+  # A builder whose pins name no archive for +name+'s Ruby, so its
+  # runtime builds Ruby from source.
+  def from_source(name, dir)
+    sources = YAML.safe_load_file(File.join(RuntimeBuilder::ROOT, "runtime", "sources.yml"))
+    sources.dig("ruby", "platforms")[name] = { "build" => "fledge" }
+    File.write(File.join(dir, "sources.yml"), YAML.dump(sources))
+    RuntimeBuilder.new(platform: Fledge::Platform.find(name), sources: File.join(dir, "sources.yml"))
+  end
+
+  # Stands in for Fledge's own Ruby, built from source in the runtime's
+  # build folder.
+  Built = Data.define(:ruby, :deps, :xcrypt, :bundled_gems)
+
+  # A platform whose Ruby pin names no archive builds its Ruby from
+  # source in the runtime's own build, as Fledge's Ruby archive is built,
+  # and the runtime then keeps what that source bundles and the libraries
+  # its extensions were built with, for gems to compile against.
+  def test_a_unix_runtime_whose_pin_names_no_archive_builds_its_ruby_from_source
+    Dir.mktmpdir do |dir|
+      builder = from_source("x86_64-linux", dir)
+      built = Built.new(ruby: "/built/ruby/4.1.0", deps: "/built/deps", xcrypt: "/built/xcrypt", bundled_gems: %w[rake debug])
+      recipe = RuntimeBuilder::Linux.new(builder:, build_dir: File.join(dir, "build"))
+      archive = recipe.__send__(:ruby_archive)
+      recipe.define_singleton_method(:ruby_archive) { built }
+
+      prefix = recipe.__send__(:unpack_ruby)
+
+      assert_equal builder.sources.dig("ruby-build", "ruby"), archive.pins.fetch("ruby")
+      assert_equal File.join(dir, "build", "ruby-build", "x86_64-linux", "deps"), archive.deps
+      assert_equal "/built/ruby/4.1.0", prefix
+      assert_equal "/built/deps", recipe.__send__(:gem_libraries)
+      assert_equal %w[rake debug], recipe.__send__(:bundled_gems)
+      assert builder.ruby_built_here?
+      refute builder("x86_64-linux").ruby_built_here?
+      assert builder("x86_64-linux-musl").ruby_built_here?
+      refute builder("x64-mingw-ucrt").ruby_built_here?
+    end
+  end
+
   # Fledge's own build of OpenSSL and libyaml writes its folder into
   # their pkg-config files, which must name the runtime's own folder
   # wherever the runtime is unpacked, as jdx/ruby's do.

@@ -280,6 +280,14 @@ class RuntimeBuilder
     Bundler.with_unbundled_env(&)
   end
 
+  # Whether the runtime builds its Ruby from source, as on musl Linux and
+  # on a platform whose Ruby pin in runtime/sources.yml names no archive
+  # (RuntimeBuilder::Unix), so that no Ruby exists apart from the
+  # runtime's own.
+  def ruby_built_here?
+    !sources.fetch("ruby").fetch("platforms").fetch(platform.name, {}).key?("url")
+  end
+
   # Ruby's bundled gems, as runtime/sources.yml lists them.
   def bundled_gems
     sources.fetch("ruby").fetch("bundled_gems")
@@ -335,6 +343,7 @@ require_relative "runtime_builder/gem_repack"
 require_relative "runtime_builder/pruning"
 require_relative "runtime_builder/ruby_description"
 require_relative "runtime_builder/certificates"
+require_relative "runtime_builder/system_certificates"
 require_relative "runtime_builder/hardening"
 require_relative "runtime_builder/recipe"
 require_relative "runtime_builder/unix"

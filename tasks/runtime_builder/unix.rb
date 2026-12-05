@@ -80,13 +80,34 @@ class RuntimeBuilder
       ["-isystem", arch.to_s, "-isystem", headers, "-I", LAUNCHER]
     end
 
+    # The prefix of the Ruby the runtime is made from: the archive the
+    # platform's Ruby pin names, unpacked, or, for a pin that names none,
+    # Fledge's own Ruby, built here from source (#build_ruby).
     private def unpack_ruby
       pin = @builder.sources.fetch("ruby").fetch("platforms").fetch(@builder.platform.name)
+      return build_ruby unless pin.key?("url")
+
       tarball = @builder.fetch(pin.fetch("url"), pin.fetch("sha256"))
       unpacked = File.join(@build_dir, "rv-ruby")
       FileUtils.mkdir_p(unpacked)
       @builder.run("tar", "-xzf", tarball, "-C", unpacked, "--no-same-owner")
       Unix.prefix(unpacked, @builder.sources.fetch("ruby").fetch("version"))
+    end
+
+    # Builds Ruby from runtime/sources.yml's ruby-build pin, with
+    # musl-ruby's libraries, as RubyArchive builds the Ruby Fledge
+    # publishes for developers, in the job that builds the runtime, so
+    # that a move of any of those pins needs no archive published first.
+    private def build_ruby
+      @built = ruby_archive
+      @built.ruby
+    end
+
+    # Fledge's own Ruby for this platform, built in the runtime's build
+    # folder with the runtime's builder.
+    private def ruby_archive
+      require_relative "../ruby_archive"
+      RubyArchive.new(platform: @builder.platform, work: File.join(@build_dir, "ruby-build"), builder: @builder)
     end
 
     # The one Ruby prefix in the archive unpacked into +unpacked+: NAME/VERSION/
@@ -117,7 +138,7 @@ class RuntimeBuilder
       Dir.glob(File.join(@prefix, "include", "ruby-*")).each { |headers| FileUtils.cp_r(headers, File.join(stage, "include")) }
       Unix.copy_gem_libraries(gem_libraries, stage)
       FileUtils.chmod_R("u+w", [File.join(stage, "lib"), File.join(stage, "bin"), File.join(stage, "include")])
-      removed = Pruning.prune(File.join(stage, "lib", "ruby"), @builder.bundled_gems)
+      removed = Pruning.prune(File.join(stage, "lib", "ruby"), bundled_gems)
       Pruning.prune_bin(File.join(stage, "bin"), removed)
       @builder.install_rubygems_defaults(File.join(stage, "lib", "ruby"))
       FileUtils.mkdir_p(File.join(stage, "libexec"))
@@ -144,10 +165,18 @@ class RuntimeBuilder
       lib/pkgconfig/yaml-0.1.pc
     ].freeze
 
-    # The prefix that holds GEM_LIBRARIES: the Ruby's own, as jdx/ruby's
-    # tree holds them.
+    # The prefix that holds GEM_LIBRARIES: the one the libraries of a
+    # Ruby built here were built into, or else the Ruby's own, as
+    # jdx/ruby's tree holds them.
     private def gem_libraries
-      @prefix
+      @built ? @built.deps : @prefix
+    end
+
+    # The bundled gems the runtime keeps: those of the source a Ruby
+    # built here came from, which may be newer than the Ruby
+    # runtime/sources.yml lists them for, or else that list.
+    private def bundled_gems
+      @built ? @built.bundled_gems : @builder.bundled_gems
     end
 
     # Copies GEM_LIBRARIES from the prefix +from+ into +stage+, each that

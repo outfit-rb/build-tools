@@ -355,17 +355,22 @@ components:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/openssl.{so}"]
         evidence: "OpenSSL 3.6.5 "
 
-  # Fledge's own build of Ruby takes its OpenSSL from musl-ruby's pin.
+  # Fledge's own build of Ruby takes its OpenSSL from musl-ruby's pin. A
+  # runtime keeps its headers, static libraries, and pkg-config files for
+  # compiling gems (RuntimeBuilder::Unix::GEM_LIBRARIES), which Fledge's
+  # Ruby archive leaves out.
   - id: openssl-fledge
-    name: OpenSSL, compiled into Ruby's openssl extension
+    name: OpenSSL, compiled into Ruby's openssl extension, with its headers and static libraries for compiling gems
     version: 3.6.5
     license: Apache-2.0
     kind: program
     download: https://github.com/openssl/openssl/releases/download/openssl-3.6.5/openssl-3.6.5.tar.gz
     notice: openssl
-    ships: "compiled into lib/ruby/{abi}/{arch}/openssl.{so}"
+    ships: "compiled into lib/ruby/{abi}/{arch}/openssl.{so}, and in a runtime as include/openssl/, lib/libssl.a, and lib/libcrypto.a for fledge build to compile gems against"
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
     ruby_build: fledge
+    files: ["{prefix}lib/lib{ssl,crypto}.a", "{prefix}include/openssl/*.h", "{prefix}lib/pkgconfig/{openssl,libssl,libcrypto}.pc"]
+    binaries: ["{prefix}lib/lib{ssl,crypto}.a"]
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/openssl.{so}"]
         evidence: "OpenSSL 3.6.5 "
@@ -439,18 +444,21 @@ components:
         evidence: "0.2.5\0"
 
   # libyaml as Fledge's own build of Ruby compiles it, from the pin the
-  # musl runtimes' Ruby takes. It links libyaml statically into psych and
-  # installs no header or library of it.
+  # musl runtimes' Ruby takes. It links libyaml statically into psych; a
+  # runtime keeps its header and static library for compiling gems, and
+  # Fledge's Ruby archive installs neither.
   - id: libyaml-fledge
-    name: libyaml, compiled into Ruby's psych extension
+    name: libyaml, compiled into Ruby's psych extension, with its header and static library for compiling gems
     version: 0.2.7
     license: MIT
     kind: program
     download: https://github.com/yaml/libyaml/releases/download/0.2.7/yaml-0.2.7.tar.gz
     notice: libyaml
-    ships: "compiled into lib/ruby/{abi}/{arch}/psych.{so}"
+    ships: "compiled into lib/ruby/{abi}/{arch}/psych.{so}, and in a runtime as include/yaml.h and lib/libyaml.a for fledge build to compile gems against"
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
     ruby_build: fledge
+    files: ["{prefix}lib/libyaml.a", "{prefix}include/yaml.h", "{prefix}lib/pkgconfig/yaml-0.1.pc"]
+    binaries: ["{prefix}lib/libyaml.a"]
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/psych.{so}"]
         evidence: "0.2.7\0"
@@ -507,7 +515,23 @@ components:
     notice: zlib
     ships: "compiled into lib/ruby/{abi}/{arch}/zlib.so"
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
-    ruby_build: [upstream, fledge]
+    ruby_build: upstream
+    embedded:
+      - files: ["{prefix}lib/ruby/{abi}/{arch}/zlib.{so}"]
+        evidence: "deflate 1.3.2 "
+
+  # zlib as Fledge's own build of Ruby compiles it, from the pin the musl
+  # runtimes' Ruby takes.
+  - id: zlib-fledge
+    name: zlib, compiled into Ruby's zlib extension
+    version: 1.3.2
+    license: Zlib
+    kind: program
+    download: https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz
+    notice: zlib
+    ships: "compiled into lib/ruby/{abi}/{arch}/zlib.{so}"
+    platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
+    ruby_build: fledge
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/zlib.{so}"]
         evidence: "deflate 1.3.2 "
@@ -849,10 +873,26 @@ components:
     notice: libffi
     ships: compiled into the fiddle gem's extension
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
-    ruby_build: [upstream, fledge]
+    ruby_build: upstream
     embedded:
       - files: ["{prefix}lib/ruby/gems/{abi}/extensions/{gem_arch}/*/fiddle-*/fiddle.{so}"]
         evidence: "3.5.2\0"
+
+  # libffi as Fledge's own build of Ruby compiles it, from the pin the
+  # musl runtimes' Ruby takes.
+  - id: libffi-fledge
+    name: libffi, compiled into the fiddle gem's extension
+    version: 3.8.2
+    license: MIT
+    kind: program
+    download: https://github.com/libffi/libffi/releases/download/v3.8.2/libffi-3.8.2.tar.gz
+    notice: libffi
+    ships: compiled into the fiddle gem's extension
+    platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
+    ruby_build: fledge
+    embedded:
+      - files: ["{prefix}lib/ruby/gems/{abi}/extensions/{gem_arch}/*/fiddle-*/fiddle.{so}"]
+        evidence: "3.8.2\0"
 
   - id: libffi-musl
     name: libffi, compiled into the fiddle gem's extension
@@ -1140,6 +1180,25 @@ components:
         evidence: JDX_RUBY_SSL_CERT_FILE
       - files: ["{prefix}lib/ruby/{abi}/{arch}/rbconfig.rb"]
         evidence: Prefer the relocated portable Ruby prefix when building native gems.
+
+  # jdx/ruby's lookup of CA certificates, which Fledge's own build of
+  # Ruby takes (RuntimeBuilder::SystemCertificates): its lines of
+  # openssl.rb, and its OpenSSL's default certificate file and folder,
+  # compiled into the openssl extension. Its version is the jdx/ruby
+  # release whose commit the code was taken from.
+  - id: jdx-ruby-certificates
+    name: jdx/ruby's lookup of CA certificates, in Ruby's openssl.rb and its openssl extension
+    version: 4.1.0-preview1-1
+    license: BSD-2-Clause
+    kind: files
+    download: https://github.com/jdx/ruby/tree/4.1.0-preview1-1
+    notice: jdx-ruby
+    ships: "lines of lib/ruby/{abi}/openssl.rb, and compiled into lib/ruby/{abi}/{arch}/openssl.{so}"
+    platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
+    ruby_build: fledge
+    embedded:
+      - files: ["{prefix}lib/ruby/{abi}/openssl.rb", "{prefix}lib/ruby/{abi}/{arch}/openssl.{so}"]
+        evidence: JDX_RUBY_SSL_CERT_FILE
 
   # The source of each component above whose license asks for it, which
   # each runtime carries in notices/sources/ and so every app that copies

@@ -147,6 +147,24 @@ manylinux:
     x86_64-linux: quay.io/pypa/manylinux_2_28_x86_64:2026.11.21-1@sha256:55a36963bc0504cdf004011001c1072306402f0b8b83be5a5eba7068f93eec53
     aarch64-linux: quay.io/pypa/manylinux_2_28_aarch64:2026.11.21-1@sha256:126d9eea9d6b1717f3e17b2b3ac51da04ef159a5f935dac36fe92d621dc8f246
 
+# The Ruby that runs the builder in the manylinux image, which has none
+# (.github/scripts/glibc-runtime.sh), and fledge build there
+# (.github/scripts/glibc-app.sh): jdx/ruby's relocatable build of Ruby
+# 4.1.0-preview1, the Ruby mise.toml installs for Fledge's own tasks,
+# from the release of one build, made in manylinux2014 against glibc
+# 2.17, which the image's glibc 2.28 runs. It is also the baseruby a
+# Ruby built in the image is configured with. Nothing of it ships. The
+# SHA-256s are those GitHub records for each asset.
+manylinux-ruby:
+  version: 4.1.0-preview1-1
+  platforms:
+    x86_64-linux:
+      url: https://github.com/jdx/ruby/releases/download/4.1.0-preview1-1/ruby-4.1.0-preview1.x86_64_linux.tar.gz
+      sha256: b56d9f6c5d318713f6a970cd60c5c773efbeba5609bf744b68e475ca9a241284
+    aarch64-linux:
+      url: https://github.com/jdx/ruby/releases/download/4.1.0-preview1-1/ruby-4.1.0-preview1.arm64_linux.tar.gz
+      sha256: f4ce52e44c6e472a1b89f324a5e89a3c42aa0ef8e5b2849fea4c99309a1fd047
+
 # The image's Perl, 5.26.3, lacks the open module, which AlmaLinux 8
 # ships apart and libxcrypt's configure loads, so the build installs
 # AlmaLinux 8.10's perl-open and the two packages it needs that the image

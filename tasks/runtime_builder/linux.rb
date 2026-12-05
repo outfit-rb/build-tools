@@ -44,7 +44,7 @@ class RuntimeBuilder
     # finds the runtime's libcrypt through the RPATH +rpath+: $ORIGIN/lib
     # for the launcher at the runtime's top, $ORIGIN/../lib for bin/ruby.
     def compile(output, sources, rpath)
-      xcrypt = (@xcrypt ||= Linux.build_libxcrypt(@builder, @build_dir))
+      xcrypt = (@xcrypt ||= @built ? @built.xcrypt : Linux.build_libxcrypt(@builder, @build_dir))
       cc = ENV.fetch("CC", "cc")
       analyze_with_gcc(cc, sources)
       static = File.join(@prefix, "lib", "libruby-static.a")
