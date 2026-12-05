@@ -11,11 +11,14 @@ class RuntimeBuilder
   # SPDX-License-Identifier: BSD-2-Clause
   # SPDX-SnippetCopyrightText: Homebrew contributors
   # SPDX-SnippetCopyrightText: Jeff Dickey
-  # SPDX-SnippetComment: Adapted from jdx/ruby's libexec/package.rb
-  #   (patch_openssl_cert_lookup and bundle_certificates) at
-  #   jdx/ruby ad498b278b97f1c631e3e6db5aafee01ab326901, the commit of its
-  #   release 4.1.0-preview1-1: the same C and Ruby, applied as edits that
-  #   fail when the text they replace is gone.
+  # SPDX-SnippetComment: Ported from jdx/ruby's libexec/package.rb
+  #   (patch_openssl_cert_lookup, and the openssl.rb lines of
+  #   bundle_certificates), which jdx/ruby's commit 7cb40f27cb added, as
+  #   they stand at ad498b278b97f1c631e3e6db5aafee01ab326901, the commit
+  #   of its release 4.1.0-preview1-1. The C and Ruby they write are
+  #   unchanged; the port keeps the lists of certificate files and
+  #   folders as constants, and raises where jdx/ruby's inreplace would
+  #   when the text an edit replaces is gone.
   #++
   # How the Ruby Fledge builds for macOS and glibc Linux finds CA
   # certificates: the computer's own first, as a native program does,
