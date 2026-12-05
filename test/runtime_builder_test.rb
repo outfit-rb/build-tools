@@ -816,6 +816,24 @@ class RuntimeBuilderTest < Minitest::Test
     end
   end
 
+  # Ruby's psych extension asks pkg-config for libyaml before it looks
+  # where configure says, so Ruby is configured with pkg-config's path
+  # naming only the libraries built for it: under jdx/ruby's Ruby, which
+  # puts its own lib/pkgconfig in PKG_CONFIG_PATH, a Mac's psych once
+  # linked that Ruby's libyaml 0.2.5 in place of the pinned one.
+  def test_ruby_is_configured_with_only_its_own_libraries_on_pkg_configs_path
+    Dir.mktmpdir do |dir|
+      commands = UnpackedMusl.new(YAML.safe_load_file(File.join(RuntimeBuilder::ROOT, "runtime", "sources.yml")))
+      recipe = RuntimeBuilder::Musl.new(builder: commands, build_dir: dir)
+      commands.define_singleton_method(:platform) { Fledge::Platform.find("x86_64-linux-musl") }
+
+      assert_raises(UnpackedMusl::Configured) { recipe.__send__(:unpack_ruby) }
+      env, configure = commands.ran.last
+      assert_equal "./configure", configure
+      assert_equal File.join(dir, "deps", "lib", "pkgconfig"), env.fetch("PKG_CONFIG_PATH")
+    end
+  end
+
   # A glibc runtime's every ELF file is held to the platform's glibc
   # floor, the programs the builder compiles as much as the Ruby's own
   # extensions, so a build machine's newer glibc cannot raise it unseen.

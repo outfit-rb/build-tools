@@ -62,9 +62,10 @@ class RuntimeBuilder
       FileUtils.rm_rf(prefix)
       source = unpack(@pins.fetch("ruby"), "ruby")
       RubySource.apply(source, @edits)
-      logged("ruby-configure", "./configure", *configure_options(prefix, deps), chdir: source)
-      logged("ruby-make", "make", "-j#{Etc.nprocessors}", chdir: source)
-      logged("ruby-install", "make", "install-nodoc", chdir: source)
+      env = ruby_environment(deps)
+      logged("ruby-configure", "./configure", *configure_options(prefix, deps), chdir: source, env:)
+      logged("ruby-make", "make", "-j#{Etc.nprocessors}", chdir: source, env:)
+      logged("ruby-install", "make", "install-nodoc", chdir: source, env:)
       ca = @pins.fetch("ca-certificates")
       FileUtils.mkdir_p(File.join(prefix, "libexec"))
       FileUtils.cp(@builder.fetch(ca.fetch("url"), ca.fetch("sha256")), File.join(prefix, "libexec", "cert.pem"))
@@ -94,6 +95,17 @@ class RuntimeBuilder
         *(@library_path ? ["CPPFLAGS=-I#{File.join(@library_path, 'include')}"] : []),
         *ldflags_option,
       ]
+    end
+
+    # What Ruby's configure and make run with beyond the build's own
+    # variables: PKG_CONFIG_PATH naming only the libraries built for it,
+    # so that an extension whose extconf.rb asks pkg-config, as psych's
+    # does for libyaml, finds those and never what the Ruby running the
+    # build put there (jdx/ruby's rbconfig.rb puts its own prefix's
+    # lib/pkgconfig first in PKG_CONFIG_PATH, which every program it
+    # starts inherits).
+    def ruby_environment(deps)
+      { "PKG_CONFIG_PATH" => File.join(deps, "lib", "pkgconfig") }
     end
 
     # LDFLAGS for configure, or none when there is nothing to pass, as on
