@@ -105,9 +105,10 @@ module Fledge
       end
 
       # Sets $4 to "" when the file +file+ names carries a valid
-      # Authenticode signature whose signer is the one the section expects, and otherwise to
-      # why not, through Windows' own check, WinVerifyTrust, which any
-      # user may call, with the System plug-in. The structures are laid
+      # Authenticode signature whose signer is the one the section
+      # expects, and otherwise to why not, through Windows' own check,
+      # WinVerifyTrust, which any user may call, with the System
+      # plug-in. The structures are laid
       # out as wintrust.h and wincrypt.h declare them for the 32-bit
       # setup program: WINTRUST_FILE_INFO, then WINTRUST_DATA with no UI,
       # no revocation check (WTD_REVOKE_NONE, WTD_REVOCATION_CHECK_NONE),
