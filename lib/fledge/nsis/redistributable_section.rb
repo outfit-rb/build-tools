@@ -10,6 +10,12 @@ module Fledge
     class RedistributableSection # :nodoc:
       include Quoting
 
+      # The subject of the certificate Microsoft signs its Visual C++
+      # Redistributable with, as CertNameToStrW writes it in X.500 form: the
+      # publisher an MSIX package names for Microsoft's framework packages
+      # too (Msix::VISUAL_C_RUNTIME).
+      SIGNER = "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+
       # The section for the app named +app+, whose launcher looks for the
       # Visual C++ runtime DLLs +dlls+ in System32, and which downloads
       # the Redistributable from +url+.
@@ -32,6 +38,7 @@ module Fledge
 
         [
           *missing_macro,
+          *signed_macro,
           "Section VisualCRuntime",
           "  fledge_visual_c_runtime:",
           "  !insertmacro FledgeMissingVisualCRuntime",
@@ -52,7 +59,13 @@ module Fledge
           "    ${ElseIf} $2 = 0",
           "      DetailPrint \"The download left no installer at #{installer}\"",
           "    ${Else}",
+          "      !insertmacro FledgeMicrosoftSigned \"#{installer}\"",
+          "      ${If} $4 != \"\"",
+          "        DetailPrint \"The download is not Microsoft's signed Redistributable ($4), so it was deleted and not run\"",
+          "        Delete \"#{installer}\"",
+          "      ${Else}",
           *run,
+          "      ${EndIf}",
           "    ${EndIf}",
           "    !insertmacro FledgeMissingVisualCRuntime",
           "    ${If} $0 != \"\"",
@@ -67,23 +80,73 @@ module Fledge
         ]
       end
 
-      # Runs the downloaded installer: quietly in a silent install, with
+      # Runs the downloaded installer, once it has passed the check: quietly in a silent install, with
       # its progress bar otherwise.
       private def run
-        exec = -> (mode) { "        ExecWait '\"#{installer}\" /install /#{mode} /norestart' $1" }
+        exec = -> (mode) { "          ExecWait '\"#{installer}\" /install /#{mode} /norestart' $1" }
         [
-          "      DetailPrint \"Installing Microsoft's Visual C++ Redistributable\"",
-          "      ClearErrors",
-          "      ${If} ${Silent}",
+          "        DetailPrint \"Installing Microsoft's Visual C++ Redistributable\"",
+          "        ClearErrors",
+          "        ${If} ${Silent}",
           exec.call("quiet"),
-          "      ${Else}",
+          "        ${Else}",
           exec.call("passive"),
-          "      ${EndIf}",
-          "      ${If} ${Errors}",
-          "        DetailPrint \"The Redistributable's installer could not be started\"",
-          "      ${Else}",
-          "        DetailPrint \"Microsoft's Visual C++ Redistributable exited with $1\"",
-          "      ${EndIf}",
+          "        ${EndIf}",
+          "        ${If} ${Errors}",
+          "          DetailPrint \"The Redistributable's installer could not be started\"",
+          "        ${Else}",
+          "          DetailPrint \"Microsoft's Visual C++ Redistributable exited with $1\"",
+          "        ${EndIf}",
+        ]
+      end
+
+      # Sets $4 to "" when the file +file+ names carries a valid
+      # Authenticode signature whose signer is SIGNER, and otherwise to
+      # why not, through Windows' own check, WinVerifyTrust, which any
+      # user may call, with the System plug-in. The structures are laid
+      # out as wintrust.h and wincrypt.h declare them for the 32-bit
+      # setup program: WINTRUST_FILE_INFO, then WINTRUST_DATA with no UI,
+      # no revocation check (WTD_REVOKE_NONE, WTD_REVOCATION_CHECK_NONE),
+      # and URLs from the cache alone (WTD_CACHE_ONLY_URL_RETRIEVAL),
+      # since revocation lists would be a network call beyond the
+      # download; the signer's certificate is CRYPT_PROVIDER_SGNR's first
+      # CRYPT_PROVIDER_CERT, and its subject the CERT_NAME_BLOB 48 bytes
+      # into its CERT_INFO. The comparison is case-sensitive (S==), as
+      # the subject is. What WinVerifyTrust opened (WTD_STATEACTION_VERIFY)
+      # is closed (WTD_STATEACTION_CLOSE) either way.
+      private def signed_macro
+        [
+          "!macro FledgeMicrosoftSigned file",
+          "  StrCpy $4 \"\"",
+          "  System::Call '*(&w1024 \"${file}\") p .r5'",
+          "  System::Call '*(i 16, p r5, p 0, p 0) p .r6'",
+          "  System::Call '*(&g16 \"{00AAC56B-CD44-11d0-8CC2-00C04FC295EE}\") p .r7'",
+          "  System::Call '*(i 52, p 0, p 0, i 2, i 0, i 1, p r6, i 1, p 0, p 0, i 0x1010, i 0, p 0) p .r8'",
+          "  System::Call 'wintrust::WinVerifyTrust(p -1, p r7, p r8) i .r9'",
+          "  ${If} $9 = 0",
+          "    System::Call '*$8(i, p, p, i, i, i, p, i, p .r9)'",
+          "    System::Call 'wintrust::WTHelperProvDataFromStateData(p r9) p .r9'",
+          "    System::Call 'wintrust::WTHelperGetProvSignerFromChain(p r9, i 0, i 0, i 0) p .r9'",
+          "    System::Call '*$9(i, i, i, i, p .r9)'",
+          "    System::Call '*$9(i, p .r9)'",
+          "    System::Call '*$9(i, p, i, p .r9)'",
+          "    IntOp $9 $9 + 48",
+          "    System::Call 'crypt32::CertNameToStrW(i 1, p r9, i 0x2000003, w .r9, i 1024)'",
+          "    ${IfNot} $9 S== #{quote(SIGNER)}",
+          "      StrCpy $4 \"signed by $9\"",
+          "    ${EndIf}",
+          "  ${Else}",
+          "    IntFmt $9 \"0x%08X\" $9",
+          "    StrCpy $4 \"WinVerifyTrust found no valid signature: $9\"",
+          "  ${EndIf}",
+          "  System::Call '*$8(i, p, p, i, i, i, p, i 2)'",
+          "  System::Call 'wintrust::WinVerifyTrust(p -1, p r7, p r8)'",
+          "  System::Free $8",
+          "  System::Free $7",
+          "  System::Free $6",
+          "  System::Free $5",
+          "!macroend",
+          "",
         ]
       end
 

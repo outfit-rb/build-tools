@@ -3,6 +3,8 @@ module Fledge
     class RedistributableSection
       include Quoting
 
+      SIGNER: String
+
       @dlls: Array[String]
       @url: String
       @app: String
@@ -12,6 +14,8 @@ module Fledge
       def lines: () -> Array[String]
 
       private def run: () -> Array[String]
+
+      private def signed_macro: () -> Array[String]
 
       private def installer: () -> String
 
