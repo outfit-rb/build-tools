@@ -442,6 +442,18 @@ unwatched:
   mobile.xcode: Apple publishes no download to pin; CI chooses Xcode by version on the runner.
   ruby-build.rust: Builds no runtime; it follows the Rust that mise.toml pins.
   manylinux-ruby: Runs the glibc runtimes' builder and fledge build in the manylinux image, and ships nothing; it moves with the Ruby mise.toml pins.
-  almalinux-perl.perl-open: AlmaLinux's repository keeps every build it has published, of this Perl's stream and of module streams for other Perls, so the pinned build keeps resolving and a newer one is a choice of stream, which the move cannot make; and its version-release (1.11-423.el8_10.1) is no version Ruby's Gem::Version can order. A person moves the three AlmaLinux Perl packages together when the image's Perl needs it (runtimes.md, "Alpine's packages").
+  almalinux-perl.perl-open: AlmaLinux's repository keeps every build it has published, of this Perl's stream and of module streams for other Perls, so the pinned build keeps resolving and a newer one is a choice of stream, which the move cannot make; and its version-release (1.11-423.el8_10.1) is no version Ruby's Gem::Version can order. A person moves the AlmaLinux Perl packages together when the image's Perl needs it (runtimes.md, "Alpine's packages").
   almalinux-perl.perl-encoding: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
   almalinux-perl.perl-Filter: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
+  almalinux-perl.perl-IPC-Cmd: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
+  almalinux-perl.perl-ExtUtils-MM-Utils: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
+  almalinux-perl.perl-Locale-Maketext: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
+  almalinux-perl.perl-Locale-Maketext-Simple: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
+  almalinux-perl.perl-Module-CoreList: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
+  almalinux-perl.perl-Module-Load: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
+  almalinux-perl.perl-Module-Load-Conditional: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
+  almalinux-perl.perl-Module-Metadata: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
+  almalinux-perl.perl-Params-Check: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
+  almalinux-perl.perl-Time-HiRes: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
+  almalinux-perl.perl-Time-Piece: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
+  almalinux-perl.perl-version: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.

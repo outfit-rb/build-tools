@@ -165,13 +165,16 @@ manylinux-ruby:
       url: https://github.com/jdx/ruby/releases/download/4.1.0-preview1-1/ruby-4.1.0-preview1.arm64_linux.tar.gz
       sha256: f4ce52e44c6e472a1b89f324a5e89a3c42aa0ef8e5b2849fea4c99309a1fd047
 
-# The image's Perl, 5.26.3, lacks the open module, which AlmaLinux 8
-# ships apart and libxcrypt's configure loads, so the build installs
-# AlmaLinux 8.10's perl-open and the two packages it needs that the image
-# lacks, as dnf resolved them in the image on 2026-11-22: perl-encoding
-# and perl-Filter, which hold compiled code, so one file for each
-# processor. That tree keeps every build of 8.10's packages, as its
-# listing shows (perl-open 1.10-404 to 1.12-475 today); AlmaLinux moves a
+# The image's Perl, 5.26.3, lacks modules AlmaLinux 8 ships apart: open,
+# which libxcrypt's configure loads, and IPC::Cmd and Time::Piece, which
+# OpenSSL's Configure loads when a runtime builds its Ruby (ruby-build).
+# So the build installs AlmaLinux 8.10's perl-open, perl-IPC-Cmd, and
+# perl-Time-Piece, and the packages they need that the image lacks, as
+# dnf resolved them in the image (perl-open's on 2026-11-22, the others'
+# on 2026-12-05): perl-encoding, perl-Filter, perl-Time-HiRes,
+# perl-Time-Piece, and perl-version hold compiled code, so one file for
+# each processor. That tree keeps every
+# build of 8.10's packages, as its listing shows (perl-open 1.10-404 to 1.12-475 today); AlmaLinux moves a
 # retired release's tree to vault.almalinux.org under the same path.
 almalinux-perl:
   perl-open:
@@ -196,6 +199,69 @@ almalinux-perl:
       aarch64-linux:
         url: https://repo.almalinux.org/almalinux/8.10/AppStream/aarch64/os/Packages/perl-Filter-1.58-2.el8.aarch64.rpm
         sha256: 74824a320e591f8f53c21e99f18ffb808396df9ccdf3baa1ced6260b4453e4fa
+  perl-IPC-Cmd:
+    version: 1.02-1.el8
+    url: https://repo.almalinux.org/almalinux/8.10/AppStream/x86_64/os/Packages/perl-IPC-Cmd-1.02-1.el8.noarch.rpm
+    sha256: fcb9a72453cc625c0bb63ee407f8405fe91e18ccc6867f62115266b347e02e66
+  perl-ExtUtils-MM-Utils:
+    version: 7.34-1.el8
+    url: https://repo.almalinux.org/almalinux/8.10/AppStream/x86_64/os/Packages/perl-ExtUtils-MM-Utils-7.34-1.el8.noarch.rpm
+    sha256: c42fa5970ccc7f90fd09affd22553e1c74398fb4898ce6490313694b91d3d399
+  perl-Locale-Maketext:
+    version: 1.28-396.el8
+    url: https://repo.almalinux.org/almalinux/8.10/AppStream/x86_64/os/Packages/perl-Locale-Maketext-1.28-396.el8.noarch.rpm
+    sha256: 6a1dc8cce060b47edb5848bae65faabeb66786c31e1447eb7ca32b2eb2edee8f
+  perl-Locale-Maketext-Simple:
+    version: 0.21-423.el8_10.1
+    url: https://repo.almalinux.org/almalinux/8.10/AppStream/x86_64/os/Packages/perl-Locale-Maketext-Simple-0.21-423.el8_10.1.noarch.rpm
+    sha256: 69ad917d5863d134dcd7de8f5952d8b06a7e996919eeb902d7643f2a22802fa1
+  perl-Module-CoreList:
+    version: 5.20181130-1.el8
+    url: https://repo.almalinux.org/almalinux/8.10/AppStream/x86_64/os/Packages/perl-Module-CoreList-5.20181130-1.el8.noarch.rpm
+    sha256: 3544008ee6452aebaf0d7efafbf34cb189893a3707992426f6dbb80afa483d58
+  perl-Module-Load:
+    version: 0.32-395.el8
+    url: https://repo.almalinux.org/almalinux/8.10/AppStream/x86_64/os/Packages/perl-Module-Load-0.32-395.el8.noarch.rpm
+    sha256: 114174c90e21cf23ef054c33f4fb9da4dd9380d891651dd826499b098017fc55
+  perl-Module-Load-Conditional:
+    version: 0.68-395.el8
+    url: https://repo.almalinux.org/almalinux/8.10/AppStream/x86_64/os/Packages/perl-Module-Load-Conditional-0.68-395.el8.noarch.rpm
+    sha256: b569b76a4f147a6a1f376ac3b6e17d8f5b165fcf8108505a3596a4ac02eb4066
+  perl-Module-Metadata:
+    version: 1.000033-395.el8
+    url: https://repo.almalinux.org/almalinux/8.10/AppStream/x86_64/os/Packages/perl-Module-Metadata-1.000033-395.el8.noarch.rpm
+    sha256: d4e295ddaee9c101517ecd595615fc9f87922f7c4ecf2d6bce24770690f6b52b
+  perl-Params-Check:
+    version: 0.38-395.el8
+    url: https://repo.almalinux.org/almalinux/8.10/AppStream/x86_64/os/Packages/perl-Params-Check-0.38-395.el8.noarch.rpm
+    sha256: 8bf636ca3250f4d038a343dcd1e6dda4829dccd83a19bce764ff2b1ef47a274a
+  perl-Time-HiRes:
+    version: 1.9758-2.el8
+    platforms:
+      x86_64-linux:
+        url: https://repo.almalinux.org/almalinux/8.10/AppStream/x86_64/os/Packages/perl-Time-HiRes-1.9758-2.el8.x86_64.rpm
+        sha256: 230012f3f5b2403976f29ef2f390a43758d206eb84b26ff5d4d5209794ab9392
+      aarch64-linux:
+        url: https://repo.almalinux.org/almalinux/8.10/AppStream/aarch64/os/Packages/perl-Time-HiRes-1.9758-2.el8.aarch64.rpm
+        sha256: 29e3278f7f1a0b19dea77acb9073838f8d8660de25361b5ae457329ba79e4202
+  perl-Time-Piece:
+    version: 1.31-423.el8_10.1
+    platforms:
+      x86_64-linux:
+        url: https://repo.almalinux.org/almalinux/8.10/AppStream/x86_64/os/Packages/perl-Time-Piece-1.31-423.el8_10.1.x86_64.rpm
+        sha256: 46f3c614783576789e414f86c57d14c88ecf8006e571c68c5c56a11a62e94a7f
+      aarch64-linux:
+        url: https://repo.almalinux.org/almalinux/8.10/AppStream/aarch64/os/Packages/perl-Time-Piece-1.31-423.el8_10.1.aarch64.rpm
+        sha256: 21e76d269e6aad59fdfd665a185d1b0074793b8d6b993d03869cfa06e2335d6d
+  perl-version:
+    version: 0.99.24-1.el8
+    platforms:
+      x86_64-linux:
+        url: https://repo.almalinux.org/almalinux/8.10/AppStream/x86_64/os/Packages/perl-version-0.99.24-1.el8.x86_64.rpm
+        sha256: f68552dc974257d74a85592a30f288dde1cb46b867517a8e96319d4228f1177f
+      aarch64-linux:
+        url: https://repo.almalinux.org/almalinux/8.10/AppStream/aarch64/os/Packages/perl-version-0.99.24-1.el8.aarch64.rpm
+        sha256: 3ce3f62c4d5837df361c5cb00c92269c9f31de2367f60d081d84841c022c1211
 
 # The Docker Hub images CI runs in, each by tag and by the digest of the
 # tag's multi-platform index, from Docker Hub's record of the tag, which

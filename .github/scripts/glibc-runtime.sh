@@ -34,9 +34,10 @@
 # The image is PyPA's, pinned by digest in runtime/sources.yml
 # (manylinux): manylinux_2_28 is AlmaLinux 8 with a newer GCC from its
 # gcc-toolset, binutils, make, Perl, xz, and patchelf, which is
-# everything the builder runs but Perl's open module, which AlmaLinux
-# ships apart, as perl-open, and libxcrypt's configure loads; that
-# package and the two it needs that the image lacks are pinned beside
+# everything the builder runs but two Perl modules AlmaLinux ships
+# apart: open (perl-open), which libxcrypt's configure loads, and
+# IPC::Cmd and Time::Piece, which OpenSSL's Configure loads; those
+# packages and the ones they need that the image lacks are pinned beside
 # the image (almalinux-perl). manylinux2014, whose
 # glibc is 2.17, would lower the floor further, but its GCC 10 analyzer
 # reports a double free in the launcher that is not there, and the
