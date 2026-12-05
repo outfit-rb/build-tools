@@ -125,9 +125,16 @@ class RubyArchive
     @builder.sources.fetch("musl-ruby").merge("ruby" => @builder.sources.fetch("ruby-build").fetch("ruby"))
   end
 
+  # On Linux, Ruby's configure links libruby with the computer's zlib
+  # wherever it finds one (AC_CHECK_LIB(z, uncompress), for addr2line.c to
+  # read compressed debug sections, which pruning strips anyway), and the
+  # manylinux image has one, so bin/ruby and the launcher would need
+  # libz.so.1; the cached answer no keeps them to the C library, as
+  # jdx/ruby's and the musl runtimes' Ruby are.
   def ruby_build(xcrypt)
+    options = ["--enable-zjit", *("ac_cv_lib_z_uncompress=no" if linux?)]
     RuntimeBuilder::RubyBuild.new(builder: @builder, build_dir:, pins:, edits: [],
-      openssl_target: OPENSSL_TARGETS.fetch(@platform.name), options: ["--enable-zjit"], library_path: xcrypt,
+      openssl_target: OPENSSL_TARGETS.fetch(@platform.name), options:, library_path: xcrypt,
       ldflags: linux? ? "-static-libgcc" : nil, certificates: RuntimeBuilder::SystemCertificates,
       env: environment(xcrypt))
   end

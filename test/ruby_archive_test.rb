@@ -54,6 +54,8 @@ class RubyArchiveTest < Minitest::Test
       assert_equal "/xcrypt/lib", build.instance_variable_get(:@env).fetch("LD_LIBRARY_PATH")
       assert_includes options, "--enable-yjit"
       assert_includes options, "--enable-zjit"
+      assert_includes options, "ac_cv_lib_z_uncompress=no"
+      refute_includes archive("arm64-darwin", dir).ruby_build(nil).configure_options("/prefix", "/deps"), "ac_cv_lib_z_uncompress=no"
       assert_includes options, "CPPFLAGS=-I/xcrypt/include"
       assert_includes options, "LDFLAGS=-L/xcrypt/lib -static-libgcc"
     end
