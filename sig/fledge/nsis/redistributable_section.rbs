@@ -1,0 +1,23 @@
+module Fledge
+  class Nsis
+    class RedistributableSection
+      include Quoting
+
+      @dlls: Array[String]
+      @url: String
+      @app: String
+
+      def initialize: (dlls: Array[String], url: String, app: String) -> void
+
+      def lines: () -> Array[String]
+
+      private def run: () -> Array[String]
+
+      private def installer: () -> String
+
+      private def missing_macro: () -> Array[String]
+
+      private def message: () -> String
+    end
+  end
+end

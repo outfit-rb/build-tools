@@ -1,6 +1,8 @@
 module Fledge
   class Nsis
     class Script
+      include Quoting
+
       CLASSES: String
 
       PROG_ID_MAX: Integer
@@ -22,12 +24,6 @@ module Fledge
       def initialize: (identity: Identity, folder: String, to: String, files: Array[String], folders: Array[String], size: Integer, ?signing: String?, ?visual_c_runtime: Array[String], ?redistributable: String) -> void
 
       def text: (icon: String?, ?license: String?, ?sidebar: String?) -> String
-
-      private def visual_c_section: () -> Array[String]
-
-      private def missing_visual_c_macro: () -> Array[String]
-
-      private def redistributable_message: () -> String
 
       private def functions: () -> Array[String]
 
@@ -70,10 +66,6 @@ module Fledge
       private def key: () -> String
 
       private def installed: (String path) -> String
-
-      private def nsis: (String text) -> String
-
-      private def quote: (String text) -> String
     end
   end
 end

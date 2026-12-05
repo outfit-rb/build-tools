@@ -1,0 +1,9 @@
+module Fledge
+  class Nsis
+    module Quoting
+      private def nsis: (String text) -> String
+
+      private def quote: (String text) -> String
+    end
+  end
+end
