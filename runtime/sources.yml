@@ -9,7 +9,14 @@
 # Ruby 4.1.0-preview1 for each target, but Windows,
 # whose Ruby is a snapshot of Ruby's master of a month later, below.
 #
-# macOS and glibc Linux: jdx/ruby's relocatable CRuby builds
+# macOS: Fledge's own build of Ruby, from ruby-build's Ruby pin and
+# musl-ruby's libraries, below, which the Runtime job compiles in the
+# runtime's own build, since its pin has no url (build: fledge
+# alone; runtimes.md, "Where each platform's Ruby comes from"). Its
+# files declare macOS 26.0, Fledge::Platform::MACOS_MINIMUM, which the
+# build sets.
+#
+# glibc Linux: jdx/ruby's relocatable CRuby builds
 # (github.com/jdx/ruby, a fork of rv-ruby, whose builds mise installs),
 # from the release of one build of the Ruby, jdx_release, below. jdx/ruby
 # publishes each build of a Ruby as its own release, VERSION-N, N one
@@ -19,9 +26,7 @@
 # VERSION's files would change under its SHA-256 at the next build. The asset
 # names carry the Ruby's version and not N. The Linux ones are built in
 # manylinux2014 containers against glibc 2.17, where rv-ruby's builds on
-# Ubuntu 24.04 need glibc 2.38, and the Mac one on GitHub's macos-26 runner,
-# whose files declare macOS 26.0 ("The
-# Mac's Ruby is jdx/ruby's"). Each carries a static libruby the launcher
+# Ubuntu 24.04 need glibc 2.38. Each carries a static libruby the launcher
 # links, the standard library the runtime ships, and the OpenSSL and
 # libyaml gems compile against ("What a runtime keeps for compiling
 # gems"). The SHA-256s are those GitHub records for each asset. A pin's
@@ -65,9 +70,7 @@ ruby:
     win32-registry]
   platforms:
     arm64-darwin:
-      url: https://github.com/jdx/ruby/releases/download/4.1.0-preview1-1/ruby-4.1.0-preview1.macos.tar.gz
-      sha256: 57fbc4a92f3dc3b21aad48ff6ba7b22fa12503946dba7e9f2c72726affbd4443
-      build: jdx
+      build: fledge
     x86_64-linux:
       url: https://github.com/jdx/ruby/releases/download/4.1.0-preview1-1/ruby-4.1.0-preview1.x86_64_linux.tar.gz
       sha256: b56d9f6c5d318713f6a970cd60c5c773efbeba5609bf744b68e475ca9a241284
@@ -640,10 +643,10 @@ musl-ruby:
     sha256: b6e66569cc3d438dd5abe514d0df50005d570bfc96c14dca8f768d020cb96171
 
 # The relocatable CRuby Fledge builds for glibc Linux and macOS
-# (tasks/ruby_archive.rb), in rv-ruby's archives' shape, for a runtime's ruby
-# pin to name in place of rv-ruby's and for a developer to install as
-# their Ruby. No runtime builds from these pins: ruby names the source
-# it builds from, with musl-ruby's OpenSSL, libyaml, libffi, zlib, and
+# (tasks/ruby_archive.rb), which a runtime whose ruby pin has no url
+# builds in its own build, and which a developer may install as their
+# Ruby, in rv-ruby's archives' shape: ruby names the source it builds
+# from, with musl-ruby's OpenSSL, libyaml, libffi, zlib, and
 # CA certificates, and rust the Rust compiler and standard library that
 # compile YJIT and ZJIT, the release the mise.toml Rust names, from
 # static.rust-lang.org, whose SHA-256s are those its .sha256 files give.
