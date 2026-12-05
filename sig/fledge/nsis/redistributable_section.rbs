@@ -8,8 +8,9 @@ module Fledge
       @dlls: Array[String]
       @url: String
       @app: String
+      @signer: String
 
-      def initialize: (dlls: Array[String], url: String, app: String) -> void
+      def initialize: (dlls: Array[String], url: String, app: String, ?signer: String) -> void
 
       def lines: () -> Array[String]
 

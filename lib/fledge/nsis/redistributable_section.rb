@@ -18,11 +18,15 @@ module Fledge
 
       # The section for the app named +app+, whose launcher looks for the
       # Visual C++ runtime DLLs +dlls+ in System32, and which downloads
-      # the Redistributable from +url+.
-      def initialize(dlls:, url:, app:)
+      # the Redistributable from +url+ and runs it only when +signer+ signed
+      # it. Only a test gives another signer: it needs a file every
+      # computer carries signed, and Microsoft Corporation's signature is
+      # on none of those.
+      def initialize(dlls:, url:, app:, signer: SIGNER)
         @dlls = dlls
         @url = url
         @app = app
+        @signer = signer
       end
 
       # What runs before anything is installed: when the native System32
@@ -101,7 +105,7 @@ module Fledge
       end
 
       # Sets $4 to "" when the file +file+ names carries a valid
-      # Authenticode signature whose signer is SIGNER, and otherwise to
+      # Authenticode signature whose signer is the one the section expects, and otherwise to
       # why not, through Windows' own check, WinVerifyTrust, which any
       # user may call, with the System plug-in. The structures are laid
       # out as wintrust.h and wincrypt.h declare them for the 32-bit
@@ -132,7 +136,7 @@ module Fledge
           "    System::Call '*$9(i, p, i, p .r9)'",
           "    IntOp $9 $9 + 48",
           "    System::Call 'crypt32::CertNameToStrW(i 1, p r9, i 0x2000003, w .r9, i 1024)'",
-          "    ${IfNot} $9 S== #{quote(SIGNER)}",
+          "    ${IfNot} $9 S== #{quote(@signer)}",
           "      StrCpy $4 \"signed by $9\"",
           "    ${EndIf}",
           "  ${Else}",
