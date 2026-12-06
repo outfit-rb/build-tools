@@ -24,7 +24,8 @@ class RuntimeBuilder
   # archive or none.
   class BuiltRuby
     # The files a Ruby's build reads besides its pins: the build of
-    # Ruby and of the libraries linked into it, its pruning and checks,
+    # Ruby and of the libraries linked into it, the option of Ruby's
+    # configure that mobile.rb holds, its pruning and checks,
     # the image glibc Linux builds it in, and this archive's own form. A
     # file that is not here and changes the Ruby would let a build unpack
     # a Ruby that is no longer what its inputs make, so a file in doubt
@@ -38,6 +39,7 @@ class RuntimeBuilder
         tasks/runtime_builder/built_ruby.rb
         tasks/runtime_builder/certificates.rb
         tasks/runtime_builder/linux.rb
+        tasks/runtime_builder/mobile.rb
         tasks/runtime_builder/pruning.rb
         tasks/runtime_builder/ruby_build.rb
         tasks/runtime_builder/ruby_source.rb

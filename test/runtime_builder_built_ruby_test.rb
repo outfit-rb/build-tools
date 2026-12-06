@@ -90,6 +90,46 @@ class RuntimeBuilderBuiltRubyTest < Minitest::Test
     refute(inputs.any? { |glob| File.fnmatch?(glob, "runtime/launcher/unix.c") || File.fnmatch?(glob, "runtime/licenses.yml") })
   end
 
+  # What RubyBuild and RubyArchive read from other files than their own:
+  # the option that keeps Ruby's configure from fetching, in mobile.rb,
+  # Linux.build_libxcrypt, the pruning and the certificates' edits, what a
+  # builder runs and fetches with, the macOS floor, and the readers of
+  # binaries.
+  READ_BY_THE_BUILD_OF_RUBY = %w[
+    tasks/runtime_builder/mobile.rb
+    tasks/runtime_builder/linux.rb
+    tasks/runtime_builder/pruning.rb
+    tasks/runtime_builder/certificates.rb
+    tasks/runtime_builder/system_certificates.rb
+    tasks/runtime_builder/ruby_source.rb
+    tasks/runtime_builder.rb
+    tasks/download_cache.rb
+    lib/fledge/platform.rb
+    lib/fledge/binary.rb
+    lib/fledge/binary/readers.rb
+    lib/fledge/download.rb
+  ].freeze
+
+  def test_the_key_follows_each_file_the_build_of_ruby_reads_from
+    root = File.join(@work, "checkout")
+    RuntimeBuilder::BuiltRuby::INPUTS.values.flatten.each do |glob|
+      Dir.glob(glob, base: RuntimeBuilder::ROOT).each do |file|
+        FileUtils.mkdir_p(File.dirname(File.join(root, file)))
+        FileUtils.cp(File.join(RuntimeBuilder::ROOT, file), File.join(root, file))
+      end
+    end
+    digest = lambda do
+      RuntimeBuilder::Key.new(root:, describing: "ruby", toolchain: {}, inputs: RuntimeBuilder::BuiltRuby::INPUTS, left_out: {}).digest
+    end
+
+    READ_BY_THE_BUILD_OF_RUBY.each do |file|
+      before = digest.call
+      File.write(File.join(root, file), "# changed\n", mode: "a")
+
+      refute_equal before, digest.call, "the key leaves out #{file}, which the build of Ruby reads"
+    end
+  end
+
   def test_each_platform_has_a_key_of_its_own
     refute_equal(builder.ruby_key.digest, builder(name: "aarch64-linux").ruby_key.digest)
   end
