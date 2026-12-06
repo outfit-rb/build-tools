@@ -12,7 +12,8 @@
 #   92a692c, rewritten as functions of what they read, for the Rubies
 #   Fledge builds, which carry no RubyInstaller. The registry is read
 #   through reg.exe, not win32/registry, and a variable's name in any
-#   case.
+#   case. PKG_CONFIG_PATH starts with the runtime's folder of
+#   pkg-config files, where it has one.
 #++
 module Fledge
   class NativeBuild
@@ -76,7 +77,8 @@ module Fledge
       # The variables to set in +env+ for a gem of +platform+ to build with
       # the MSYS2 at +root+: its folders and the runtime's +ruby_bin+ first
       # on +PATH+, once; MSYSTEM and the variables MSYS2's shell sets for
-      # it; MSYS2's own temporary folder when +TMP+ is unset or names a
+      # it, with the +lib/pkgconfig+ folder beside +ruby_bin+ first in
+      # +PKG_CONFIG_PATH+ where the runtime has one; MSYS2's own temporary folder when +TMP+ is unset or names a
       # folder outside ASCII, which gcc's temporary files fail in; and
       # +LANG+ from what +locale+ answers.
       def self.variables(env, root:, platform:, ruby_bin:, locale: method(:locale))
@@ -87,11 +89,12 @@ module Fledge
         old_path = variable(env, "PATH").to_s
         path = [*variable(env, "RIDK_USE_PATH"), windows(ruby_bin), windows(File.join(root, system.fetch(:folder), "bin")), msys_bin].join(";")
         lang = locale.call(msys_bin)
+        runtime_pkgconfig = File.join(File.dirname(ruby_bin), "lib", "pkgconfig")
         {
           "PATH" => old_path.include?(path) ? old_path : "#{path};#{old_path}",
           "RI_DEVKIT" => windows(root),
           "MSYSTEM" => system.fetch(:folder).upcase,
-          "PKG_CONFIG_PATH" => "#{prefix}/lib/pkgconfig:#{prefix}/share/pkgconfig",
+          "PKG_CONFIG_PATH" => [*(runtime_pkgconfig if File.directory?(runtime_pkgconfig)), "#{prefix}/lib/pkgconfig:#{prefix}/share/pkgconfig"].join(";"),
           "ACLOCAL_PATH" => "#{prefix}/share/aclocal:/usr/share/aclocal",
           "MANPATH" => "#{prefix}/share/man",
           "MINGW_PACKAGE_PREFIX" => system.fetch(:package_prefix),

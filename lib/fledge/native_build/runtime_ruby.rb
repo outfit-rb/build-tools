@@ -119,7 +119,7 @@ module Fledge
       # +env+, when it has a pkg-config folder.
       private def gem_libraries(env)
         ruby = @ruby
-        return unless ruby && !@platform.windows?
+        return unless ruby
 
         prefix = File.dirname(File.dirname(ruby))
         pkgconfig = File.join(prefix, "lib", "pkgconfig")
