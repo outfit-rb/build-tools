@@ -27,7 +27,8 @@ module Fledge
   # repository: a repository holds more than its gems (Ferro's holds its
   # own tooling, and symbolic links a Windows .zip cannot hold), and
   # Bundler finds a gem by its gemspec, in its folder, alone. The files
-  # that ship are the files Fledge::Linkage reads. It answers the
+  # that ship are the files Fledge::Linkage reads, and the libraries it
+  # finds in the folder that those load (#library_entries). It answers the
   # questions Fledge::GemPackage answers for a gem from a gem server.
   #
   # Use it for each git gem an app ships.
@@ -167,8 +168,11 @@ module Fledge
       (folder == ".") ? checkout_path(gem_dir) : "#{checkout_path(gem_dir)}/#{folder}"
     end
 
-    # The entries that put the gem's folder of the checkout where Bundler
-    # keeps it, in the gem folder +gem_dir+, without git's own files.
+    # The entries that put the files of the gem's folder of the checkout
+    # where Bundler keeps them, in the gem folder +gem_dir+: those a
+    # RubyGems install of the gem would leave (Fledge::GemFiles.shipped)
+    # and its gemspec, which Bundler finds it by, without git's own files
+    # and the rest of the folder.
     #
     # === Example
     #
@@ -183,8 +187,30 @@ module Fledge
     #++
     def entries(gem_dir)
       top = installed_path(gem_dir)
-      files = Entry.walk(File.join(checkout, folder), skip: git_files)
+      base = File.join(checkout, folder)
+      files = Entry.at(base, GemFiles.shipped(spec, base, always: [File.basename(gemspec)]))
       [Entry.directory(top), *files.map { |entry| entry.with(path: "#{top}/#{entry.path}") }]
+    end
+
+    # The entries, with paths relative to the gem's folder, of the libraries
+    # at +paths+ in it that the gem's compiled files load, which
+    # #entries leaves out as the gemspec does not list them, and what
+    # their links lead to (Fledge::GemFiles.library_entries).
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   package.library_entries(["tmp/lib/libSDL3.so.0"]).map(&:path)
+    #   # => ["tmp", "tmp/lib", "tmp/lib/libSDL3.so.0", "tmp/lib/libSDL3.so.0.2.5"]
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def library_entries(paths)
+      GemFiles.library_entries(File.join(checkout, folder), paths)
     end
 
     # Every file in the gem's own folder, by its path in that folder, and
