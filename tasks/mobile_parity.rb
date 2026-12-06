@@ -73,8 +73,8 @@ class MobileParity
   # SDL3 is built for the phone first, for an app whose gem links it
   # (+sdl3+, test/fixtures/sdl_phone/sdl3/build.sh); a command, run from
   # the repository's root, that lays the app's project out before it is
-  # built (+prepare+, as .github/scripts/lota-pop.sh lays out Pop's host
-  # from Lota's gem); the options a gem's build takes, by gem name, as
+  # built (+prepare+, as .github/scripts/lota-pop.sh lays out Pop's clone
+  # of Lota and its host); the options a gem's build takes, by gem name, as
   # Bundler's build options, with the app's folder where %<app>s is
   # (+build_options+); whether the app hides the system bars
   # (+fullscreen+), which makes Android cover it with a confirmation
@@ -159,7 +159,7 @@ class MobileParity
     # Not on iOS yet: Lota 0.8.0's host there is for the iOS runtime of Fledge
     # v0.16.0, whose Ruby is not a framework, and fledge ios project refuses it. Pop
     # joins the iOS job when Lota has a host for this runtime.
-    App.new(path: "examples/lota_pop", name: "Pop", identifier: "com.setdef.fledge.Pop", prepare: [".github/scripts/lota-pop.sh", "examples/lota_pop"],
+    App.new(path: "examples/lota_pop", name: "Pop", identifier: "com.setdef.fledge.Pop", prepare: [".github/scripts/lota-pop.sh", "examples/lota_pop", "phone"],
       build_options: { "lota" => "--with-rice-dir=%<app>s/vendor/cache/rice-4.12.0" },
       prints: /\APop: 3 dots, \d+ popped\z/, stays_open: true, fullscreen: true, phones: %w[android]),
   ].freeze
