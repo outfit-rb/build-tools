@@ -36,7 +36,7 @@ task :check, [:base] do |_task, arguments|
 
   # The gate's lint:fix rewrites a header the check leaves be, and the
   # step "Fail if the gate changed a file" then fails the run.
-  RubyHeader.check(root, check.changed).each { |problem| failures << problem }
+  RubyHeader.check(root, check.present).each { |problem| failures << problem }
 
   # actionlint passes without a word when it finds no shellcheck, so a
   # missing shellcheck fails here, as it does in lint:workflows.

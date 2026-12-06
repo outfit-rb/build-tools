@@ -23,14 +23,16 @@
 # compares one with, then proves the change once the fast check passes:
 # rake runtime:prove (tasks/runtime_proof.rb) builds this computer's
 # runtime, or PLATFORM's (android), and runs CI's checks of apps built
-# from it.
+# from it that the files changed since BASE reach.
 Dir.chdir(File.expand_path("..", __dir__))
 
 proof, arguments = ARGV.partition { |argument| argument.start_with?("--runtime") }
 tasks = [arguments.empty? ? "check" : "check[#{arguments.first}]"]
 unless proof.empty?
   platform = proof.first.split("=", 2)[1]
-  tasks << (platform ? "runtime:prove[#{platform}]" : "runtime:prove")
+  # The proof selects its checks by the files changed since the base the
+  # fast check was given, as the fast check selects its lints.
+  tasks << "runtime:prove[#{platform},#{arguments.first}]"
 end
 
 require_relative "../tasks/setup"
