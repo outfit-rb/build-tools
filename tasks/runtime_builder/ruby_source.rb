@@ -489,7 +489,19 @@ class RuntimeBuilder
     # entry UTF-8, its encoding, as the same loop gives an entry it
     # converts the locale's, with copy_str, the function the loop uses
     # where Ruby reads paths in the locale's encoding.
+    #
+    # The loop runs only where the locale's encoding differs from UTF-8
+    # (the condition uenc != lenc). Ruby's locale on Windows is the
+    # console's code page, or, where the process has no console, its ANSI
+    # code page (localeinit.c, locale_charmap, which asks GetConsoleCP
+    # before GetACP), and the launcher's manifest declares UTF-8 as the
+    # ANSI code page. Under code page 65001, or with no console, the loop
+    # is skipped and every entry stays ASCII-8BIT, so Bundler stops as
+    # above. This runs the loop whatever the locale, so that each entry
+    # ends as UTF-8 there too.
     def self.ruby_c_load_path(text)
+      text = replace(text, /^(    if \()IF_UTF8_PATH\(uenc != lenc, 1\)(\) \{\n        rb_len_t i;\n        VALUE load_path = box->load_path;)$/,
+        "\\1IF_UTF8_PATH(true, 1)\\2", "ruby.c converts $LOAD_PATH entries to the locale's encoding only where it differs from UTF-8")
       replace(text, /^(            VALUE newpath = rb_str_conv_enc\(path, uenc, lenc\);\n            if \(newpath == path)\) continue;$/,
         "\\1 && !(newpath = copy_str(path, uenc, !mark))) continue;",
         "ruby.c leaves a $LOAD_PATH entry the locale's encoding cannot hold as it was")

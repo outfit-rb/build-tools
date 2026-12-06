@@ -185,17 +185,24 @@ class RubySourceTest < Minitest::Test
     assert_raises(RuntimeError) { Edits.ruby_c_script_name("opt->script_name = rb_str_conv_enc(opt->script_name, uenc, lenc);\n") }
   end
 
-  # Windows' Ruby gives a $LOAD_PATH entry of its own that the locale's
-  # encoding cannot hold UTF-8, rather than leaving it with no encoding,
-  # in the lines of Ruby 4.1.0-preview1.
-  def test_windows_ruby_keeps_a_load_path_entry_the_locale_cannot_hold_in_utf8
-    text = "#if UTF8_PATH\n            VALUE newpath = rb_str_conv_enc(path, uenc, lenc);\n" \
-      "            if (newpath == path) continue;\n            path = newpath;\n#else\n"
+  LOAD_PATH_LOOP = "    if (IF_UTF8_PATH(uenc != lenc, 1)) {\n        rb_len_t i;\n        VALUE load_path = box->load_path;\n" \
+    "        for (i = 0; i < RARRAY_LEN(load_path); ++i) {\n" \
+    "#if UTF8_PATH\n            VALUE newpath = rb_str_conv_enc(path, uenc, lenc);\n" \
+    "            if (newpath == path) continue;\n            path = newpath;\n#else\n"
 
-    edited = Edits.ruby_c_load_path(text)
+  # Windows' Ruby gives a $LOAD_PATH entry that it makes UTF-8 whenever the
+  # locale's encoding cannot hold it, and whenever the locale's encoding is
+  # UTF-8, where Ruby skips the loop, rather than leaving the entry as
+  # ASCII-8BIT, in the lines of Ruby 4.1.0-preview1.
+  def test_windows_ruby_keeps_a_load_path_entry_the_locale_cannot_hold_in_utf8
+    edited = Edits.ruby_c_load_path(LOAD_PATH_LOOP)
+
     assert_includes edited, "            if (newpath == path && !(newpath = copy_str(path, uenc, !mark))) continue;\n" \
       "            path = newpath;\n"
+    assert_includes edited, "    if (IF_UTF8_PATH(true, 1)) {\n        rb_len_t i;\n"
+    refute_includes edited, "uenc != lenc, 1"
     assert_raises(RuntimeError) { Edits.ruby_c_load_path(edited) }
+    assert_raises(RuntimeError) { Edits.ruby_c_load_path(LOAD_PATH_LOOP.sub("if (IF_UTF8_PATH(uenc != lenc, 1))", "if (other)")) }
   end
 
   # An edit that takes a fix from Ruby's master leaves a Ruby that

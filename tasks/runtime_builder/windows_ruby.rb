@@ -35,9 +35,11 @@ class RuntimeBuilder
     GEM_DLLS = %w[libz-1.dll libffi-8.dll].freeze
 
     # The edits of Ruby's source this Ruby takes (RubySource): a script's
-    # name, and Ruby's own $LOAD_PATH, stay UTF-8 where the console's code
-    # page cannot hold them, so an app unpacked into a folder named outside
-    # that code page starts and sets up its gems.
+    # name stays UTF-8 where the console's code page cannot hold it, and
+    # the $LOAD_PATH entries Ruby makes stay UTF-8 under every code page,
+    # so an app unpacked into a folder named outside the console's code
+    # page starts and sets up its gems, and so does one under code page
+    # 65001.
     EDITS = %i[ruby_c_script_name ruby_c_load_path].freeze
 
     # +readers+ are the Fledge::Binary::Readers that read a PE file's
