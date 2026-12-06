@@ -496,12 +496,36 @@ class RuntimeBuilderTest < Minitest::Test
     sources = YAML.safe_load_file(File.join(RuntimeBuilder::ROOT, "runtime", "sources.yml"))
     sources.dig("ruby", "platforms")[name] = { "build" => "fledge" }
     File.write(File.join(dir, "sources.yml"), YAML.dump(sources))
-    RuntimeBuilder.new(platform: Fledge::Platform.find(name), sources: File.join(dir, "sources.yml"))
+    RuntimeBuilder.new(platform: Fledge::Platform.find(name), sources: File.join(dir, "sources.yml"), rubies: File.join(dir, "rubies")).tap do |builder|
+      # Asking the computer's compilers for their versions (Key.toolchain)
+      # would make each key a process or two slower.
+      builder.define_singleton_method(:toolchain) { { "cc --version" => "cc 14" } }
+    end
   end
 
   # Stands in for Fledge's own Ruby, built from source in the runtime's
-  # build folder.
-  Built = Data.define(:ruby, :deps, :xcrypt, :bundled_gems)
+  # build folder (RubyArchive): #ruby leaves a prefix and the libraries'
+  # prefix there, and counts how often it built them.
+  class Built
+    attr_reader :build_dir, :builds
+
+    def initialize(build_dir)
+      @build_dir = build_dir
+      @builds = 0
+    end
+
+    def prefix = File.join(build_dir, "ruby", "4.1.0")
+    def deps = File.join(build_dir, "deps")
+    def bundled_gems = %w[rake debug]
+    def outputs = %w[ruby deps]
+
+    def ruby
+      @builds += 1
+      [prefix, deps].each { |folder| FileUtils.mkdir_p(folder) }
+      File.write(File.join(prefix, "ruby"), "built")
+      prefix
+    end
+  end
 
   # A platform whose Ruby pin names no archive builds its Ruby from
   # source in the runtime's own build, as Fledge's Ruby archive is built,
@@ -510,22 +534,48 @@ class RuntimeBuilderTest < Minitest::Test
   def test_a_unix_runtime_whose_pin_names_no_archive_builds_its_ruby_from_source
     Dir.mktmpdir do |dir|
       builder = from_source("x86_64-linux", dir)
-      built = Built.new(ruby: "/built/ruby/4.1.0", deps: "/built/deps", xcrypt: "/built/xcrypt", bundled_gems: %w[rake debug])
+      built = Built.new(File.join(dir, "built"))
       recipe = RuntimeBuilder::Linux.new(builder:, build_dir: File.join(dir, "build"))
       archive = recipe.__send__(:ruby_archive)
       recipe.define_singleton_method(:ruby_archive) { built }
 
-      prefix = recipe.__send__(:unpack_ruby)
+      prefix = capture_subprocess_io { recipe.__send__(:unpack_ruby) } && built.prefix
 
       assert_equal builder.sources.dig("ruby-build", "ruby"), archive.pins.fetch("ruby")
       assert_equal File.join(dir, "build", "ruby-build", "x86_64-linux", "deps"), archive.deps
-      assert_equal "/built/ruby/4.1.0", prefix
-      assert_equal "/built/deps", recipe.__send__(:gem_libraries)
+      assert_equal 1, built.builds
+      assert_equal "built", File.read(File.join(prefix, "ruby"))
+      assert_equal built.deps, recipe.__send__(:gem_libraries)
       assert_equal %w[rake debug], recipe.__send__(:bundled_gems)
       assert builder.ruby_built_here?
       assert builder("x86_64-linux-musl").ruby_built_here?
       assert builder("x64-mingw-ucrt").ruby_built_here?
       assert builder("aarch64-mingw-ucrt").ruby_built_here?
+    end
+  end
+
+  # A runtime whose Ruby has the inputs an earlier build's had unpacks the
+  # Ruby that build kept, and compiles none, however much else of the
+  # runtime changed; another Ruby is compiled, and kept beside it.
+  def test_a_unix_runtime_reuses_the_ruby_an_earlier_build_compiled_from_the_same_inputs
+    Dir.mktmpdir do |dir|
+      builder = from_source("x86_64-linux", dir)
+      compile = lambda do |into|
+        Built.new(File.join(dir, into)).tap do |built|
+          recipe = RuntimeBuilder::Linux.new(builder:, build_dir: File.join(dir, "build"))
+          recipe.define_singleton_method(:ruby_archive) { built }
+          capture_subprocess_io { recipe.__send__(:unpack_ruby) }
+        end
+      end
+      first = compile.call("first")
+      again = compile.call("again")
+
+      assert_equal [1, 0], [first.builds, again.builds]
+      assert_equal "built", File.read(File.join(again.prefix, "ruby"))
+      builder.sources.dig("ruby-build", "ruby")["sha256"] = "0" * 64
+
+      assert_equal 1, compile.call("moved").builds
+      assert_equal 2, Dir.children(File.join(dir, "rubies")).size
     end
   end
 

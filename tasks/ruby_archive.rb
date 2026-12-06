@@ -52,10 +52,27 @@ class RubyArchive
   # an unpacked archive (RuntimeBuilder::Unix).
   def ruby
     FileUtils.rm_rf(build_dir)
-    prefix = build(File.join(build_dir, "ruby", version))
+    prefix = build(self.prefix)
     prune(prefix)
     check(prefix)
     prefix
+  end
+
+  # The prefix #ruby builds Ruby into, in the build folder.
+  def prefix
+    File.join(build_dir, "ruby", version)
+  end
+
+  # What #ruby leaves in the build folder that a runtime copies from, as
+  # paths relative to it: Ruby's prefix, #deps, #xcrypt on Linux, and the
+  # source's list of bundled gems (#bundled_gems).
+  def outputs
+    ["ruby", "deps", *("libxcrypt-prefix" if linux?), File.join("sources", "ruby", "gems", "bundled_gems")]
+  end
+
+  # The folder #ruby builds in, which it empties first.
+  def build_dir
+    File.join(@work, @platform.name)
   end
 
   # The prefix the libraries Ruby's extensions link statically were
@@ -269,10 +286,6 @@ class RubyArchive
 
   private def linux?
     @platform.os == "linux"
-  end
-
-  private def build_dir
-    File.join(@work, @platform.name)
   end
 end
 

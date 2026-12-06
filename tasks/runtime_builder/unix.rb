@@ -98,10 +98,18 @@ class RuntimeBuilder
     # Builds Ruby from runtime/sources.yml's ruby-build pin, with
     # musl-ruby's libraries, as RubyArchive builds the Ruby Fledge
     # publishes for developers, in the job that builds the runtime, so
-    # that a move of any of those pins needs no archive published first.
+    # that a move of any of those pins needs no archive published first;
+    # or unpacks the Ruby an earlier build compiled from the same inputs
+    # (BuiltRuby), and keeps each Ruby it compiles for later builds.
     private def build_ruby
       @built = ruby_archive
-      @built.ruby
+      store = @builder.built_rubies
+      key = @builder.ruby_key
+      return @built.prefix if store.unpack(key, @built)
+
+      prefix = @built.ruby
+      store.keep(key, @built)
+      prefix
     end
 
     # Fledge's own Ruby for this platform, built in the runtime's build

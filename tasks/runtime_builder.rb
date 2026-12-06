@@ -77,13 +77,20 @@ class RuntimeBuilder
   attr_reader :platform, :host, :sources, :downloads
 
   def initialize(platform: Fledge::Platform.local, host: Fledge::Platform.local, work: File.join(ROOT, "tmp", "runtime"),
-    downloads: DownloadCache.folder, sources: File.join(ROOT, "runtime", "sources.yml")
+    downloads: DownloadCache.folder, sources: File.join(ROOT, "runtime", "sources.yml"), rubies: BuiltRuby.folder
   )
     @platform = platform
     @host = host
     @work = work
     @downloads = downloads
     @sources = YAML.safe_load_file(sources)
+    @rubies = rubies
+  end
+
+  # The Rubies this computer's builds of this platform's runtime compiled
+  # and kept, in the folder +rubies+ named (BuiltRuby).
+  def built_rubies
+    BuiltRuby.new(self, folder: @rubies)
   end
 
   # Builds the runtime, audits it, and returns the path of its archive,
@@ -121,9 +128,21 @@ class RuntimeBuilder
 
   # What this runtime is built from (Key).
   def key
+    Key.new(root: ROOT, describing: "#{platform.name} on #{host.name}, Fledge #{Fledge::VERSION}", toolchain:)
+  end
+
+  # What the Ruby this runtime compiles from source is built from
+  # (BuiltRuby): fewer inputs than the runtime's, and not Fledge's
+  # version, which nothing in the Ruby holds.
+  def ruby_key
+    Key.new(root: ROOT, describing: "#{platform.name}'s Ruby on #{host.name}", toolchain:,
+      inputs: BuiltRuby::INPUTS, left_out: {}, values: { "pins" => BuiltRuby.pins(sources, platform) })
+  end
+
+  # The versions of the compilers this runtime's build runs (Key.toolchain).
+  def toolchain
     cc = ENV.fetch("CC", platform.name.end_with?("-darwin") ? "clang" : "cc")
-    Key.new(root: ROOT, describing: "#{platform.name} on #{host.name}, Fledge #{Fledge::VERSION}",
-      toolchain: Key.toolchain(Key.probes(platform, cc:)))
+    Key.toolchain(Key.probes(platform, cc:))
   end
 
   # Why the runtime in the work folder must be built again, as a clause
@@ -368,6 +387,7 @@ class RuntimeBuilder
 end
 
 require_relative "runtime_builder/key"
+require_relative "runtime_builder/built_ruby"
 require_relative "runtime_builder/armor"
 require_relative "runtime_builder/gem_repack"
 require_relative "runtime_builder/pruning"

@@ -1,0 +1,153 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+require_relative "../tasks/runtime_builder"
+require_relative "../tasks/ruby_archive"
+
+# The Rubies runtimes' builds keep by the digest of their inputs, and
+# unpack again instead of compiling Ruby: which inputs the key reads, and
+# what a kept Ruby gives back, with no compiler.
+class RuntimeBuilderBuiltRubyTest < Minitest::Test
+  SOURCES = {
+    "ruby" => { "version" => "4.1.0", "platforms" => { "x86_64-linux" => { "build" => "fledge" } } },
+    "ruby-build" => { "ruby" => { "version" => "4.1.0", "sha256" => "a" * 64 } },
+    "musl-ruby" => { "ruby" => { "version" => "4.1.0-dev" }, "openssl" => { "version" => "1.1.1" } },
+    "libxcrypt" => { "version" => "1.2.3" },
+    "llvm-mingw" => { "version" => "20261101" },
+  }.freeze
+
+  def setup
+    @work = Dir.mktmpdir
+    @store = File.join(@work, "rubies")
+  end
+
+  def teardown
+    FileUtils.rm_rf(@work)
+  end
+
+  def builder(sources = SOURCES, name: "x86_64-linux")
+    path = File.join(@work, "sources-#{sources.hash}.yml")
+    File.write(path, YAML.dump(sources))
+    platform = Fledge::Platform.find(name)
+    RuntimeBuilder.new(platform:, host: platform, work: File.join(@work, "runtime"), sources: path).tap do |builder|
+      # The computer's compilers are inputs too (Key.toolchain), and asking
+      # them would make each key a process or two slower.
+      builder.define_singleton_method(:toolchain) { { "cc --version" => "cc 14" } }
+    end
+  end
+
+  def moved(path, value)
+    sources = Marshal.load(Marshal.dump(SOURCES))
+    *keys, last = path
+    keys.reduce(sources) { |hash, key| hash.fetch(key) }[last] = value
+    sources
+  end
+
+  # A RubyArchive whose build folder holds what its #ruby leaves, with a
+  # pkg-config file that names that folder, as a build's do.
+  def built(builder, folder)
+    archive = RubyArchive.new(platform: builder.platform, work: File.join(@work, folder), builder:)
+    files = {
+      File.join(archive.prefix, "bin", "ruby") => "ruby",
+      File.join(archive.deps, "lib", "pkgconfig", "openssl.pc") => "prefix=#{archive.deps}\nlibdir=#{archive.deps}/lib\n",
+      File.join(archive.xcrypt, "lib", "libcrypt.so.2") => "crypt",
+      File.join(archive.build_dir, "sources", "ruby", "gems", "bundled_gems") => "minitest 5.0\n",
+    }
+    files.each do |path, text|
+      FileUtils.mkdir_p(File.dirname(path))
+      File.write(path, text)
+    end
+    archive
+  end
+
+  # The block's value, with what it prints held back.
+  def quietly
+    result = nil
+    capture_subprocess_io { result = yield }
+    result
+  end
+
+  def test_the_key_follows_the_pins_the_ruby_is_built_from
+    key = builder.ruby_key.digest
+
+    refute_equal(key, builder(moved(%w[ruby-build ruby version], "4.1.1")).ruby_key.digest)
+    refute_equal(key, builder(moved(%w[musl-ruby openssl version], "1.1.2")).ruby_key.digest)
+    refute_equal(key, builder(moved(%w[libxcrypt version], "1.2.4")).ruby_key.digest)
+  end
+
+  def test_the_key_leaves_out_pins_the_ruby_is_not_built_from
+    key = builder.ruby_key.digest
+
+    assert_equal(key, builder(moved(%w[llvm-mingw version], "20261201")).ruby_key.digest)
+    assert_equal(key, builder(moved(%w[musl-ruby ruby version], "4.1.1-dev")).ruby_key.digest)
+  end
+
+  def test_the_key_reads_the_build_of_ruby_and_not_the_launcher_or_the_license_records
+    inputs = RuntimeBuilder::BuiltRuby::INPUTS.values.flatten
+
+    assert_includes(inputs, "tasks/runtime_builder/ruby_build.rb")
+    assert_includes(inputs, "tasks/ruby_archive.rb")
+    refute(inputs.any? { |glob| File.fnmatch?(glob, "runtime/launcher/unix.c") || File.fnmatch?(glob, "runtime/licenses.yml") })
+  end
+
+  def test_each_platform_has_a_key_of_its_own
+    refute_equal(builder.ruby_key.digest, builder(name: "aarch64-linux").ruby_key.digest)
+  end
+
+  def test_a_ruby_no_build_kept_is_not_unpacked
+    builder = self.builder
+    archive = built(builder, "here")
+
+    refute(RuntimeBuilder::BuiltRuby.new(builder, folder: @store).unpack(builder.ruby_key, archive))
+    assert_path_exists(archive.prefix)
+  end
+
+  def test_a_kept_ruby_unpacks_into_another_folder_with_its_libraries_found_there
+    builder = self.builder
+    store = RuntimeBuilder::BuiltRuby.new(builder, folder: @store)
+    key = builder.ruby_key
+    quietly { store.keep(key, built(builder, "there")) }
+    elsewhere = RubyArchive.new(platform: builder.platform, work: File.join(@work, "elsewhere"), builder:)
+    FileUtils.mkdir_p(File.join(elsewhere.build_dir, "stale"))
+
+    assert(quietly { store.unpack(key, elsewhere) })
+    assert_equal("ruby", File.read(File.join(elsewhere.prefix, "bin", "ruby")))
+    assert_equal("prefix=#{elsewhere.deps}\nlibdir=#{elsewhere.deps}/lib\n",
+      File.read(File.join(elsewhere.deps, "lib", "pkgconfig", "openssl.pc")))
+    assert_equal(%w[minitest], elsewhere.bundled_gems)
+    assert_path_exists(File.join(elsewhere.xcrypt, "lib", "libcrypt.so.2"))
+    refute_path_exists(File.join(elsewhere.build_dir, "stale"))
+  end
+
+  def test_the_archive_is_named_for_the_platform_and_the_digest
+    builder = self.builder
+
+    assert_equal(File.join(@store, "ruby-x86_64-linux-#{builder.ruby_key.digest}.tar.gz"),
+      RuntimeBuilder::BuiltRuby.new(builder, folder: @store).path(builder.ruby_key))
+  end
+
+  def test_the_folder_keeps_each_platforms_rubies_used_last
+    others = { "aarch64-linux" => "a", "x86_64-linux-musl" => "b" }.map do |name, digit|
+      File.join(@store, "ruby-#{name}-#{digit * 64}.tar.gz")
+    end
+    old = (1..RuntimeBuilder::BuiltRuby::KEPT).map do |age|
+      File.join(@store, "ruby-x86_64-linux-#{age.to_s * 64}.tar.gz").tap do |path|
+        FileUtils.mkdir_p(@store)
+        File.write(path, "old")
+        File.utime(Time.now - (age * 60), Time.now - (age * 60), path)
+      end
+    end
+    others.each { |path| File.write(path, "other") }
+    builder = self.builder
+    kept = quietly { RuntimeBuilder::BuiltRuby.new(builder, folder: @store).keep(builder.ruby_key, built(builder, "new")) }
+
+    assert_path_exists(kept)
+    old.take(RuntimeBuilder::BuiltRuby::KEPT - 1).each { |path| assert_path_exists(path) }
+    refute_path_exists(old.last)
+    others.each { |path| assert_path_exists(path) }
+  end
+
+  def test_the_folder_is_beside_the_downloads
+    assert_equal("/cache/fledge/rubies", RuntimeBuilder::BuiltRuby.folder({ "XDG_CACHE_HOME" => "/cache" }))
+  end
+end

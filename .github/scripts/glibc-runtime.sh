@@ -16,8 +16,8 @@
 # the image with crane (go-containerregistry's, which mise.toml pins on
 # Linux) and enters it with bubblewrap, which needs no root where the
 # kernel lets users make user namespaces, as root of a namespace of its
-# own, with the checkout and the downloads bound in as docker binds
-# them. It first downloads the
+# own, with the checkout, the downloads, and the built Rubies bound in
+# as docker binds them. It first downloads the
 # Ruby that runs the build in the image, which has no Ruby of its own
 # (runtime/sources.yml's manylinux-ruby), and the AlmaLinux Perl
 # packages into the folder Fledge's builds keep downloads in
@@ -112,10 +112,10 @@ in_image() {
 
   local status=0
   ruby tasks/runtime_builder.rb "$platform" || status=$?
-  # The checkout and the downloads are the caller's: hand back what the
-  # build wrote there.
+  # The checkout, the downloads, and the built Rubies are the caller's:
+  # hand back what the build wrote there.
   if [ -n "${FLEDGE_OWNER:-}" ]; then
-    chown -R "$FLEDGE_OWNER" "$(dirname "$archive")/.."
+    chown -R "$FLEDGE_OWNER" "$(dirname "$archive")/.." "$XDG_CACHE_HOME/fledge/rubies"
     [ ! -d tmp/runtime ] || chown -R "$FLEDGE_OWNER" tmp/runtime
   fi
   exit "$status"
@@ -123,11 +123,14 @@ in_image() {
 
 on_host() {
   same_machine
-  local root cache archive keys file packages=()
+  local root cache rubies archive keys file packages=()
   root=$(cd "$(dirname "$0")/../.." && pwd)
   cd "$root"
   cache=${XDG_CACHE_HOME:-$HOME/.cache}/fledge/downloads
-  mkdir -p "$cache"
+  # The Rubies builds compiled, each named for the digest of its inputs
+  # (RuntimeBuilder::BuiltRuby), beside the downloads.
+  rubies=${XDG_CACHE_HOME:-$HOME/.cache}/fledge/rubies
+  mkdir -p "$cache" "$rubies"
   archive=$(ruby .github/scripts/fetch_pin.rb manylinux-ruby platforms "$platform")
   while read -ra keys; do
     packages+=("$(ruby .github/scripts/fetch_pin.rb "${keys[@]}")")
@@ -143,19 +146,19 @@ on_host() {
   set -- .github/scripts/glibc-runtime.sh --in-image "$platform" "/cache/fledge/downloads/${archive#"$cache"/}" \
     "${packages[@]/#"$cache"//cache/fledge/downloads}"
   if command -v docker >/dev/null; then
-    exec docker run --rm -v "$root:/fledge" -v "$cache:/cache/fledge/downloads" -w /fledge \
-      -e XDG_CACHE_HOME=/cache -e SOURCE_DATE_EPOCH -e FLEDGE_OWNER="$(id -u):$(id -g)" "$image" "$@"
+    exec docker run --rm -v "$root:/fledge" -v "$cache:/cache/fledge/downloads" -v "$rubies:/cache/fledge/rubies" \
+      -w /fledge -e XDG_CACHE_HOME=/cache -e SOURCE_DATE_EPOCH -e FLEDGE_OWNER="$(id -u):$(id -g)" "$image" "$@"
   fi
-  unprivileged "$image" "$root" "$cache" "$@"
+  unprivileged "$image" "$root" "$cache" "$rubies" "$@"
 }
-# unprivileged IMAGE ROOT CACHE COMMAND...: runs COMMAND in IMAGE as
+# unprivileged IMAGE ROOT CACHE RUBIES COMMAND...: runs COMMAND in IMAGE as
 # docker run would, with no daemon and no root. crane export writes the
 # image's filesystem, its layers applied in order, as one tar; the
 # image's environment is its config's Env. Files it writes are already
 # the caller's, so no FLEDGE_OWNER.
 unprivileged() {
-  local image=$1 root=$2 cache=$3 rootfs status=0 variable
-  shift 3
+  local image=$1 root=$2 cache=$3 rubies=$4 rootfs status=0 variable
+  shift 4
   for variable in crane bwrap; do
     command -v "$variable" >/dev/null || {
       echo "glibc-runtime.sh: no docker, and no $variable to run $image without them" >&2
@@ -171,7 +174,7 @@ unprivileged() {
   [ -z "${SOURCE_DATE_EPOCH:-}" ] || environment+=(--setenv SOURCE_DATE_EPOCH "$SOURCE_DATE_EPOCH")
   bwrap --unshare-user --uid 0 --gid 0 --unshare-pid --unshare-ipc --unshare-uts --die-with-parent \
     --bind "$rootfs" / --proc /proc --dev /dev --tmpfs /tmp --ro-bind /etc/resolv.conf /etc/resolv.conf \
-    --bind "$root" /fledge --bind "$cache" /cache/fledge/downloads --chdir /fledge \
+    --bind "$root" /fledge --bind "$cache" /cache/fledge/downloads --bind "$rubies" /cache/fledge/rubies --chdir /fledge \
     --clearenv "${environment[@]}" --setenv HOME /root --setenv XDG_CACHE_HOME /cache "$@" || status=$?
   # The image keeps some folders read-only, which rm cannot empty.
   chmod -R u+w "$rootfs"
