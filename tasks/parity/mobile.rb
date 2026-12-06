@@ -21,10 +21,62 @@ class Parity
   # device, where iOS refuses to start any.
   ERRNO_SPAWN = /\A"Errno::(?:ENOENT|EPERM): /
 
+  # The Ruby the phones build, a snapshot of Ruby's master
+  # (runtime/sources.yml, mobile.ruby), and the Ruby of the desktop
+  # reference, jdx/ruby's 4.1.0-preview1 (ruby.platforms): two points in
+  # Ruby's source, whose versions, ABI folders, and bundled and default
+  # gems' versions differ.
+  PREVIEW_ABI = '4\.1\.0\+5'
+  MASTER_ABI = '4\.1\.0\+\d+'
+
+  # The differences between those two Rubies, for the time being: they
+  # last only while the phones build Ruby's master and the desktop
+  # reference is still jdx/ruby's 4.1.0-preview1, and go when the macOS
+  # and glibc Linux runtimes build from the same source pin
+  # (ruby-build.ruby). Each pairs what it allows by everything but the
+  # version, so a folder or a gem that one Ruby lacks is still a
+  # difference.
+  MASTER_AGAINST_PREVIEW = [
+    Justification.new(fact: "RUBY_DESCRIPTION",
+      reference: [/\A"ruby 4\.1\.0preview1 \(2026-10-11 master 2d08b5f42f\) (?<features>[^\[]*)\[#{DESKTOP_ARCH}\]"\z/o],
+      app: [/\A"ruby 4\.1\.0(?:dev \(\d{4}-\d\d-\d\d master \h+\)|preview1 \(2026-10-11 master 2d08b5f42f\)) (?<features>[^\[]*)\[#{MOBILE_ARCH}\]"\z/o], platforms: MOBILE,
+      reason: "Temporary, until the macOS and glibc Linux runtimes build Ruby from the same source as the phones: " \
+        "the phones build a snapshot of Ruby's master, and the desktop reference is jdx/ruby's 4.1.0-preview1, two " \
+        "points in Ruby's source. Their version, date, and revision differ; the features and platform are still " \
+        "compared."),
+    Justification.new(fact: "$LOAD_PATH",
+      reference: [%r{\A"<prefix>/lib/ruby/(?<kind>site_ruby/|vendor_ruby/|)#{PREVIEW_ABI}(?<arch>/?)(?:(?<=/)#{DESKTOP_ARCH})?"\z}o],
+      app: [%r{\A"<prefix>/lib/ruby/(?<kind>site_ruby/|vendor_ruby/|)#{MASTER_ABI}(?<arch>/?)(?:(?<=/)#{MOBILE_ARCH})?"\z}o], platforms: MOBILE,
+      reason: "As for RUBY_DESCRIPTION: the two Rubies name their folders for their ABI versions, 4.1.0+5 for the " \
+        "preview and a later one for master, in the same places and order."),
+    Justification.new(fact: "$LOADED_FEATURES",
+      reference: [%r{\A"<prefix>/lib/ruby/#{PREVIEW_ABI}/(?:#{DESKTOP_ARCH}/)?(?<file>[^"]+?)(?:\.(?:so|bundle))?"\z}o],
+      app: [%r{\A"<prefix>/lib/ruby/#{MASTER_ABI}/(?:#{MOBILE_ARCH}/)?(?<file>[^"]+?)(?:\.(?:so|bundle))?"\z}o], platforms: MOBILE,
+      reason: "As for $LOAD_PATH: the same files, from the folders of each Ruby's ABI version."),
+    *["Gem.path", "Gem.dir"].map do |fact|
+      Justification.new(fact:, reference: [%r{\A"<prefix>/lib/ruby/gems/#{PREVIEW_ABI}"\z}o],
+        app: [%r{\A"<prefix>/lib/ruby/gems/#{MASTER_ABI}"\z}o], platforms: MOBILE,
+        reason: "As for $LOAD_PATH: each Ruby's gem folder is named for its ABI version.")
+    end,
+    Justification.new(fact: "gems", reference: [/\A"(?<gem>[^" ]+) [^" ]+(?<default>(?: \(default\))?)"\z/],
+      app: [/\A"(?<gem>[^" ]+) [^" ]+(?<default>(?: \(default\))?)"\z/], platforms: MOBILE,
+      reason: "As for RUBY_DESCRIPTION: the two points in Ruby's source hold different versions of the same bundled " \
+        "and default gems, as Ruby's master moved them on from 4.1.0-preview1. A gem that one Ruby has and the other " \
+        "lacks, or that is a default gem in one and not the other, is still a difference."),
+    Justification.new(fact: "requireable", reference: [/\A"(?<gem>io-console|strscan)"="loads, but not its gem"\z/],
+      app: [/\A"(?<gem>io-console|strscan)"="loads"\z/], platforms: MOBILE,
+      reason: "As for RUBY_DESCRIPTION: Ruby's master installs a default gem's specification with the extension it " \
+        "collects listed under lib/, as lib/io/console.bundle (ruby/ruby 2cdfc0d20e, [Bug #22420]), so RubyGems maps " \
+        "require \"io/console\" and require \"strscan\" to their gems and activates them. 4.1.0-preview1 lists " \
+        "io/console.bundle, which RubyGems' register_default_spec skips in a specification whose other files are " \
+        "under lib/, so the same requires leave the gems inactive."),
+  ].freeze
+
   # Each way an app's Ruby on iOS or
   # Android differs from ruby main.rb on the desktop that runs its simulator,
   # and why each is right.
   MOBILE_JUSTIFIED = [
+    *MASTER_AGAINST_PREVIEW,
     *["ENV", "child ENV"].map do |fact|
       Justification.new(fact:, app: [/\A"HOME"="<home>"\z/], platforms: ANDROID,
         reason: "The check compares a phone app's ENV, and a child's, with the environment the system gave the " \
