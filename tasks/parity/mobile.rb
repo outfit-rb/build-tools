@@ -35,36 +35,39 @@ class Parity
   # and glibc Linux runtimes build from the same source pin
   # (ruby-build.ruby). Each pairs what it allows by everything but the
   # version, so a folder or a gem that one Ruby lacks is still a
-  # difference.
+  # difference. Each holds only while the two Rubies' revisions differ
+  # (Justification#across_revisions): while a phone's pin and its
+  # desktop's share a source, none applies, and a phone whose gems'
+  # versions differ from its desktop's is a difference.
   MASTER_AGAINST_PREVIEW = [
     Justification.new(fact: "RUBY_DESCRIPTION",
       reference: [/\A"ruby 4\.1\.0preview1 \(2026-10-11 master 2d08b5f42f\) (?<features>[^\[]*)\[#{DESKTOP_ARCH}\]"\z/o],
-      app: [/\A"ruby 4\.1\.0(?:dev \(\d{4}-\d\d-\d\d master \h+\)|preview1 \(2026-10-11 master 2d08b5f42f\)) (?<features>[^\[]*)\[#{MOBILE_ARCH}\]"\z/o], platforms: MOBILE,
+      app: [/\A"ruby 4\.1\.0dev \(\d{4}-\d\d-\d\d master \h+\) (?<features>[^\[]*)\[#{MOBILE_ARCH}\]"\z/o], platforms: MOBILE, across_revisions: true,
       reason: "Temporary, until the macOS and glibc Linux runtimes build Ruby from the same source as the phones: " \
         "the phones build a snapshot of Ruby's master, and the desktop reference is jdx/ruby's 4.1.0-preview1, two " \
         "points in Ruby's source. Their version, date, and revision differ; the features and platform are still " \
         "compared."),
     Justification.new(fact: "$LOAD_PATH",
       reference: [%r{\A"<prefix>/lib/ruby/(?<kind>site_ruby/|vendor_ruby/|)#{PREVIEW_ABI}(?<arch>/?)(?:(?<=/)#{DESKTOP_ARCH})?"\z}o],
-      app: [%r{\A"<prefix>/lib/ruby/(?<kind>site_ruby/|vendor_ruby/|)#{MASTER_ABI}(?<arch>/?)(?:(?<=/)#{MOBILE_ARCH})?"\z}o], platforms: MOBILE,
+      app: [%r{\A"<prefix>/lib/ruby/(?<kind>site_ruby/|vendor_ruby/|)#{MASTER_ABI}(?<arch>/?)(?:(?<=/)#{MOBILE_ARCH})?"\z}o], platforms: MOBILE, across_revisions: true,
       reason: "As for RUBY_DESCRIPTION: the two Rubies name their folders for their ABI versions, 4.1.0+5 for the " \
         "preview and a later one for master, in the same places and order."),
     Justification.new(fact: "$LOADED_FEATURES",
       reference: [%r{\A"<prefix>/lib/ruby/#{PREVIEW_ABI}/(?:#{DESKTOP_ARCH}/)?(?<file>[^"]+?)(?:\.(?:so|bundle))?"\z}o],
-      app: [%r{\A"<prefix>/lib/ruby/#{MASTER_ABI}/(?:#{MOBILE_ARCH}/)?(?<file>[^"]+?)(?:\.(?:so|bundle))?"\z}o], platforms: MOBILE,
+      app: [%r{\A"<prefix>/lib/ruby/#{MASTER_ABI}/(?:#{MOBILE_ARCH}/)?(?<file>[^"]+?)(?:\.(?:so|bundle))?"\z}o], platforms: MOBILE, across_revisions: true,
       reason: "As for $LOAD_PATH: the same files, from the folders of each Ruby's ABI version."),
     *["Gem.path", "Gem.dir"].map do |fact|
       Justification.new(fact:, reference: [%r{\A"<prefix>/lib/ruby/gems/#{PREVIEW_ABI}"\z}o],
-        app: [%r{\A"<prefix>/lib/ruby/gems/#{MASTER_ABI}"\z}o], platforms: MOBILE,
+        app: [%r{\A"<prefix>/lib/ruby/gems/#{MASTER_ABI}"\z}o], platforms: MOBILE, across_revisions: true,
         reason: "As for $LOAD_PATH: each Ruby's gem folder is named for its ABI version.")
     end,
     Justification.new(fact: "gems", reference: [/\A"(?<gem>[^" ]+) [^" ]+(?<default>(?: \(default\))?)"\z/],
-      app: [/\A"(?<gem>[^" ]+) [^" ]+(?<default>(?: \(default\))?)"\z/], platforms: MOBILE,
+      app: [/\A"(?<gem>[^" ]+) [^" ]+(?<default>(?: \(default\))?)"\z/], platforms: MOBILE, across_revisions: true,
       reason: "As for RUBY_DESCRIPTION: the two points in Ruby's source hold different versions of the same bundled " \
         "and default gems, as Ruby's master moved them on from 4.1.0-preview1. A gem that one Ruby has and the other " \
         "lacks, or that is a default gem in one and not the other, is still a difference."),
     Justification.new(fact: "requireable", reference: [/\A"(?<gem>io-console|strscan)"="loads, but not its gem"\z/],
-      app: [/\A"(?<gem>io-console|strscan)"="loads"\z/], platforms: MOBILE,
+      app: [/\A"(?<gem>io-console|strscan)"="loads"\z/], platforms: MOBILE, across_revisions: true,
       reason: "As for RUBY_DESCRIPTION: Ruby's master installs a default gem's specification with the extension it " \
         "collects listed under lib/, as lib/io/console.bundle (ruby/ruby 2cdfc0d20e, [Bug #22420]), so RubyGems maps " \
         "require \"io/console\" and require \"strscan\" to their gems and activates them. 4.1.0-preview1 lists " \
