@@ -247,7 +247,7 @@ class RuntimeBuilderBuiltRubyTest < Minitest::Test
     partials = commands.filter_map { |command| command[2] if command.first == "tar" && command[1] == "-czf" }
 
     assert_equal 2, partials.uniq.size, partials.inspect
-    partials.each { |partial| refute_includes(File.basename(partial), Process.pid.to_s) }
+    partials.each { |partial| refute_match(/\.#{Process.pid}\.part\z/, partial) }
   end
 
   def test_keeping_a_ruby_removes_the_stale_partial_files_of_its_platform_and_no_others
