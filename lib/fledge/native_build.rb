@@ -276,14 +276,21 @@ module Fledge
     # The gems to install for the build, each after the gems it depends on:
     # every gem with an extension, and the gems from a gem server that any
     # of them needs, which its extconf.rb may require (rb_sys, or
-    # mini_portile2).
+    # mini_portile2). A gem with an extension also needs the development
+    # dependencies the lockfile locks, which gem install --development
+    # installs first and which its extconf.rb may activate (Lota's activates
+    # Rice, whose headers it compiles against).
     private def install_order(packages, wanted)
       by_name = packages.keys.to_h { |gem| [gem.name, gem] }
       order = [] # : Array[locked_gem]
+      seen = [] # : Array[locked_gem]
       visit = lambda do |gem|
-        next if order.include?(gem)
+        next if seen.include?(gem)
 
-        packages.fetch(gem).spec.runtime_dependencies.each { |dependency| by_name[dependency.name]&.then { |needed| visit.call(needed) } }
+        seen << gem
+        spec = packages.fetch(gem).spec
+        needs = wanted.key?(gem) ? spec.dependencies : spec.runtime_dependencies
+        needs.each { |dependency| by_name[dependency.name]&.then { |needed| visit.call(needed) } }
         order << gem
       end
       wanted.each_key { |gem| visit.call(gem) }
