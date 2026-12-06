@@ -53,6 +53,7 @@ class RuntimeBuilder
       FileUtils.chmod_R("u+w", ruby)
       Pruning.prune_windows(ruby, bundled_gems)
       add_dlls(ruby)
+      @built&.add_gem_libraries(ruby)
       compile_ruby(tree, File.join(ruby, "bin"))
       @builder.install_rubygems_defaults(File.join(ruby, "lib", "ruby"))
       copy_nsis(File.join(stage, "tools", "nsis"))

@@ -59,6 +59,7 @@ class RuntimeBuilder
         openssl_options:,
         library: RubyBuild::Shared, runner: @msys2, certificates: Certificates, options: rust ? ["--enable-zjit"] : [],
         env: rust ? { "PATH" => File.join(rust, "bin") } : {}, ldflags: (platform == "x64-mingw-ucrt") ? "-static-libgcc" : nil).call
+      forget_libraries(prefix)
       strip_debug(prefix)
       check_imports(prefix)
       prefix
@@ -68,6 +69,31 @@ class RuntimeBuilder
     # definition, without assembly.
     private def openssl_options
       (platform == "aarch64-mingw-ucrt") ? ["no-asm", "--config=#{@msys2.path(OPENSSL_ARM64_CONFIG)}"] : []
+    end
+
+    # The prefix the libraries Ruby's extensions link statically were
+    # built into, with their headers, static libraries, and pkg-config
+    # files, which a runtime keeps for gems to compile against
+    # (Recipe::GEM_LIBRARIES).
+    def deps
+      File.join(ruby_build_dir, "deps")
+    end
+
+    # Removes from the rbconfig.rb of the Ruby at +prefix+ the
+    # <tt>--with-*-dir</tt> options whose folder is #deps, as RubyArchive#relocate
+    # does for the macOS and Linux Rubies. mkmf reads configure_args back
+    # for every extension's <tt>dir_config</tt>, so a gem built from the
+    # shipped Ruby would otherwise look in a folder only the computer that
+    # built the runtime has. Raises when one of those options remains.
+    private def forget_libraries(prefix)
+      folder = Regexp.escape(deps)
+      Dir.glob(File.join(prefix, "lib", "ruby", "*", "*", "rbconfig.rb")).each do |path|
+        text = File.binread(path).gsub(/ ?'--with-[\w-]+-dir=#{folder}'/, "")
+        remaining = text[/ ?'--with-[\w-]+-dir=[^']*'/]
+        raise "#{path} still holds #{remaining}, a folder of the build" if remaining
+
+        File.binwrite(path, text)
+      end
     end
 
     # Strips the debug information Ruby's build compiles in from
@@ -94,6 +120,23 @@ class RuntimeBuilder
       FileUtils.mkdir_p(builtin)
       bin = File.join(@msys2.root, @msys2.folder, "bin")
       GEM_DLLS.each { |name| FileUtils.cp(File.join(bin, name), builtin) }
+    end
+
+    # Copies Recipe::GEM_LIBRARIES from #deps into the Ruby tree +ruby+,
+    # with libcrypto.pc's Libs.private appended to its Libs. pkg-config
+    # reports Libs.private only for a static link, which Puma's
+    # extconf.rb does not ask for, and a static libcrypto.a needs those
+    # libraries on MinGW (Ruby's own extconf.rb adds crypt32 for the same
+    # reason). MSYS2 wrote the folder of the build into the pkg-config
+    # files in its own spelling.
+    def add_gem_libraries(ruby)
+      Recipe.copy_gem_libraries(deps, ruby, named: @msys2.path(deps))
+      pkgconfig = File.join(ruby, "lib", "pkgconfig", "libcrypto.pc")
+      return unless File.file?(pkgconfig)
+
+      text = File.binread(pkgconfig)
+      private_libraries = text[/^Libs\.private:(.*)$/, 1].to_s.strip
+      File.binwrite(pkgconfig, text.sub(/^(Libs:.*)$/) { "#{Regexp.last_match(1)} #{private_libraries}" })
     end
 
     # Installs rustc and the Rust standard library from ruby-build's Rust

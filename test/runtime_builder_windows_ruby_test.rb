@@ -35,6 +35,13 @@ class RuntimeBuilderWindowsRubyTest < Minitest::Test
     end
   end
 
+  def make_files(root, files)
+    files.each do |file|
+      FileUtils.mkdir_p(File.dirname(File.join(root, file)))
+      FileUtils.touch(File.join(root, file))
+    end
+  end
+
   def windows_ruby(dir, builder = Builder.new)
     RuntimeBuilder::WindowsRuby.new(builder:, build_dir: dir, readers: nil)
   end
@@ -137,6 +144,54 @@ class RuntimeBuilderWindowsRubyTest < Minitest::Test
 
       assert_equal %w[libffi-8.dll libz-1.dll], Dir.children(File.join(ruby, "bin", "ruby_builtin_dlls")).sort
       assert_equal "MZ libz-1.dll", File.read(File.join(ruby, "bin", "ruby_builtin_dlls", "libz-1.dll"))
+    end
+  end
+
+  # OpenSSL's and libyaml's headers, static libraries, and pkg-config files
+  # come with the Ruby, for gems to compile against, as the other
+  # desktops' runtimes hold them. A gem's extconf.rb that links -lcrypto
+  # without asking pkg-config for the static link also needs the
+  # libraries libcrypto.a needs on Windows, so libcrypto.pc lists them
+  # beside its other libraries.
+  def test_the_libraries_gems_compile_against_come_with_the_ruby
+    Dir.mktmpdir do |dir|
+      deps = File.join(dir, "ruby-build", "deps")
+      make_files(deps, %w[include/openssl/ssl.h include/yaml.h lib/libssl.a lib/libcrypto.a lib/libyaml.a lib/libz.a include/zlib.h])
+      FileUtils.mkdir_p(File.join(deps, "lib", "pkgconfig"))
+      File.write(File.join(deps, "lib", "pkgconfig", "libcrypto.pc"),
+        "prefix=#{deps}\nlibdir=${prefix}/lib\nLibs: -L${libdir} -lcrypto\nLibs.private: -lws2_32 -lgdi32 -lcrypt32\n")
+      File.write(File.join(deps, "lib", "pkgconfig", "yaml-0.1.pc"), "prefix=#{deps}\nLibs: -L${libdir} -lyaml\n")
+      ruby = File.join(dir, "ruby")
+
+      windows_ruby(dir).add_gem_libraries(ruby)
+
+      assert_equal %w[include/openssl/ssl.h include/yaml.h lib/libcrypto.a lib/libssl.a lib/libyaml.a lib/pkgconfig/libcrypto.pc lib/pkgconfig/yaml-0.1.pc],
+        Dir.glob("**/*", base: ruby).select { |path| File.file?(File.join(ruby, path)) }.sort
+      assert_equal "prefix=${pcfiledir}/../..\nlibdir=${prefix}/lib\nLibs: -L${libdir} -lcrypto -lws2_32 -lgdi32 -lcrypt32\n" \
+        "Libs.private: -lws2_32 -lgdi32 -lcrypt32\n", File.read(File.join(ruby, "lib", "pkgconfig", "libcrypto.pc"))
+      assert_equal "prefix=${pcfiledir}/../..\nLibs: -L${libdir} -lyaml\n", File.read(File.join(ruby, "lib", "pkgconfig", "yaml-0.1.pc"))
+    end
+  end
+
+  # Ruby's configure records the libraries' folder in rbconfig.rb, and
+  # mkmf reads it back for every gem's dir_config("openssl"), so a gem
+  # would look in a folder only the building computer has. The Ruby that
+  # is shipped forgets it, as the macOS and Linux Rubies do
+  # (RubyArchive#relocate), and a folder it still names fails the build.
+  def test_the_folder_of_the_libraries_is_forgotten_by_rbconfig
+    Dir.mktmpdir do |dir|
+      deps = File.join(dir, "ruby-build", "deps")
+      rbconfig = File.join(dir, "prefix", "lib", "ruby", "4.1.0+5", "x64-mingw-ucrt", "rbconfig.rb")
+      FileUtils.mkdir_p(File.dirname(rbconfig))
+      File.binwrite(rbconfig, "  CONFIG[\"configure_args\"] = \" '--prefix=/x' '--with-openssl-dir=#{deps}' '--with-libyaml-dir=#{deps}' '--enable-shared'\"\r\n")
+
+      windows_ruby(dir).__send__(:forget_libraries, File.join(dir, "prefix"))
+
+      assert_equal "  CONFIG[\"configure_args\"] = \" '--prefix=/x' '--enable-shared'\"\r\n", File.binread(rbconfig)
+
+      File.binwrite(rbconfig, "  CONFIG[\"configure_args\"] = \" '--with-openssl-dir=D:/elsewhere/deps'\"\n")
+      error = assert_raises(RuntimeError) { windows_ruby(dir).__send__(:forget_libraries, File.join(dir, "prefix")) }
+      assert_includes error.message, "'--with-openssl-dir=D:/elsewhere/deps'"
     end
   end
 

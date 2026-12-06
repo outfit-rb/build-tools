@@ -1306,29 +1306,33 @@ components:
       - files: ["{prefix}bin/{x64,aarch64}-ucrt-ruby*.dll"]
 
   - id: openssl-windows
-    name: OpenSSL, compiled into Ruby's openssl extension
+    name: OpenSSL, compiled into Ruby's openssl extension, with its headers and static libraries for compiling gems
     version: 3.5.10
     license: Apache-2.0
     kind: program
     download: https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
     notice: openssl
-    ships: "compiled into ruby/lib/ruby/{abi}/{arch}/openssl.so"
+    ships: "compiled into ruby/lib/ruby/{abi}/{arch}/openssl.so, and in a runtime as ruby/include/openssl/, ruby/lib/libssl.a, and ruby/lib/libcrypto.a for fledge build to compile gems against"
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     ruby_build: fledge
+    files: ["{prefix}lib/lib{ssl,crypto}.a", "{prefix}include/openssl/*.h", "{prefix}lib/pkgconfig/{openssl,libssl,libcrypto}.pc"]
+    binaries: ["{prefix}lib/lib{ssl,crypto}.a"]
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/openssl.{so}"]
         evidence: "OpenSSL 3.5.10 "
 
   - id: libyaml-windows
-    name: libyaml, compiled into Ruby's psych extension
+    name: libyaml, compiled into Ruby's psych extension, with its header and static library for compiling gems
     version: 0.2.7
     license: MIT
     kind: program
     download: https://github.com/yaml/libyaml/releases/download/0.2.7/yaml-0.2.7.tar.gz
     notice: libyaml
-    ships: "compiled into ruby/lib/ruby/{abi}/{arch}/psych.so"
+    ships: "compiled into ruby/lib/ruby/{abi}/{arch}/psych.so, and in a runtime as ruby/include/yaml.h and ruby/lib/libyaml.a for fledge build to compile gems against"
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     ruby_build: fledge
+    files: ["{prefix}lib/libyaml.a", "{prefix}include/yaml.h", "{prefix}lib/pkgconfig/yaml-0.1.pc"]
+    binaries: ["{prefix}lib/libyaml.a"]
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/psych.{so}"]
         evidence: "0.2.7\0"
