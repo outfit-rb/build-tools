@@ -342,10 +342,10 @@ components:
 
   - id: openssl-musl
     name: OpenSSL, compiled into Ruby's openssl extension, with its headers and static libraries for compiling gems
-    version: 3.6.5
+    version: 3.5.10
     license: Apache-2.0
     kind: program
-    download: https://github.com/openssl/openssl/releases/download/openssl-3.6.5/openssl-3.6.5.tar.gz
+    download: https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
     notice: openssl
     ships: "compiled into lib/ruby/{abi}/{arch}/openssl.{so}, and as include/openssl/, lib/libssl.a, and lib/libcrypto.a for fledge build to compile gems against"
     platforms: [x86_64-linux-musl, aarch64-linux-musl]
@@ -353,7 +353,7 @@ components:
     binaries: ["{prefix}lib/lib{ssl,crypto}.a"]
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/openssl.{so}"]
-        evidence: "OpenSSL 3.6.5 "
+        evidence: "OpenSSL 3.5.10 "
 
   # Fledge's own build of Ruby takes its OpenSSL from musl-ruby's pin. A
   # runtime keeps its headers, static libraries, and pkg-config files for
@@ -361,10 +361,10 @@ components:
   # Ruby archive leaves out.
   - id: openssl-fledge
     name: OpenSSL, compiled into Ruby's openssl extension, with its headers and static libraries for compiling gems
-    version: 3.6.5
+    version: 3.5.10
     license: Apache-2.0
     kind: program
-    download: https://github.com/openssl/openssl/releases/download/openssl-3.6.5/openssl-3.6.5.tar.gz
+    download: https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
     notice: openssl
     ships: "compiled into lib/ruby/{abi}/{arch}/openssl.{so}, and in a runtime as include/openssl/, lib/libssl.a, and lib/libcrypto.a for fledge build to compile gems against"
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
@@ -373,21 +373,21 @@ components:
     binaries: ["{prefix}lib/lib{ssl,crypto}.a"]
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/openssl.{so}"]
-        evidence: "OpenSSL 3.6.5 "
+        evidence: "OpenSSL 3.5.10 "
 
   - id: openssl-mobile
     name: OpenSSL, compiled into the mobile runtimes' openssl extension
-    version: 3.6.5
+    version: 3.5.10
     license: Apache-2.0
     kind: program
-    download: https://github.com/openssl/openssl/releases/download/openssl-3.6.5/openssl-3.6.5.tar.gz
+    download: https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
     notice: openssl
     ships: compiled into lib/ruby/{abi}/{arch}/openssl.{so}, with, on iOS, its privacy manifest (os-dep/Apple/PrivacyInfo.xcprivacy in its source) in each slice's privacy folder
     platforms: [ios, android]
     files: ["{prefix}privacy/fledgerubyext.openssl.bundle.xcprivacy"]
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/openssl.{so}"]
-        evidence: "OpenSSL 3.6.5 "
+        evidence: "OpenSSL 3.5.10 "
 
   - id: openssl-dlls
     name: OpenSSL (libcrypto-3-x64.dll, libssl-3-x64.dll, and its engines and providers)

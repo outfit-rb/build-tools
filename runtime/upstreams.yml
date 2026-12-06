@@ -342,7 +342,11 @@ watched:
     pattern: '/NSIS%203/(?<version>3\.\d+(?:\.\d+)?)/'
     names: [NSIS]
     licenses: [nsis, nsis-source]
-  # The OpenSSL release line RubyInstaller's Windows Ruby links.
+  # OpenSSL's 3.5 line, its long-term support release, which it supports
+# until 2030-04-08 (https://openssl-library.org/policies/releasestrat/),
+# where a release after 3.5 is supported for 13 months. The pin stays in
+# the line, so a person moves it to a newer line, whether or not
+# RubyInstaller's Windows Ruby has.
   openssl:
     pins: [mobile.openssl, musl-ruby.openssl]
     github: openssl/openssl
