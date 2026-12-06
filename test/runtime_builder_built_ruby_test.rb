@@ -302,7 +302,8 @@ class RuntimeBuilderBuiltRubyTest < Minitest::Test
   end
 
   # CI keys a saved set of built Rubies by the names in the folder, each
-  # of which holds its inputs' digest, and saves nothing for an empty one.
+  # of which holds its inputs' digest, with their records, and saves
+  # nothing for an empty one.
   def test_ci_keys_the_folder_by_the_names_of_the_rubies_it_holds
     key = lambda do
       out, status = Open3.capture2({ "XDG_CACHE_HOME" => @work }, RbConfig.ruby, File.join(RuntimeBuilder::ROOT, ".github", "scripts", "built_rubies_key.rb"))
@@ -316,7 +317,28 @@ class RuntimeBuilderBuiltRubyTest < Minitest::Test
     File.write(File.join(rubies, "ruby-x86_64-linux-#{'a' * 64}.tar.gz"), "a")
     File.write(File.join(rubies, "ruby-x86_64-linux-#{'b' * 64}.tar.gz.123.part"), "partial")
 
-    assert_equal Digest::SHA256.hexdigest("ruby-x86_64-linux-#{'a' * 64}.tar.gz\n"), key.call
+    assert_equal Digest::SHA256.hexdigest("ruby-x86_64-linux-#{'a' * 64}.tar.gz \n"), key.call
+  end
+
+  # A Ruby compiled again under a name already kept (a kept one that failed
+  # its check, say) has a new record of its SHA-256, and the set holding it
+  # is one to save.
+  def test_ci_keys_a_rebuilt_ruby_by_its_record_as_well_as_its_name
+    key = lambda do
+      out, status = Open3.capture2({ "XDG_CACHE_HOME" => @work }, RbConfig.ruby, File.join(RuntimeBuilder::ROOT, ".github", "scripts", "built_rubies_key.rb"))
+      assert_predicate status, :success?
+      out
+    end
+    rubies = File.join(@work, "fledge", "rubies")
+    archive = File.join(rubies, "ruby-x86_64-linux-#{'a' * 64}.tar.gz")
+    FileUtils.mkdir_p(rubies)
+    File.write(archive, "a")
+    File.write("#{archive}.sha256", "#{'1' * 64}\n")
+    first = key.call
+    File.write("#{archive}.sha256", "#{'2' * 64}\n")
+
+    refute_equal first, key.call
+    assert_equal Digest::SHA256.hexdigest("ruby-x86_64-linux-#{'a' * 64}.tar.gz #{'2' * 64}\n"), key.call
   end
 
   def test_the_folder_is_beside_the_downloads
