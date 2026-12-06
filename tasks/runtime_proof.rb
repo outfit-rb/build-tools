@@ -150,7 +150,7 @@ class RuntimeProof
     work: File.join(ROOT, "tmp", "proof"), out: $stdout, changed: nil
   )
     @platform = RuntimeBuilder.platform(platform)
-    @runtimes = runtimes && File.expand_path(runtimes)
+    @runtimes = File.expand_path(runtimes) unless runtimes.to_s.empty?
     @work = work
     @out = out
     @changed = changed
@@ -172,10 +172,11 @@ class RuntimeProof
     name = platform.name
     if name == "android" then [RbConfig.ruby, "tasks/runtime_builder.rb", name]
     elsif platform.is_a?(Fledge::Platform) && platform.windows?
-      raise Failed, "#{name} runtimes build on Linux or macOS (ruby tasks/runtime_builder.rb #{name}): " \
-        "build it there and name its folder in FLEDGE_RUNTIME_DIR"
+      raise Failed, "the runtime proof needs a runtime for #{name}, which does not build here: " \
+        "it builds on Linux or macOS (ruby tasks/runtime_builder.rb #{name}); build it there and name its folder in FLEDGE_RUNTIME_DIR"
     elsif platform.is_a?(Fledge::Platform) && platform.musl?
-      raise Failed, "#{name} runtimes build in CI's Alpine image (ci.yml, runtime-musl): name a runtime's folder in FLEDGE_RUNTIME_DIR"
+      raise Failed, "the runtime proof needs a runtime for #{name}, which does not build here: " \
+        "it builds in CI's Alpine image (ci.yml, runtime-musl); name a runtime's folder in FLEDGE_RUNTIME_DIR"
     elsif platform.is_a?(Fledge::Platform) && platform.os == "linux"
       ["bash", ".github/scripts/glibc-runtime.sh", name]
     elsif platform.is_a?(Fledge::Platform)
@@ -200,7 +201,7 @@ class RuntimeProof
   end
 
   private def desktop
-    runtimes = @runtimes || build(platform)
+    runtimes = @runtimes ? found(@runtimes) : build(platform)
     env = { "FLEDGE_RUNTIME_DIR" => runtimes, "FLEDGE_RUNTIME_DIR_UNCHECKED" => "1" }
     reached = checks
     deliver_hello(env, runtimes)
@@ -225,6 +226,18 @@ class RuntimeProof
       step("#{task} android-build", env, RbConfig.ruby, task, "android-build", runtimes, bundled: true)
       step("#{task} android", env, "bin/android-emulator", "google_apis", "--", RbConfig.ruby, task, "android", bundled: true)
     end
+  end
+
+  # The folder +runtimes+, which FLEDGE_RUNTIME_DIR is set to, when it
+  # holds the runtime of the platform; otherwise raises Failed: a proof
+  # with no runtime to prove has nothing to run, and passes none of its
+  # checks.
+  private def found(runtimes)
+    archive = File.join(runtimes, Fledge::Runtimes.file_name(platform))
+    return runtimes if File.file?(archive)
+
+    raise Failed, "the runtime proof needs a runtime for #{platform}: #{runtimes} holds no #{File.basename(archive)}; " \
+      "build one and name its folder in FLEDGE_RUNTIME_DIR"
   end
 
   private def build(each)

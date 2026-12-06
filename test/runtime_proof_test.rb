@@ -231,10 +231,37 @@ class RuntimeProofTest < Minitest::Test
   # Windows runtimes have no Delivery here: deliver.ps1 has run only on CI's
   # Windows runners.
   def test_a_windows_proof_delivers_nothing
-    proof = proof(nil, platform: "x64-mingw-ucrt", runtimes: "/runtimes")
+    proof = proof(nil, platform: "x64-mingw-ucrt", runtimes: runtimes_holding("x64-mingw-ucrt"))
     proof.call
 
     assert_equal ["rake parity", "the licensing page's test"], proof.steps
+  end
+
+  # A folder that holds the runtime of +platform+, as one FLEDGE_RUNTIME_DIR
+  # can be set to.
+  def runtimes_holding(platform)
+    Dir.mktmpdir.tap { |folder| FileUtils.touch(File.join(folder, Fledge::Runtimes.file_name(platform))) }
+  end
+
+  # Where no runtime builds, a proof with no runtime named would run no
+  # check on the platform at all, and pass.
+  def test_a_proof_that_can_neither_build_nor_find_a_runtime_fails_saying_what_it_needs
+    %w[x64-mingw-ucrt aarch64-mingw-ucrt x86_64-linux-musl].each do |platform|
+      [nil, ""].each do |unset|
+        error = assert_raises(RuntimeProof::Failed) { proof(%w[CHANGELOG.md], platform:, runtimes: unset).call }
+
+        assert_includes error.message, "the runtime proof needs a runtime for #{platform}", platform
+        assert_includes error.message, "FLEDGE_RUNTIME_DIR", platform
+      end
+    end
+  end
+
+  def test_a_proof_whose_runtime_folder_holds_no_runtime_of_the_platform_fails_saying_so
+    empty = Dir.mktmpdir
+    error = assert_raises(RuntimeProof::Failed) { proof(%w[CHANGELOG.md], platform: "x64-mingw-ucrt", runtimes: empty).call }
+
+    assert_includes error.message, "the runtime proof needs a runtime for x64-mingw-ucrt"
+    assert_includes error.message, "#{empty} holds no #{Fledge::Runtimes.file_name('x64-mingw-ucrt')}"
   end
 
   # The Android runtime's build packs its AAR with Gradle, which needs the
