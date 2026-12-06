@@ -237,6 +237,31 @@ class RuntimeBuilderBuiltRubyTest < Minitest::Test
     assert(commands.any? { |command| command.first == "tar" && command.include?("-xzf") && command.include?("--no-same-owner") }, commands.inspect)
   end
 
+  # GNU tar reads the "C:" of C:/cache/x.tar.gz as a remote host, so tar
+  # is given the archive's file name and run in its folder.
+  def test_tar_names_the_archive_by_its_file_name_from_its_own_folder
+    builder = self.builder
+    ran = []
+    run = builder.method(:run)
+    builder.define_singleton_method(:run) do |*command, **options|
+      ran << [command, options[:chdir]]
+      run.call(*command, **options)
+    end
+    store = RuntimeBuilder::BuiltRuby.new(builder, folder: @store)
+    key = builder.ruby_key
+    quietly do
+      store.keep(key, built(builder, "there"))
+      store.unpack(key, RubyArchive.new(platform: builder.platform, work: File.join(@work, "elsewhere"), builder:))
+    end
+    tars = ran.select { |command, _| command.first == "tar" }
+
+    assert_equal 2, tars.size
+    tars.each do |command, folder|
+      assert_equal File.basename(command[2]), command[2], command.inspect
+      assert_equal @store, folder, command.inspect
+    end
+  end
+
   # Builds in containers, whose process numbers repeat from one to the
   # next, may keep the same Ruby at once.
   def test_each_keep_writes_its_partial_file_under_a_random_name
