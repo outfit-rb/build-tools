@@ -7,9 +7,9 @@ module Fledge
 
       UNINSTALL_KEYS: Array[String]
 
-      def self.environment: (Hash[String, String] env, platform: String, ruby_bin: String, ?installed: ^() -> Array[String], ?scoop: ^() -> Array[String], ?locale: ^(String) -> String?) -> Hash[String, String]
+      def self.environment: (Hash[String, String] env, platform: String, ruby_bin: String, ?topdir: String, ?installed: ^() -> Array[String], ?scoop: ^() -> Array[String], ?locale: ^(String) -> String?) -> Hash[String, String]
 
-      def self.find: (Hash[String, String] env, ?installed: ^() -> Array[String], ?scoop: ^() -> Array[String]) -> String?
+      def self.find: (Hash[String, String] env, ?topdir: String, ?installed: ^() -> Array[String], ?scoop: ^() -> Array[String]) -> String?
 
       def self.variables: (Hash[String, String] env, root: String, platform: String, ruby_bin: String, ?locale: ^(String) -> String?) -> Hash[String, String]
 
