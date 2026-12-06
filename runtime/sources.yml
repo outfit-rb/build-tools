@@ -636,7 +636,10 @@ nsis:
 # with its extensions as files, which no prebuilt Ruby offers. Each builds on its
 # own system: iOS on a Mac with the Xcode below, Android on
 # Linux with the NDK below. Their sources are Ruby's release tarball, the
-# same 4.1.0-preview1 the macOS and Linux runtimes carry; OpenSSL 3.6.5, the release
+# same 4.1.0-preview1 the macOS and Linux runtimes carry, one pin for
+# each phone (ruby-ios, ruby-android), since each phone's checks
+# compare it with a desktop's Ruby (iOS's with the Mac's, Android's
+# with glibc Linux's) and it moves with that desktop; OpenSSL 3.6.5, the release
 # RubyInstaller's Windows Ruby links; libyaml 0.2.5, as every desktop
 # runtime has; libffi 3.5.2, for fiddle; and Mozilla's CA
 # certificates as curl publishes them, the very file rv-ruby's runtimes
@@ -650,7 +653,11 @@ nsis:
 # Google Play would serve from an app's bundle, which those jobs check
 # and install, as Google publishes it on GitHub.
 mobile:
-  ruby:
+  ruby-ios:
+    version: 4.1.0-preview1
+    url: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview1.tar.gz
+    sha256: fb530bb88e90de3ae91c1310a27ae090e6bd989b8726de50ef12a890a85b88ef
+  ruby-android:
     version: 4.1.0-preview1
     url: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview1.tar.gz
     sha256: fb530bb88e90de3ae91c1310a27ae090e6bd989b8726de50ef12a890a85b88ef

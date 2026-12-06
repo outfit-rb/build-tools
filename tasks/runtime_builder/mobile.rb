@@ -114,7 +114,7 @@ class RuntimeBuilder
     # Each target builds in a source folder of its own (build_target),
     # and the build machine's miniruby from one more.
     private def prepare_source(source)
-      unpack_into(pin("ruby"), source)
+      unpack_into(pin("ruby-#{@builder.platform.name}"), source)
       RubySource.apply(source, edits)
       RubySource.edit(source, :load_c, {})
       source

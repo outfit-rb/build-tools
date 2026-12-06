@@ -123,7 +123,7 @@ watched:
   # and runtimes"). musl Linux's Ruby is a snapshot of Ruby's master
   # until Ruby 4.1.0, and unwatched (below).
   ruby:
-    pins: [ruby, mobile.ruby, ruby-build.ruby]
+    pins: [ruby, mobile.ruby-ios, mobile.ruby-android, ruby-build.ruby]
     page: https://cache.ruby-lang.org/pub/ruby/index.txt
     pattern: '^ruby-(?<version>\d+\.\d+\.\d+(?:-(?:preview|rc)\d+)?)\t(?<url>\S+\.tar\.gz)\t'
     modified: true

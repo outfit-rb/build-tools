@@ -60,13 +60,15 @@ class RubySnapshotTest < Minitest::Test
     after = snapshot.pin(before)
     pins = YAML.safe_load(after)
 
-    RubySnapshot::FROM_SOURCE.each do |key|
-      assert_equal snapshot.url, pins.dig(key, "ruby", "url")
-      assert_equal SHA, pins.dig(key, "ruby", "sha256")
+    RubySnapshot::FROM_SOURCE.each do |path|
+      assert_equal snapshot.url, pins.dig(*path, "url")
+      assert_equal SHA, pins.dig(*path, "sha256")
     end
     old = YAML.safe_load(before)
     assert_equal old.fetch("ruby"), pins.fetch("ruby")
-    assert_equal old.except(*RubySnapshot::FROM_SOURCE), pins.except(*RubySnapshot::FROM_SOURCE)
+    keys = RubySnapshot::FROM_SOURCE.map(&:first).uniq
+    assert_equal old.except(*keys), pins.except(*keys)
+    assert_equal old.fetch("mobile").except("ruby-ios", "ruby-android"), pins.fetch("mobile").except("ruby-ios", "ruby-android")
     assert_equal before.lines.grep(/^\s*#/), after.lines.grep(/^\s*#/)
   end
 

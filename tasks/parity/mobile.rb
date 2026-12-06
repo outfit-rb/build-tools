@@ -22,7 +22,7 @@ class Parity
   ERRNO_SPAWN = /\A"Errno::(?:ENOENT|EPERM): /
 
   # The Ruby the phones build, a snapshot of Ruby's master
-  # (runtime/sources.yml, mobile.ruby), and the Ruby of the desktop
+  # (runtime/sources.yml, mobile.ruby-ios and mobile.ruby-android), and the Ruby of the desktop
   # reference, jdx/ruby's 4.1.0-preview1 (ruby.platforms): two points in
   # Ruby's source, whose versions, ABI folders, and bundled and default
   # gems' versions differ.

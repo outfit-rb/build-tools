@@ -68,13 +68,15 @@ class MobileRuntimeTest < Minitest::Test
   def test_every_mobile_input_is_pinned_by_sha256
     pins = RuntimeBuilder.new(platform: mobile("ios")).sources.fetch("mobile")
 
-    %w[ruby openssl libyaml libffi ca-certificates gradle xcodegen bundletool].each do |name|
+    %w[ruby-ios ruby-android openssl libyaml libffi ca-certificates gradle xcodegen bundletool].each do |name|
       assert_match(%r{\Ahttps://}, pins.fetch(name).fetch("url"), name)
       assert_match(/\A\h{64}\z/, pins.fetch(name).fetch("sha256"), name)
     end
     assert_equal %w[arm64-darwin x86_64-linux], pins.fetch("ndk").fetch("hosts").keys.sort
-    assert_equal "4.1.0-preview1", pins.fetch("ruby").fetch("version")
-    assert_equal RuntimeBuilder.new.sources.fetch("ruby").fetch("version"), pins.fetch("ruby").fetch("version")
+    %w[ruby-ios ruby-android].each do |name|
+      assert_equal "4.1.0-preview1", pins.fetch(name).fetch("version")
+      assert_equal RuntimeBuilder.new.sources.fetch("ruby").fetch("version"), pins.fetch(name).fetch("version")
+    end
   end
 
   # A mobile runtime ships no LGPL library, so its release carries the

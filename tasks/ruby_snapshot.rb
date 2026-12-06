@@ -34,10 +34,10 @@ class RubySnapshot < Data.define(:date, :url, :sha256)
   # The index of master's snapshot.
   INDEX = "#{BASE}snapshot-master.json".freeze
 
-  # The keys of runtime/sources.yml whose Ruby Fledge builds from its
-  # tarball: the phones', musl's, and the Rubies Fledge publishes for
-  # glibc Linux and macOS (ruby-build).
-  FROM_SOURCE = %w[mobile musl-ruby ruby-build].freeze
+  # The pins of runtime/sources.yml of the Rubies Fledge builds from a
+  # tarball, as paths: each phone's, musl's, and the Rubies Fledge
+  # publishes for glibc Linux and macOS (ruby-build).
+  FROM_SOURCE = [%w[mobile ruby-ios], %w[mobile ruby-android], %w[musl-ruby ruby], %w[ruby-build ruby]].freeze
 
   # The components of runtime/licenses.yml that describe those Rubies:
   # the phones' and Fledge's Ruby archives' (ruby), and musl's
@@ -86,7 +86,7 @@ class RubySnapshot < Data.define(:date, :url, :sha256)
   # url and sha256 this snapshot's, and every other line as it was.
   def pin(text)
     pins = YAML.safe_load(text)
-    rubies = FROM_SOURCE.map { |key| pins.fetch(key).fetch("ruby") }
+    rubies = FROM_SOURCE.map { |path| pins.dig(*path) }
     lines = rubies.flat_map { |ruby| [["url: #{ruby.fetch('url')}", "url: #{url}"], ["sha256: #{ruby.fetch('sha256')}", "sha256: #{sha256}"]] }
     lines.uniq.reduce(text) { |result, (old, new)| replace(result, old, new) }
   end
