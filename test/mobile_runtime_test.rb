@@ -74,7 +74,8 @@ class MobileRuntimeTest < Minitest::Test
     end
     assert_equal %w[arm64-darwin x86_64-linux], pins.fetch("ndk").fetch("hosts").keys.sort
     %w[ruby-ios ruby-android].each do |name|
-      assert_equal RuntimeBuilder.new.sources.dig("ruby-build", "ruby"), pins.fetch(name), name
+      assert_equal "4.1.0-preview1", pins.fetch(name).fetch("version")
+      assert_equal RuntimeBuilder.new.sources.fetch("ruby").fetch("version"), pins.fetch(name).fetch("version")
     end
   end
 

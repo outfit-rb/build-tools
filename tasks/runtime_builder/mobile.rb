@@ -105,7 +105,7 @@ class RuntimeBuilder
       @builder.sources.fetch("mobile").fetch(name)
     end
 
-    # Ruby's source tarball, unpacked into the fresh folder +source+,
+    # Ruby's release tarball, unpacked into the fresh folder +source+,
     # with this platform's edits made, and load.c's lookup of linked
     # extensions taught the names a desktop finds their files by
     # (RubySource.load_c), for the app's own gems' extensions, which
@@ -206,13 +206,12 @@ class RuntimeBuilder
 
     private def finish_tree(target, root)
       ruby = File.join(root, "lib", "ruby")
-      # Every bundled gem the source lists (Pruning.bundled_gems), as
-      # Ruby's own install puts them in a desktop's Ruby built from source,
-      # win32-registry too, though it calls Windows' kernel32.dll through
-      # fiddle and loads nowhere else (lib/win32/registry.rb, line 166 at
-      # 0.1.2): requiring it raises Fiddle::DLError on a phone as on a
-      # desktop.
-      Pruning.prune(ruby, Pruning.bundled_gems(@source))
+      # Every bundled gem, as Ruby's own install puts them in a desktop's
+      # Ruby built from source, win32-registry too, though it calls Windows'
+      # kernel32.dll through fiddle and loads nowhere else
+      # (lib/win32/registry.rb, line 166 at 0.1.2): requiring it raises
+      # Fiddle::DLError on a phone as on a desktop.
+      Pruning.prune(ruby, @builder.bundled_gems)
       Certificates.point_openssl_rb(ruby)
       @builder.install_rubygems_defaults(ruby)
     end
@@ -242,13 +241,13 @@ class RuntimeBuilder
     # names -test- itself, holds.
     MAKE_VARIABLES = ["yes_cross_compiling="].freeze
 
-    # Ruby's gems/bundled_gems may name a commit for a bundled gem (debug,
-    # irb, and prism in 4.1.0-preview1; debug at master 9edafa91ca), and
-    # where the build machine has git, extract-gems clones each from
-    # GitHub and builds its gem from that commit (common.mk, lines 1573 to
-    # 1589 at 4.1.0-preview1) in place of the one the tarball carries in
-    # gems/. Without git (configure.ac, lines 138 to 156) the build takes
-    # the tarball's, which its SHA-256 pins, and downloads nothing.
+    # A preview's gems/bundled_gems names a commit for some bundled gems
+    # (debug, irb, and prism in 4.1.0-preview1), and where the build
+    # machine has git, extract-gems clones each from GitHub and builds
+    # its gem from that commit (common.mk, lines 1573 to 1589 at
+    # 4.1.0-preview1) in place of the one the release's tarball carries
+    # in gems/. Without git (configure.ac, lines 138 to 156) the build
+    # takes the tarball's, which its SHA-256 pins, and downloads nothing.
     NO_GIT = "--without-git"
 
     # What configure is told for every target: a shared Ruby named

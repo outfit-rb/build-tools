@@ -78,11 +78,13 @@ class RubySnapshotTest < Minitest::Test
     components = YAML.safe_load(after).fetch("components")
     windows = components.find { |component| component.fetch("id") == "ruby-windows" }
 
-    ruby = components.find { |component| component.fetch("id") == RubySnapshot::COMPONENT }
-    assert_equal ["21ee43fb1e"], ruby.fetch("embedded").map { |embedded| embedded.fetch("evidence") }
+    RubySnapshot::COMPONENTS.each do |id|
+      ruby = components.find { |component| component.fetch("id") == id }
+      assert_equal ["21ee43fb1e"], ruby.fetch("embedded").map { |embedded| embedded.fetch("evidence") }, id
+    end
     assert_equal YAML.safe_load(before).fetch("components").find { |c| c.fetch("id") == "ruby-windows" }, windows
     assert_equal before.lines.size, after.lines.size
-    assert_raises(RubySnapshot::Error) { RubySnapshot.evidence(before.sub("- id: ruby\n", "- id: ruby-elsewhere\n"), "21ee43fb1e") }
+    assert_raises(RubySnapshot::Error) { RubySnapshot.evidence(before.sub("- id: ruby-musl", "- id: ruby-elsewhere"), "21ee43fb1e") }
     assert_raises(RubySnapshot::Error) { RubySnapshot.evidence("#{before}# evidence: \"9edafa91ca\"\n", "21ee43fb1e") }
   end
 

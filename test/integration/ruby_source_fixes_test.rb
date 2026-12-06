@@ -5,7 +5,7 @@ require "rbconfig"
 require_relative "../test_helper"
 require_relative "../../tasks/runtime_builder"
 
-# The edits that mend Ruby where a phone's C library meets
+# The edits that mend Ruby 4.1.0-preview1 where a phone's C library meets
 # a bug of CRuby's that a desktop's does not, each against the lines of Ruby's
 # own files it changes, and each failing loudly when a new Ruby no longer
 # has them. Where the bug can be shown on this computer, the edited C is
@@ -70,6 +70,45 @@ class RubySourceFixesTest < Minitest::Test
       puts e.message
     end
   RUBY
+
+  # The child of a fork resets its copy of the fork lock without
+  # unlocking it, which bionic refuses for a thread that is not the
+  # lock's writer, as Ruby's master does (ruby/ruby e06b9da3f2).
+  def test_the_child_of_a_fork_resets_the_fork_lock_without_unlocking_it
+    edited = Edits.process_c("        disable_child_handler_fork_parent(&old); /* yes, bad name */\n#{Edits::FORK_UNLOCK}" \
+      "        after_fork_ruby(pid);\n")
+
+    assert_includes edited, "        if (pid == 0) {\n            rb_thread_reset_fork_lock();\n        }\n" \
+      "        else {\n            rb_thread_release_fork_lock();\n        }\n        after_fork_ruby(pid);\n"
+    refute_includes edited, "__FreeBSD__"
+    assert_raises(RuntimeError) { Edits.process_c("        rb_thread_release_fork_lock();\n") }
+  end
+
+  def test_resetting_the_fork_lock_assigns_it_a_fresh_lock
+    text = "void\nrb_thread_reset_fork_lock(void)\n{\n    int r;\n" \
+      "    if ((r = pthread_rwlock_destroy(&rb_thread_fork_rw_lock))) {\n        rb_bug_errno(\"pthread_rwlock_destroy\", r);\n    }\n" \
+      "\n    if ((r = pthread_rwlock_init(&rb_thread_fork_rw_lock, NULL))) {\n        rb_bug_errno(\"pthread_rwlock_init\", r);\n    }\n" \
+      "}\n\nvoid *\nrb_thread_prevent_fork(void *(*func)(void *), void *data)\n{\n    int r;\n}\n"
+
+    edited = Edits.thread_pthread_c(text)
+    assert_includes edited, "{\n#{Edits::RESET_FORK_LOCK}}\n\nvoid *\nrb_thread_prevent_fork("
+    assert_includes Edits::RESET_FORK_LOCK, "    rb_thread_fork_rw_lock = (pthread_rwlock_t)PTHREAD_RWLOCK_INITIALIZER;\n"
+    refute_includes edited, "pthread_rwlock_destroy"
+    assert_includes edited, "rb_thread_prevent_fork(void *(*func)(void *), void *data)\n{\n    int r;\n}\n"
+    assert_raises(RuntimeError) { Edits.thread_pthread_c("rb_thread_reset_fork_lock(int fd)\n{\n}\n") }
+  end
+
+  # Thread#name= names a native thread only while its thread has not
+  # ended, as Ruby's master does (ruby/ruby 6fdd452087): bionic aborts
+  # on the pthread_t of one that has.
+  def test_naming_a_thread_that_has_ended_leaves_its_native_thread_alone
+    text = "    target_th->name = name;\n    if (threadptr_initialized(target_th) && target_th->has_dedicated_nt) {\n" \
+      "        native_set_another_thread_name(target_th->nt->thread_id, name);\n"
+
+    assert_includes Edits.thread_c(text), "    if (threadptr_initialized(target_th) && target_th->has_dedicated_nt &&\n" \
+      "        target_th->status != THREAD_KILLED) {\n        native_set_another_thread_name("
+    assert_raises(RuntimeError) { Edits.thread_c("    if (target_th->has_dedicated_nt) {\n") }
+  end
 
   # bionic has d_type but no IFTODT, so Ruby's dir.c stats each entry a
   # glob reads, and one of those stats takes the wrong path against a

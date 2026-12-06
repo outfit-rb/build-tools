@@ -15,8 +15,8 @@ require_relative "../lib/fledge/download"
 # tarball of master every day, in the shape of a release's, beside an
 # index that gives its SHA-256.
 #
-# This moves the pins of the Rubies Fledge builds from source, every
-# runtime's but Windows', to that tarball, and the license audit's evidence
+# This moves the pins of the Rubies Fledge builds from source, the musl
+# and phone runtimes', to that tarball, and the license audit's evidence
 # of Ruby's revision with them, in a checkout that is never committed.
 # The SHA-256 is the index's, so the build still checks the download.
 #
@@ -39,8 +39,11 @@ class RubySnapshot < Data.define(:date, :url, :sha256)
   # publishes for glibc Linux and macOS (ruby-build).
   FROM_SOURCE = [%w[mobile ruby-ios], %w[mobile ruby-android], %w[musl-ruby ruby], %w[ruby-build ruby]].freeze
 
-  # The component of runtime/licenses.yml that describes those Rubies.
-  COMPONENT = "ruby"
+  # The components of runtime/licenses.yml that describe those Rubies:
+  # the phones' and Fledge's Ruby archives' (ruby), and musl's
+  # (ruby-musl), which hold another revision while the musl runtimes
+  # build a later Ruby than the phones.
+  COMPONENTS = %w[ruby ruby-musl].freeze
 
   # The snapshot the index +json+ describes: its date, and its gzip
   # tarball's URL and SHA-256.
@@ -65,14 +68,18 @@ class RubySnapshot < Data.define(:date, :url, :sha256)
   end
 
   # The text of runtime/licenses.yml +text+ with the evidence of Ruby's
-  # revision in the from-source Rubies' COMPONENT made +revision+.
+  # revision in each of the from-source Rubies' COMPONENTS made
+  # +revision+.
   def self.evidence(text, revision)
-    component = YAML.safe_load(text).fetch("components").find { |entry| entry.fetch("id") == COMPONENT } or
-      raise Error, "runtime/licenses.yml has no #{COMPONENT} component"
-    line = %(evidence: "#{component.fetch('embedded').first.fetch('evidence')}")
-    raise Error, "runtime/licenses.yml has #{line} #{text.scan(line).size} times" unless text.scan(line).one?
+    components = YAML.safe_load(text).fetch("components").select { |entry| COMPONENTS.include?(entry.fetch("id")) }
+    raise Error, "runtime/licenses.yml lacks a component of #{COMPONENTS.join(', ')}" unless components.size == COMPONENTS.size
 
-    text.sub(line, %(evidence: "#{revision}"))
+    components.map { |component| component.fetch("embedded").first.fetch("evidence") }.tally.reduce(text) do |result, (old, count)|
+      line = %(evidence: "#{old}")
+      raise Error, "runtime/licenses.yml has #{line} #{result.scan(line).size} times" unless result.scan(line).size == count
+
+      result.gsub(line, %(evidence: "#{revision}"))
+    end
   end
 
   # The text of runtime/sources.yml +text+ with each from-source Ruby's

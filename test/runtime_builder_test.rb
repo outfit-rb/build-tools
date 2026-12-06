@@ -80,10 +80,10 @@ class RuntimeBuilderTest < Minitest::Test
   # own: Ruby's source, and what its extensions link statically. Ruby's
   # source is a snapshot of Ruby's master, kept as a pre-release named
   # for its day and revision, whose revision the license audit looks
-  # for in the musl runtime's programs (runtime/licenses.yml, ruby).
+  # for in the musl runtime's programs (runtime/licenses.yml, ruby-musl).
   def test_musl_pins_the_sources_its_ruby_builds_from
     pins = builder("x86_64-linux").sources.fetch("musl-ruby")
-    ruby = YAML.safe_load_file(LicenseAudit::MAP).fetch("components").find { |entry| entry.fetch("id") == "ruby" }
+    ruby = YAML.safe_load_file(LicenseAudit::MAP).fetch("components").find { |entry| entry.fetch("id") == "ruby-musl" }
     revision = ruby.fetch("embedded").first.fetch("evidence")
 
     assert_equal %w[ca-certificates libffi libyaml openssl ruby zlib], pins.keys.sort

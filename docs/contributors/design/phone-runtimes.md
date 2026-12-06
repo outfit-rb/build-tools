@@ -44,7 +44,7 @@ Every phone program's Ruby holds the main thread (ADR 105), so a program that ru
 
 ## Ruby's source, edited
 
-A cross build needs what Ruby's build doesn't do, so `ruby_source.rb` applies scripted edits to Ruby's source before configuring it, each with a test of its own: naming where libruby is for an embedder, reading a command through its link (for Android's gem commands), titling the process within its own memory, finding a linked extension by its file's path, and working where Android's seccomp filter refuses some calls. A new Ruby means checking each edit again; `test/ruby_source_test.rb` and `test/mobile_runtime_test.rb` name them.
+A cross build needs what Ruby's build doesn't do, so `ruby_source.rb` applies scripted edits to Ruby's source before configuring it, each with a test of its own: naming where libruby is for an embedder, reading a command through its link (for Android's gem commands), titling the process within its own memory, finding a linked extension by its file's path, working where Android's seccomp filter refuses some calls, and fixes taken from Ruby's master. A new Ruby means checking each edit again; `test/ruby_source_test.rb` and `test/mobile_runtime_test.rb` name them.
 
 ## Traps
 

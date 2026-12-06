@@ -1141,24 +1141,22 @@ components:
     embedded:
       - files: ["{prefix}bin/{x64,aarch64}-ucrt-ruby*.dll"]
 
-  # The Ruby Fledge builds from a snapshot of Ruby's master, everywhere
-  # but Windows (runtime/sources.yml: musl-ruby, mobile, and ruby-build).
-  # tasks/ruby_snapshot.rb rewrites its evidence for another day's
-  # snapshot.
+  # Ruby 4.1.0-preview1, everywhere but Windows and musl Linux
+  # (runtime/sources.yml).
   - id: ruby
     name: Ruby, with the third-party code its LEGAL lists (Onigmo, and others)
-    version: 4.1.0dev (master 9edafa91ca)
+    version: 4.1.0-preview1
     license: Ruby OR BSD-2-Clause
     kind: program
     supplier: "Organization: Ruby core team"
-    download: https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-20261130-9edafa91ca/snapshot-master.tar.gz
+    download: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview1.tar.gz
     notice: ruby
     ships: "compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, and on Android, libfledgeruby), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries"
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, ios, android]
+    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, ios, android]
     fallback: true
     embedded:
       - files: [launcher, "{prefix}bin/ruby", FledgeRuby.xcframework/*/FledgeRuby.framework/FledgeRuby, FledgeRuby.aar!jni/*/libfledgeruby.so]
-        evidence: "9edafa91ca"
+        evidence: "2d08b5f42f"
     files:
       - "{prefix}lib/ruby/{abi}/**"
       - "{prefix}lib/ruby/gems/{abi}/**/"
@@ -1192,6 +1190,50 @@ components:
       - "{prefix}lib/ruby/{abi}/{arch}/enc/trans/{big5,cesu_8,chinese,ebcdic,emoji,emoji_iso2022_kddi,emoji_sjis_docomo,emoji_sjis_kddi,emoji_sjis_softbank,escape,gb18030,gbk,iso2022,japanese,japanese_euc,japanese_sjis,korean,single_byte,transdb,utf8_mac,utf_16_32}.{so}"
       # The debug symbols jdx/ruby's macOS build keeps beside each one.
       - "{prefix}lib/ruby/{abi}/{arch}/**/*.bundle.dSYM/Contents/Resources/DWARF/*.bundle"
+
+  # The musl runtimes' Ruby, built from a snapshot of Ruby's master
+  # (runtime/sources.yml, musl-ruby). tasks/ruby_snapshot.rb rewrites
+  # the ruby entry's evidence, not this one's, for another day's
+  # snapshot.
+  - id: ruby-musl
+    name: Ruby, with the third-party code its LEGAL lists (Onigmo, and others)
+    version: 4.1.0dev (master 9edafa91ca)
+    license: Ruby OR BSD-2-Clause
+    kind: program
+    supplier: "Organization: Ruby core team"
+    download: https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-20261130-9edafa91ca/snapshot-master.tar.gz
+    notice: ruby
+    ships: "compiled into the launcher and bin/ruby, and its standard library in lib/ruby/"
+    platforms: [x86_64-linux-musl, aarch64-linux-musl]
+    fallback: true
+    embedded:
+      - files: [launcher, "{prefix}bin/ruby"]
+        evidence: "9edafa91ca"
+    files:
+      - "{prefix}lib/ruby/{abi}/**"
+      - "{prefix}lib/ruby/gems/{abi}/**/"
+      - "{prefix}include/**"
+      - "{prefix}share/**"
+      - "{prefix}lib/pkgconfig/**"
+      - "{prefix}lib/libruby*-static.a"
+      - "{prefix}bin/*"
+      - "{prefix}{COPYING,COPYING.ja,NEWS.md,README.md}"
+      # Ruby's RUBY_DESCRIPTION, which the build copies out of its program
+      # or library (tasks/runtime_builder/ruby_description.rb) for fledge
+      # build to read; no app holds it.
+      - RUBY_DESCRIPTION
+    binaries:
+      - "{prefix}bin/ruby"
+      - "{prefix}lib/libruby*-static.a"
+      # Ruby's own extensions, by name, so that a file nobody listed fails.
+      # digest/crc32 is Ruby's own code: "a clean implementation derived
+      # from the Wikipedia article" by its author, Jean Boussier, in the
+      # digest gem (ruby/ruby 0e3b8918b3, from ruby/digest 8d893787b7),
+      # whose gemspec licenses it as Ruby's, Ruby OR BSD-2-Clause.
+      - "{prefix}lib/ruby/{abi}/{arch}/{cgi/escape,continuation,coverage,date_core,digest,etc,fcntl,monitor,objspace,openssl,psych,pty,ripper,socket,stringio,strscan,zlib}.{so}"
+      - "{prefix}lib/ruby/{abi}/{arch}/{digest/{blake3,bubblebabble,crc32,md5,rmd160,sha1,sha2},erb/escape,io/{console,nonblock,wait},json/ext/{generator,parser},rbconfig/sizeof,win32/{dll_directory,resolv}}.{so}"
+      - "{prefix}lib/ruby/{abi}/{arch}/enc/{big5,cesu_8,cp949,emacs_mule,encdb,euc_jp,euc_kr,euc_tw,gb18030,gb2312,gbk,iso_8859_1,iso_8859_10,iso_8859_11,iso_8859_13,iso_8859_14,iso_8859_15,iso_8859_16,iso_8859_2,iso_8859_3,iso_8859_4,iso_8859_5,iso_8859_6,iso_8859_7,iso_8859_8,iso_8859_9,koi8_r,koi8_u,shift_jis,utf_16be,utf_16le,utf_32be,utf_32le,windows_1250,windows_1251,windows_1252,windows_1253,windows_1254,windows_1257,windows_31j}.{so}"
+      - "{prefix}lib/ruby/{abi}/{arch}/enc/trans/{big5,cesu_8,chinese,ebcdic,emoji,emoji_iso2022_kddi,emoji_sjis_docomo,emoji_sjis_kddi,emoji_sjis_softbank,escape,gb18030,gbk,iso2022,japanese,japanese_euc,japanese_sjis,korean,single_byte,transdb,utf8_mac,utf_16_32}.{so}"
 
   # Windows' Ruby: RubyInstaller's head build of Ruby's master of
   # 2026-11-10 (runtime/sources.yml).
