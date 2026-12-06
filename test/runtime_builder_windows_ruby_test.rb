@@ -97,6 +97,18 @@ class RuntimeBuilderWindowsRubyTest < Minitest::Test
     end
   end
 
+  # A gem that builds a library from source for the Ruby's host, as
+  # nokogiri does libiconv and libxml2 through mini_portile, reads
+  # host_alias, and host when host_alias is empty, from rbconfig.rb
+  # (nokogiri's extconf.rb, line 455 at 1.19.7). A Ruby configured with no
+  # target has an empty host_alias and the host x64-w64-mingw32, a
+  # triplet that no config.sub accepts; with the MSYS2's, as RubyInstaller
+  # configures its Ruby, host_alias is the triplet.
+  def test_the_ruby_is_configured_for_the_msys2_triplet_so_a_gem_builds_for_it
+    assert_includes build_options("x64-mingw-ucrt").fetch(:options), "--target=x86_64-w64-mingw32"
+    assert_includes build_options("aarch64-mingw-ucrt").fetch(:options), "--target=aarch64-w64-mingw32"
+  end
+
   # OpenSSL 3.5's Configure has no target for MinGW on ARM64, so that
   # build is given a target of Fledge's, in a configuration file Configure
   # reads, and x64 uses OpenSSL's own mingw64.

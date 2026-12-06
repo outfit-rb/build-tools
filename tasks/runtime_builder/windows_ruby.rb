@@ -57,9 +57,13 @@ class RuntimeBuilder
       sources = @builder.sources
       pins = sources.fetch("musl-ruby").merge("ruby" => sources.fetch("ruby-build").fetch("ruby"))
       rust = install_rust
+      # --target gives rbconfig.rb a host_alias, which a gem that builds a
+      # library for the Ruby's host reads before host (nokogiri's
+      # extconf.rb); host alone is x64-w64-mingw32, which no config.sub
+      # accepts.
       prefix = RubyBuild.new(builder: @builder, build_dir: ruby_build_dir, pins:, edits: EDITS, openssl_target: OPENSSL_TARGETS.fetch(platform),
         openssl_options:,
-        library: RubyBuild::Shared, runner: @msys2, certificates: Certificates, options: rust ? ["--enable-zjit"] : [],
+        library: RubyBuild::Shared, runner: @msys2, certificates: Certificates, options: ["--target=#{@msys2.chost}", *("--enable-zjit" if rust)],
         env: rust ? { "PATH" => File.join(rust, "bin") } : {}, ldflags: (platform == "x64-mingw-ucrt") ? "-static-libgcc" : nil).call
       forget_libraries(prefix)
       strip_debug(prefix)

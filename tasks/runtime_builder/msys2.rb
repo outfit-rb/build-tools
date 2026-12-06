@@ -76,7 +76,7 @@ class RuntimeBuilder
       @msystem, @folder, @chost = ENVIRONMENTS.fetch(builder.platform.name)
     end
 
-    attr_reader :root, :folder
+    attr_reader :root, :folder, :chost
 
     # Unpacks the base system and the environment's packages into the
     # build folder, after checking each file's signature, and returns
