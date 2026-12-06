@@ -61,12 +61,21 @@ module FakeRuntime
     path
   end
 
+  # The file name of +platform+'s runtime as fledge build looks it up: the
+  # one the pins list for it, or the one this version builds when they list
+  # none. Name a fake runtime so, and not from the version, which a version
+  # bump changes before the pins follow.
+  def self.archive_name(platform)
+    Fledge::Runtimes.new(env: {}).archive_name(platform)
+  end
+
   # Writes the runtime for +platform+ into +directory+, named as
   # Fledge::Runtimes expects, and returns its path. +extra+ entries
   # (paths relative to the runtime's top folder) go in after the rest.
   def self.write(directory, platform, extra: [], launcher: LAUNCHER)
-    top = File.basename(Fledge::Runtimes.file_name(platform), Fledge::Runtimes::EXTENSION)
-    path = File.join(directory, Fledge::Runtimes.file_name(platform))
+    name = archive_name(platform)
+    top = File.basename(name, Fledge::Runtimes::EXTENSION)
+    path = File.join(directory, name)
     pack(path, top, [
       *launchers(platform, launcher),
       *ruby(platform.windows? ? "ruby/lib/ruby" : "lib/ruby", platform),
@@ -118,8 +127,9 @@ module FakeRuntime
   # whose Ruby is +dynamic+ holds FledgeRuby.framework in each slice, and
   # lists no extensions, whose frameworks only Xcode's tools could make.
   def self.write_mobile(directory, phone, links: true, dynamic: false, more_links: "")
-    top = File.basename(Fledge::Runtimes.file_name(phone), Fledge::Runtimes::EXTENSION)
-    path = File.join(directory, Fledge::Runtimes.file_name(phone))
+    name = archive_name(phone)
+    top = File.basename(name, Fledge::Runtimes::EXTENSION)
+    path = File.join(directory, name)
     rubies = (phone.name == "ios") ? %w[ios-arm64 ios-arm64-simulator].map { |slice| "FledgeRuby.xcframework/#{slice}/" } : [""]
     library = (phone.name == "ios") ? Fledge::Entry.file("FledgeRuby.xcframework/Info.plist", "<plist/>\n") : Fledge::Entry.file("FledgeRuby.aar", "PK aar")
     pack(path, top, [
