@@ -270,6 +270,31 @@ class RuntimeBuilderBuiltRubyTest < Minitest::Test
     assert_path_exists(other)
   end
 
+  # A build writes an archive's record before it renames the archive into
+  # place, so a record with no archive is a crashed build's once it has
+  # sat for STALE seconds, and a running build's before.
+  def test_keeping_a_ruby_removes_the_stale_records_with_no_archive_of_its_platform_and_no_others
+    FileUtils.mkdir_p(@store)
+    record = lambda do |platform, digit, age, archive: false|
+      File.join(@store, "ruby-#{platform}-#{digit * 64}.tar.gz").tap do |path|
+        File.write(path, "archive") if archive
+        File.write("#{path}.sha256", "#{'0' * 64}\n")
+        File.utime(Time.now - age, Time.now - age, "#{path}.sha256")
+      end
+    end
+    stale = record.call("x86_64-linux", "a", 2 * 60 * 60)
+    kept = [
+      record.call("x86_64-linux", "b", 0),
+      record.call("x86_64-linux", "c", 2 * 60 * 60, archive: true),
+      record.call("aarch64-linux", "d", 2 * 60 * 60),
+    ]
+    builder = self.builder
+    quietly { RuntimeBuilder::BuiltRuby.new(builder, folder: @store).keep(builder.ruby_key, built(builder, "new")) }
+
+    refute_path_exists("#{stale}.sha256")
+    kept.each { |archive| assert_path_exists("#{archive}.sha256") }
+  end
+
   def test_the_archive_is_named_for_the_platform_and_the_digest
     builder = self.builder
 

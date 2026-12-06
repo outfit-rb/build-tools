@@ -68,9 +68,10 @@ class RuntimeBuilder
     # master does not fill its disk.
     KEPT = 4
 
-    # How long a partial file may sit in the folder before a build that
-    # keeps a Ruby of its platform removes it, as a crashed build's: well
-    # past the time it takes to write one.
+    # How long a partial file, or a record whose archive is not there, may
+    # sit in the folder before a build that keeps a Ruby of its platform
+    # removes it, as a crashed build's: well past the time it takes to
+    # write one.
     STALE = 60 * 60
 
     # The file in a kept archive that names the folder it was built in,
@@ -137,7 +138,7 @@ class RuntimeBuilder
     def keep(key, archive)
       kept = path(key)
       FileUtils.mkdir_p(@folder)
-      forget_stale_partials
+      forget_stale
       File.write(File.join(archive.build_dir, BUILT_IN), archive.build_dir)
       partial = "#{kept}.#{SecureRandom.hex(8)}.part"
       begin
@@ -214,13 +215,24 @@ class RuntimeBuilder
       kept.drop(KEPT).each { |file| FileUtils.rm_f([file, "#{file}.sha256"]) }
     end
 
-    # Removes the partial files of this platform's archives and records
-    # that no build has written to for STALE seconds.
-    private def forget_stale_partials
-      name = /\Aruby-#{Regexp.escape(@builder.platform.name)}-\h{64}\.tar\.gz(?:\.sha256)?\.\h+\.part\z/
-      stale = Dir.children(@folder).grep(name).map { |file| File.join(@folder, file) }
+    # Removes the partial files of this platform's archives and records,
+    # and the records of its archives that are not there, that no build
+    # has written to for STALE seconds. A build writes a record before it
+    # renames its archive into place, so a younger one is a build at work.
+    private def forget_stale
+      platform = Regexp.escape(@builder.platform.name)
+      partial = /\Aruby-#{platform}-\h{64}\.tar\.gz(?:\.sha256)?\.\h+\.part\z/
+      record = /\Aruby-#{platform}-\h{64}\.tar\.gz\.sha256\z/
+      stale = Dir.children(@folder).select { |file| file.match?(partial) || orphan?(file, record) }
+        .map { |file| File.join(@folder, file) }
         .select { |file| File.mtime(file) < Time.now - STALE }
       FileUtils.rm_f(stale)
+    end
+
+    # Whether +file+ is a record, by the pattern +record+, of an archive
+    # that is not in the folder.
+    private def orphan?(file, record)
+      file.match?(record) && !File.file?(File.join(@folder, file.delete_suffix(".sha256")))
     end
   end
 end
