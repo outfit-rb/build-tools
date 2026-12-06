@@ -1,0 +1,33 @@
+module Fledge
+  class NativeBuild
+    module Msys2
+      MISSING: String
+
+      ENVIRONMENTS: Hash[String, Hash[Symbol, String]]
+
+      DRIVES: Array[String]
+
+      UNINSTALL_KEYS: Array[String]
+
+      def self.environment: (Hash[String, String] env, platform: String, ruby_bin: String, ?topdir: String, ?drives: Array[String], ?installed: ^() -> Array[String], ?scoop: ^() -> Array[String], ?locale: ^(String) -> String?) -> Hash[String, String]
+
+      def self.find: (Hash[String, String] env, ?topdir: String, ?drives: Array[String], ?installed: ^() -> Array[String], ?scoop: ^() -> Array[String]) -> String?
+
+      def self.variables: (Hash[String, String] env, root: String, platform: String, ruby_bin: String, ?locale: ^(String) -> String?) -> Hash[String, String]
+
+      def self.installed_msys2s: (?query: ^(String) -> String) -> ^() -> Array[String]
+
+      def self.msys2_locations: (String listing) -> Array[String]
+
+      def self.reg_query: (String key) -> String
+
+      def self.scoop: () -> Array[String]
+
+      def self.locale: (String msys_bin) -> String?
+
+      def self.variable: (Hash[String, String] env, String name) -> String?
+
+      def self.windows: (String path) -> String
+    end
+  end
+end
