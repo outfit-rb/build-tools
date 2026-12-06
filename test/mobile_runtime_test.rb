@@ -183,22 +183,30 @@ class MobileRuntimeTest < Minitest::Test
     end
   end
 
-  # A phone's Ruby lists the gems rv-ruby's desktop Ruby does, which
-  # leaves out win32-registry, a gem only Windows can load: pruned as a
-  # gem no standard Ruby installs, it goes with its specification.
-  def test_a_phones_ruby_leaves_out_the_windows_only_bundled_gem
-    Dir.mktmpdir do |ruby|
-      gems = File.join(ruby, "gems", "4.1.0+5")
-      FileUtils.mkdir_p([File.join(gems, "specifications"), File.join(gems, "gems", "win32-registry-0.1.2")])
-      %w[win32-registry-0.1.2 csv-3.3.5].each do |full|
-        name, version = full.split(/-(?=\d)/)
-        File.write(File.join(gems, "specifications", "#{full}.gemspec"), Gem::Specification.new(name, version).to_ruby)
+  # A phone's Ruby lists the gems of the desktop Ruby its parity check
+  # compares with: iOS's, as the Mac's Ruby built from source, keeps
+  # win32-registry, which only Windows can load, and Android's leaves it
+  # out, as jdx/ruby's x86_64-linux Ruby does, pruned with its
+  # specification as a gem no standard Ruby installs.
+  def test_a_phones_ruby_lists_the_bundled_gems_of_its_desktop_ruby
+    specifications = {
+      RuntimeBuilder::IOS => %w[csv-3.3.5.gemspec win32-registry-0.1.2.gemspec],
+      RuntimeBuilder::Android => %w[csv-3.3.5.gemspec],
+    }
+    specifications.each do |phone, kept|
+      Dir.mktmpdir do |ruby|
+        gems = File.join(ruby, "gems", "4.1.0+5")
+        FileUtils.mkdir_p([File.join(gems, "specifications"), File.join(gems, "gems", "win32-registry-0.1.2")])
+        %w[win32-registry-0.1.2 csv-3.3.5].each do |full|
+          name, version = full.split(/-(?=\d)/)
+          File.write(File.join(gems, "specifications", "#{full}.gemspec"), Gem::Specification.new(name, version).to_ruby)
+        end
+
+        RuntimeBuilder::Pruning.prune(ruby, %w[csv win32-registry] - phone::LEFT_OUT_GEMS)
+
+        assert_equal kept, Dir.children(File.join(gems, "specifications")).sort, phone.name
+        assert_equal kept.size == 2, File.directory?(File.join(gems, "gems", "win32-registry-0.1.2")), phone.name
       end
-
-      RuntimeBuilder::Pruning.prune(ruby, %w[csv win32-registry] - RuntimeBuilder::Mobile::WINDOWS_GEMS)
-
-      assert_equal ["csv-3.3.5.gemspec"], Dir.children(File.join(gems, "specifications"))
-      refute_path_exists File.join(gems, "gems", "win32-registry-0.1.2")
     end
   end
 

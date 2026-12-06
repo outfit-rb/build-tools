@@ -22,8 +22,9 @@ class Parity
   ERRNO_SPAWN = /\A"Errno::(?:ENOENT|EPERM): /
 
   # The Ruby the phones build, a snapshot of Ruby's master
-  # (runtime/sources.yml, mobile.ruby-ios and mobile.ruby-android), and the Ruby of the desktop
-  # reference, jdx/ruby's 4.1.0-preview1 (ruby.platforms): two points in
+  # (runtime/sources.yml, mobile.ruby-ios and mobile.ruby-android), and
+  # the Ruby of the desktop reference, 4.1.0-preview1 (ruby-build.ruby,
+  # ruby.platforms): two points in
   # Ruby's source, whose versions, ABI folders, and bundled and default
   # gems' versions differ.
   PREVIEW_ABI = '4\.1\.0\+5'
@@ -31,7 +32,7 @@ class Parity
 
   # The differences between those two Rubies, for the time being: they
   # last only while the phones build Ruby's master and the desktop
-  # reference is still jdx/ruby's 4.1.0-preview1, and go when the macOS
+  # reference is still 4.1.0-preview1, and go when the macOS
   # and glibc Linux runtimes build from the same source pin
   # (ruby-build.ruby). Each pairs what it allows by everything but the
   # version, so a folder or a gem that one Ruby lacks is still a
@@ -44,7 +45,7 @@ class Parity
       reference: [/\A"ruby 4\.1\.0preview1 \(2026-10-11 master 2d08b5f42f\) (?<features>[^\[]*)\[#{DESKTOP_ARCH}\]"\z/o],
       app: [/\A"ruby 4\.1\.0dev \(\d{4}-\d\d-\d\d master \h+\) (?<features>[^\[]*)\[#{MOBILE_ARCH}\]"\z/o], platforms: MOBILE, across_revisions: true,
       reason: "Temporary, until the macOS and glibc Linux runtimes build Ruby from the same source as the phones: " \
-        "the phones build a snapshot of Ruby's master, and the desktop reference is jdx/ruby's 4.1.0-preview1, two " \
+        "the phones build a snapshot of Ruby's master, and the desktop reference is 4.1.0-preview1, two " \
         "points in Ruby's source. Their version, date, and revision differ; the features and platform are still " \
         "compared."),
     Justification.new(fact: "$LOAD_PATH",
@@ -75,6 +76,13 @@ class Parity
         "under lib/, so the same requires leave the gems inactive."),
   ].freeze
 
+  # What dlopen says it tried when it finds no library: each path it
+  # tried, quoted, with why it failed, separated by commas.
+  DLOPEN_TRIED = %q{'[^']*' \([^)]*\)(?:, '[^']*' \([^)]*\))*}
+
+  # Requiring win32-registry, which opens kernel32.dll as it loads.
+  WIN32_REGISTRY = /\A"(?<gem>win32-registry)"="Fiddle::DLError: dlopen\(kernel32\.dll, 0x0009\): tried: #{DLOPEN_TRIED}"\z/
+
   # Each way an app's Ruby on iOS or
   # Android differs from ruby main.rb on the desktop that runs its simulator,
   # and why each is right.
@@ -97,8 +105,12 @@ class Parity
         "iOS could run it; RbConfig.ruby names where it would be."),
     Justification.new(fact: "RbConfig.ruby runs", reference: [/\A"42"\z/], app: [ERRNO_SPAWN], platforms: IOS,
       reason: "As for child ENV."),
+    Justification.new(fact: "requireable", reference: [WIN32_REGISTRY], app: [WIN32_REGISTRY], platforms: IOS,
+      reason: "Requiring win32-registry, a bundled gem that only Windows can load, raises the same Fiddle::DLError " \
+        "on iOS as on the Mac, since neither has kernel32.dll. dlopen's message lists the paths it tried, which are " \
+        "the Mac's own folders under ruby main.rb, and the Simulator's and the app's in the app."),
     Justification.new(fact: "RUBY_PLATFORM", reference: [/\A"#{DESKTOP_ARCH}"\z/o], app: [/\A"#{MOBILE_ARCH}"\z/o], platforms: MOBILE,
-      reason: "Ruby names the platform it was built for: jdx/ruby's for the macOS it was built on (darwin25 for macOS 26) or glibc Linux, a " \
+      reason: "Ruby names the platform it was built for: a desktop's for the macOS it was built on (darwin25 for macOS 26) or glibc Linux, a " \
         "phone's for iOS, which Ruby calls arm64-darwin, or Android, which it calls ARCH-linux-android. Fledge " \
         "names its targets for them."),
     Justification.new(fact: "RUBY_DESCRIPTION", reference: [/\A(?<version>"[^"]*) \[#{DESKTOP_ARCH}\]"\z/o],
@@ -142,7 +154,8 @@ class Parity
       reason: "Not a difference between Fledge and Ruby, but between two builds of Ruby. The phones' Rubies carry " \
         "rv-ruby's certificate edit, so require \"openssl\" points PORTABLE_RUBY_SSL_CERT_FILE, rv-ruby's name " \
         "for OpenSSL's SSL_CERT_FILE, at the certificates beside the Ruby (RuntimeBuilder::Certificates). " \
-        "jdx/ruby, the reference on macOS and glibc Linux, sets no variable and trusts the computer's own " \
+        "The desktop's Ruby, the reference, carries jdx/ruby's edit instead (RuntimeBuilder::SystemCertificates), " \
+        "which sets no variable and trusts the computer's own " \
         "certificates first, which a phone app cannot read as OpenSSL would, so the phone keeps rv-ruby's way. " \
         "Every other variable is still compared."),
     Justification.new(fact: "$stdout writes through", reference: [/\Afalse\z/], app: [/\Atrue\z/], platforms: MOBILE,

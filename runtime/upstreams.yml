@@ -130,7 +130,7 @@ watched:
     line: 2
     names: [Ruby]
     hold: The step from Ruby 4.1's preview to 4.1.0 is the maintainer's to take (releases.md, "The day Ruby 4.1.0 appears"); a patch of 4.1 after it waits on the code runtimes.md, "Ruby's patches, with no person", names.
-  # jdx/ruby's releases of the macOS and glibc Linux Rubies, one for each
+  # jdx/ruby's releases of the glibc Linux Rubies, one for each
   # build of a Ruby, tagged VERSION-N, which it never publishes again; the
   # release VERSION beside them, which it deletes and publishes again with
   # each build, is left out, as the pin leaves it. The watch orders the
@@ -139,9 +139,7 @@ watched:
   # moves with no person (rebuild), with the libraries jdx/ruby's recipe
   # then names, which the move reads out of each platform's archive
   # (compiled): one recipes/dependencies.yml builds every target, so one
-  # entry of runtime/licenses.yml describes each library on all three.
-  # Its Mac Ruby names its platform for the macOS it was built on, which
-  # a new runner changes (platform).
+  # entry of runtime/licenses.yml describes each library on both.
   jdx-ruby:
     pins: [ruby]
     field: jdx_release
@@ -152,26 +150,7 @@ watched:
     keep: [build]
     names: [jdx/ruby's build of Ruby for macOS and glibc Linux, jdx/ruby]
     licenses: [jdx-ruby]
-    platform:
-      arm64-darwin: '/lib/ruby/[^/]+/(?<arch>arm64-darwin\d*)/rbconfig\.rb\z'
     compiled:
-      arm64-darwin:
-        openssl-jdx:
-          file: '/lib/ruby/[^/]+/[^/]+/openssl\.bundle\z'
-          version: 'OpenSSL (?<version>\d+\.\d+\.\d+) '
-          title: OpenSSL in the macOS and glibc Linux Ruby
-        libyaml-jdx:
-          file: '/lib/ruby/[^/]+/[^/]+/psych\.bundle\z'
-          version: '(?<=\0)(?<version>\d+\.\d+\.\d+)(?=\0)'
-          title: libyaml in the macOS and glibc Linux Ruby
-        zlib-jdx:
-          file: '/lib/ruby/[^/]+/[^/]+/zlib\.bundle\z'
-          version: 'inflate (?<version>\d+\.\d+(?:\.\d+)*) '
-          title: zlib in the macOS and glibc Linux Ruby
-        libffi-jdx:
-          file: '/fiddle-[^/]+/fiddle\.bundle\z'
-          version: '(?<=\0)(?<version>\d+\.\d+\.\d+)(?=\0)'
-          title: libffi in the macOS and glibc Linux Ruby
       x86_64-linux:
         openssl-jdx:
           file: '/lib/ruby/[^/]+/[^/]+/openssl\.so\z'
@@ -446,7 +425,7 @@ unwatched:
   replaceability.gmp: CI's stand-in for an older GMP in the replaceability proof, which must stay older.
   mobile.xcode: Apple publishes no download to pin; CI chooses Xcode by version on the runner.
   musl-ruby.ruby: A snapshot of Ruby's master, kept as a pre-release of Fledge's, which no upstream listing orders by version; it moves to a later day's snapshot, which tasks/ruby_snapshot.rb reads, or to Ruby 4.1.0 once that is released.
-  ruby-build.rust: Builds no runtime; it follows the Rust that mise.toml pins.
+  ruby-build.rust: It follows the Rust that mise.toml pins, and a person moves the two together, with rust-std-fledge in runtime/licenses.yml.
   msys2.packages: "MSYS2's packages are one rolling repository, whose package databases a person reads to choose a consistent set (each package with the dependencies its build names), and one package moved alone may no longer link with the rest; a person moves the set together when the compilers, or a DLL a runtime takes from them, need to move."
   msys2.base: Runs the build's shell and make, and ships nothing; it moves with msys2.packages, whose MSYS2 programs need its runtime.
   msys2.keyring: Checks the packages' signatures, and ships nothing; it moves when MSYS2 signs a package with a key it lacks.

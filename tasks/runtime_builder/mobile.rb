@@ -120,15 +120,15 @@ class RuntimeBuilder
       source
     end
 
-    # The bundled gems a phone's Ruby leaves out, as it leaves out the
-    # win32 and win32ole extensions: win32-registry, which calls
-    # Windows' kernel32.dll and advapi32.dll through fiddle and loads
-    # nowhere else (lib/win32/registry.rb, lines 166 and 231 at 0.1.2).
-    # Ruby's own install puts it in a Ruby built from source, as a
-    # phone's is, and rv-ruby's builds, which the desktop's ruby main.rb
-    # runs, leave it out, so a phone's Ruby lists the gems a desktop's
-    # does.
-    WINDOWS_GEMS = %w[win32-registry].freeze
+    # The bundled gems a phone's Ruby leaves out, so that it lists the
+    # gems of the desktop Ruby its parity check compares it with: none.
+    # Ruby's own install puts every bundled gem in a Ruby built from
+    # source, as the phone's and the Mac runtime's are, win32-registry
+    # too, though it calls Windows' kernel32.dll and advapi32.dll through
+    # fiddle and loads nowhere else (lib/win32/registry.rb, lines 166 and
+    # 231 at 0.1.2): requiring it raises Fiddle::DLError on a phone as on
+    # a Mac.
+    LEFT_OUT_GEMS = [].freeze
 
     # Unpacks the tarball +pin+ names into a fresh folder named +name+
     # and returns the folder it holds.
@@ -216,7 +216,7 @@ class RuntimeBuilder
 
     private def finish_tree(target, root)
       ruby = File.join(root, "lib", "ruby")
-      Pruning.prune(ruby, @builder.bundled_gems - WINDOWS_GEMS)
+      Pruning.prune(ruby, @builder.bundled_gems - self.class::LEFT_OUT_GEMS)
       Certificates.point_openssl_rb(ruby)
       @builder.install_rubygems_defaults(ruby)
     end

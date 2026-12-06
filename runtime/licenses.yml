@@ -223,7 +223,7 @@ components:
     download: https://github.com/rust-lang/rust/tree/1.58.1
     notice: rust
     ships: compiled into the launcher, bin/ruby, and the static libruby in lib/, which mkmf links against
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
+    platforms: [x86_64-linux, aarch64-linux]
     ruby_build: jdx
     embedded:
       - files: [launcher, "{prefix}bin/ruby", "{prefix}lib/libruby*-static.a"]
@@ -332,7 +332,7 @@ components:
     download: https://github.com/openssl/openssl/releases/download/openssl-3.5.5/openssl-3.5.5.tar.gz
     notice: openssl
     ships: "compiled into lib/ruby/{abi}/{arch}/openssl.{so}, and as include/openssl/, lib/libssl.a, and lib/libcrypto.a for fledge build to compile gems against"
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
+    platforms: [x86_64-linux, aarch64-linux]
     ruby_build: jdx
     files: ["{prefix}lib/lib{ssl,crypto}.a", "{prefix}include/openssl/*.h", "{prefix}lib/pkgconfig/{openssl,libssl,libcrypto}.pc"]
     binaries: ["{prefix}lib/lib{ssl,crypto}.a"]
@@ -417,7 +417,7 @@ components:
     download: https://github.com/yaml/libyaml/releases/download/0.2.5/yaml-0.2.5.tar.gz
     notice: libyaml
     ships: "compiled into lib/ruby/{abi}/{arch}/psych.{so}, and as include/yaml.h and lib/libyaml.a for fledge build to compile gems against"
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
+    platforms: [x86_64-linux, aarch64-linux]
     ruby_build: jdx
     files: ["{prefix}lib/libyaml.a", "{prefix}include/yaml.h", "{prefix}lib/pkgconfig/yaml-0.1.pc"]
     binaries: ["{prefix}lib/libyaml.a"]
@@ -559,7 +559,7 @@ components:
     download: https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz
     notice: zlib
     ships: "compiled into lib/ruby/{abi}/{arch}/zlib.{so}"
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
+    platforms: [x86_64-linux, aarch64-linux]
     ruby_build: jdx
     files: ["{prefix}lib/libz.a"]
     binaries: ["{prefix}lib/libz.a"]
@@ -915,10 +915,9 @@ components:
     download: https://github.com/libffi/libffi/releases/download/v3.5.1/libffi-3.5.1.tar.gz
     notice: libffi
     ships: compiled into the fiddle gem's extension
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
+    platforms: [x86_64-linux, aarch64-linux]
     ruby_build: jdx
-    # Only jdx/ruby's whole macOS tree has the static library, which a
-    # runtime leaves out; its Linux trees ship none.
+    # jdx/ruby's Linux trees ship no static library of it.
     files: ["{prefix}lib/libffi.a"]
     binaries: ["{prefix}lib/libffi.a"]
     embedded:
@@ -1115,7 +1114,7 @@ components:
     download: https://curl.se/ca/cacert-2025-07-15.pem
     notice: ca-certificates
     ships: libexec/cert.pem, unmodified
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
+    platforms: [x86_64-linux, aarch64-linux]
     ruby_build: jdx
     files: ["{prefix}libexec/cert.pem"]
     # The file in each of jdx/ruby's three pinned archives (checked
@@ -1172,7 +1171,7 @@ components:
     download: https://github.com/jdx/ruby/tree/4.1.0-preview1-1
     notice: jdx-ruby
     ships: "lines of lib/ruby/{abi}/openssl.rb and lib/ruby/{abi}/{arch}/rbconfig.rb"
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
+    platforms: [x86_64-linux, aarch64-linux]
     ruby_build: jdx
     files: ["{prefix}lib/ruby/{abi}/{arch}/portable_ruby_gems.rb"]
     embedded:
