@@ -1312,11 +1312,11 @@ components:
     kind: program
     download: https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
     notice: openssl
-    ships: "compiled into ruby/lib/ruby/{abi}/{arch}/openssl.so, and in a runtime as ruby/include/openssl/, ruby/lib/libssl.a, and ruby/lib/libcrypto.a for fledge build to compile gems against"
+    ships: "compiled into ruby/lib/ruby/{abi}/{arch}/openssl.so, and in a runtime as ruby/include/openssl/, ruby/lib/libssl.a, and ruby/lib/libcrypto.a, each again as a .dll.a file, for fledge build to compile gems against"
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     ruby_build: fledge
-    files: ["{prefix}lib/lib{ssl,crypto}.a", "{prefix}include/openssl/*.h", "{prefix}lib/pkgconfig/{openssl,libssl,libcrypto}.pc"]
-    binaries: ["{prefix}lib/lib{ssl,crypto}.a"]
+    files: ["{prefix}lib/lib{ssl,crypto}.{a,dll.a}", "{prefix}include/openssl/*.h", "{prefix}lib/pkgconfig/{openssl,libssl,libcrypto}.pc"]
+    binaries: ["{prefix}lib/lib{ssl,crypto}.{a,dll.a}"]
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/openssl.{so}"]
         evidence: "OpenSSL 3.5.10 "

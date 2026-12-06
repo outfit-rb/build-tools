@@ -156,7 +156,9 @@ class RuntimeBuilderWindowsRubyTest < Minitest::Test
   def test_the_libraries_gems_compile_against_come_with_the_ruby
     Dir.mktmpdir do |dir|
       deps = File.join(dir, "ruby-build", "deps")
-      make_files(deps, %w[include/openssl/ssl.h include/yaml.h lib/libssl.a lib/libcrypto.a lib/libyaml.a lib/libz.a include/zlib.h])
+      make_files(deps, %w[include/openssl/ssl.h include/yaml.h lib/libyaml.a lib/libz.a include/zlib.h])
+      File.binwrite(File.join(deps, "lib", "libcrypto.a"), "static crypto")
+      File.binwrite(File.join(deps, "lib", "libssl.a"), "static ssl")
       FileUtils.mkdir_p(File.join(deps, "lib", "pkgconfig"))
       # As MSYS2's make wrote them: its spelling of the folder, and LF.
       msys2 = RuntimeBuilder::Msys2.new(builder: Builder.new, build_dir: dir).path(deps)
@@ -167,11 +169,12 @@ class RuntimeBuilderWindowsRubyTest < Minitest::Test
 
       windows_ruby(dir).add_gem_libraries(ruby)
 
-      assert_equal %w[include/openssl/ssl.h include/yaml.h lib/libcrypto.a lib/libssl.a lib/libyaml.a lib/pkgconfig/libcrypto.pc lib/pkgconfig/yaml-0.1.pc],
+      assert_equal %w[include/openssl/ssl.h include/yaml.h lib/libcrypto.a lib/libcrypto.dll.a lib/libssl.a lib/libssl.dll.a lib/libyaml.a lib/pkgconfig/libcrypto.pc lib/pkgconfig/yaml-0.1.pc],
         Dir.glob("**/*", base: ruby).select { |path| File.file?(File.join(ruby, path)) }.sort
       assert_equal "prefix=${pcfiledir}/../..\nlibdir=${prefix}/lib\nLibs: -L${libdir} -lcrypto -lws2_32 -lgdi32 -lcrypt32\n" \
         "Libs.private: -lws2_32 -lgdi32 -lcrypt32\n", File.binread(File.join(ruby, "lib", "pkgconfig", "libcrypto.pc"))
       assert_equal "prefix=${pcfiledir}/../..\nLibs: -L${libdir} -lyaml\n", File.binread(File.join(ruby, "lib", "pkgconfig", "yaml-0.1.pc"))
+      assert_equal ["static crypto", "static ssl"], %w[libcrypto.dll.a libssl.dll.a].map { |name| File.binread(File.join(ruby, "lib", name)) }
     end
   end
 

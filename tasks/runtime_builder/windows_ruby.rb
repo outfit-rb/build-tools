@@ -123,20 +123,36 @@ class RuntimeBuilder
     end
 
     # Copies Recipe::GEM_LIBRARIES from #deps into the Ruby tree +ruby+,
-    # with libcrypto.pc's Libs.private appended to its Libs. pkg-config
+    # with libcrypto.pc's Libs.private appended to its Libs (pkg-config
     # reports Libs.private only for a static link, which Puma's
     # extconf.rb does not ask for, and a static libcrypto.a needs those
-    # libraries on MinGW (Ruby's own extconf.rb adds crypt32 for the same
-    # reason). MSYS2 wrote the folder of the build into the pkg-config
-    # files in its own spelling.
+    # libraries on MinGW; Ruby's own extconf.rb adds crypt32 for the same
+    # reason), and each static OpenSSL library again under the name of an
+    # import library. MSYS2's linker takes -llibcrypto, which Puma's
+    # extconf.rb asks for before -lcrypto, as libcrypto.dll.a, and a
+    # computer whose MSYS2 has OpenSSL has one in its library folder, so
+    # a gem would link that DLL unless the runtime's folder, which the
+    # linker searches first, has a file by that name. MSYS2 wrote the
+    # folder of the build into the pkg-config files in its own spelling.
     def add_gem_libraries(ruby)
       Recipe.copy_gem_libraries(deps, ruby, named: @msys2.path(deps))
-      pkgconfig = File.join(ruby, "lib", "pkgconfig", "libcrypto.pc")
+      fold_private_libraries(File.join(ruby, "lib", "pkgconfig", "libcrypto.pc"))
+      alias_static_libraries(File.join(ruby, "lib"))
+    end
+
+    private def fold_private_libraries(pkgconfig)
       return unless File.file?(pkgconfig)
 
       text = File.binread(pkgconfig)
       private_libraries = text[/^Libs\.private:(.*)$/, 1].to_s.strip
       File.binwrite(pkgconfig, text.sub(/^(Libs:.*)$/) { "#{Regexp.last_match(1)} #{private_libraries}" })
+    end
+
+    private def alias_static_libraries(lib)
+      %w[libssl libcrypto].each do |name|
+        static = File.join(lib, "#{name}.a")
+        FileUtils.cp(static, File.join(lib, "#{name}.dll.a")) if File.file?(static)
+      end
     end
 
     # Installs rustc and the Rust standard library from ruby-build's Rust
