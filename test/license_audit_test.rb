@@ -5,6 +5,7 @@
 require_relative "test_helper"
 require_relative "support/binaries"
 require_relative "support/ca_bundles"
+require_relative "support/ruby_source_pin"
 require_relative "../tasks/license_audit"
 require "stringio"
 
@@ -16,6 +17,9 @@ class LicenseAuditTest < Minitest::Test
   # The Rust and the OpenSSL that Fledge's build of Ruby, which the glibc
   # Linux runtimes take, compiles in.
   RUST = "/rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/"
+
+  # The revision the license audit looks for in a Ruby Fledge built.
+  REVISION = RubySourcePin.revision
   OPENSSL = YAML.safe_load_file(File.expand_path("../runtime/sources.yml", __dir__)).dig("musl-ruby", "openssl", "version")
   ARCH = "lib/ruby/4.1.0+5/x86_64-linux"
 
@@ -23,7 +27,7 @@ class LicenseAuditTest < Minitest::Test
     TestReaders.need(self, :elf)
     @tree = Dir.mktmpdir("license-audit")
     write("launcher", Binaries.elf(needed: %w[libcrypt.so.2 libm.so.6 libc.so.6 ld-linux-x86-64.so.2],
-      payload: "ruby 4.1.0preview1 (revision 2d08b5f42f) #{RUST} GCC: (Ubuntu 13.3.0)"))
+      payload: "ruby 4.1.0preview1 (revision #{REVISION}) #{RUST} GCC: (Ubuntu 13.3.0)"))
     write("lib/libcrypt.so.2", Binaries.elf(needed: %w[libc.so.6], payload: "XCRYPT_4.4\0yescrypt-ROMhash"))
     write("#{ARCH}/openssl.so", Binaries.elf(needed: %w[libc.so.6], payload: "OpenSSL #{OPENSSL} JDX_RUBY_SSL_CERT_FILE"))
     write("lib/ruby/4.1.0+5/set.rb", "class Set; end\n")
@@ -150,7 +154,7 @@ class LicenseAuditTest < Minitest::Test
   # The same code in the launcher, the program an app's developer ships
   # as their own, fails.
   def test_libfuse_linked_into_the_launcher_fails
-    write("launcher", Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "ruby 4.1.0preview1 (revision 2d08b5f42f) #{RUST} GCC: (Ubuntu 13.3.0) " \
+    write("launcher", Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "ruby 4.1.0preview1 (revision #{REVISION}) #{RUST} GCC: (Ubuntu 13.3.0) " \
                                                                           "fuse: unsupported protocol version: "))
 
     assert_includes rules(audit), ["static-copyleft", "launcher"]
@@ -213,7 +217,7 @@ class LicenseAuditTest < Minitest::Test
   end
 
   def test_a_library_neither_the_system_nor_the_runtime_provides_fails
-    write("launcher", Binaries.elf(needed: %w[libreadline.so.8 libc.so.6], payload: "2d08b5f42f #{RUST}"))
+    write("launcher", Binaries.elf(needed: %w[libreadline.so.8 libc.so.6], payload: "#{REVISION} #{RUST}"))
 
     assert_includes rules(audit), ["unresolved", "launcher"]
   end
@@ -289,7 +293,7 @@ class LicenseAuditTest < Minitest::Test
     openssl = pins.dig("openssl", "version")
     libyaml = pins.dig("libyaml", "version")
     FileUtils.rm_f(File.join(@tree, "launcher"))
-    write("bin/ruby", Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "ruby 4.1.0preview1 (revision 2d08b5f42f) #{FLEDGE_RUST} GCC: (Ubuntu 11.4.0)"))
+    write("bin/ruby", Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "ruby 4.1.0preview1 (revision #{REVISION}) #{FLEDGE_RUST} GCC: (Ubuntu 11.4.0)"))
     write("#{ARCH}/openssl.so", Binaries.elf(needed: %w[libc.so.6], payload: "OpenSSL #{openssl} JDX_RUBY_SSL_CERT_FILE"))
     write("#{ARCH}/psych.so", Binaries.elf(needed: %w[libc.so.6], payload: "#{libyaml}\0"))
     write("libexec/cert.pem", CaBundles.curl)
@@ -880,7 +884,7 @@ class LicenseAuditTest < Minitest::Test
       %w[ios-arm64 ios-arm64-simulator].each do |slice|
         root = "FledgeRuby.xcframework/#{slice}"
         framework = "#{root}/FledgeRuby.framework"
-        put.call("#{framework}/FledgeRuby", "Ruby 2d08b5f42f\n")
+        put.call("#{framework}/FledgeRuby", "Ruby #{REVISION}\n")
         put.call("#{framework}/Info.plist", "<plist/>\n")
         put.call("#{framework}/Headers/ruby.h", "/* ruby */\n")
         put.call("#{framework}/Headers/fledge_ruby.h", "/* fledge */\n")
@@ -924,7 +928,7 @@ class LicenseAuditTest < Minitest::Test
   def test_an_aar_is_audited_by_what_it_holds
     Dir.mktmpdir do |tree|
       aar = File.join(tree, "aar")
-      library = Binaries.elf(needed: %w[liblog.so libz.so libdl.so libm.so libc.so], payload: "ruby 4.1.0preview1 (revision 2d08b5f42f) #{ANDROID_RUST}")
+      library = Binaries.elf(needed: %w[liblog.so libz.so libdl.so libm.so libc.so], payload: "ruby 4.1.0preview1 (revision #{REVISION}) #{ANDROID_RUST}")
       extension = -> (payload) { Binaries.elf(needed: %w[libc.so], payload:) }
       openssl = "libfledgerubyext.4.1.0+5.x86_64-linux-android.openssl.so"
       psych = "libfledgerubyext.4.1.0+5.x86_64-linux-android.psych.so"

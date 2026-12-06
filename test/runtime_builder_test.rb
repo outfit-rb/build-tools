@@ -3,6 +3,7 @@
 require_relative "test_helper"
 require_relative "support/binaries"
 require_relative "support/ca_bundles"
+require_relative "support/ruby_source_pin"
 require_relative "../tasks/runtime_builder"
 
 # The parts of rake runtime that need no compiler: the pins it reads, the
@@ -305,8 +306,8 @@ class RuntimeBuilderTest < Minitest::Test
     TestReaders.need(self, :elf)
     rust = "/rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/"
     {
-      "launcher" => Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "2d08b5f42f #{rust} GCC: ("),
-      "bin/ruby" => Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "2d08b5f42f #{rust} GCC: ( ruby: could not run "),
+      "launcher" => Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "#{RubySourcePin.revision} #{rust} GCC: ("),
+      "bin/ruby" => Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "#{RubySourcePin.revision} #{rust} GCC: ( ruby: could not run "),
       "lib/libcrypt.so.2" => Binaries.elf(needed: %w[libc.so.6], payload: "XCRYPT_4.4\0yescrypt-ROMhash"),
       "lib/ruby/4.0.0/set.rb" => "class Set; end\n",
       "libexec/cert.pem" => CaBundles.curl,
@@ -340,7 +341,7 @@ class RuntimeBuilderTest < Minitest::Test
   def test_license_refuses_a_runtime_with_libxcrypt_linked_into_bin_ruby_or_a_gpl_gem
     Dir.mktmpdir do |stage|
       linux_stage(stage)
-      File.binwrite(File.join(stage, "bin/ruby"), Binaries.elf(needed: %w[libc.so.6], payload: "2d08b5f42f /rustc/4eb161250e340c8f48f66e2b929ef4a5bed7c181/ GCC: ( yescrypt-ROMhash"))
+      File.binwrite(File.join(stage, "bin/ruby"), Binaries.elf(needed: %w[libc.so.6], payload: "#{RubySourcePin.revision} /rustc/4eb161250e340c8f48f66e2b929ef4a5bed7c181/ GCC: ( yescrypt-ROMhash"))
       gems = File.join(stage, "lib/ruby/gems/4.0.0")
       write_spec(gems, "copyleft", "1.0.0", licenses: ["GPL-3.0-only"])
       FileUtils.mkdir_p(File.join(gems, "gems/copyleft-1.0.0"))

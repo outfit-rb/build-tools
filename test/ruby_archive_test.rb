@@ -3,6 +3,7 @@
 require_relative "test_helper"
 require_relative "support/binaries"
 require_relative "support/ca_bundles"
+require_relative "support/ruby_source_pin"
 require_relative "../tasks/ruby_archive"
 
 class RubyArchiveTest < Minitest::Test
@@ -144,7 +145,7 @@ class RubyArchiveTest < Minitest::Test
       rust = "/rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/"
       openssl = SOURCES.dig("musl-ruby", "openssl", "version")
       files = {
-        "bin/ruby" => Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "ruby (revision 2d08b5f42f) #{rust} GCC: (Ubuntu 11.4.0)"),
+        "bin/ruby" => Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "ruby (revision #{RubySourcePin.revision}) #{rust} GCC: (Ubuntu 11.4.0)"),
         "lib/libcrypt.so.2" => Binaries.elf(needed: %w[libc.so.6], payload: "XCRYPT_4.4\0yescrypt-ROMhash"),
         "lib/ruby/4.1.0+5/x86_64-linux/openssl.so" => Binaries.elf(needed: %w[libc.so.6], payload: "OpenSSL #{openssl} JDX_RUBY_SSL_CERT_FILE"),
         "lib/ruby/4.1.0+5/set.rb" => "class Set; end\n",
