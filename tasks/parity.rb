@@ -170,9 +170,9 @@ class Parity
         "Ruby's own default and bundled gems."),
     Justification.new(fact: "requireable", reference: [RV_RUBY_EXTRAS], reason: "As for gems."),
     Justification.new(fact: "$LOADED_FEATURES", app: [%r{\A"<prefix>/lib/ruby/#{ABI}/rubygems/defaults/operating_system\.rb"\z}o],
-      platforms: ["arm64-darwin", "x86_64-linux", "aarch64-linux", "x86_64-linux-musl", "aarch64-linux-musl", "x64-mingw-ucrt", *MOBILE],
+      platforms: ["arm64-darwin", "x86_64-linux", "aarch64-linux", "x86_64-linux-musl", "aarch64-linux-musl", *MOBILE],
       reason: "Fledge's RubyGems defaults keep RubyGems to the runtime's gems; " \
-        "rv-ruby and jdx/ruby ship no such file, nor does the Ruby a musl or x64 Windows runtime is built from."),
+        "rv-ruby and jdx/ruby ship no such file, nor does the Ruby a musl runtime is built from."),
     Justification.new(fact: "Windows", platforms: %w[x64-mingw-ucrt aarch64-mingw-ucrt],
       reference: [/\A"code page"=\d+\z/, /\A"narrow DLL load"="no DLL"\z/],
       app: [/\A"code page"=65001\z/, /\A"narrow DLL load"="loaded"\z/],
@@ -422,7 +422,8 @@ class Parity
   # Unpacks the Ruby the runtime came from into the work folder, which
   # must exist, as it ships, and returns its ruby program: RubyInstaller's
   # release, or, where the runtime build compiles Ruby from source (musl
-  # Linux, macOS, glibc Linux, x64 Windows), the runtime itself, whose
+  # Linux, macOS, glibc Linux, and a Windows platform whose Ruby pin has no
+  # archive), the runtime itself, whose
   # bin/ruby (on Windows ruby\bin\ruby.exe) is Ruby's own main.c linked
   # against the same libruby or Ruby DLL. Against that reference parity
   # checks what Fledge adds, the launcher and Bundler's setup, and not the

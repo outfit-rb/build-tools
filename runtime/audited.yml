@@ -470,9 +470,12 @@ aarch64-linux-musl:
     zlib: Ruby OR BSD-2-Clause
 x64-mingw-ucrt:
   prefix: ruby/
-  abi: 4.1.0+7
-  absent: []
-  files: {}
+  abi: 4.1.0+6
+  absent:
+  - msys2-keyring
+  files:
+    gmp:
+    - ruby/bin/ruby_builtin_dlls/libgmp-10.dll
   embedded: {}
   gems:
     abbrev: Ruby OR BSD-2-Clause

@@ -7,10 +7,10 @@
 # run Delivery (ci.yml) before trusting it.
 
 # Every target's Ruby is a snapshot of Ruby's master until Ruby 4.1.0:
-# Windows on ARM64's is RubyInstaller's build of Ruby's master of
-# 2026-11-10, and every other target's is Fledge's build of one later
-# snapshot, which musl-ruby, mobile, and ruby-build pin alike, below.
-# version names the Ruby release before them, 4.1.0-preview1.
+# Windows's is RubyInstaller's build of Ruby's master of 2026-11-10, and
+# every other target's is Fledge's build of one later snapshot, which
+# musl-ruby, mobile, and ruby-build pin alike, below. version names the
+# Ruby release before them, 4.1.0-preview1.
 #
 # macOS and glibc Linux: Fledge's own build of Ruby, from ruby-build's
 # Ruby pin and musl-ruby's libraries, below, which the Runtime job
@@ -22,17 +22,14 @@
 # 2.28 every ELF file of the runtime keeps to. The license audit asks
 # for what that build holds (runtime/licenses.yml, ruby_build).
 #
-# x64 Windows: Fledge's own build (build: fledge) of ruby-build's Ruby,
-# compiled in MSYS2's UCRT64 environment from the msys2 pins below
-# (RuntimeBuilder::WindowsRuby), with no Microsoft tool.
-#
-# Windows on ARM64: RubyInstaller publishes no build of a Ruby preview, so
-# that runtime takes its rolling build of Ruby's master,
+# Windows: RubyInstaller publishes no build of a Ruby preview, so the
+# Windows runtimes take its rolling build of Ruby's master,
 # rubyinstaller-head, as it stood on 2026-11-10: ruby 4.1.0dev (master
 # 0e25874222), whose library folders are named 4.1.0+6, where the
 # preview's are 4.1.0+5 (RuntimeBuilder.ruby_abi), built by RubyInstaller
-# at 92a692c. It is the 7-Zip archive of the ARM64 UCRT build, whose DLL
-# the launcher loads. Its PGP signature is checked on every build too, with gpgv,
+# at 92a692c. It is the 7-Zip archive of the UCRT build, which the
+# launcher loads as a DLL, x64 and ARM64 of the same day and the same
+# commit. Its PGP signature is checked on every build too, with gpgv,
 # against RubyInstaller's package signing key as rubyinstaller2's own
 # repository records it (recipes/unpack/appveyor-repo-key.asc), at a
 # pinned commit and pinned by SHA-256; the signature must be that key's,
@@ -68,9 +65,18 @@ ruby:
     aarch64-linux:
       build: fledge
     x64-mingw-ucrt:
-      build: fledge
-    # RubyInstaller's build for Windows on ARM64, signed with the key
-    # rubyinstaller2's repository records.
+      url: https://github.com/setdef/Fledge/releases/download/inputs-rubyinstaller-head-20261110/rubyinstaller-head-x64.7z
+      sha256: 901473edafd6b174d79978fc109d3df3ab73b1436719233f35c1a31b5b18bf58
+      signature:
+        url: https://github.com/setdef/Fledge/releases/download/inputs-rubyinstaller-head-20261110/rubyinstaller-head-x64.7z.asc
+        sha256: 5189bb5ecd07a1cf758102a303da5178966dea37081fa9c1c3f981cf0d01da7d
+        key:
+          url: https://raw.githubusercontent.com/oneclick/rubyinstaller2/866be16701f052d01f03fb28807cb3689c65b92d/recipes/unpack/appveyor-repo-key.asc
+          sha256: 3a649e22e1341e528ce07d52f036cc0e35683f22e1cf5311872f2069b2350afe
+          fingerprint: 79D1D4E12FF93365DEAA8DCEF98B8484BE8BF1C5
+          expires: "2027-06-15"
+    # RubyInstaller's build for Windows on ARM64, of the same
+    # day and commit, signed with the same key.
     aarch64-mingw-ucrt:
       url: https://github.com/setdef/Fledge/releases/download/inputs-rubyinstaller-head-20261110/rubyinstaller-head-arm.7z
       sha256: 7d1ae764cc530ded0ae7f0c6e610eea17c7ef4ce574e529963072674dc234b34
