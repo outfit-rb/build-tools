@@ -14,12 +14,14 @@ class RuntimeBuilderWindowsRubyTest < Minitest::Test
   class Builder
     attr_reader :ran, :sources
 
-    def initialize(sources = SOURCES)
+    def initialize(sources = SOURCES, platform: "x64-mingw-ucrt")
       @sources = sources
+      @platform = Fledge::Platform.find(platform)
       @ran = []
     end
 
-    def platform = Fledge::Platform.find("x64-mingw-ucrt")
+    attr_reader :platform
+
     def fetch(url, _sha256) = File.basename(url)
     def which(*tools) = tools.first
     def path(file) = file
@@ -63,6 +65,46 @@ class RuntimeBuilderWindowsRubyTest < Minitest::Test
       assert_equal %i[ruby_c_script_name ruby_c_load_path], given.fetch(:edits)
       assert_empty given.fetch(:edits) - RuntimeBuilder::RubySource::FILES.keys
     end
+  end
+
+  # The options RubyBuild is given for +platform+, with its build stubbed.
+  def build_options(platform)
+    Dir.mktmpdir do |dir|
+      given = nil
+      windows_ruby = windows_ruby(dir, Builder.new(platform:))
+      windows_ruby.instance_variable_get(:@msys2).define_singleton_method(:install) { nil }
+      windows_ruby.define_singleton_method(:strip_debug) { |_prefix| nil }
+      windows_ruby.define_singleton_method(:check_imports) { |_prefix| nil }
+      build = RuntimeBuilder::RubyBuild
+      build.define_singleton_method(:new) do |**options|
+        given = options
+        Struct.new(:call).new("prefix")
+      end
+
+      begin
+        windows_ruby.tree
+      ensure
+        build.singleton_class.remove_method(:new)
+      end
+      given
+    end
+  end
+
+  # OpenSSL 3.5's Configure has no target for MinGW on ARM64, so that
+  # build is given a target of Fledge's, in a configuration file Configure
+  # reads, and x64 uses OpenSSL's own mingw64.
+  def test_openssl_on_arm64_is_configured_with_a_target_of_fledges
+    arm = build_options("aarch64-mingw-ucrt")
+    config = RuntimeBuilder::WindowsRuby::OPENSSL_ARM64_CONFIG
+
+    assert_equal "mingwarm64", arm.fetch(:openssl_target)
+    assert_path_exists config
+    assert_includes File.read(config), %("mingwarm64" =>)
+    # MSYS2's programs read the file by its path in MSYS2's form (/d/a/...).
+    assert(arm.fetch(:openssl_options).any? { |option| option.start_with?("--config=") && option.end_with?("/runtime/openssl/mingwarm64.conf") })
+    assert_includes arm.fetch(:openssl_options), "no-asm"
+    assert_equal "mingw64", build_options("x64-mingw-ucrt").fetch(:openssl_target)
+    assert_empty build_options("x64-mingw-ucrt").fetch(:openssl_options)
   end
 
   # OpenSSL's Configure takes the target, then the options the build was

@@ -277,7 +277,7 @@ watched:
     line: 2
     names: [OpenSSL]
     licenses: [openssl-fledge, openssl-musl, openssl-mobile, openssl-windows]
-    named: [runtime/mobile/openssl_certificates.c]
+    named: [runtime/mobile/openssl_certificates.c, runtime/openssl/mingwarm64.conf]
   libyaml:
     pins: [mobile.libyaml, musl-ruby.libyaml]
     github: yaml/libyaml

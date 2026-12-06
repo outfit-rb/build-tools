@@ -18,8 +18,11 @@ class RuntimeBuilder
   # the tree imports only Windows' own DLLs and Ruby's (#check_imports).
   # Windows builds it in place of RubyInstaller's tree.
   class WindowsRuby
-    # OpenSSL's Configure target for each Windows platform.
+    # OpenSSL's Configure target for each Windows platform. OpenSSL 3.5
+    # has none for ARM64, so that one is runtime/openssl/mingwarm64.conf's,
+    # which Configure reads, and which leaves out assembly.
     OPENSSL_TARGETS = { "x64-mingw-ucrt" => "mingw64", "aarch64-mingw-ucrt" => "mingwarm64" }.freeze
+    OPENSSL_ARM64_CONFIG = File.expand_path("../../runtime/openssl/mingwarm64.conf", __dir__)
 
     # The DLLs a gem compiled from source against MSYS2's libraries
     # imports, as rugged's extension imports zlib's and ffi's imports
@@ -53,11 +56,18 @@ class RuntimeBuilder
       pins = sources.fetch("musl-ruby").merge("ruby" => sources.fetch("ruby-build").fetch("ruby"))
       rust = install_rust
       prefix = RubyBuild.new(builder: @builder, build_dir: ruby_build_dir, pins:, edits: EDITS, openssl_target: OPENSSL_TARGETS.fetch(platform),
+        openssl_options:,
         library: RubyBuild::Shared, runner: @msys2, certificates: Certificates, options: rust ? ["--enable-zjit"] : [],
         env: rust ? { "PATH" => File.join(rust, "bin") } : {}, ldflags: (platform == "x64-mingw-ucrt") ? "-static-libgcc" : nil).call
       strip_debug(prefix)
       check_imports(prefix)
       prefix
+    end
+
+    # What Configure takes beyond the common options: ARM64's target
+    # definition, without assembly.
+    private def openssl_options
+      (platform == "aarch64-mingw-ucrt") ? ["no-asm", "--config=#{@msys2.path(OPENSSL_ARM64_CONFIG)}"] : []
     end
 
     # Strips the debug information Ruby's build compiles in from
