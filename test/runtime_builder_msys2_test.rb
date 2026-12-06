@@ -119,6 +119,8 @@ class RuntimeBuilderMsys2Test < Minitest::Test
       assert_equal File.join(dir, "msys64", "usr", "bin", "bash.exe"), bash
       assert_equal ["-c", 'cd "$1" && shift && exec "$@"', "bash", "/c/work/zlib", "make", "-j2"], rest
       assert_equal "UCRT64", env.fetch("MSYSTEM")
+      assert_equal "x86_64-w64-mingw32", env.fetch("MSYSTEM_CHOST")
+      assert_equal File.join(dir, "msys64", "etc", "config.site"), env.fetch("CONFIG_SITE")
       assert_equal "-O2", env.fetch("CFLAGS")
       assert_equal [nil, nil, nil], env.fetch_values("CC", "PKG_CONFIG_PATH", "RUBYOPT")
       assert_equal ["/rust/bin", File.join(dir, "msys64", "ucrt64", "bin")], env.fetch("PATH").split(File::PATH_SEPARATOR).first(2)

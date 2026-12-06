@@ -22,10 +22,11 @@ class RuntimeBuilder
   # contributor's computer alike.
   class Msys2
     # The MSYS2 environment, as MSYSTEM names it, that builds each
-    # Windows platform's Ruby, and the folder its packages install into.
+    # Windows platform's Ruby, the folder its packages install into, and
+    # its target triplet (MSYSTEM_CHOST).
     ENVIRONMENTS = {
-      "x64-mingw-ucrt" => %w[UCRT64 ucrt64],
-      "aarch64-mingw-ucrt" => %w[CLANGARM64 clangarm64],
+      "x64-mingw-ucrt" => %w[UCRT64 ucrt64 x86_64-w64-mingw32],
+      "aarch64-mingw-ucrt" => %w[CLANGARM64 clangarm64 aarch64-w64-mingw32],
     }.freeze
 
     # The variables of the computer's environment that would change what
@@ -72,10 +73,10 @@ class RuntimeBuilder
       @builder = builder
       @root = File.join(build_dir, "msys64")
       @pins = builder.sources.fetch("msys2")
-      @msystem, @folder = ENVIRONMENTS.fetch(builder.platform.name)
+      @msystem, @folder, @chost = ENVIRONMENTS.fetch(builder.platform.name)
     end
 
-    attr_reader :root
+    attr_reader :root, :folder
 
     # Unpacks the base system and the environment's packages into the
     # build folder, after checking each file's signature, and returns
@@ -99,7 +100,11 @@ class RuntimeBuilder
     # PATH holding only the environment's programs, MSYS2's own, and
     # Windows' System32, and the variables a compiler, pkg-config, or Ruby
     # reads (BUILD_VARIABLES) unset, so that configure scripts and make
-    # find this MSYS2's tools and none the computer names. The rest of the
+    # find this MSYS2's tools and none the computer names. MSYSTEM_CHOST
+    # and CONFIG_SITE are set as MSYS2's login shell sets them: a
+    # configure script then takes its build triplet from this MSYS2's
+    # config.site, and without them from config.guess, which names a
+    # Windows build mingw64 where Ruby's architecture is mingw-ucrt. The rest of the
     # computer's variables reach the command, as every program's do. A
     # Hash before the command adds to the environment, and a PATH in it
     # goes before the environment's (a Rust compiler's folder, say).
@@ -132,6 +137,8 @@ class RuntimeBuilder
       {
         **BUILD_VARIABLES.to_h { |name| [name, nil] },
         "MSYSTEM" => @msystem,
+        "MSYSTEM_CHOST" => @chost,
+        "CONFIG_SITE" => File.join(@root, "etc", "config.site"),
         "CHERE_INVOKING" => "1",
         "PATH" => [File.join(@root, @folder, "bin"), File.join(@root, "usr", "bin"), system32].join(File::PATH_SEPARATOR),
       }

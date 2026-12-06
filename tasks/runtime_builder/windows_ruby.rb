@@ -82,7 +82,7 @@ class RuntimeBuilder
     def add_dlls(ruby)
       builtin = File.join(ruby, "bin", "ruby_builtin_dlls")
       FileUtils.mkdir_p(builtin)
-      bin = File.join(@msys2.root, Msys2::ENVIRONMENTS.fetch(platform).last, "bin")
+      bin = File.join(@msys2.root, @msys2.folder, "bin")
       GEM_DLLS.each { |name| FileUtils.cp(File.join(bin, name), builtin) }
     end
 
