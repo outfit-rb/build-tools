@@ -155,25 +155,6 @@ class RuntimeBuilder
       copy_static_libruby(stage)
     end
 
-    # What a gem fledge build compiles finds of OpenSSL and libyaml, the
-    # libraries the runtime's Ruby linked into its openssl and psych
-    # extensions, which no computer an app goes to can be counted on to
-    # have: their headers, static libraries, and pkg-config files, as
-    # jdx/ruby keeps them in its tree for compiling gems
-    # (libexec/package.rb, copy_native_gem_dependencies, at 09c4b6b).
-    # No app holds them (Fledge::Assembly::RuntimeFolder).
-    GEM_LIBRARIES = %w[
-      include/openssl
-      include/yaml.h
-      lib/libssl.a
-      lib/libcrypto.a
-      lib/libyaml.a
-      lib/pkgconfig/openssl.pc
-      lib/pkgconfig/libssl.pc
-      lib/pkgconfig/libcrypto.pc
-      lib/pkgconfig/yaml-0.1.pc
-    ].freeze
-
     # The prefix that holds GEM_LIBRARIES: the one the libraries of a
     # Ruby built here were built into, or else the Ruby's own, as
     # jdx/ruby's tree holds them.
@@ -186,23 +167,6 @@ class RuntimeBuilder
     # runtime/sources.yml lists them for, or else that list.
     private def bundled_gems
       @built ? @built.bundled_gems : @builder.bundled_gems
-    end
-
-    # Copies GEM_LIBRARIES from the prefix +from+ into +stage+, each that
-    # +from+ holds, with each pkg-config file naming the folder it is in
-    # (<tt>${pcfiledir}/../..</tt>) wherever it named +from+, so that it
-    # holds wherever the runtime is unpacked.
-    def self.copy_gem_libraries(from, stage)
-      GEM_LIBRARIES.each do |path|
-        source = File.join(from, path)
-        next unless File.exist?(source)
-
-        target = File.join(stage, path)
-        FileUtils.mkdir_p(File.dirname(target))
-        FileUtils.cp_r(source, target)
-        FileUtils.chmod_R("u+w", target)
-        File.write(target, File.read(target).gsub(from, "${pcfiledir}/../..")) if path.end_with?(".pc")
-      end
     end
 
     # Copies the static libruby into the runtime's lib/, stripped of its

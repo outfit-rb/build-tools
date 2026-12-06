@@ -636,6 +636,25 @@ class RuntimeBuilderTest < Minitest::Test
     end
   end
 
+  # A build whose programs spell a path another way than Ruby does (MSYS2
+  # writes C:/work/deps as /c/work/deps) leaves that spelling in the files,
+  # and the runtime's copy names the folder it is in all the same.
+  def test_a_gem_librarys_pkg_config_file_names_the_folder_it_is_in_whatever_the_builds_spelling
+    Dir.mktmpdir do |dir|
+      deps = File.join(dir, "deps")
+      make_files(deps, %w[include/openssl/ssl.h lib/libssl.a])
+      FileUtils.mkdir_p(File.join(deps, "lib/pkgconfig"))
+      File.write(File.join(deps, "lib/pkgconfig/libssl.pc"), "prefix=/c/work/deps\nlibdir=/c/work/deps/lib\nincludedir=${prefix}/include\n")
+      stage = File.join(dir, "stage")
+
+      RuntimeBuilder::Recipe.copy_gem_libraries(deps, stage, named: "/c/work/deps")
+
+      assert_equal "prefix=${pcfiledir}/../..\nlibdir=${pcfiledir}/../../lib\nincludedir=${prefix}/include\n",
+        File.read(File.join(stage, "lib/pkgconfig/libssl.pc"))
+      assert_path_exists File.join(stage, "include/openssl/ssl.h")
+    end
+  end
+
   # A builder that keeps the commands a recipe runs instead of running
   # them, and is otherwise the real one.
   class Recording < RuntimeBuilder
