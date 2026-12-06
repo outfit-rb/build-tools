@@ -35,15 +35,19 @@ module Fledge
       # built +package+ in, with paths relative to it: each file the
       # package does not have, or whose bytes differ from the package's
       # (a path gem's own copy of what the build wrote there, compiled by
-      # its developer for their Ruby). Neither git's files, such as a
+      # its developer for their Ruby). A path gem's copy holds its whole
+      # folder (PathPackage#copy_to), so a file there whose bytes are the
+      # folder's is the developer's. Neither git's files, such as a
       # submodule's <tt>.git</tt> in a git gem's copy, which a git or path
       # gem ships without, nor a path gem's evaluated gemspec, which
-      # Fledge wrote into its copy (PathPackage#copy_to), is the build's.
+      # Fledge wrote into its copy, is the build's.
       def self.of(package, gem_dir)
         own = package.gem_files.merge(package.contents)
-        fledges = package.is_a?(PathPackage) ? [package.gemspec] : [] # : Array[String]
+        path = package if package.is_a?(PathPackage)
         Entry.walk(gem_dir, prune: -> (folder) { File.basename(folder) == ".git" }).reject do |entry|
-          entry.type == :directory || own[entry.path] == entry.content.to_s || fledges.include?(entry.path) || File.basename(entry.path) == ".git"
+          content = entry.content.to_s
+          entry.type == :directory || own[entry.path] == content || File.basename(entry.path) == ".git" ||
+            (path && (entry.path == path.gemspec || path.original(entry.path) == content))
         end
       end
 

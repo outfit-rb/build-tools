@@ -2,6 +2,7 @@
 
 require "fileutils"
 require "rubygems"
+require_relative "cache_tag"
 require_relative "entry"
 require_relative "evaluation"
 require_relative "error"
@@ -16,10 +17,9 @@ module Fledge
   # app's Gemfile, whole but for git's files and with its gemspecs
   # evaluated, as <tt>bundle cache --all</tt> copies it
   # (Bundler::Source::Path#cache) and as a git gem's are. A gem with an
-  # extension is compiled by Fledge::NativeBuild in a copy made of the files its
-  # gemspec lists, as <tt>gem build</tt> and <tt>gem install</tt> would build
-  # it, and what the build wrote that ships (Fledge::NativeBuild::BuiltFiles)
-  # goes over the developer's own (usually compiled for their Ruby, in the same
+  # extension is compiled by Fledge::NativeBuild in a copy of its folder,
+  # as a git gem is compiled in its checkout, and what the build wrote
+  # that ships (Fledge::NativeBuild::BuiltFiles) goes over the developer's own (usually compiled for their Ruby, in the same
   # place, by rake-compiler), inside the
   # project as a replacement for the file the project holds, and outside
   # in the copy.
@@ -209,10 +209,12 @@ module Fledge
       [] # : Array[Entry]
     end
 
-    # Makes +destination+ a copy of the files the gemspec lists, and the
-    # gemspec evaluated, which is what <tt>gem build</tt> would pack for
-    # <tt>gem install</tt> to compile, without the rest of the folder (a
-    # project's output, its git history).
+    # Makes +destination+ a copy of the gem's folder as its developer has
+    # it, with the gemspec evaluated, but without git's files or a folder
+    # tagged as a build's output (Fledge::CacheTag). Under
+    # <tt>bundle exec</tt> a path gem's extension is whatever its developer
+    # built in that folder, which may need files the gemspec does not list,
+    # such as a submodule's sources.
     #
     # === Example
     #
@@ -227,16 +229,44 @@ module Fledge
     #++
     def copy_to(destination)
       FileUtils.rm_rf(destination)
-      FileUtils.mkdir_p(destination)
-      spec.files.each do |relative|
-        source = File.join(checkout, relative)
-        next unless File.file?(source)
-
-        FileUtils.mkdir_p(File.dirname(File.join(destination, relative)))
-        FileUtils.cp(source, File.join(destination, relative), preserve: true)
-      end
+      copy_folder(checkout, destination)
       File.binwrite(File.join(destination, gemspec), spec.to_ruby)
       destination
+    end
+
+    # The bytes of the file at +path+ in the gem's folder, or +nil+ when
+    # the folder has none there: what a file of a copy is compared with to
+    # tell what a build wrote (Fledge::NativeBuild::BuiltFiles).
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   package.original("lib/greeter.rb") # => "module Greeter; end\n"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def original(path)
+      file = File.join(checkout, path)
+      File.binread(file) if File.file?(file) && !File.symlink?(file)
+    end
+
+    # Copies +from+ into +to+, folder by folder, keeping links as links.
+    private def copy_folder(from, to)
+      FileUtils.mkdir_p(to)
+      Dir.each_child(from) do |name|
+        source = File.join(from, name)
+        next if name == ".git" || (File.directory?(source) && !File.symlink?(source) && CacheTag.tagged?(source))
+
+        if File.directory?(source) && !File.symlink?(source)
+          copy_folder(source, File.join(to, name))
+        else
+          FileUtils.copy_entry(source, File.join(to, name), true)
+        end
+      end
     end
 
     # The entries that put a gem from a folder outside the project in
