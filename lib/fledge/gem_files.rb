@@ -55,7 +55,9 @@ module Fledge
     # Every file in the git or path gem's folder +folder+, less git's
     # files, by its path in the folder, with its path on this computer. A
     # link to a file counts as that file, as a loader follows it: a Linux
-    # library is usually found through a link named for its soname.
+    # library is usually found through a link named for its soname. A link
+    # to a file outside the folder counts for nothing, since the app
+    # carries the link and not the file.
     #
     # === Example
     #
@@ -70,9 +72,12 @@ module Fledge
     #++
     def self.in_folder(folder)
       found = {} # : Hash[String, String]
+      root = File.join(File.realpath(folder), "")
       Dir.glob("**/*", File::FNM_DOTMATCH, base: folder).each_with_object(found) do |relative, files|
         path = File.join(folder, relative)
-        files[relative] = path if File.file?(path) && !relative.split("/").include?(".git")
+        next unless File.file?(path) && !relative.split("/").include?(".git")
+
+        files[relative] = path unless File.symlink?(path) && !File.realpath(path).start_with?(root)
       end
     end
   end
