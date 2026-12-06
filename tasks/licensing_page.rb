@@ -354,7 +354,7 @@ class LicensingPage
     <<~LGPL
       ## Libraries under the LGPL
 
-      Two libraries are under the GNU Lesser General Public License: libxcrypt, in Linux apps, as `lib/libcrypt.so.2`, a separate shared library, which the app loads when it starts and which can be replaced with another build; and libfuse, linked into AppImage's runtime, the program at the front of a Linux app's AppImage, which mounts the app's files and starts the app, never into the app itself. The LGPL asks nothing of your app's own source or object files used either way. It does ask the following of whoever gives the app to others. Fledge does the parts marked as Fledge's; the rest are yours.
+      Three libraries are under the GNU Lesser General Public License: libxcrypt, in Linux apps, as `lib/libcrypt.so.2`, and GNU MP (GMP), in apps for Windows on ARM64, as `ruby\\bin\\ruby_builtin_dlls\\libgmp-10.dll`, each its own shared library, which the app loads when it starts, and which CI proves on every push can be replaced with another build (`ci.yml`, Replace libcrypt and Replace GMP); and libfuse, linked into AppImage's runtime, the program at the front of a Linux app's AppImage, which mounts the app's files and starts the app, never into the app itself. The LGPL asks nothing of your app's own source or object files used either way. It does ask the following of whoever gives the app to others. Fledge does the parts marked as Fledge's; the rest are yours.
 
       ### libxcrypt (LGPL-2.1-or-later)
 
@@ -371,6 +371,19 @@ class LicensingPage
       - A prominent notice that the library is used and is covered by the LGPL, and a copy of the license (LGPL-2.1, section 6). Fledge's `notices/NOTICES.txt`, which the AppImage holds, does this, and so does the runtime's own `--appimage-help`.
       - The complete machine-readable source of the library, and of the runtime it is linked into, so that whoever receives the AppImage can modify libfuse and relink the runtime with it (section 6(a)). Fledge puts both into every Linux app, and so into its AppImage, in `notices/sources/appimage-runtime/` (AppImage's runtime at the commit it was built from, with its build scripts and its patch to libfuse) and `notices/sources/libfuse/` (libfuse's release), which is section 6(a)'s way, and publishes the same folders in `fledge-runtime-VERSION-PLATFORM-lgpl-sources.tar.gz` beside each Linux runtime.
       - Terms that permit modification of the runtime for the customer's own use and reverse engineering for debugging such modifications (section 6, first paragraph) concern the runtime, which is MIT and permits both; your app's own terms need say nothing of it.
+
+      ### GNU MP (LGPL-3.0-or-later OR GPL-2.0-or-later)
+
+      GMP offers a choice of licenses; under the LGPL-3.0 option:
+
+      - A prominent notice that the library is used and is covered by the LGPL (LGPL-3.0, section 4(a)), and copies of the GNU GPL and the LGPL (4(b)). Fledge's `notices/NOTICES.txt` does this.
+      - If your app displays copyright notices while it runs, include the library's, with a reference to those licenses (4(c)).
+      - Use a suitable shared library mechanism (4(d)(1)). Fledge's layout does this: leave `libgmp-10.dll` a separate file in `ruby\\bin\\ruby_builtin_dlls\\`.
+      - Convey the library's Corresponding Source as GNU GPL version 3, section 6 describes, as for libxcrypt above; the source then reaches each person in the same download, or on the same medium, as the app. Every Windows app holds, in `notices\\sources\\gmp\\`, MSYS2's source package of the very build RubyInstaller ships, which CI checks byte for byte, and Fledge's Windows release asset holds it too.
+      - Installation Information (4(e)) is needed only where GPL-3.0, section 6, would require it, which is when the app is conveyed in, with, or specifically for use in a "User Product", such as a consumer device it comes installed on.
+      - Your app's terms must not restrict modification of the library's portions and reverse engineering for debugging such modifications (section 4, first paragraph).
+
+      Some companies' open-source policies forbid LGPL-3.0 components; if yours does, GMP in apps for Windows on ARM64 is the one to raise.
     LGPL
   end
 

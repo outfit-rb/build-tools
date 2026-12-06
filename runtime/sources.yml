@@ -6,8 +6,9 @@
 # download whose SHA-256 differs fails the build. Change a pin on purpose, and
 # run Delivery (ci.yml) before trusting it.
 
-# Ruby 4.1.0-preview1 for each target, but musl Linux, whose Ruby is a
-# snapshot of Ruby's master (musl-ruby), below.
+# Ruby 4.1.0-preview1 for each target, but Windows on ARM64, whose Ruby
+# is a snapshot of Ruby's master of a month later, and musl Linux, whose
+# Ruby is a later snapshot of Ruby's master (musl-ruby), below.
 #
 # macOS and glibc Linux: Fledge's own build of Ruby, from ruby-build's
 # Ruby pin and musl-ruby's libraries, below, which the Runtime job
@@ -19,10 +20,27 @@
 # 2.28 every ELF file of the runtime keeps to. The license audit asks
 # for what that build holds (runtime/licenses.yml, ruby_build).
 #
-# Windows: Fledge's own build (build: fledge) of ruby-build's Ruby,
-# compiled in MSYS2's UCRT64 environment for x64 and its CLANGARM64
-# environment for ARM64, from the msys2 pins below
+# x64 Windows: Fledge's own build (build: fledge) of ruby-build's Ruby,
+# compiled in MSYS2's UCRT64 environment from the msys2 pins below
 # (RuntimeBuilder::WindowsRuby), with no Microsoft tool.
+#
+# Windows on ARM64: RubyInstaller publishes no build of a Ruby preview, so
+# that runtime takes its rolling build of Ruby's master,
+# rubyinstaller-head, as it stood on 2026-11-10: ruby 4.1.0dev (master
+# 0e25874222), whose library folders are named 4.1.0+6, where the
+# preview's are 4.1.0+5 (RuntimeBuilder.ruby_abi), built by RubyInstaller
+# at 92a692c. It is the 7-Zip archive of the ARM64 UCRT build, whose DLL
+# the launcher loads. Its PGP signature is checked on every build too, with gpgv,
+# against RubyInstaller's package signing key as rubyinstaller2's own
+# repository records it (recipes/unpack/appveyor-repo-key.asc), at a
+# pinned commit and pinned by SHA-256; the signature must be that key's,
+# by fingerprint. The key expires on 2027-06-15. RubyInstaller published these
+# files at https://github.com/oneclick/rubyinstaller2/releases/tag/rubyinstaller-head,
+# which serves each day's build in place of the last, so Fledge keeps the
+# exact files, unchanged, as a pre-release of its own repository named
+# for their source and day, inputs-rubyinstaller-head-20261110, and
+# the pins name that copy. RubyInstaller-4.1.0-1 replaces this snapshot
+# once it is released.
 #
 # bundled_gems lists Ruby 4.1.0-preview1's bundled gems, from
 # gems/bundled_gems at its v4_1_0_preview1 tag (2d08b5f42f): the same
@@ -49,22 +67,19 @@ ruby:
       build: fledge
     x64-mingw-ucrt:
       build: fledge
+    # RubyInstaller's build for Windows on ARM64, signed with the key
+    # rubyinstaller2's repository records.
     aarch64-mingw-ucrt:
-      build: fledge
-
-# RubyInstaller's head build, which mise.toml installs on Windows as the
-# development Ruby (no runtime is built from it). RubyInstaller signs its
-# archives with this package signing key, as rubyinstaller2's own
-# repository records it (recipes/unpack/appveyor-repo-key.asc), at a
-# pinned commit and pinned by SHA-256; the signature must be that key's,
-# by fingerprint. The key expires on 2027-06-15. .github/scripts/
-# keep-rubyinstaller-head.sh checks the archives it keeps against it.
-rubyinstaller-head:
-  key:
-    url: https://raw.githubusercontent.com/oneclick/rubyinstaller2/866be16701f052d01f03fb28807cb3689c65b92d/recipes/unpack/appveyor-repo-key.asc
-    sha256: 3a649e22e1341e528ce07d52f036cc0e35683f22e1cf5311872f2069b2350afe
-    fingerprint: 79D1D4E12FF93365DEAA8DCEF98B8484BE8BF1C5
-    expires: "2027-06-15"
+      url: https://github.com/setdef/Fledge/releases/download/inputs-rubyinstaller-head-20261110/rubyinstaller-head-arm.7z
+      sha256: 7d1ae764cc530ded0ae7f0c6e610eea17c7ef4ce574e529963072674dc234b34
+      signature:
+        url: https://github.com/setdef/Fledge/releases/download/inputs-rubyinstaller-head-20261110/rubyinstaller-head-arm.7z.asc
+        sha256: def88921529dcc7998bb301f2511ecf2f0c8c6d731a504cdedfe458a55a46135
+        key:
+          url: https://raw.githubusercontent.com/oneclick/rubyinstaller2/866be16701f052d01f03fb28807cb3689c65b92d/recipes/unpack/appveyor-repo-key.asc
+          sha256: 3a649e22e1341e528ce07d52f036cc0e35683f22e1cf5311872f2069b2350afe
+          fingerprint: 79D1D4E12FF93365DEAA8DCEF98B8484BE8BF1C5
+          expires: "2027-06-15"
 
 # llvm-mingw, the compiler that builds the Windows launcher, release
 # 20261020, its UCRT flavor, one asset per computer that can build a
@@ -398,20 +413,51 @@ alpine-packages:
   zstd: 1.6.0-r1
 
 
+# GNU MP, which RubyInstaller's Ruby DLL imports for big-integer
+# arithmetic, ships unchanged as ruby/bin/ruby_builtin_dlls/libgmp-10.dll.
+# That file is byte for byte the one in MSYS2's package
+# mingw-w64-ucrt-x86_64-gmp 6.3.0-2 (package), and MSYS2 built the
+# package from its source package (url): GMP's release, MSYS2's patches,
+# and the PKGBUILD. GMP is LGPL-3.0-or-later OR GPL-2.0-or-later, so the
+# LGPL source bundle each Windows runtime release carries holds the
+# source package (tasks/license_audit/source_bundle.rb); the license
+# audit checks the DLL's SHA-256 (runtime/licenses.yml), so a
+# RubyInstaller that ships another GMP fails until this pin follows; and
+# CI checks that the package holds that very DLL (ci.yml, Runtime).
+gmp:
+  version: 6.3.0
+  url: https://repo.msys2.org/mingw/sources/mingw-w64-gmp-6.3.0-2.src.tar.zst
+  sha256: f288f944fd9609db220bcf6a8dd0703a5674eeb906ef35eb8485bb8192135994
+  package:
+    url: https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-gmp-6.3.0-2-any.pkg.tar.zst
+    sha256: e82a75968a556484a50084578238a84eb60fb93e34986fd6695c537975bd39ea
+  dll_sha256: c2567ccf3f410c3411ba7cd4b7ba14f393a0e70a1d0c0593297df6706b5fba96
+  # The same source's build for Windows on ARM64, in MSYS2's CLANGARM64
+  # environment, whose libgmp-10.dll RubyInstaller's ARM64 Ruby ships
+  # byte for byte.
+  arm64:
+    package:
+      url: https://repo.msys2.org/mingw/clangarm64/mingw-w64-clang-aarch64-gmp-6.3.0-2-any.pkg.tar.zst
+      sha256: edfaa0517787819ec3ad5da2cc4d691563962a576d0102e91eea507abdc3bdfb
+    dll_sha256: bfc6046e374a27838b54bde5602851c7cc426ac9438cb65f019b9e67a961f47c
+
 # Two DLLs RubyInstaller's head build of 2026-11-10 needs and does not
-# ship, which mise.toml installs from MSYS2's packages for a
-# contributor's Ruby on Windows (no runtime carries that build). Its
-# zlib.so imports libz-1.dll, the name MSYS2's zlib 1.4 gives the DLL,
-# where the build ships the same package's zlib1.dll and names that in
+# ship, which each Windows runtime adds from the MSYS2 packages of the
+# builds RubyInstaller's own files come from. Its zlib.so imports
+# libz-1.dll, the name MSYS2's zlib 1.4 gives the DLL, where the build
+# ships the same package's zlib1.dll and names that in
 # zlib.so-assembly.manifest, so Ruby's zlib does not load; and on x64 its
 # digest/blake3.so imports libgcc_s_seh-1.dll, GCC's runtime library, for
 # one function (__popcountdi2). Each is pinned by its package's SHA-256
 # (package), the path of the DLL in it (path), and the DLL's own SHA-256
 # (dll_sha256), which the license audit checks too (runtime/licenses.yml);
-# and by MSYS2's source package of that build (url). The x64 builds are
-# MSYS2's UCRT64 environment's, whose zlib1.dll RubyInstaller ships byte
-# for byte, and the ARM64 one CLANGARM64's, whose clang links its own
-# builtins, so blake3.so needs no libgcc there.
+# and by MSYS2's source package of that build (url), which holds the
+# upstream release, MSYS2's patches, and the PKGBUILD. Neither license
+# asks for the source (zlib's; GCC's runtime library exception), so no
+# runtime carries it. The x64 builds are MSYS2's UCRT64 environment's,
+# whose zlib1.dll RubyInstaller ships byte for byte, and the ARM64 one
+# CLANGARM64's, whose clang links its own builtins, so blake3.so needs no
+# libgcc there.
 windows-dlls:
   libz-1.dll:
     version: "1.4"
@@ -444,16 +490,18 @@ windows-dlls:
 
 # Inputs that no runtime ships, used only by CI's proofs that whoever
 # receives an app can replace its LGPL libraries (ci.yml: Replace
-# libcrypt): musl, whose crypt (MIT, BSD-3-Clause, and public domain)
-# stands in for libxcrypt.
+# libcrypt, Replace GMP): musl, whose crypt (MIT, BSD-3-Clause, and
+# public domain) stands in for libxcrypt, and an older GNU MP, which
+# stands in for RubyInstaller's and reports another version.
 #
-# It names mirrors, which .github/scripts/fetch_pin.rb (the only
+# Each names mirrors, which .github/scripts/fetch_pin.rb (the only
 # reader of these pins) tries in order when the url does not serve the
 # file. Every download is checked against the one sha256, so a mirror
 # serves these exact bytes or is refused. musl's mirrors are Alpine's
-# distfiles for its 3.22 release and Debian's original tarball; each
-# was downloaded and matched against the sha256 on 2026-11-03, when
-# musl.libc.org had stopped answering.
+# distfiles for its 3.22 release and Debian's original tarball, and
+# GMP's is kernel.org's copy of the GNU archive; each was downloaded
+# and matched against the sha256 on 2026-11-03, when musl.libc.org had
+# stopped answering.
 replaceability:
   musl:
     version: 1.2.5
@@ -462,6 +510,12 @@ replaceability:
     mirrors:
       - https://distfiles.alpinelinux.org/distfiles/v3.22/musl-1.2.5.tar.gz
       - https://deb.debian.org/debian/pool/main/m/musl/musl_1.2.5.orig.tar.gz
+  gmp:
+    version: 6.2.1
+    url: https://ftp.gnu.org/gnu/gmp/gmp-6.2.1.tar.xz
+    sha256: fd4829912cddd12f84181c3451cc752be224643e87fac497b69edddadc49b4f2
+    mirrors:
+      - https://mirrors.kernel.org/gnu/gmp/gmp-6.2.1.tar.xz
 
 # What fledge build runs or copies, which a
 # runtime keeps in its tools/ folder and no app holds.

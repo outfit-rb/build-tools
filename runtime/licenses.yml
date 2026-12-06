@@ -93,6 +93,8 @@ platforms:
 signatures:
   - component: libxcrypt
     bytes: ["yescrypt-ROMhash", "$sm3y$"]
+  - component: gmp
+    bytes: ["GNU MP: Cannot allocate memory"]
   # libfuse's low-level library, which AppImage's runtime links
   # statically: allowed there only because Fledge publishes the
   # runtime's own source and libfuse's beside each Linux runtime.
@@ -938,6 +940,44 @@ components:
     files: ["{prefix}lib/libcrypt.a"]
     binaries: ["{prefix}lib/libcrypt.a"]
 
+  - id: gmp
+    name: GNU MP, which Ruby's Integer uses for arithmetic on large numbers
+    version: 6.3.0
+    license: LGPL-3.0-or-later OR GPL-2.0-or-later
+    kind: shared_library
+    download: https://gmplib.org/download/gmp/gmp-6.3.0.tar.xz
+    notice: gmp
+    source: gmp
+    ships: ruby/bin/ruby_builtin_dlls/libgmp-10.dll, a shared library Ruby's DLL loads
+    platforms: [x64-mingw-ucrt]
+    ruby_build: upstream
+    files: ["{prefix}bin/ruby_builtin_dlls/libgmp-10.dll"]
+    binaries: ["{prefix}bin/ruby_builtin_dlls/libgmp-10.dll"]
+    # MSYS2's mingw-w64-ucrt-x86_64-gmp 6.3.0-2 holds this very file, so
+    # its source package is this file's corresponding source.
+    sha256:
+      "{prefix}bin/ruby_builtin_dlls/libgmp-10.dll": c2567ccf3f410c3411ba7cd4b7ba14f393a0e70a1d0c0593297df6706b5fba96
+
+
+  # RubyInstaller's ARM64 Ruby ships MSYS2's CLANGARM64 build of the same release.
+  - id: gmp-arm64
+    name: GNU MP, which Ruby's Integer uses for arithmetic on large numbers
+    version: 6.3.0
+    license: LGPL-3.0-or-later OR GPL-2.0-or-later
+    kind: shared_library
+    download: https://gmplib.org/download/gmp/gmp-6.3.0.tar.xz
+    notice: gmp
+    source: gmp
+    ships: ruby/bin/ruby_builtin_dlls/libgmp-10.dll, a shared library Ruby's DLL loads
+    platforms: [aarch64-mingw-ucrt]
+    ruby_build: upstream
+    files: ["{prefix}bin/ruby_builtin_dlls/libgmp-10.dll"]
+    binaries: ["{prefix}bin/ruby_builtin_dlls/libgmp-10.dll"]
+    # MSYS2's mingw-w64-ucrt-x86_64-gmp 6.3.0-2 holds this very file, so
+    # its source package is this file's corresponding source.
+    sha256:
+      "{prefix}bin/ruby_builtin_dlls/libgmp-10.dll": bfc6046e374a27838b54bde5602851c7cc426ac9438cb65f019b9e67a961f47c
+
   - id: msys2-keyring
     name: MSYS2's package-signing keyring, which RubyInstaller ships for ridk
     version: 1~20240410-1
@@ -1037,6 +1077,19 @@ components:
     platforms: [x86_64-linux, aarch64-linux]
     files: ["notices/sources/libxcrypt/**"]
 
+  - id: gmp-source
+    name: GNU MP's source code, as MSYS2 packaged it, and how the runtime's copy was built
+    version: 6.3.0
+    license: LGPL-3.0-or-later OR GPL-2.0-or-later
+    kind: source
+    download: https://repo.msys2.org/mingw/sources/mingw-w64-gmp-6.3.0-2.src.tar.zst
+    notice: gmp
+    source: gmp
+    ships: notices/sources/gmp/, in every app
+    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
+    ruby_build: upstream
+    files: ["notices/sources/gmp/**"]
+
   - id: appimage-runtime-source
     name: AppImage's type 2 runtime's source code, at the commit AppImage built it from, and how it was built
     version: "20251108"
@@ -1088,9 +1141,9 @@ components:
     embedded:
       - files: ["{prefix}bin/{x64,aarch64}-ucrt-ruby*.dll"]
 
-  # Ruby 4.1.0-preview1, everywhere but musl Linux (runtime/sources.yml):
-  # ruby-build's source pin, which both Windows builds too, and the
-  # phones'.
+  # Ruby 4.1.0-preview1, everywhere but Windows on ARM64 and musl Linux
+  # (runtime/sources.yml): ruby-build's source pin, which x64 Windows
+  # builds too, and the phones'.
   - id: ruby
     name: Ruby, with the third-party code its LEGAL lists (Onigmo, and others)
     version: 4.1.0-preview1
@@ -1100,7 +1153,7 @@ components:
     download: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview1.tar.gz
     notice: ruby
     ships: "compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, on Android, libfledgeruby, and on Windows, Ruby's DLL in ruby/bin/ and, as main.c, ruby.exe and rubyw.exe beside it), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries"
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x64-mingw-ucrt, aarch64-mingw-ucrt, ios, android]
+    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x64-mingw-ucrt, ios, android]
     fallback: true
     embedded:
       - files: [launcher, "{prefix}bin/ruby", "{prefix}bin/{x64,aarch64}-ucrt-ruby*.dll", FledgeRuby.xcframework/*/FledgeRuby.framework/FledgeRuby, FledgeRuby.aar!jni/*/libfledgeruby.so]

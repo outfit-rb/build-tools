@@ -361,14 +361,12 @@ watched:
 
 # Components that are not watched on their own, each with the reason.
 unwatched:
+  gmp: Moves with the Windows Ruby, whose DLL a runtime ships byte for byte from RubyInstaller.
   windows-dlls.libz-1.dll: Moves with the Windows Ruby, whose zlib1.dll comes from the same MSYS2 build.
   windows-dlls.libgcc_s_seh-1.dll: Moves with the Windows Ruby, the MSYS2 build its blake3.so was linked against.
-  rubyinstaller-head.key.url: RubyInstaller's package signing key, which a person moves when RubyInstaller signs with another (this one expires on 2027-06-15).
-  rubyinstaller-head.key.sha256: RubyInstaller's package signing key, which a person moves when RubyInstaller signs with another (this one expires on 2027-06-15).
-  rubyinstaller-head.key.fingerprint: RubyInstaller's package signing key, which a person moves when RubyInstaller signs with another (this one expires on 2027-06-15).
-  rubyinstaller-head.key.expires: RubyInstaller's package signing key, which a person moves when RubyInstaller signs with another (this one expires on 2027-06-15).
   libfuse: Moves with appimage-runtime, as the libfuse its install-dependencies.sh builds in.
   replaceability.musl: CI's stand-in for libxcrypt in the replaceability proof, which no runtime carries.
+  replaceability.gmp: CI's stand-in for an older GMP in the replaceability proof, which must stay older.
   mobile.xcode: Apple publishes no download to pin; CI chooses Xcode by version on the runner.
   musl-ruby.ruby: A snapshot of Ruby's master, kept as a pre-release of Fledge's, which no upstream listing orders by version; it moves to a later day's snapshot, which tasks/ruby_snapshot.rb reads, or to Ruby 4.1.0 once that is released.
   ruby-build.rust: It follows the Rust that mise.toml pins, and a person moves the two together, with rust-std-fledge in runtime/licenses.yml.

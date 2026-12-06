@@ -147,14 +147,18 @@ platforms.linux-arm64 = { url = "https://github.com/ip7z/7zip/releases/download/
 platforms.windows-x64 = { url = "https://github.com/ip7z/7zip/releases/download/26.05/7z2605-extra.7z", checksum = "sha256:f27a8f103c84785026edcba1f67faf1357225df9d19ddb0b7760d55947141bc7", bin_path = "x64" }
 platforms.windows-arm64 = { url = "https://github.com/ip7z/7zip/releases/download/26.05/7z2605-extra.7z", checksum = "sha256:f27a8f103c84785026edcba1f67faf1357225df9d19ddb0b7760d55947141bc7", bin_path = "arm64" }
 
-# On Windows, RubyInstaller's head build, which Fledge runs on and no
-# runtime is built from (every runtime's Ruby is Fledge's own build).
-# mise's http backend refuses a download whose SHA-256 differs, unpacks
-# the 7-Zip archive, and puts its bin/ on PATH. It does not check the
-# archive's PGP signature; the SHA-256 is that of the archive whose
-# signature was checked when it was pinned. The version is the day the
-# build was taken. The table goes when RubyInstaller builds the Ruby Fledge carries,
-# and mise's own ruby then installs it on Windows too.
+# On Windows, RubyInstaller's head build: on ARM64 the very archive the
+# ARM64 Windows runtime is built from, the URL and SHA-256 of
+# runtime/sources.yml's aarch64-mingw-ucrt pin, which
+# test/contributor_tools_test.rb keeps equal to these, and on x64 the
+# same day's x64 build, which Fledge runs on and no runtime is built from
+# (the x64 runtime's Ruby is Fledge's own build). mise's http backend
+# refuses a download whose SHA-256 differs, unpacks the 7-Zip archive,
+# and puts its bin/ on PATH. It does not check the archive's PGP
+# signature, as a runtime build does; the SHA-256 is that of the archive
+# whose signature was checked when it was pinned. The version is the day
+# the build was taken. The table goes when RubyInstaller builds the Ruby
+# Fledge carries, and mise's own ruby then installs it on Windows too.
 [tools."http:rubyinstaller-head"]
 version = "20261110"
 os = ["windows"]
@@ -164,8 +168,9 @@ platforms.windows-arm64 = { url = "https://github.com/setdef/Fledge/releases/dow
 # The head build's zlib.so imports libz-1.dll and, on x64, its
 # digest/blake3.so imports libgcc_s_seh-1.dll, neither of which the build
 # ships (runtime/sources.yml, windows-dlls), so Ruby's zlib, and with it
-# Bundler, does not load. Here mise installs the MSYS2 packages they come
-# from, by the URLs and SHA-256s runtime/sources.yml pins, and RUBY_DLL_PATH, which RubyInstaller reads
+# Bundler, does not load. A Windows runtime adds both DLLs; here mise
+# installs the MSYS2 packages they come from, by the URLs and SHA-256s
+# runtime/sources.yml pins, and RUBY_DLL_PATH, which RubyInstaller reads
 # at boot (RubyInstaller::Runtime.enable_dll_search_paths), names their
 # folders. Ruby searches no other folder on PATH for a DLL.
 [tools."http:msys2-zlib"]

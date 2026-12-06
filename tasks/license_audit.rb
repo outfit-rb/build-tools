@@ -430,7 +430,7 @@ class LicenseAudit
         next unless signature.fetch("bytes").any? { |needle| content.include?(needle.b) }
 
         # A signature names its library by id, or by the source pin its
-        # builds for several platforms share.
+        # builds for several platforms share (gmp and gmp-arm64).
         owner = owners[path]
         next if owner && [owner.id, owner.source].include?(signature.fetch("component")) && owner.kind == "shared_library"
         next if embeds.fetch(path, []).include?(signature.fetch("component"))
