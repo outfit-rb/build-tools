@@ -8,16 +8,18 @@ require_relative "parity"
 
 # The proof before the push of a commit that changes a runtime, or the
 # Ruby a parity check compares one with (CONTRIBUTING.md, "Before a
-# push"): on a computer of the platform, the checks of CI's
-# that run an app built from the changed runtime, each by the script or
-# task CI runs it with. For a desktop platform: the runtime, built as
-# CI's Runtime job builds it unless FLEDGE_RUNTIME_DIR names one; the
-# parity check (tasks/parity.rb); Delivery of hello and my_cool_app
-# with their parity probes (.github/scripts/deliver.sh), as the
-# Delivery jobs run them, and Delivery of fledge build --from
-# (prepare-from.sh, then deliver-from.sh), but on Windows (below); and
-# the licensing page's integration test with LLVM's readers, as the gate
-# runs it. For +android+, on an x86-64 Linux computer with KVM, under
+# push"): on a computer of the platform, the checks of CI's that run an
+# app built from the changed runtime, each by the script or task CI runs
+# it with. For a desktop platform, every change runs the smoke tier: the
+# runtime, built as CI's Runtime job builds it unless FLEDGE_RUNTIME_DIR
+# is set to a folder of one, and Delivery of hello with its parity probe
+# (.github/scripts/deliver.sh), as the Delivery jobs run it. A change
+# also runs each check whose files it touches (CHECKS): the parity check
+# (tasks/parity.rb); Delivery of the gem-shaped app with its parity
+# probe, and of fledge build --from (prepare-from.sh, then
+# deliver-from.sh), but on Windows (below); and the licensing page's
+# integration test with LLVM's readers, as the gate runs it. For
+# +android+, on an x86-64 Linux computer with KVM, under
 # MISE_ENV=android: the glibc Linux runtime that is the reference, the
 # Android runtime, and the mobile parity check and ruby/spec in an
 # emulator, as the Mobile apps (Android) and ruby/spec jobs run them.
@@ -33,28 +35,87 @@ class RuntimeProof
   # Raised when a step fails, naming it.
   class Failed < StandardError; end
 
-  # The files that reach a runtime only through its license audit, as
-  # globs: the records it audits against, the audit itself, and the page
-  # the licensing page's test keeps true to them. The audit writes only
-  # the runtime's notices and SBOM, which neither the parity check nor
-  # Delivery reads, so a change to these alone is proven by the build,
-  # which runs the audit, and that test.
-  LICENSE_RECORDS = %w[
+  # The files of the runtime's build and of fledge build, which every
+  # check that builds an app from the runtime reads.
+  BUILDS = %w[
+    .github/scripts/glibc-runtime.sh
+    Gemfile.lock
+    exe/**/*
+    fledge.gemspec
+    lib/**/*
+    runtime/launcher/**/*
+    runtime/rubygems/**/*
+    runtime/sources.yml
+    tasks/download_cache.rb
+    tasks/release_archive.rb
+    tasks/ruby_archive.rb
+    tasks/runtime_builder.rb
+    tasks/runtime_builder/**/*
+    tasks/runtime_proof.rb
+  ].freeze
+
+  # The probe app and the gem-shaped apps, and the code that builds them
+  # as the proof's checks run them.
+  PROBES = %w[
+    tasks/parity.rb
+    tasks/parity/**/*
+    test/fixtures/my_cool_app/**/*
+    test/fixtures/my_cool_app_without_sqlite3/**/*
+    test/fixtures/parity/**/*
+  ].freeze
+
+  # The license audit and its records, which write the notices and SBOM
+  # into every runtime and app, and which the licensing page is made from.
+  AUDIT = %w[
     runtime/licenses.yml
-    runtime/audited.yml
-    runtime/notices/**/*
     tasks/license_audit.rb
     tasks/license_audit/**/*
-    docs/reference/licensing.md
   ].freeze
+
+  # The files each of the proof's checks beyond the smoke tier reads, as
+  # globs, found by reading what each check builds, runs, and compares:
+  #
+  # +:parity+ builds the probe and the gem-shaped apps from the runtime
+  # and compares each with the Ruby the runtime came from.
+  # +:gem_delivery+ delivers the probe as a gem-shaped app, and
+  # my_cool_app, reading the notices and SBOM the audit wrote into each
+  # app. +:from_delivery+ runs the builder app that prepare-from.sh
+  # builds, on a game. +:licensing_page+ runs the licensing page's
+  # integration test, which reads the audit, its map of licenses, and the
+  # page and the audited findings it writes.
+  #
+  # A file in none of these runs the smoke tier alone.
+  CHECKS = {
+    parity: [*BUILDS, *PROBES, "test/fixtures/bundled_with/**/*"],
+    gem_delivery: [*BUILDS, *PROBES, *AUDIT, ".github/scripts/deliver.sh", "runtime/notices/**/*"],
+    from_delivery: [*BUILDS, ".github/scripts/deliver-from.sh", ".github/scripts/prepare-from.sh", "test/fixtures/from/**/*"],
+    licensing_page: [
+      *AUDIT,
+      "docs/reference/licensing.md",
+      "lib/fledge/archive.rb",
+      "lib/fledge/binary.rb",
+      "lib/fledge/binary/**/*",
+      "lib/fledge/license_policy.rb",
+      "lib/fledge/mobile_platform.rb",
+      "lib/fledge/platform.rb",
+      "lib/fledge/version.rb",
+      "runtime/audited.yml",
+      "runtime/notices/**/*",
+      "runtime/sources.yml",
+      "tasks/licensing_page.rb",
+      "tasks/runtime_proof.rb",
+      "test/integration/licensing_page_test.rb",
+      "test/support/**/*",
+    ],
+  }.freeze
 
   attr_reader :platform
 
   # +platform+ is a desktop platform's name, or +android+; +runtimes+
   # the folder that holds the runtime already built, or nil to build it.
   # +changed+ lists the files the change to prove touches, relative to
-  # the checkout (FastCheck#changed), or is nil when they are not known,
-  # and decides the #tier.
+  # the checkout (FastCheck#changed), or is nil when they are not known;
+  # #checks reads them.
   def initialize(platform: Fledge::Platform.local.name, runtimes: ENV.fetch("FLEDGE_RUNTIME_DIR", nil),
     work: File.join(ROOT, "tmp", "proof"), out: $stdout, changed: nil
   )
@@ -65,19 +126,13 @@ class RuntimeProof
     @changed = changed
   end
 
-  # Which of CI's checks the change reaches, and so which the proof runs:
-  # +:licenses+, the runtime's build and the licensing page's test, for a
-  # change to LICENSE_RECORDS alone; or +:all+ for any other change, or
-  # one whose files are not known. CI runs every check after the push.
-  def tier
-    return :all if @changed.nil? || @changed.empty?
-    return :all unless @changed.all? { |file| license_record?(file) }
+  # The checks beyond the smoke tier that the change reaches (CHECKS), in
+  # the order the proof runs them: every check when the files are not
+  # known, as in a GitHub Actions job, after the push.
+  def checks
+    return CHECKS.keys if @changed.nil? || @changed.empty?
 
-    :licenses
-  end
-
-  private def license_record?(file)
-    LICENSE_RECORDS.any? { |glob| File.fnmatch?(glob, file, File::FNM_PATHNAME) }
+    CHECKS.select { |_, globs| @changed.any? { |file| globs.any? { |glob| File.fnmatch?(glob, file, File::FNM_PATHNAME) } } }.keys
   end
 
   # The command that builds the runtime for +platform+ (a
@@ -116,20 +171,13 @@ class RuntimeProof
 
   private def desktop
     runtimes = @runtimes || build(platform)
-    if tier == :licenses
-      @out.puts "== the change touches only license records (RuntimeProof::LICENSE_RECORDS): parity and Delivery are CI's"
-      return licensing_page
-    end
-
     env = { "FLEDGE_RUNTIME_DIR" => runtimes, "FLEDGE_RUNTIME_DIR_UNCHECKED" => "1" }
-    step("rake parity", env, RbConfig.ruby, "tasks/parity.rb", bundled: true)
-    if platform.windows?
-      @out.puts WINDOWS_DELIVERY
-    else
-      deliver(env, runtimes)
-      deliver_from(env)
-    end
-    licensing_page
+    reached = checks
+    deliver_hello(env, runtimes)
+    step("rake parity", env, RbConfig.ruby, "tasks/parity.rb", bundled: true) if reached.include?(:parity)
+    deliver_gem_app(env, runtimes) if reached.include?(:gem_delivery)
+    deliver_from(env) if reached.include?(:from_delivery)
+    licensing_page if reached.include?(:licensing_page)
   end
 
   # The Android SDK, which the Android runtime's Gradle build of its AAR
@@ -154,24 +202,40 @@ class RuntimeProof
     File.join(ROOT, "tmp", "runtime")
   end
 
-  # Delivery of hello with the parity probe, and of the gem-shaped app
-  # with the probe as its program, as the Delivery jobs run them on
-  # what the Build job built.
-  private def deliver(env, runtimes)
+  # Delivery of hello with the parity probe, as the Delivery jobs run it
+  # on what the Build job built: the smoke tier's app.
+  private def deliver_hello(env, runtimes)
+    return @out.puts(WINDOWS_DELIVERY) if platform.windows?
+
+    dist = File.join(@work, "dist")
+    ["examples/hello", Parity::PROBE].each { |app| build_app(env, dist, app) }
+    deliver_archive(dist, "Hello", "Parity", capture(reference(runtimes), "examples/hello/main.rb"))
+  end
+
+  # Delivery of the gem-shaped app, with the parity probe as its
+  # program, as the Delivery jobs run it on what the Build job built.
+  private def deliver_gem_app(env, runtimes)
+    return @out.puts(WINDOWS_DELIVERY) if platform.windows?
+
     dist = File.join(@work, "dist")
     bundle_probe = Parity.gem_probe(File.join(@work, "parity-bundle"), name: "ParityBundle", source: Parity.gem_app(platform.name))
     gem_app = Parity.gem_app(platform.name)
-    ["examples/hello", Parity::PROBE, bundle_probe, gem_app].each do |app|
-      step("fledge build #{File.basename(app)}", env, RbConfig.ruby, "-I", "lib", "exe/fledge", "build", "-o", dist, app, bundled: true)
-    end
-    hello = capture(reference(runtimes), "examples/hello/main.rb")
+    [bundle_probe, gem_app].each { |app| build_app(env, dist, app) }
     examples_bundle = { "BUNDLE_PATH" => File.join(@work, "examples-bundle") }
     step("bundle install for #{File.basename(gem_app)}", examples_bundle, "bundle", "install", chdir: gem_app)
     expected = capture("bundle", "exec", "ruby", "exe/my_cool_app", env: examples_bundle, chdir: gem_app)
-    { "Hello" => ["Parity", hello], "MyCoolApp" => ["ParityBundle", expected] }.each do |name, (probe, line)|
-      archive, probe_archive = [name, probe].map { |each| File.join(dist, "#{each}-#{platform}#{platform.archive_extension}") }
-      step("deliver.sh #{name}", {}, "sh", ".github/scripts/deliver.sh", archive, probe_archive, line)
-    end
+    deliver_archive(dist, "MyCoolApp", "ParityBundle", expected)
+  end
+
+  private def build_app(env, dist, app)
+    step("fledge build #{File.basename(app)}", env, RbConfig.ruby, "-I", "lib", "exe/fledge", "build", "-o", dist, app, bundled: true)
+  end
+
+  # deliver.sh on the app +name+ and its +probe+, both built into +dist+,
+  # which must print +line+.
+  private def deliver_archive(dist, name, probe, line)
+    archive, probe_archive = [name, probe].map { |each| File.join(dist, "#{each}-#{platform}#{platform.archive_extension}") }
+    step("deliver.sh #{name}", {}, "sh", ".github/scripts/deliver.sh", archive, probe_archive, line)
   end
 
   # The Ruby the runtime came from, which hello must print as under
@@ -187,6 +251,8 @@ class RuntimeProof
   # The script reads the status a refusal exits with from the
   # workflow's env, which ci.yml sets once for every job.
   private def deliver_from(env)
+    return @out.puts(WINDOWS_DELIVERY) if platform.windows?
+
     step("prepare-from.sh", env, "sh", ".github/scripts/prepare-from.sh", File.join(@work, "from"), platform.name)
     builder = File.join(ROOT, "dist", "Builder-#{platform}#{platform.archive_extension}")
     game = File.join(ROOT, "test", "fixtures", "from", "game")
