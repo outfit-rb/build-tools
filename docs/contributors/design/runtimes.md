@@ -33,7 +33,8 @@ The pins are `lib/fledge/SHA256SUMS`, one release's `sha256sum` output, shipped 
 | Platforms | Ruby from | Built by |
 | - | - | - |
 | `arm64-darwin`, `x86_64-linux`, `aarch64-linux` | Ruby's source, compiled in the Runtime job, on a Mac and in a manylinux_2_28 image pinned by digest, with pinned OpenSSL, libyaml, libffi, and zlib (`build: fledge`, no `url`) | `RuntimeBuilder::Darwin` and `::Linux`, through `::Unix` and `RubyArchive` |
-| `x64-mingw-ucrt`, `aarch64-mingw-ucrt` | RubyInstaller's head builds, checked against RubyInstaller's signing key, and kept as assets of a Fledge pre-release | `RuntimeBuilder::Windows`, on a Unix host with llvm-mingw for the launchers |
+| `x64-mingw-ucrt` | Ruby's source, compiled in a pinned MSYS2's UCRT64 environment, with OpenSSL, libyaml, libffi, and zlib built from their pins (`build: fledge`) | `RuntimeBuilder::Windows` and `::WindowsRuby`, on Windows, with llvm-mingw for the launchers |
+| `aarch64-mingw-ucrt` | RubyInstaller's head build, checked against RubyInstaller's signing key, and kept as an asset of a Fledge pre-release | `RuntimeBuilder::Windows`, on a Unix host with llvm-mingw for the launchers |
 | `x86_64-linux-musl`, `aarch64-linux-musl` | Ruby's source, compiled in an Alpine image pinned by digest, with pinned OpenSSL, libyaml, libffi, and zlib | `RuntimeBuilder::Musl` |
 | `ios`, `android` | Ruby's source, cross-compiled | [Phone runtimes](phone-runtimes.md) |
 

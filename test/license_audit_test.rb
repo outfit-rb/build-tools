@@ -249,12 +249,13 @@ class LicenseAuditTest < Minitest::Test
     entries = YAML.safe_load_file(LicenseAudit::MAP).fetch("components").select { |entry| entry.fetch("id").start_with?("ca-certificates") }
     sources = YAML.safe_load_file(LicenseAudit::SOURCES)
 
-    assert_equal %w[ca-certificates ca-certificates-msys2], entries.map { |entry| entry.fetch("id") }
+    assert_equal %w[ca-certificates ca-certificates-msys2 ca-certificates-windows], entries.map { |entry| entry.fetch("id") }
     entries.each { |entry| assert_equal entry.fetch("files"), entry.fetch("sha256", {}).keys, entry.fetch("id") }
     mobile = sources.dig("mobile", "ca-certificates", "sha256")
 
     assert_equal mobile, sources.dig("musl-ruby", "ca-certificates", "sha256")
     assert_equal [mobile], entries.first.fetch("sha256").values
+    assert_equal [mobile], entries.last.fetch("sha256").values
   end
 
   def test_a_component_whose_version_changed_fails
@@ -754,7 +755,7 @@ class LicenseAuditTest < Minitest::Test
         report = LicenseAudit.new(platform:, tree:, fledge_version: "0.0.0").call
 
         ruby = case platform
-               when /mingw-ucrt\z/ then "ruby-windows"
+               when "aarch64-mingw-ucrt" then "ruby-windows"
                when /linux-musl\z/ then "ruby-musl"
                else "ruby"
         end

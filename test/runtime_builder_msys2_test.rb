@@ -153,14 +153,15 @@ class RuntimeBuilderMsys2Test < Minitest::Test
   def test_a_windows_runtime_whose_ruby_is_built_here_builds_on_windows_itself
     Dir.mktmpdir do |dir|
       sources = File.join(dir, "sources.yml")
+      pins = SOURCES.dig("ruby", "platforms")
       File.write(sources, YAML.dump(SOURCES.merge("ruby" => SOURCES.fetch("ruby").merge(
-        "platforms" => SOURCES.dig("ruby", "platforms").merge("aarch64-mingw-ucrt" => { "build" => "fledge" }),
+        "platforms" => pins.merge("x64-mingw-ucrt" => { "build" => "fledge" }, "aarch64-mingw-ucrt" => pins.fetch("aarch64-mingw-ucrt")),
       ))))
-      arm = RuntimeBuilder.new(platform: Fledge::Platform.find("aarch64-mingw-ucrt"), sources:)
-      x64 = RuntimeBuilder.new(platform: Fledge::Platform.find("x64-mingw-ucrt"), sources:)
+      built = RuntimeBuilder.new(platform: Fledge::Platform.find("x64-mingw-ucrt"), sources:)
+      rubyinstallers = RuntimeBuilder.new(platform: Fledge::Platform.find("aarch64-mingw-ucrt"), sources:)
 
-      assert_equal ["aarch64-mingw-ucrt"], RuntimeBuilder::Windows.new(builder: arm, build_dir: dir).hosts
-      assert_equal %w[x86_64-linux aarch64-linux arm64-darwin], RuntimeBuilder::Windows.new(builder: x64, build_dir: dir).hosts
+      assert_equal ["x64-mingw-ucrt"], RuntimeBuilder::Windows.new(builder: built, build_dir: dir).hosts
+      assert_equal %w[x86_64-linux aarch64-linux arm64-darwin], RuntimeBuilder::Windows.new(builder: rubyinstallers, build_dir: dir).hosts
     end
   end
 

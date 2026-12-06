@@ -170,9 +170,9 @@ class Parity
         "Ruby's own default and bundled gems."),
     Justification.new(fact: "requireable", reference: [RV_RUBY_EXTRAS], reason: "As for gems."),
     Justification.new(fact: "$LOADED_FEATURES", app: [%r{\A"<prefix>/lib/ruby/#{ABI}/rubygems/defaults/operating_system\.rb"\z}o],
-      platforms: ["arm64-darwin", "x86_64-linux", "aarch64-linux", "x86_64-linux-musl", "aarch64-linux-musl", *MOBILE],
+      platforms: ["arm64-darwin", "x86_64-linux", "aarch64-linux", "x86_64-linux-musl", "aarch64-linux-musl", "x64-mingw-ucrt", *MOBILE],
       reason: "Fledge's RubyGems defaults keep RubyGems to the runtime's gems; " \
-        "rv-ruby and jdx/ruby ship no such file, nor does the Ruby a musl runtime is built from."),
+        "rv-ruby and jdx/ruby ship no such file, nor does the Ruby a musl or x64 Windows runtime is built from."),
     Justification.new(fact: "Windows", platforms: %w[x64-mingw-ucrt aarch64-mingw-ucrt],
       reference: [/\A"code page"=\d+\z/, /\A"narrow DLL load"="no DLL"\z/],
       app: [/\A"code page"=65001\z/, /\A"narrow DLL load"="loaded"\z/],
@@ -422,8 +422,12 @@ class Parity
   # Unpacks the Ruby the runtime came from into the work folder, which
   # must exist, as it ships, and returns its ruby program: RubyInstaller's
   # release, or, where the runtime build compiles Ruby from source (musl
-  # Linux, macOS, glibc Linux), the runtime itself, whose bin/ruby is
-  # Ruby's own main.c linked against the same libruby. The ruby/spec
+  # Linux, macOS, glibc Linux, x64 Windows), the runtime itself, whose
+  # bin/ruby (on Windows ruby\bin\ruby.exe) is Ruby's own main.c linked
+  # against the same libruby or Ruby DLL. Against that reference parity
+  # checks what Fledge adds, the launcher and Bundler's setup, and not the
+  # Ruby, which is the same on both sides; on Windows it stays so until
+  # the reference is ruby-lang.org's own Windows Ruby. The ruby/spec
   # comparison runs its stock Ruby with it.
   def unpack_reference
     built = @builder.ruby_built_here?
@@ -435,7 +439,7 @@ class Parity
     end
     into = File.join(@work, "reference")
     FileUtils.mkdir_p(into)
-    if platform.windows?
+    if platform.windows? && !built
       # 7-Zip on PATH, as 7zz, 7z, or the 7za that mise.toml pins on
       # Windows, or where its installer puts it, as on GitHub's runners.
       seven_zip = %w[7zz 7z 7za].lazy.filter_map { |name| tool(name) }.first ||
@@ -444,7 +448,10 @@ class Parity
 
       system(seven_zip, "x", "-y", "-bd", "-o#{into}", archive, out: File::NULL, exception: true)
     else
-      system("tar", "-xzf", archive, "-C", into, exception: true)
+      # tar reads the archive from its own folder, since the GNU tar that
+      # Git and MSYS2 put on Windows' PATH reads C: in an archive's path
+      # as the name of a remote host.
+      system("tar", "-xzf", File.basename(archive), "-C", File.expand_path(into), chdir: File.dirname(archive), exception: true)
     end
     if built
       # Fledge's RubyGems defaults are Fledge's, not the Ruby's it built.

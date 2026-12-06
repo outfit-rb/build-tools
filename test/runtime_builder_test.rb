@@ -57,6 +57,7 @@ class RuntimeBuilderTest < Minitest::Test
     assert_equal Fledge::Platform.names.reject { |name| name.end_with?("-musl") }.sort, pins.keys.sort
     %w[arm64-darwin x86_64-linux aarch64-linux].each { |name| assert_equal({ "build" => "fledge" }, pins.fetch(name), name) }
     pins.each_value { |pin| assert_match(/\A\h{64}\z/, pin.fetch("sha256")) if pin.key?("url") }
+    assert_equal({ "build" => "fledge" }, pins.fetch("x64-mingw-ucrt"))
   end
 
   # rv-ruby's archives hold their Ruby in NAME/VERSION/, as Fledge's own
@@ -98,28 +99,17 @@ class RuntimeBuilderTest < Minitest::Test
     assert_equal "4.1.0dev (master #{revision})", ruby.fetch("version")
   end
 
-  # Windows on ARM64 takes RubyInstaller's ARM64 build of the same day,
-  # signed with the same key.
-  def test_windows_on_arm_pins_rubyinstallers_arm64_build_signed_by_the_same_key
-    platforms = builder("x64-mingw-ucrt").sources.fetch("ruby").fetch("platforms")
-    arm = platforms.fetch("aarch64-mingw-ucrt")
-
-    assert_equal "https://github.com/setdef/Fledge/releases/download/inputs-rubyinstaller-head-20261110/rubyinstaller-head-arm.7z", arm.fetch("url")
-    assert_equal "#{arm.fetch('url')}.asc", arm.fetch("signature").fetch("url")
-    assert_equal platforms.fetch("x64-mingw-ucrt").fetch("signature").fetch("key"), arm.fetch("signature").fetch("key")
-  end
-
   # RubyInstaller's rubyinstaller-head URL serves each day's build in
-  # place of the last, so the pin names the copy of the day's files that
-  # Fledge keeps as a pre-release of its own repository, named for the
-  # source and the day.
-  def test_windows_pins_rubyinstaller_its_signature_and_the_key_that_signed_it
-    pin = builder("x64-mingw-ucrt").sources.fetch("ruby").fetch("platforms").fetch("x64-mingw-ucrt")
+  # place of the last, so the ARM64 pin names the copy of the day's files
+  # that Fledge keeps as a pre-release of its own repository, named for
+  # the source and the day, and its signature, by the key that signed it.
+  def test_windows_on_arm_pins_rubyinstaller_its_signature_and_the_key_that_signed_it
+    pin = builder("aarch64-mingw-ucrt").sources.fetch("ruby").fetch("platforms").fetch("aarch64-mingw-ucrt")
     signature = pin.fetch("signature")
     key = signature.fetch("key")
 
-    assert_equal "https://github.com/setdef/Fledge/releases/download/inputs-rubyinstaller-head-20261110/rubyinstaller-head-x64.7z", pin.fetch("url")
-    assert_equal "901473edafd6b174d79978fc109d3df3ab73b1436719233f35c1a31b5b18bf58", pin.fetch("sha256")
+    assert_equal "https://github.com/setdef/Fledge/releases/download/inputs-rubyinstaller-head-20261110/rubyinstaller-head-arm.7z", pin.fetch("url")
+    assert_equal "7d1ae764cc530ded0ae7f0c6e610eea17c7ef4ce574e529963072674dc234b34", pin.fetch("sha256")
     assert_equal "#{pin.fetch('url')}.asc", signature.fetch("url")
     assert_match(/\A\h{64}\z/, signature.fetch("sha256"))
     assert_match(%r{\Ahttps://raw\.githubusercontent\.com/oneclick/rubyinstaller2/\h{40}/}, key.fetch("url"))
@@ -565,7 +555,8 @@ class RuntimeBuilderTest < Minitest::Test
       assert_equal %w[rake debug], recipe.__send__(:bundled_gems)
       assert builder.ruby_built_here?
       assert builder("x86_64-linux-musl").ruby_built_here?
-      refute builder("x64-mingw-ucrt").ruby_built_here?
+      assert builder("x64-mingw-ucrt").ruby_built_here?
+      refute builder("aarch64-mingw-ucrt").ruby_built_here?
     end
   end
 
@@ -938,14 +929,20 @@ class RuntimeBuilderTest < Minitest::Test
     commands.find { |command| command.include?("-Wl,-pie") }.each_cons(2).select { |flag, _| flag == "-framework" }.map(&:last)
   end
 
-  # The Windows launcher cross-compiles, so Windows runtimes build where
-  # llvm-mingw is pinned, and not on Windows itself.
-  def test_a_windows_runtime_builds_on_the_unix_platforms_llvm_mingw_is_pinned_for
-    windows = Fledge::Platform.find("x64-mingw-ucrt")
+  # The Windows launcher cross-compiles, so a Windows runtime over
+  # RubyInstaller's Ruby builds where llvm-mingw is pinned for a Unix
+  # computer, and not on Windows itself; one whose Ruby is built from
+  # source builds only on Windows of its own architecture, where MSYS2's
+  # compilers run.
+  def test_a_windows_runtime_builds_where_its_ruby_can_be_made
+    arm = Fledge::Platform.find("aarch64-mingw-ucrt")
+    x64 = Fledge::Platform.find("x64-mingw-ucrt")
 
-    error = assert_raises(RuntimeError) { RuntimeBuilder.new(platform: windows, host: windows).call }
-    assert_equal "x64-mingw-ucrt runtimes build on x86_64-linux, aarch64-linux, arm64-darwin only; " \
-      "this is x64-mingw-ucrt", error.message
+    error = assert_raises(RuntimeError) { RuntimeBuilder.new(platform: arm, host: arm).call }
+    assert_equal "aarch64-mingw-ucrt runtimes build on x86_64-linux, aarch64-linux, arm64-darwin only; " \
+      "this is aarch64-mingw-ucrt", error.message
+    error = assert_raises(RuntimeError) { RuntimeBuilder.new(platform: x64, host: Fledge::Platform.find("x86_64-linux")).call }
+    assert_equal "x64-mingw-ucrt runtimes build on x64-mingw-ucrt only; this is x86_64-linux", error.message
   end
 
   # A Ruby names a preview or a development build only in the

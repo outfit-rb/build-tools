@@ -212,7 +212,8 @@ class PinMoveTest < Minitest::Test
   end
 
   def test_a_pin_named_in_a_pattern_and_a_sha256_beside_its_file
-    checkout("runtime/licenses.yml" => "components:\n  - id: ca-certificates\n    version: cacert-2026-03-19\n", CA_FIXTURE => "old\n") do |root|
+    licenses = "components:\n  - id: ca-certificates\n    version: cacert-2026-03-19\n  - id: ca-certificates-windows\n    version: cacert-2026-03-19\n"
+    checkout("runtime/licenses.yml" => licenses, CA_FIXTURE => "old\n") do |root|
       new_url = "https://curl.se/ca/cacert-2026-11-05.pem"
       sha256 = Digest::SHA256.hexdigest("new\n")
       move = mover(root, Answers.new(new_url => "new\n", "#{new_url}.sha256" => "#{sha256}  cacert-2026-11-05.pem\n"))
@@ -229,6 +230,12 @@ class PinMoveTest < Minitest::Test
   CA_LICENSES = <<~YAML
     components:
       - id: ca-certificates
+        version: cacert-2026-03-19
+        download: https://curl.se/ca/cacert-2026-03-19.pem
+        files: ["{prefix}libexec/cert.pem"]
+        sha256:
+          "{prefix}libexec/cert.pem": b6e66569cc3d438dd5abe514d0df50005d570bfc96c14dca8f768d020cb96171
+      - id: ca-certificates-windows
         version: cacert-2026-03-19
         download: https://curl.se/ca/cacert-2026-03-19.pem
         files: ["{prefix}libexec/cert.pem"]

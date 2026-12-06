@@ -276,24 +276,24 @@ watched:
     tag: '\Aopenssl-(?<version>\d+\.\d+\.\d+)\z'
     line: 2
     names: [OpenSSL]
-    licenses: [openssl-fledge, openssl-musl, openssl-mobile]
+    licenses: [openssl-fledge, openssl-musl, openssl-mobile, openssl-windows]
     named: [runtime/mobile/openssl_certificates.c]
   libyaml:
     pins: [mobile.libyaml, musl-ruby.libyaml]
     github: yaml/libyaml
     tag: '\A(?<version>\d+\.\d+\.\d+)\z'
-    licenses: [libyaml-mobile, libyaml-musl, libyaml-fledge]
+    licenses: [libyaml-mobile, libyaml-musl, libyaml-fledge, libyaml-windows]
   libffi:
     pins: [mobile.libffi, musl-ruby.libffi]
     github: libffi/libffi
     tag: '\Av(?<version>\d+\.\d+\.\d+)\z'
-    licenses: [libffi-mobile, libffi-musl, libffi-fledge]
+    licenses: [libffi-mobile, libffi-musl, libffi-fledge, libffi-windows]
   zlib:
     pins: [musl-ruby.zlib]
     github: madler/zlib
     tag: '\Av(?<version>\d+\.\d+(?:\.\d+)*)\z'
     line: 1
-    licenses: [zlib-musl, zlib-fledge]
+    licenses: [zlib-musl, zlib-fledge, zlib-windows]
     named: [mise.toml]
   # curl's page of Mozilla's CA certificates, which links every dated
   # extract it has published.
@@ -305,7 +305,7 @@ watched:
     names: [Mozilla's CA certificates, cacert, ca-certificates]
     checksum: beside
     fixtures: [test/fixtures/cacert-curl.pem]
-    licenses: [ca-certificates]
+    licenses: [ca-certificates, ca-certificates-windows]
   # Google's repository of Android's SDK packages, the one Android
   # Studio's SDK manager reads; channel-0 is its stable channel, which
   # lists betas too, marked by a preview in their revision. Its revision

@@ -268,7 +268,7 @@ components:
         evidence: "GCC: (Alpine 15.2.0) 15.2.0"
 
   - id: gcc-runtime-msys2
-    name: GCC's runtime library (libgcc), linked statically by MSYS2's GCC into RubyInstaller's DLLs
+    name: GCC's runtime library (libgcc), linked statically by MSYS2's GCC into Ruby's DLL and extensions
     version: "13 to 16"
     license: GPL-3.0-or-later WITH GCC-exception-3.1
     kind: program
@@ -361,6 +361,7 @@ components:
     notice: openssl
     ships: shared libraries in ruby/lib/ruby/{abi}/{arch}/ and ruby/lib/ruby/{abi}/lib/
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
+    ruby_build: upstream
     files: ["{prefix}lib/ruby/{abi}/{arch}/lib{crypto,ssl}-3-{x64,arm64}.dll", "{prefix}lib/ruby/{abi}/lib/{engines-3,ossl-modules}/*.dll"]
     binaries: ["{prefix}lib/ruby/{abi}/{arch}/lib{crypto,ssl}-3-{x64,arm64}.dll", "{prefix}lib/ruby/{abi}/lib/{engines-3,ossl-modules}/*.dll"]
     embedded:
@@ -442,6 +443,7 @@ components:
     notice: libyaml
     ships: a shared library in ruby/lib/ruby/{abi}/x64-mingw-ucrt/
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
+    ruby_build: upstream
     files: ["{prefix}lib/ruby/{abi}/{arch}/libyaml-0-2.dll"]
     binaries: ["{prefix}lib/ruby/{abi}/{arch}/libyaml-0-2.dll"]
     embedded:
@@ -723,6 +725,7 @@ components:
     notice: zlib
     ships: a shared library in ruby/lib/ruby/{abi}/{arch}/
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
+    ruby_build: upstream
     files: ["{prefix}lib/ruby/{abi}/{arch}/zlib1.dll"]
     binaries: ["{prefix}lib/ruby/{abi}/{arch}/zlib1.dll"]
     embedded:
@@ -742,6 +745,7 @@ components:
     notice: zlib
     ships: a shared library in ruby/lib/ruby/{abi}/{arch}/, beside zlib.so, which imports it
     platforms: [x64-mingw-ucrt]
+    ruby_build: upstream
     files: ["{prefix}lib/ruby/{abi}/{arch}/libz-1.dll"]
     binaries: ["{prefix}lib/ruby/{abi}/{arch}/libz-1.dll"]
     embedded:
@@ -760,6 +764,7 @@ components:
     notice: zlib
     ships: a shared library in ruby/lib/ruby/{abi}/{arch}/, beside zlib.so, which imports it
     platforms: [aarch64-mingw-ucrt]
+    ruby_build: upstream
     files: ["{prefix}lib/ruby/{abi}/{arch}/libz-1.dll"]
     binaries: ["{prefix}lib/ruby/{abi}/{arch}/libz-1.dll"]
     embedded:
@@ -783,6 +788,7 @@ components:
     download: https://repo.msys2.org/mingw/sources/mingw-w64-gcc-16.2.0-6.src.tar.zst
     ships: ruby/bin/ruby_builtin_dlls/libgcc_s_seh-1.dll, a shared library digest/blake3.so loads
     platforms: [x64-mingw-ucrt]
+    ruby_build: upstream
     files: ["{prefix}bin/ruby_builtin_dlls/libgcc_s_seh-1.dll"]
     binaries: ["{prefix}bin/ruby_builtin_dlls/libgcc_s_seh-1.dll"]
     sha256:
@@ -883,6 +889,7 @@ components:
     notice: libffi
     ships: a shared library beside the fiddle gem's extension, and a copy in ruby/bin/ruby_builtin_dlls/ for gems compiled against libffi
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
+    ruby_build: upstream
     files: ["{prefix}lib/ruby/gems/{abi}/extensions/{gem_arch}/*/fiddle-*/libffi-8.dll", "{prefix}bin/ruby_builtin_dlls/libffi-8.dll"]
     binaries: ["{prefix}lib/ruby/gems/{abi}/extensions/{gem_arch}/*/fiddle-*/libffi-8.dll", "{prefix}bin/ruby_builtin_dlls/libffi-8.dll"]
     embedded:
@@ -898,6 +905,7 @@ components:
     notice: mingw-w64
     ships: a shared library in ruby/bin/ruby_builtin_dlls/ and ruby/lib/ruby/{abi}/{arch}/
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
+    ruby_build: upstream
     files: ["{prefix}bin/ruby_builtin_dlls/libwinpthread-1.dll", "{prefix}lib/ruby/{abi}/{arch}/libwinpthread-1.dll"]
     binaries: ["{prefix}bin/ruby_builtin_dlls/libwinpthread-1.dll", "{prefix}lib/ruby/{abi}/{arch}/libwinpthread-1.dll"]
 
@@ -942,6 +950,7 @@ components:
     source: gmp
     ships: ruby/bin/ruby_builtin_dlls/libgmp-10.dll, a shared library Ruby's DLL loads
     platforms: [x64-mingw-ucrt]
+    ruby_build: upstream
     files: ["{prefix}bin/ruby_builtin_dlls/libgmp-10.dll"]
     binaries: ["{prefix}bin/ruby_builtin_dlls/libgmp-10.dll"]
     # MSYS2's mingw-w64-ucrt-x86_64-gmp 6.3.0-2 holds this very file, so
@@ -961,6 +970,7 @@ components:
     source: gmp
     ships: ruby/bin/ruby_builtin_dlls/libgmp-10.dll, a shared library Ruby's DLL loads
     platforms: [aarch64-mingw-ucrt]
+    ruby_build: upstream
     files: ["{prefix}bin/ruby_builtin_dlls/libgmp-10.dll"]
     binaries: ["{prefix}bin/ruby_builtin_dlls/libgmp-10.dll"]
     # MSYS2's mingw-w64-ucrt-x86_64-gmp 6.3.0-2 holds this very file, so
@@ -976,6 +986,7 @@ components:
     download: https://github.com/msys2/MSYS2-keyring
     ships: ruby/packages/ (only in RubyInstaller's whole tree; a runtime leaves it out)
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
+    ruby_build: upstream
     files: ["{prefix}packages/**"]
 
   - id: ca-certificates
@@ -1003,6 +1014,7 @@ components:
     notice: ca-certificates
     ships: ruby/lib/ruby/{abi}/etc/ssl/cert.pem, unmodified
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
+    ruby_build: upstream
     files: ["{prefix}lib/ruby/{abi}/etc/ssl/cert.pem"]
     # The file in RubyInstaller's two pinned archives (checked
     # 2026-11-22), whose own line reads "as of: 2026-10-21 11:14:25 UTC".
@@ -1018,6 +1030,7 @@ components:
     notice: rubyinstaller
     ships: the files RubyInstaller adds to Ruby (ruby/LICENSE.txt, the DLL manifests, ruby/lib/ruby/site_ruby/)
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
+    ruby_build: upstream
     files:
       - "{prefix}LICENSE.txt"
       - "{prefix}lib/ruby/site_ruby/**"
@@ -1074,6 +1087,7 @@ components:
     source: gmp
     ships: notices/sources/gmp/, in every app
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
+    ruby_build: upstream
     files: ["notices/sources/gmp/**"]
 
   - id: appimage-runtime-source
@@ -1123,11 +1137,13 @@ components:
     notice: ruby
     ships: compiled into Ruby's DLL in ruby/bin/
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
+    ruby_build: upstream
     embedded:
       - files: ["{prefix}bin/{x64,aarch64}-ucrt-ruby*.dll"]
 
-  # Ruby 4.1.0-preview1, everywhere but Windows and musl Linux
-  # (runtime/sources.yml).
+  # Ruby 4.1.0-preview1, everywhere but Windows on ARM64 and musl Linux
+  # (runtime/sources.yml): ruby-build's source pin, which x64 Windows
+  # builds too, and the phones'.
   - id: ruby
     name: Ruby, with the third-party code its LEGAL lists (Onigmo, and others)
     version: 4.1.0-preview1
@@ -1136,11 +1152,11 @@ components:
     supplier: "Organization: Ruby core team"
     download: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview1.tar.gz
     notice: ruby
-    ships: "compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, and on Android, libfledgeruby), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries"
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, ios, android]
+    ships: "compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, on Android, libfledgeruby, and on Windows, Ruby's DLL in ruby/bin/ and, as main.c, ruby.exe and rubyw.exe beside it), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries"
+    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x64-mingw-ucrt, ios, android]
     fallback: true
     embedded:
-      - files: [launcher, "{prefix}bin/ruby", FledgeRuby.xcframework/*/FledgeRuby.framework/FledgeRuby, FledgeRuby.aar!jni/*/libfledgeruby.so]
+      - files: [launcher, "{prefix}bin/ruby", "{prefix}bin/{x64,aarch64}-ucrt-ruby*.dll", FledgeRuby.xcframework/*/FledgeRuby.framework/FledgeRuby, FledgeRuby.aar!jni/*/libfledgeruby.so]
         evidence: "2d08b5f42f"
     files:
       - "{prefix}lib/ruby/{abi}/**"
@@ -1232,6 +1248,7 @@ components:
     notice: ruby
     ships: "compiled into Ruby's DLL in ruby/bin/ and, as main.c, into ruby.exe and rubyw.exe beside it, and its standard library in ruby/lib/ruby/"
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
+    ruby_build: upstream
     fallback: true
     embedded:
       - files: ["{prefix}bin/{x64,aarch64}-ucrt-ruby*.dll"]
@@ -1268,6 +1285,129 @@ components:
       - "{prefix}lib/ruby/{abi}/{arch}/enc/trans/{big5,cesu_8,chinese,ebcdic,emoji,emoji_iso2022_kddi,emoji_sjis_docomo,emoji_sjis_kddi,emoji_sjis_softbank,escape,gb18030,gbk,iso2022,japanese,japanese_euc,japanese_sjis,korean,single_byte,transdb,utf8_mac,utf_16_32}.{so}"
       # The debug symbols jdx/ruby's macOS build keeps beside each one.
       - "{prefix}lib/ruby/{abi}/{arch}/**/*.bundle.dSYM/Contents/Resources/DWARF/*.bundle"
+
+  # What Fledge's own build of Windows' Ruby holds besides Ruby (the ruby
+  # entry), for a Windows platform whose Ruby pin says build: fledge
+  # (runtime/sources.yml): ruby-build's Ruby, compiled in a pinned MSYS2
+  # (RuntimeBuilder::WindowsRuby), with the libraries Ruby's extensions
+  # link statically, and the two DLLs it copies from that MSYS2 for gems
+  # compiled against MSYS2's libraries. ruby-win32-fledge's version is
+  # ruby-build's Ruby's, which a move of that pin moves too.
+  - id: ruby-win32-fledge
+    name: Ruby's win32/win32.c, compiled into Ruby's DLL (Ruby's LEGAL)
+    version: 4.1.0-preview1
+    license: GPL-1.0-or-later OR Artistic-1.0-Perl
+    kind: program
+    download: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview1.tar.gz
+    notice: ruby
+    ships: compiled into Ruby's DLL in ruby/bin/
+    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
+    ruby_build: fledge
+    embedded:
+      - files: ["{prefix}bin/{x64,aarch64}-ucrt-ruby*.dll"]
+
+  - id: openssl-windows
+    name: OpenSSL, compiled into Ruby's openssl extension
+    version: 3.5.10
+    license: Apache-2.0
+    kind: program
+    download: https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
+    notice: openssl
+    ships: "compiled into ruby/lib/ruby/{abi}/{arch}/openssl.so"
+    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
+    ruby_build: fledge
+    embedded:
+      - files: ["{prefix}lib/ruby/{abi}/{arch}/openssl.{so}"]
+        evidence: "OpenSSL 3.5.10 "
+
+  - id: libyaml-windows
+    name: libyaml, compiled into Ruby's psych extension
+    version: 0.2.7
+    license: MIT
+    kind: program
+    download: https://github.com/yaml/libyaml/releases/download/0.2.7/yaml-0.2.7.tar.gz
+    notice: libyaml
+    ships: "compiled into ruby/lib/ruby/{abi}/{arch}/psych.so"
+    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
+    ruby_build: fledge
+    embedded:
+      - files: ["{prefix}lib/ruby/{abi}/{arch}/psych.{so}"]
+        evidence: "0.2.7\0"
+
+  - id: zlib-windows
+    name: zlib, compiled into Ruby's zlib extension
+    version: 1.3.2
+    license: Zlib
+    kind: program
+    download: https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz
+    notice: zlib
+    ships: "compiled into ruby/lib/ruby/{abi}/{arch}/zlib.so"
+    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
+    ruby_build: fledge
+    embedded:
+      - files: ["{prefix}lib/ruby/{abi}/{arch}/zlib.{so}"]
+        evidence: "deflate 1.3.2 "
+
+  - id: libffi-windows
+    name: libffi, compiled into the fiddle gem's extension
+    version: 3.8.2
+    license: MIT
+    kind: program
+    download: https://github.com/libffi/libffi/releases/download/v3.8.2/libffi-3.8.2.tar.gz
+    notice: libffi
+    ships: compiled into the fiddle gem's extension
+    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
+    ruby_build: fledge
+    embedded:
+      - files: ["{prefix}lib/ruby/gems/{abi}/extensions/{gem_arch}/*/fiddle-*/fiddle.{so}"]
+        evidence: "3.8.2\0"
+
+  - id: ca-certificates-windows
+    name: Mozilla's CA certificates, as curl publishes them
+    version: cacert-2026-03-19
+    license: MPL-2.0
+    kind: files
+    download: https://curl.se/ca/cacert-2026-03-19.pem
+    notice: ca-certificates
+    ships: ruby/lib/ruby/{abi}/etc/ssl/cert.pem, unmodified, where RubyInstaller's Ruby keeps its bundle
+    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
+    ruby_build: fledge
+    files: ["{prefix}lib/ruby/{abi}/etc/ssl/cert.pem"]
+    sha256:
+      "{prefix}lib/ruby/{abi}/etc/ssl/cert.pem": b6e66569cc3d438dd5abe514d0df50005d570bfc96c14dca8f768d020cb96171
+
+  # The DLLs of MSYS2's zlib and libffi, the environment's own that built
+  # the Ruby, for gems compiled against MSYS2's libraries
+  # (RuntimeBuilder::WindowsRuby::GEM_DLLS); runtime/sources.yml pins
+  # each package (msys2.packages).
+  - id: zlib-msys2-dll
+    name: zlib (libz-1.dll), from MSYS2's zlib 1.4-2
+    version: "1.4"
+    license: Zlib
+    kind: shared_library
+    download: https://repo.msys2.org/mingw/sources/mingw-w64-zlib-1.4-2.src.tar.zst
+    notice: zlib
+    ships: a shared library in ruby/bin/ruby_builtin_dlls/, for gems compiled against MSYS2's zlib
+    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
+    ruby_build: fledge
+    files: ["{prefix}bin/ruby_builtin_dlls/libz-1.dll"]
+    binaries: ["{prefix}bin/ruby_builtin_dlls/libz-1.dll"]
+    embedded:
+      - files: ["{prefix}bin/ruby_builtin_dlls/libz-1.dll"]
+        evidence: "deflate 1.4 "
+
+  - id: libffi-msys2-dll
+    name: libffi (libffi-8.dll), from MSYS2's libffi 3.8.3-1
+    version: 3.8.3
+    license: MIT
+    kind: shared_library
+    download: https://repo.msys2.org/mingw/sources/mingw-w64-libffi-3.8.3-1.src.tar.zst
+    notice: libffi
+    ships: a shared library in ruby/bin/ruby_builtin_dlls/, for gems compiled against MSYS2's libffi
+    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
+    ruby_build: fledge
+    files: ["{prefix}bin/ruby_builtin_dlls/libffi-8.dll"]
+    binaries: ["{prefix}bin/ruby_builtin_dlls/libffi-8.dll"]
 
 # Gems whose files hold more than their specification says: another
 # license, or a license text the gem's own files do not carry (a

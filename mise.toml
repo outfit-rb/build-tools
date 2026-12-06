@@ -44,7 +44,7 @@ ruby.compile = false
 # ruby). On macOS and Linux that is the release, from jdx/ruby. On
 # Windows mise's ruby installs RubyInstaller's build of a version, which
 # does not exist for a preview, so there the table at the end installs
-# the Windows runtimes' own Ruby instead.
+# RubyInstaller's head build instead, the ARM64 runtime's Ruby.
 ruby = { version = "4.1.0-preview1", os = ["linux", "macos"] }
 python = "3.12"
 uv = "0.13.4"
@@ -147,10 +147,12 @@ platforms.linux-arm64 = { url = "https://github.com/ip7z/7zip/releases/download/
 platforms.windows-x64 = { url = "https://github.com/ip7z/7zip/releases/download/26.05/7z2605-extra.7z", checksum = "sha256:f27a8f103c84785026edcba1f67faf1357225df9d19ddb0b7760d55947141bc7", bin_path = "x64" }
 platforms.windows-arm64 = { url = "https://github.com/ip7z/7zip/releases/download/26.05/7z2605-extra.7z", checksum = "sha256:f27a8f103c84785026edcba1f67faf1357225df9d19ddb0b7760d55947141bc7", bin_path = "arm64" }
 
-# On Windows, the very archive of RubyInstaller's head build the Windows
-# runtimes are built from: the URL and SHA-256 of runtime/sources.yml's
-# x64-mingw-ucrt and aarch64-mingw-ucrt pins, which
-# test/contributor_tools_test.rb keeps equal to these. mise's http backend
+# On Windows, RubyInstaller's head build: on ARM64 the very archive the
+# ARM64 Windows runtime is built from, the URL and SHA-256 of
+# runtime/sources.yml's aarch64-mingw-ucrt pin, which
+# test/contributor_tools_test.rb keeps equal to these, and on x64 the
+# same day's x64 build, which Fledge runs on and no runtime is built from
+# (the x64 runtime's Ruby is Fledge's own build). mise's http backend
 # refuses a download whose SHA-256 differs, unpacks the 7-Zip archive,
 # and puts its bin/ on PATH. It does not check the archive's PGP
 # signature, as a runtime build does; the SHA-256 is that of the archive
