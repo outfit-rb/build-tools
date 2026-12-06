@@ -254,6 +254,37 @@ module Fledge
       GemFiles.in_folder(checkout)
     end
 
+    # Makes +destination+ a copy of the files the gemspec lists, and the
+    # gemspec evaluated, which is what <tt>gem build</tt> packs, without
+    # the rest of the folder (its dependencies' folders, its output). It
+    # is for what a gem's package alone needs, such as the executables'
+    # wrappers.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   package.copy_listed_to("tmp/copy") # => "tmp/copy"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def copy_listed_to(destination)
+      FileUtils.rm_rf(destination)
+      FileUtils.mkdir_p(destination)
+      spec.files.each do |relative|
+        source = File.join(checkout, relative)
+        next unless File.file?(source)
+
+        FileUtils.mkdir_p(File.dirname(File.join(destination, relative)))
+        FileUtils.cp(source, File.join(destination, relative), preserve: true)
+      end
+      File.binwrite(File.join(destination, gemspec), spec.to_ruby)
+      destination
+    end
+
     # The bytes of the file at +path+ in the gem's folder, or +nil+ when
     # the folder has none there: what a file of a copy is compared with to
     # tell what a build wrote (Fledge::NativeBuild::BuiltFiles).

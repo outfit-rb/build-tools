@@ -259,7 +259,7 @@ module Fledge
       when GemPackage then [gem, { "gem" => base.path }]
       when GitPackage then [gem, { "dir" => File.dirname(File.join(base.checkout, base.gemspec)), "gemspec" => File.join(base.checkout, base.gemspec) }]
       when PathPackage
-        copy = base.copy_to(File.join(home, "..", "stub-copies", base.scope))
+        copy = base.copy_listed_to(File.join(home, "..", "stub-copies", base.scope))
         [gem, { "dir" => copy, "gemspec" => File.join(copy, base.gemspec) }]
       else raise Error, "#{gem} is not a gem from a gem server, from git, or from a folder"
       end
