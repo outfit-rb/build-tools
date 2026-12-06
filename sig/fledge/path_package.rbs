@@ -32,6 +32,8 @@ module Fledge
 
     def original: (String path) -> String?
 
+    def original_link: (String path) -> String?
+
     private def copy_folder: (String from, String to) -> void
 
     def app_entries: (Array[Entry] built) -> Array[Entry]

@@ -305,6 +305,26 @@ module Fledge
       File.binread(file) if File.file?(file) && !File.symlink?(file)
     end
 
+    # Where the link at +path+ in the gem's folder leads, as the link says
+    # it, or +nil+ when the folder has no link there: what a link of a
+    # copy is compared with (Fledge::NativeBuild::BuiltFiles).
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   package.original_link("vendor/product.env") # => "../fixtures/game/product.env"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def original_link(path)
+      file = File.join(checkout, path)
+      File.readlink(file) if File.symlink?(file)
+    end
+
     # Copies +from+ into +to+, folder by folder, keeping links as links.
     private def copy_folder(from, to)
       FileUtils.mkdir_p(to)

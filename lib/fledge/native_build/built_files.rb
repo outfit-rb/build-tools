@@ -37,7 +37,8 @@ module Fledge
       # (a path gem's own copy of what the build wrote there, compiled by
       # its developer for their Ruby). A path gem's copy holds its whole
       # folder (PathPackage#copy_to), so a file there whose bytes are the
-      # folder's is the developer's. Neither git's files, such as a
+      # folder's, or a link that leads where the folder's does, is the
+      # developer's. Neither git's files, such as a
       # submodule's <tt>.git</tt> in a git gem's copy, which a git or path
       # gem ships without, nor a path gem's evaluated gemspec, which
       # Fledge wrote into its copy, is the build's.
@@ -47,9 +48,16 @@ module Fledge
         Entry.walk(gem_dir, prune: -> (folder) { File.basename(folder) == ".git" }).reject do |entry|
           content = entry.content.to_s
           entry.type == :directory || own[entry.path] == content || File.basename(entry.path) == ".git" ||
-            (path && (entry.path == path.gemspec || path.original(entry.path) == content))
+            (path && (entry.path == path.gemspec || developers?(path, entry, content)))
         end
       end
+
+      # Whether +entry+ of +package+'s copy, whose bytes are +content+, is
+      # as the folder it was copied from holds it.
+      def self.developers?(package, entry, content)
+        (entry.type == :symlink) ? package.original_link(entry.path) == entry.link : package.original(entry.path) == content
+      end
+      private_class_method :developers?
 
       # Those of +entries+, from ::of, that Ruby may load: each in one of
       # +folders+, the gem's require paths, and each shared library
