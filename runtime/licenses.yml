@@ -1408,6 +1408,9 @@ components:
     ruby_build: fledge
     files: ["{prefix}bin/ruby_builtin_dlls/libffi-8.dll"]
     binaries: ["{prefix}bin/ruby_builtin_dlls/libffi-8.dll"]
+    embedded:
+      - files: ["{prefix}bin/ruby_builtin_dlls/libffi-8.dll"]
+        evidence: "3.8.3\0"
 
 # Gems whose files hold more than their specification says: another
 # license, or a license text the gem's own files do not carry (a
