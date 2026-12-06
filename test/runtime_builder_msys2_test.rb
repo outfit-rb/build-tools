@@ -108,7 +108,8 @@ class RuntimeBuilderMsys2Test < Minitest::Test
 
   # A command runs through the environment's own bash, from the folder
   # it names in MSYS2's form, with only that MSYS2's programs and
-  # Windows' System32 on PATH.
+  # Windows' System32 on PATH, and no compiler, flags, or Ruby settings
+  # of the computer's.
   def test_run_runs_a_command_in_the_environment
     Dir.mktmpdir do |dir|
       builder = Builder.new(SOURCES)
@@ -119,6 +120,7 @@ class RuntimeBuilderMsys2Test < Minitest::Test
       assert_equal ["-c", 'cd "$1" && shift && exec "$@"', "bash", "/c/work/zlib", "make", "-j2"], rest
       assert_equal "UCRT64", env.fetch("MSYSTEM")
       assert_equal "-O2", env.fetch("CFLAGS")
+      assert_equal [nil, nil, nil], env.fetch_values("CC", "PKG_CONFIG_PATH", "RUBYOPT")
       assert_equal ["/rust/bin", File.join(dir, "msys64", "ucrt64", "bin")], env.fetch("PATH").split(File::PATH_SEPARATOR).first(2)
     end
   end

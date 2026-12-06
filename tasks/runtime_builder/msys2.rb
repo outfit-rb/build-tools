@@ -28,6 +28,37 @@ class RuntimeBuilder
       "aarch64-mingw-ucrt" => %w[CLANGARM64 clangarm64],
     }.freeze
 
+    # The variables of the computer's environment that would change what
+    # the build compiles, links, or runs Ruby with: a compiler's, its
+    # flags, pkg-config's folders, Ruby's own settings, and those of
+    # another MSYS2 or RubyInstaller.
+    BUILD_VARIABLES = %w[
+      CC
+      CXX
+      CPP
+      LD
+      AR
+      CFLAGS
+      CXXFLAGS
+      CPPFLAGS
+      LDFLAGS
+      LIBS
+      PKG_CONFIG
+      PKG_CONFIG_PATH
+      PKG_CONFIG_LIBDIR
+      PKG_CONFIG_SYSROOT_DIR
+      RUBYOPT
+      RUBYLIB
+      GEM_HOME
+      GEM_PATH
+      BUNDLE_GEMFILE
+      MSYS2_PATH
+      MSYSTEM_PREFIX
+      MINGW_PREFIX
+      RI_DEVKIT
+      RUBY_DLL_PATH
+    ].freeze
+
     # Where MSYS2 publishes its packages and their signatures: a package
     # pin's path is relative to it. repo.msys2.org keeps every version;
     # mirror.msys2.org sends a download to a mirror near the computer,
@@ -64,12 +95,14 @@ class RuntimeBuilder
     end
 
     # Runs +command+ in the environment, from the folder +chdir+, as
-    # RuntimeBuilder#run runs one: through MSYS2's bash, with MSYSTEM set
-    # and PATH holding only the environment's programs, MSYS2's own, and
-    # Windows' System32, so that configure scripts and make find this
-    # MSYS2's tools and nothing of the computer's. A Hash before the
-    # command adds to the environment, and a PATH in it goes before the
-    # environment's (a Rust compiler's folder, say).
+    # RuntimeBuilder#run runs one: through MSYS2's bash, with MSYSTEM set,
+    # PATH holding only the environment's programs, MSYS2's own, and
+    # Windows' System32, and the variables a compiler, pkg-config, or Ruby
+    # reads (BUILD_VARIABLES) unset, so that configure scripts and make
+    # find this MSYS2's tools and none the computer names. The rest of the
+    # computer's variables reach the command, as every program's do. A
+    # Hash before the command adds to the environment, and a PATH in it
+    # goes before the environment's (a Rust compiler's folder, say).
     def run(*command, chdir:, out: $stdout, err: $stderr)
       env = command.first.is_a?(Hash) ? command.shift : {}
       env = environment.merge(env) { |name, ours, theirs| (name == "PATH") ? [theirs, ours].join(File::PATH_SEPARATOR) : theirs }
@@ -97,6 +130,7 @@ class RuntimeBuilder
     private def environment
       system32 = File.join(ENV.fetch("SystemRoot", "C:/Windows"), "System32")
       {
+        **BUILD_VARIABLES.to_h { |name| [name, nil] },
         "MSYSTEM" => @msystem,
         "CHERE_INVOKING" => "1",
         "PATH" => [File.join(@root, @folder, "bin"), File.join(@root, "usr", "bin"), system32].join(File::PATH_SEPARATOR),
