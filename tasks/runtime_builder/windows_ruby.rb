@@ -49,8 +49,20 @@ class RuntimeBuilder
       prefix = RubyBuild.new(builder: @builder, build_dir: ruby_build_dir, pins:, edits: [], openssl_target: OPENSSL_TARGETS.fetch(platform),
         library: RubyBuild::Shared, runner: @msys2, certificates: Certificates, options: rust ? ["--enable-zjit"] : [],
         env: rust ? { "PATH" => File.join(rust, "bin") } : {}, ldflags: (platform == "x64-mingw-ucrt") ? "-static-libgcc" : nil).call
+      strip_debug(prefix)
       check_imports(prefix)
       prefix
+    end
+
+    # Strips the debug information Ruby's build compiles in from
+    # Ruby's DLL and every extension, with the MSYS2's strip, as
+    # Pruning.strip_extensions strips a Linux Ruby's: nothing an app runs
+    # reads it, and it is most of each file's size.
+    private def strip_debug(prefix)
+      # Relative to the prefix, so that some 200 files stay within the
+      # length of a Windows command line.
+      files = Dir.glob("{bin/*.dll,lib/ruby/**/*.so}", base: prefix)
+      @msys2.run("strip", "--strip-debug", *files, chdir: prefix)
     end
 
     # The bundled gems the runtime keeps: those of the source the Ruby
