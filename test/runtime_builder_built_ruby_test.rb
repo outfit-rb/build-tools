@@ -50,6 +50,7 @@ class RuntimeBuilderBuiltRubyTest < Minitest::Test
     files = {
       File.join(archive.prefix, "bin", "ruby") => "ruby",
       File.join(archive.deps, "lib", "pkgconfig", "openssl.pc") => "prefix=#{archive.deps}\nlibdir=#{archive.deps}/lib\n",
+      File.join(archive.deps, "lib", "libffi.la") => "libdir='#{archive.deps}/lib'\n",
       File.join(archive.xcrypt, "lib", "libcrypt.so.2") => "crypt",
       File.join(archive.build_dir, "sources", "ruby", "gems", "bundled_gems") => "minitest 5.0\n",
     }
@@ -154,9 +155,119 @@ class RuntimeBuilderBuiltRubyTest < Minitest::Test
     assert_equal("ruby", File.read(File.join(elsewhere.prefix, "bin", "ruby")))
     assert_equal("prefix=#{elsewhere.deps}\nlibdir=#{elsewhere.deps}/lib\n",
       File.read(File.join(elsewhere.deps, "lib", "pkgconfig", "openssl.pc")))
+    assert_equal("libdir='#{elsewhere.deps}/lib'\n", File.read(File.join(elsewhere.deps, "lib", "libffi.la")))
     assert_equal(%w[minitest], elsewhere.bundled_gems)
     assert_path_exists(File.join(elsewhere.xcrypt, "lib", "libcrypt.so.2"))
     refute_path_exists(File.join(elsewhere.build_dir, "stale"))
+  end
+
+  # A builder that records the commands it runs.
+  def recording(builder)
+    commands = []
+    run = builder.method(:run)
+    builder.define_singleton_method(:run) do |*command, **options|
+      commands << command.reject { |part| part.is_a?(Hash) }
+      run.call(*command, **options)
+    end
+    commands
+  end
+
+  # A Ruby kept from one build folder, and a folder to unpack it into.
+  def kept_ruby
+    builder = self.builder
+    store = RuntimeBuilder::BuiltRuby.new(builder, folder: @store)
+    key = builder.ruby_key
+    quietly { store.keep(key, built(builder, "there")) }
+    elsewhere = RubyArchive.new(platform: builder.platform, work: File.join(@work, "elsewhere"), builder:)
+    [store, key, elsewhere]
+  end
+
+  # Unpacks, and returns what it returned and what it wrote to standard
+  # error.
+  def unpacking(store, key, archive)
+    result = nil
+    _, err = capture_subprocess_io { result = store.unpack(key, archive) }
+    [result, err]
+  end
+
+  # A Ruby that cannot be unpacked is no reason to fail the build: the
+  # build compiles Ruby, and the next one keeps it.
+  def assert_dropped(store, key, archive)
+    result, err = unpacking(store, key, archive)
+
+    refute(result)
+    assert_match(/Ruby is compiled/, err)
+    refute_path_exists(store.path(key))
+    refute_path_exists(store.checksum_path(key))
+  end
+
+  def test_a_kept_ruby_has_its_sha256_beside_it
+    store, key, = kept_ruby
+
+    assert_equal(Digest::SHA256.file(store.path(key)).hexdigest, File.read(store.checksum_path(key)).strip)
+  end
+
+  def test_a_ruby_whose_archive_is_cut_short_is_dropped
+    store, key, elsewhere = kept_ruby
+    File.truncate(store.path(key), File.size(store.path(key)) / 2)
+    File.write(store.checksum_path(key), Digest::SHA256.file(store.path(key)).hexdigest)
+
+    assert_dropped(store, key, elsewhere)
+  end
+
+  def test_a_ruby_whose_archive_is_not_the_one_recorded_is_dropped
+    store, key, elsewhere = kept_ruby
+    File.write(store.checksum_path(key), "0" * 64)
+
+    assert_dropped(store, key, elsewhere)
+  end
+
+  def test_a_ruby_with_no_record_is_dropped
+    store, key, elsewhere = kept_ruby
+    File.delete(store.checksum_path(key))
+
+    assert_dropped(store, key, elsewhere)
+  end
+
+  def test_a_kept_ruby_is_unpacked_without_its_archives_owners
+    store, key, elsewhere = kept_ruby
+    commands = recording(store.instance_variable_get(:@builder))
+    quietly { store.unpack(key, elsewhere) }
+
+    assert(commands.any? { |command| command.first == "tar" && command.include?("-xzf") && command.include?("--no-same-owner") }, commands.inspect)
+  end
+
+  # Builds in containers, whose process numbers repeat from one to the
+  # next, may keep the same Ruby at once.
+  def test_each_keep_writes_its_partial_file_under_a_random_name
+    builder = self.builder
+    commands = recording(builder)
+    store = RuntimeBuilder::BuiltRuby.new(builder, folder: @store)
+    2.times { quietly { store.keep(builder.ruby_key, built(builder, "new")) } }
+    partials = commands.filter_map { |command| command[2] if command.first == "tar" && command[1] == "-czf" }
+
+    assert_equal 2, partials.uniq.size, partials.inspect
+    partials.each { |partial| refute_includes(File.basename(partial), Process.pid.to_s) }
+  end
+
+  def test_keeping_a_ruby_removes_the_stale_partial_files_of_its_platform_and_no_others
+    FileUtils.mkdir_p(@store)
+    stale, fresh, other = [
+      ["x86_64-linux", "a", 2 * 60 * 60],
+      ["x86_64-linux", "b", 0],
+      ["aarch64-linux", "c", 2 * 60 * 60],
+    ].map do |platform, digit, age|
+      File.join(@store, "ruby-#{platform}-#{digit * 64}.tar.gz.#{digit * 16}.part").tap do |path|
+        File.write(path, "partial")
+        File.utime(Time.now - age, Time.now - age, path)
+      end
+    end
+    builder = self.builder
+    quietly { RuntimeBuilder::BuiltRuby.new(builder, folder: @store).keep(builder.ruby_key, built(builder, "new")) }
+
+    refute_path_exists(stale)
+    assert_path_exists(fresh)
+    assert_path_exists(other)
   end
 
   def test_the_archive_is_named_for_the_platform_and_the_digest
@@ -178,12 +289,15 @@ class RuntimeBuilderBuiltRubyTest < Minitest::Test
       end
     end
     others.each { |path| File.write(path, "other") }
+    old.each { |path| File.write("#{path}.sha256", "0" * 64) }
     builder = self.builder
     kept = quietly { RuntimeBuilder::BuiltRuby.new(builder, folder: @store).keep(builder.ruby_key, built(builder, "new")) }
 
     assert_path_exists(kept)
     old.take(RuntimeBuilder::BuiltRuby::KEPT - 1).each { |path| assert_path_exists(path) }
     refute_path_exists(old.last)
+    refute_path_exists("#{old.last}.sha256")
+    assert_path_exists("#{old.first}.sha256")
     others.each { |path| assert_path_exists(path) }
   end
 

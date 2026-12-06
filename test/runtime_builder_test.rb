@@ -575,7 +575,7 @@ class RuntimeBuilderTest < Minitest::Test
       builder.sources.dig("ruby-build", "ruby")["sha256"] = "0" * 64
 
       assert_equal 1, compile.call("moved").builds
-      assert_equal 2, Dir.children(File.join(dir, "rubies")).size
+      assert_equal 2, Dir.children(File.join(dir, "rubies")).grep(/\.tar\.gz\z/).size
     end
   end
 

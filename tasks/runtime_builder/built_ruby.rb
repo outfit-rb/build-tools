@@ -5,8 +5,10 @@
 # SPDX-License-Identifier: MIT
 #++
 
+require "digest"
 require "fileutils"
 require "json"
+require "securerandom"
 
 class RuntimeBuilder
   # The Rubies that runtimes' builds compiled from source, each kept as
@@ -19,9 +21,13 @@ class RuntimeBuilder
   #
   # The archives are in a folder beside the downloads
   # (DownloadCache.folder), which every build on the computer shares.
-  # Builds running at once may each keep the same Ruby: each writes its
-  # own file and renames it into place, so a reader finds a whole
-  # archive or none.
+  # Builds running at once may each keep the same Ruby: each writes a
+  # file under a random name, so that builds in containers whose process
+  # numbers repeat do not share one, and renames it into place, so a
+  # reader finds a whole archive or none. Each archive has its SHA-256
+  # beside it, which a build checks before it unpacks the archive: a
+  # Ruby whose archive a crash cut short, or a disk changed, is compiled
+  # again, never unpacked.
   class BuiltRuby
     # The files a Ruby's build reads besides its pins: the build of
     # Ruby and of the libraries linked into it, the option of Ruby's
@@ -62,6 +68,11 @@ class RuntimeBuilder
     # master does not fill its disk.
     KEPT = 4
 
+    # How long a partial file may sit in the folder before a build that
+    # keeps a Ruby of its platform removes it, as a crashed build's: well
+    # past the time it takes to write one.
+    STALE = 60 * 60
+
     # The file in a kept archive that names the folder it was built in,
     # whose path the libraries' pkg-config and libtool files hold.
     BUILT_IN = ".built-in"
@@ -94,21 +105,31 @@ class RuntimeBuilder
       File.join(@folder, "ruby-#{@builder.platform.name}-#{key.digest}.tar.gz")
     end
 
+    # The path of the file beside the archive of +key+ that holds the
+    # archive's SHA-256.
+    def checksum_path(key)
+      "#{path(key)}.sha256"
+    end
+
     # Unpacks the Ruby +key+ names into the build folder of +archive+ (a
     # RubyArchive), as its #ruby would have left it, and returns true; or
     # returns false, and changes nothing, when no Ruby of that key is
-    # kept.
+    # kept. A kept Ruby that is not whole, whether its record of the
+    # archive's SHA-256 is missing or another, or it does not unpack,
+    # is removed and not unpacked, and the build compiles Ruby as it
+    # would have without it.
     def unpack(key, archive)
       kept = path(key)
       return false unless File.file?(kept)
 
-      puts "#{@builder.platform}: reusing the Ruby built from the same inputs, #{kept}"
+      problem = flaw(key)
+      problem ||= unpack_into(kept, archive)
+      return reuse(kept) unless problem
+
+      warn "#{@builder.platform}: #{kept} #{problem}, so it is removed and Ruby is compiled"
       FileUtils.rm_rf(archive.build_dir)
-      FileUtils.mkdir_p(archive.build_dir)
-      @builder.run("tar", "-xzf", kept, "-C", archive.build_dir)
-      relocate(archive.build_dir)
-      FileUtils.touch(kept)
-      true
+      FileUtils.rm_f([kept, checksum_path(key)])
+      false
     end
 
     # Keeps what +archive+'s #ruby left in its build folder as the Ruby
@@ -116,13 +137,60 @@ class RuntimeBuilder
     def keep(key, archive)
       kept = path(key)
       FileUtils.mkdir_p(@folder)
+      forget_stale_partials
       File.write(File.join(archive.build_dir, BUILT_IN), archive.build_dir)
-      partial = "#{kept}.#{Process.pid}.part"
-      @builder.run("tar", "-czf", partial, "-C", archive.build_dir, BUILT_IN, *archive.outputs)
-      File.rename(partial, kept)
+      partial = "#{kept}.#{SecureRandom.hex(8)}.part"
+      begin
+        @builder.run("tar", "-czf", partial, "-C", archive.build_dir, BUILT_IN, *archive.outputs)
+        # The record first: a build that finds the archive finds its
+        # record, and one that finds a record alone finds no archive.
+        write_checksum(key, Digest::SHA256.file(partial).hexdigest)
+        File.rename(partial, kept)
+      ensure
+        FileUtils.rm_f(partial)
+      end
       puts "#{@builder.platform}: kept the Ruby it built in #{kept}"
       forget_old
       kept
+    end
+
+    # What is wrong with the kept archive of +key+ before it is
+    # unpacked, as a clause that follows its path, or nil.
+    private def flaw(key)
+      record = checksum_path(key)
+      return "has no record of its SHA-256" unless File.file?(record)
+
+      "does not match its recorded SHA-256" unless File.read(record).strip == Digest::SHA256.file(path(key)).hexdigest
+    rescue SystemCallError => e
+      "cannot be read (#{e.message})"
+    end
+
+    # Unpacks the archive +kept+ and returns nil, or returns what went
+    # wrong as a clause that follows its path.
+    private def unpack_into(kept, archive)
+      FileUtils.rm_rf(archive.build_dir)
+      FileUtils.mkdir_p(archive.build_dir)
+      # The build owns what it unpacks: as root of a user namespace (the
+      # glibc runtimes' image, entered with bubblewrap), tar otherwise
+      # keeps the archive's owners, which the namespace cannot map
+      # (RubyBuild#unpack).
+      @builder.run("tar", "-xzf", kept, "-C", archive.build_dir, "--no-same-owner")
+      relocate(archive.build_dir)
+      nil
+    rescue RuntimeError, SystemCallError => e
+      "does not unpack (#{e.message})"
+    end
+
+    private def reuse(kept)
+      puts "#{@builder.platform}: reused the Ruby built from the same inputs, #{kept}"
+      FileUtils.touch(kept, nocreate: true)
+      true
+    end
+
+    private def write_checksum(key, sum)
+      partial = "#{checksum_path(key)}.#{SecureRandom.hex(8)}.part"
+      File.write(partial, "#{sum}\n")
+      File.rename(partial, checksum_path(key))
     end
 
     # Rewrites the folder a kept Ruby was built in to +build_dir+, where it
@@ -143,7 +211,16 @@ class RuntimeBuilder
     private def forget_old
       name = /\Aruby-#{Regexp.escape(@builder.platform.name)}-\h{64}\.tar\.gz\z/
       kept = Dir.children(@folder).grep(name).map { |file| File.join(@folder, file) }.sort_by { |file| -File.mtime(file).to_f }
-      FileUtils.rm_f(kept.drop(KEPT))
+      kept.drop(KEPT).each { |file| FileUtils.rm_f([file, "#{file}.sha256"]) }
+    end
+
+    # Removes the partial files of this platform's archives and records
+    # that no build has written to for STALE seconds.
+    private def forget_stale_partials
+      name = /\Aruby-#{Regexp.escape(@builder.platform.name)}-\h{64}\.tar\.gz(?:\.sha256)?\.\h+\.part\z/
+      stale = Dir.children(@folder).grep(name).map { |file| File.join(@folder, file) }
+        .select { |file| File.mtime(file) < Time.now - STALE }
+      FileUtils.rm_f(stale)
     end
   end
 end
