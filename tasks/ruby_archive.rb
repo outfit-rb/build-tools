@@ -95,7 +95,7 @@ class RubyArchive
   # lists those of the Ruby a runtime copies: the archive's Ruby may be
   # newer, and pruning by the older list would remove a gem it bundles.
   def bundled_gems
-    File.foreach(File.join(build_dir, "sources", "ruby", "gems", "bundled_gems")).filter_map { |line| line[/\A[^#\s]+/] }
+    RuntimeBuilder::Pruning.bundled_gems(File.join(build_dir, "sources", "ruby"))
   end
 
   # Audits +prefix+ against the license policy as the runtimes are, and

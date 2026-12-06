@@ -13,11 +13,21 @@ class RuntimeBuilder
   # no running Ruby code reads, and what a standard Ruby does not
   # install.
   module Pruning
+    # The bundled gems of the Ruby whose source is the folder +source+, as
+    # its gems/bundled_gems lists them. A Ruby built from source keeps
+    # these, not runtime/sources.yml's list, which is for the prebuilt
+    # Rubies a runtime copies: a later snapshot of Ruby's master may
+    # bundle a gem that list lacks, and pruning by it would remove one.
+    def self.bundled_gems(source)
+      File.foreach(File.join(source, "gems", "bundled_gems")).filter_map { |line| line[/\A[^#\s]+/] }
+    end
+
     # Removes, from a copy of a Ruby's lib/ruby at +ruby+, what no running
     # Ruby code reads, and what a standard Ruby 4.1 does not install.
     # Returns the names of the executables of the gems it removed, for
     # prune_bin. +bundled+ names Ruby's bundled gems, from
-    # runtime/sources.yml. Each removal, and why no app can miss it:
+    # runtime/sources.yml or from the Ruby's source (bundled_gems). Each
+    # removal, and why no app can miss it:
     #
     # [*.dSYM] macOS debug symbols, read by debuggers and crash reporters,
     #          never by Ruby.
