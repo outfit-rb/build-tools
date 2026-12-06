@@ -65,7 +65,7 @@ class RuntimeBuilder
 
     # The prefix RubyBuild built OpenSSL and libyaml into, whose headers,
     # static libraries, and pkg-config files gems compile against, as
-    # jdx/ruby's tree holds them on glibc Linux (Unix::GEM_LIBRARIES).
+    # the macOS and glibc Linux runtimes hold them (Unix::GEM_LIBRARIES).
     private def gem_libraries
       File.join(@build_dir, "deps")
     end
