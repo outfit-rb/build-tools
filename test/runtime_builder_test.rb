@@ -46,9 +46,8 @@ class RuntimeBuilderTest < Minitest::Test
     variables.each_key { |name| saved.key?(name) ? ENV[name] = saved[name] : ENV.delete(name) }
   end
 
-  # macOS builds its Ruby from source, so its pin names no archive and
-  # says so by its build key. glibc Linux takes jdx/ruby's builds, built
-  # against glibc 2.17 (runtime/sources.yml), and says so by its build
+  # macOS and glibc Linux take jdx/ruby's builds, the Linux ones built
+  # against glibc 2.17 (runtime/sources.yml), and say so by their build
   # key, so that the license audit asks for what that build holds. Each
   # is pinned at the release of one build, VERSION-N, which jdx/ruby
   # never publishes again, not at VERSION, which it deletes and
@@ -57,14 +56,13 @@ class RuntimeBuilderTest < Minitest::Test
     pins = builder("x86_64-linux").sources.fetch("ruby").fetch("platforms")
 
     assert_equal Fledge::Platform.names.reject { |name| name.end_with?("-musl") }.sort, pins.keys.sort
-    assert_equal({ "build" => "fledge" }, pins.fetch("arm64-darwin"))
     release = builder("x86_64-linux").sources.fetch("ruby").fetch("jdx_release")
     assert_match(/\A4\.1\.0-preview1-\d+\z/, release, "the release of one build of the Ruby")
-    %w[x86_64-linux aarch64-linux].each do |name|
+    %w[arm64-darwin x86_64-linux aarch64-linux].each do |name|
       assert pins.dig(name, "url").start_with?("https://github.com/jdx/ruby/releases/download/#{release}/ruby-4.1.0-preview1."), name
       assert_equal "jdx", pins.dig(name, "build")
     end
-    pins.each_value { |pin| assert_match(/\A\h{64}\z/, pin.fetch("sha256")) if pin.key?("url") }
+    pins.each_value { |pin| assert_match(/\A\h{64}\z/, pin.fetch("sha256")) }
   end
 
   # rv-ruby's archives hold their Ruby in NAME/VERSION/, as Fledge's own

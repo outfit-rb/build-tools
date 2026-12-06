@@ -94,7 +94,6 @@ arm64-darwin:
     un: Ruby OR BSD-2-Clause
     uri: Ruby OR BSD-2-Clause
     weakref: Ruby OR BSD-2-Clause
-    win32-registry: NOASSERTION
     yaml: Ruby OR BSD-2-Clause
     zlib: Ruby OR BSD-2-Clause
 x86_64-linux:
