@@ -74,7 +74,8 @@ class RuntimeBuilder
 
     # +pins+ holds the pins of ruby, openssl, libyaml, libffi, zlib, and
     # ca-certificates; +edits+ names the RubySource edits Ruby takes;
-    # +openssl_target+ is OpenSSL's Configure target; +options+ are
+    # +openssl_target+ is OpenSSL's Configure target and +openssl_options+
+    # the options beyond the common ones that Configure takes; +options+ are
     # configure options beyond the common ones, and +ldflags+ the LDFLAGS
     # Ruby links with, or +nil+ for none (macOS). A +library_path+ names a prefix of other libraries
     # Ruby's configure may find (libxcrypt's, on glibc Linux), and +env+
@@ -85,7 +86,7 @@ class RuntimeBuilder
     # Ruby is built, Static or Shared, and +runner+ runs each step and
     # gives each path as its programs read it: the builder itself
     # (RuntimeBuilder#run and #path), or an Msys2.
-    def initialize(builder:, build_dir:, pins:, edits:, openssl_target:, options: [], ldflags: "-static-libgcc",
+    def initialize(builder:, build_dir:, pins:, edits:, openssl_target:, openssl_options: [], options: [], ldflags: "-static-libgcc",
       library_path: nil, env: {}, certificates: Certificates, library: Static, runner: builder
     )
       @builder = builder
@@ -93,6 +94,7 @@ class RuntimeBuilder
       @pins = pins
       @edits = edits
       @openssl_target = openssl_target
+      @openssl_options = openssl_options
       @options = options
       @ldflags = ldflags
       @library_path = library_path
@@ -184,7 +186,7 @@ class RuntimeBuilder
       source = unpack(@pins.fetch("openssl"), "openssl")
       @certificates.edit_openssl(source)
       logged("openssl-configure", "./Configure", @openssl_target, "no-shared", "no-tests", "no-apps", "no-docs", "no-module",
-        *@library.openssl, "--prefix=#{@runner.path(prefix)}", "--libdir=lib", chdir: source)
+        *@openssl_options, *@library.openssl, "--prefix=#{@runner.path(prefix)}", "--libdir=lib", chdir: source)
       logged("openssl-make", "make", "-j#{Etc.nprocessors}", "build_libs", *@library.openssl_make, chdir: source)
       logged("openssl-install", "make", "install_dev", chdir: source)
     end

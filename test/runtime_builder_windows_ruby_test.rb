@@ -65,6 +65,23 @@ class RuntimeBuilderWindowsRubyTest < Minitest::Test
     end
   end
 
+  # OpenSSL's Configure takes the target, then the options the build was
+  # given, before the options of how Ruby is built.
+  def test_the_openssl_configure_command_takes_the_options_the_build_is_given
+    Dir.mktmpdir do |dir|
+      builder = Builder.new
+      certificates = Module.new { def self.edit_openssl(_source) = nil }
+      pins = { "openssl" => { "url" => "https://example.com/openssl.tar.gz", "sha256" => "0" * 64 } }
+      build = RuntimeBuilder::RubyBuild.new(builder:, build_dir: dir, pins:, edits: [], openssl_target: "mingwarm64",
+        openssl_options: %w[no-asm --config=/mingwarm64.conf], certificates:, library: RuntimeBuilder::RubyBuild::Shared)
+
+      build.__send__(:build_openssl, File.join(dir, "deps"))
+
+      configure = builder.ran.find { |command| command.first == "./Configure" }
+      assert_equal %w[./Configure mingwarm64 no-shared no-tests no-apps no-docs no-module no-asm --config=/mingwarm64.conf], configure.first(9)
+    end
+  end
+
   # A gem compiled against MSYS2's zlib or libffi finds the DLL it imports
   # in ruby_builtin_dlls, copied from the MSYS2 that built the Ruby.
   def test_the_dlls_gems_compiled_against_msys2_import_come_from_its_msys2
