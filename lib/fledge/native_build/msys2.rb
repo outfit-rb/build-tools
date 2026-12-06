@@ -58,7 +58,7 @@ module Fledge
       # describes, or +nil+. Each place is asked only when those before it
       # hold none.
       def self.find(env, installed: installed_msys2s, scoop: method(:scoop))
-        places = [-> { [*env["MSYS2_PATH"], "c:/msys64"] }, installed, -> { env.fetch("PATH", "").split(";") }, scoop]
+        places = [-> { [*variable(env, "MSYS2_PATH"), "c:/msys64"] }, installed, -> { variable(env, "PATH").to_s.split(";") }, scoop]
         places.lazy.flat_map(&:call).find { |place| !place.empty? && File.exist?(File.join(place, "usr", "bin", "msys-2.0.dll")) }
       end
 
@@ -73,10 +73,11 @@ module Fledge
         prefix = "/#{system.fetch(:folder)}"
         chost = "#{system.fetch(:carch)}-w64-mingw32"
         msys_bin = windows(File.join(root, "usr", "bin"))
-        path = [*env["RIDK_USE_PATH"], windows(ruby_bin), windows(File.join(root, system.fetch(:folder), "bin")), msys_bin].join(";")
+        old_path = variable(env, "PATH").to_s
+        path = [*variable(env, "RIDK_USE_PATH"), windows(ruby_bin), windows(File.join(root, system.fetch(:folder), "bin")), msys_bin].join(";")
         lang = locale.call(msys_bin)
         {
-          "PATH" => env.fetch("PATH", "").include?(path) ? env.fetch("PATH", "") : "#{path};#{env.fetch('PATH', '')}",
+          "PATH" => old_path.include?(path) ? old_path : "#{path};#{old_path}",
           "RI_DEVKIT" => windows(root),
           "MSYSTEM" => system.fetch(:folder).upcase,
           "PKG_CONFIG_PATH" => "#{prefix}/lib/pkgconfig:#{prefix}/share/pkgconfig",
@@ -88,7 +89,7 @@ module Fledge
           "MSYSTEM_CHOST" => chost,
           "MINGW_CHOST" => chost,
           "MINGW_PREFIX" => prefix,
-          **(env["TMP"]&.match?(/\A[ -~]*\z/) ? {} : { "TMP" => windows(File.join(root, "tmp")) }),
+          **(variable(env, "TMP")&.match?(/\A[ -~]*\z/) ? {} : { "TMP" => windows(File.join(root, "tmp")) }),
           **(lang ? { "LANG" => lang.include?("UTF-8") ? lang.strip : "C" } : {}),
         }
       end
@@ -133,6 +134,13 @@ module Fledge
         IO.popen([File.join(msys_bin, "locale"), "-uU"], &:read)
       rescue SystemCallError
         nil
+      end
+
+      # The value of the variable +name+ in +env+, in whatever case +env+
+      # spells it, as Windows reads it (ENV.to_h gives Windows' own
+      # spelling, such as Path), or +nil+.
+      def self.variable(env, name)
+        env.find { |key, _value| key.casecmp?(name) }&.last
       end
 
       # +path+ with backslashes.

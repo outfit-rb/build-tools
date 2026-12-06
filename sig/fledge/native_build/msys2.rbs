@@ -23,6 +23,8 @@ module Fledge
 
       def self.locale: (String msys_bin) -> String?
 
+      def self.variable: (Hash[String, String] env, String name) -> String?
+
       def self.windows: (String path) -> String
     end
   end
