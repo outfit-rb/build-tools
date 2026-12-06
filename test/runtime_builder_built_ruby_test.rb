@@ -147,6 +147,24 @@ class RuntimeBuilderBuiltRubyTest < Minitest::Test
     others.each { |path| assert_path_exists(path) }
   end
 
+  # CI keys a saved set of built Rubies by the names in the folder, each
+  # of which holds its inputs' digest, and saves nothing for an empty one.
+  def test_ci_keys_the_folder_by_the_names_of_the_rubies_it_holds
+    key = lambda do
+      out, status = Open3.capture2({ "XDG_CACHE_HOME" => @work }, RbConfig.ruby, File.join(RuntimeBuilder::ROOT, ".github", "scripts", "built_rubies_key.rb"))
+      assert_predicate status, :success?
+      out
+    end
+    rubies = File.join(@work, "fledge", "rubies")
+
+    assert_equal "", key.call
+    FileUtils.mkdir_p(rubies)
+    File.write(File.join(rubies, "ruby-x86_64-linux-#{'a' * 64}.tar.gz"), "a")
+    File.write(File.join(rubies, "ruby-x86_64-linux-#{'b' * 64}.tar.gz.123.part"), "partial")
+
+    assert_equal Digest::SHA256.hexdigest("ruby-x86_64-linux-#{'a' * 64}.tar.gz\n"), key.call
+  end
+
   def test_the_folder_is_beside_the_downloads
     assert_equal("/cache/fledge/rubies", RuntimeBuilder::BuiltRuby.folder({ "XDG_CACHE_HOME" => "/cache" }))
   end
