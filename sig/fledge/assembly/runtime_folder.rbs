@@ -1,6 +1,8 @@
 module Fledge
   class Assembly
     class RuntimeFolder
+      RUBYS_OWN_LIBRARY: Regexp
+
       @path: String
       @platform: Platform
       @app_names: Array[String]

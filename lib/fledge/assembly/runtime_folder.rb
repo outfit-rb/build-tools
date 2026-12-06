@@ -12,6 +12,11 @@ module Fledge
     # uses. It refuses an archive that is not a Fledge
     # runtime, and one whose files the app's own would collide with.
     class RuntimeFolder # :nodoc:
+      # The libraries of Ruby itself, which an app's own mkmf links its
+      # checks against: the static libruby, and on Windows the import
+      # library of Ruby's DLL.
+      RUBYS_OWN_LIBRARY = /\A(?:libruby.*-static|lib.*-ruby.*\.dll)\.a\z/
+
       # Unpacks the runtime archive at +path+ into +work+, for
       # +platform+'s app whose programs are named +app_names+: all of it,
       # or with +only+, those of the names in its top folder that it has,
@@ -68,11 +73,13 @@ module Fledge
       # compiles a gem against: every header beside
       # Ruby's own folder of them, every static library but the libruby
       # an app's own mkmf links its checks against, and the pkg-config
-      # files. No running Ruby code reads them.
+      # files. No running Ruby code reads them. On Windows they are in
+      # the runtime's ruby folder, where Ruby's prefix is.
       private def for_compiling
-        include = Dir.glob(File.join(@top, "include", "*")).reject { |path| File.basename(path).start_with?("ruby-") }
-        static = Dir.glob(File.join(@top, "lib", "*.a")).reject { |path| File.basename(path).match?(/\Alibruby.*-static\.a\z/) }
-        [*include, *static, *Dir.glob(File.join(@top, "lib", "pkgconfig"))]
+        prefix = @platform.windows? ? File.join(@top, "ruby") : @top
+        include = Dir.glob(File.join(prefix, "include", "*")).reject { |path| File.basename(path).start_with?("ruby-") }
+        static = Dir.glob(File.join(prefix, "lib", "*.a")).reject { |path| File.basename(path).match?(RUBYS_OWN_LIBRARY) }
+        [*include, *static, *Dir.glob(File.join(prefix, "lib", "pkgconfig"))]
       end
 
       private def held
