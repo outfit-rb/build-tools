@@ -39,7 +39,9 @@ class RuntimeProof
   # check that builds an app from the runtime reads.
   BUILDS = %w[
     .github/scripts/glibc-runtime.sh
+    Gemfile
     Gemfile.lock
+    README.rdoc
     exe/**/*
     fledge.gemspec
     lib/**/*
@@ -64,48 +66,76 @@ class RuntimeProof
     test/fixtures/parity/**/*
   ].freeze
 
-  # The license audit and its records, which write the notices and SBOM
-  # into every runtime and app, and which the licensing page is made from.
-  AUDIT = %w[
-    runtime/licenses.yml
+  # The code of the license audit, which the runtime builder loads, and
+  # its records, which it writes the notices and SBOM of every runtime and
+  # app from, and which the licensing page is made from.
+  AUDIT_CODE = %w[
     tasks/license_audit.rb
     tasks/license_audit/**/*
   ].freeze
+  AUDIT = ["runtime/licenses.yml", *AUDIT_CODE].freeze
+
+  # The files rake loads, which the check that runs a test through it
+  # reads besides the test: Rakefile, every tasks/*.rake it imports, and
+  # the Ruby they require when they load. The gem's files are in BUILDS.
+  RAKE = %w[
+    Gemfile
+    Gemfile.lock
+    README.rdoc
+    Rakefile
+    fledge.gemspec
+    tasks/*.rake
+    tasks/lint_files.rb
+    tasks/ruby_header.rb
+    tasks/test_tiers.rb
+  ].freeze
 
   # The files each of the proof's checks beyond the smoke tier reads, as
-  # globs, found by reading what each check builds, runs, and compares:
+  # globs, found by reading what each check builds, runs, loads, and
+  # compares:
   #
   # +:parity+ builds the probe and the gem-shaped apps from the runtime
-  # and compares each with the Ruby the runtime came from.
-  # +:gem_delivery+ delivers the probe as a gem-shaped app, and
-  # my_cool_app, reading the notices and SBOM the audit wrote into each
-  # app. +:from_delivery+ runs the builder app that prepare-from.sh
-  # builds, on a game. +:licensing_page+ runs the licensing page's
-  # integration test, which reads the audit, its map of licenses, and the
-  # page and the audited findings it writes.
+  # and compares each with the Ruby the runtime came from, in the mise
+  # environment that puts 7-Zip on its PATH, loading the license audit
+  # with the runtime builder. +:gem_delivery+ delivers the probe as a
+  # gem-shaped app, and my_cool_app, reading the notices and SBOM the
+  # audit wrote into each app. +:from_delivery+ packs this checkout as
+  # the gem that prepare-from.sh builds the builder app from, and runs
+  # that app on a game, with the status deliver-from.sh reads from
+  # ci.yml. +:licensing_page+ runs the licensing page's integration test
+  # through rake, which reads the audit, its map of licenses, and the
+  # page and the audited findings it writes, the CA bundles the test
+  # writes into its runtimes, the library the test helper loads, and the
+  # script that fetches LLVM's readers.
   #
   # A file in none of these runs the smoke tier alone.
   CHECKS = {
-    parity: [*BUILDS, *PROBES, "test/fixtures/bundled_with/**/*"],
+    parity: [*BUILDS, *PROBES, *AUDIT_CODE, "mise.toml", "test/fixtures/bundled_with/**/*"],
     gem_delivery: [*BUILDS, *PROBES, *AUDIT, ".github/scripts/deliver.sh", "runtime/notices/**/*"],
-    from_delivery: [*BUILDS, ".github/scripts/deliver-from.sh", ".github/scripts/prepare-from.sh", "test/fixtures/from/**/*"],
+    from_delivery: [
+      *BUILDS,
+      ".github/scripts/deliver-from.sh",
+      ".github/scripts/prepare-from.sh",
+      ".github/workflows/ci.yml",
+      "test/fixtures/from/**/*",
+    ],
     licensing_page: [
       *AUDIT,
+      *RAKE,
+      ".github/scripts/fetch_pin.rb",
       "docs/reference/licensing.md",
-      "lib/fledge/archive.rb",
-      "lib/fledge/binary.rb",
-      "lib/fledge/binary/**/*",
-      "lib/fledge/license_policy.rb",
-      "lib/fledge/mobile_platform.rb",
-      "lib/fledge/platform.rb",
-      "lib/fledge/version.rb",
+      "lib/**/*",
       "runtime/audited.yml",
       "runtime/notices/**/*",
       "runtime/sources.yml",
+      "tasks/download_cache.rb",
       "tasks/licensing_page.rb",
       "tasks/runtime_proof.rb",
+      "test/fixtures/cacert-curl.pem",
+      "test/fixtures/cacert-jdx.pem",
       "test/integration/licensing_page_test.rb",
       "test/support/**/*",
+      "test/test_helper.rb",
     ],
   }.freeze
 

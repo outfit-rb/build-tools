@@ -70,6 +70,21 @@ class RuntimeProofTest < Minitest::Test
     end
   end
 
+  # +file+, and the files, relative to the checkout, that it requires
+  # with require_relative at the top level, and what they require, as the
+  # Ruby that loads +file+ loads them.
+  def loaded_by(file, seen = [])
+    return seen if seen.include?(file)
+
+    seen << file
+    path = File.join(ROOT, file)
+    File.read(path).scan(/^require_relative "([^"]+)"/).flatten.each do |name|
+      required = File.expand_path("#{name.delete_suffix('.rb')}.rb", File.dirname(path))
+      loaded_by(required.delete_prefix("#{ROOT}/"), seen) if File.file?(required)
+    end
+    seen
+  end
+
   def proof(changed, platform: "x86_64-linux", runtimes: nil)
     Recording.new(platform:, runtimes:, work: Dir.mktmpdir, out: StringIO.new, changed:)
   end
@@ -100,7 +115,7 @@ class RuntimeProofTest < Minitest::Test
     "runtime/rubygems/operating_system.rb" => %i[parity gem_delivery from_delivery],
     "runtime/sources.yml" => %i[parity gem_delivery from_delivery licensing_page],
     "tasks/runtime_builder/unix.rb" => %i[parity gem_delivery from_delivery],
-    "lib/fledge/cli.rb" => %i[parity gem_delivery from_delivery],
+    "lib/fledge/cli.rb" => %i[parity gem_delivery from_delivery licensing_page],
     "lib/fledge/binary/elf.rb" => %i[parity gem_delivery from_delivery licensing_page],
     "tasks/parity.rb" => %i[parity gem_delivery],
     "tasks/parity/windowed.rb" => %i[parity gem_delivery],
@@ -110,8 +125,17 @@ class RuntimeProofTest < Minitest::Test
     ".github/scripts/deliver.sh" => %i[gem_delivery],
     "runtime/licenses.yml" => %i[gem_delivery licensing_page],
     "runtime/notices/zlib/LICENSE" => %i[gem_delivery licensing_page],
-    "tasks/license_audit.rb" => %i[gem_delivery licensing_page],
-    "tasks/license_audit/notices.rb" => %i[gem_delivery licensing_page],
+    "tasks/license_audit.rb" => %i[parity gem_delivery licensing_page],
+    "tasks/license_audit/notices.rb" => %i[parity gem_delivery licensing_page],
+    "Gemfile" => %i[parity gem_delivery from_delivery licensing_page],
+    "README.rdoc" => %i[parity gem_delivery from_delivery licensing_page],
+    "Rakefile" => %i[licensing_page],
+    "tasks/test_tiers.rb" => %i[licensing_page],
+    "test/test_helper.rb" => %i[licensing_page],
+    "test/fixtures/cacert-jdx.pem" => %i[licensing_page],
+    ".github/scripts/fetch_pin.rb" => %i[licensing_page],
+    ".github/workflows/ci.yml" => %i[from_delivery],
+    "mise.toml" => %i[parity],
     ".github/scripts/prepare-from.sh" => %i[from_delivery],
     ".github/scripts/deliver-from.sh" => %i[from_delivery],
     "test/fixtures/from/game/fledge.kdl" => %i[from_delivery],
@@ -125,6 +149,25 @@ class RuntimeProofTest < Minitest::Test
     CHECKS_BY_FILE.each do |file, checks|
       assert_equal checks.sort, proof([file]).checks.sort, file
     end
+  end
+
+  # What the licensing page's test loads and reads, found from the code
+  # and not from the globs: a file the test requires, directly or through
+  # what it requires, is one a change to which can break it, and the proof
+  # has to run it. The test loads Fledge, and runs through rake.
+  def test_every_file_the_licensing_pages_test_loads_selects_the_licensing_page
+    loaded = %w[test/integration/licensing_page_test.rb lib/fledge.rb Rakefile].flat_map { |file| loaded_by(file) }.uniq
+    loaded += Dir.glob("tasks/*.rake", base: ROOT).flat_map { |file| loaded_by(file) }
+
+    assert_operator loaded.size, :>=, 60
+    loaded.uniq.each { |file| assert_includes proof([file]).checks, :licensing_page, file }
+  end
+
+  def test_every_ca_bundle_the_licensing_pages_test_reads_selects_the_licensing_page
+    bundles = File.read(File.join(ROOT, "test", "support", "ca_bundles.rb")).scan(/"(cacert-[\w-]+\.pem)"/).flatten
+
+    assert_equal 2, bundles.size
+    bundles.each { |bundle| assert_includes proof(["test/fixtures/#{bundle}"]).checks, :licensing_page, bundle }
   end
 
   def test_a_change_selects_the_checks_of_each_of_its_files
@@ -142,9 +185,9 @@ class RuntimeProofTest < Minitest::Test
   end
 
   # The audit writes the notices and SBOM that Delivery reads from the
-  # app, so a change to the audit or its records runs Delivery too.
-  def test_a_change_to_the_license_audit_runs_delivery_of_the_gem_shaped_app_and_the_licensing_page
-    proof = proof(%w[tasks/license_audit/notices.rb runtime/licenses.yml])
+  # app, so a change to its records runs Delivery too.
+  def test_a_change_to_the_license_records_runs_delivery_of_the_gem_shaped_app_and_the_licensing_page
+    proof = proof(%w[runtime/licenses.yml])
     proof.call
 
     assert_equal [
@@ -155,6 +198,11 @@ class RuntimeProofTest < Minitest::Test
       "deliver.sh MyCoolApp",
       "the licensing page's test",
 ], proof.steps
+  end
+
+  # The runtime builder that parity loads loads the audit.
+  def test_a_change_to_the_license_audits_code_runs_parity_too
+    assert_equal %i[parity gem_delivery licensing_page], proof(%w[tasks/license_audit/notices.rb]).checks
   end
 
   # CI's jobs pass no files, and a proof that does not know them cannot
