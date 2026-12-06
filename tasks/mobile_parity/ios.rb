@@ -212,32 +212,41 @@ class MobileParity
     # reads them from the simulator's unified log. log stream would miss a
     # short program's lines on a slow runner, where it can attach after the
     # program has ended; and the process's ID, which simctl launch prints,
-    # keeps an earlier launch's lines out. It fails when the app has not
-    # finished in +timeout+ seconds, and reports both streams.
+    # keeps an earlier launch's lines out. A launch the system denied has
+    # no process ID (IOS#launch_app), and its lines are those of the
+    # app's subsystem since the launch, which are the app's alone, since
+    # each simulator launches an app once. It fails when the app has not
+    # finished in +timeout+ seconds, and reports both streams, and the
+    # denial when there was one.
     private def launch(udid, app, timeout)
       since = (Time.now - 2).strftime("%Y-%m-%d %H:%M:%S")
       if app.touches
-        pid = nil
+        pid = refusal = nil
         tap_launch(udid, app)
       else
         # simctl gives an app the variables of its own environment that
         # begin SIMCTL_CHILD_, without the prefix.
         env = app.https ? { "SIMCTL_CHILD_#{HTTPS::VARIABLE}" => @https_url } : {}
-        launched = launch_app(udid, app, env)
-        pid = Integer(launched[/: (\d+)\s*\z/, 1] || raise("simctl launch printed no process ID: #{launched}"))
+        pid, refusal = launch_app(udid, app, env)
       end
       deadline = Time.now + timeout
       until app.finished?(messages(udid, since, pid, app).entries)
         if Time.now > deadline
-          raise "#{app.name} did not finish in #{timeout} seconds:\n#{messages(udid, since, pid, app).entries.last(40).join("\n")}\n" \
-            "#{diagnosis(udid, app)}"
+          raise "#{app.name} did not finish in #{timeout} seconds:\n#{refusal}\n" \
+            "#{messages(udid, since, pid, app).entries.last(40).join("\n")}\n#{diagnosis(udid, app)}"
         end
 
         sleep 5
       end
+      @out.puts "#{app.name}: the system denied the launch, and the app ran all the same" if refusal
       add_and_delete(udid, app) if app.adds
-      MobileParity.settled(interval: 5) { messages(udid, since, pid, app) }
+      settled_messages(udid, since, pid, app)
         .tap { system("xcrun", "simctl", "terminate", udid, app.identifier, err: File::NULL) }
+    end
+
+    # What the process +pid+ of +app+ logged since +since+, once the log settles.
+    private def settled_messages(udid, since, pid, app)
+      MobileParity.settled(interval: 5) { messages(udid, since, pid, app) }
     end
 
     # The message of a launch that +command+ made and SpringBoard or
@@ -250,19 +259,23 @@ class MobileParity
         "What the system logged of the app and FrontBoard in the last 3 minutes:\n#{logged.join("\n")}"
     end
 
-    # Launches +app+ on +udid+ with simctl, and returns what it printed.
-    # It does not try again when the system denies the launch: it fails
-    # with what the Simulator held (IOS.launch_failure).
+    # Launches +app+ on +udid+ with simctl, and returns the ID of the
+    # process it printed, and nil for the refusal (IOS.launch_failure,
+    # with what the Simulator held) of a launch the system denied. It
+    # does not launch again: the app's process may have run to its end
+    # already, since the host's main ends the process with the program,
+    # and a slow SpringBoard can answer the request after that with a
+    # denial. The log says whether it did (IOS#launch).
     private def launch_app(udid, app, env)
       command = ["xcrun", "simctl", "launch", "--terminate-running-process", udid, app.identifier]
       out, err, status = Open3.capture3(env, *command)
-      return out if status.success?
+      return [Integer(out[/: (\d+)\s*\z/, 1] || raise("simctl launch printed no process ID: #{out}")), nil] if status.success?
 
       state = JSON.parse(capture("xcrun", "simctl", "list", "devices", "-j")).fetch("devices").values.flatten
         .find { |device| device["udid"] == udid }&.fetch("state", nil) || "not listed"
       logged = Open3.capture2e("xcrun", "simctl", "spawn", udid, "log", "show", "--last", "3m", "--style", "compact", "--predicate",
         "eventMessage CONTAINS \"#{app.identifier}\" OR (process == \"SpringBoard\" AND eventMessage CONTAINS \"FrontBoard\")").first.lines.last(80).map(&:chomp)
-      raise IOS.launch_failure(command, "#{out}#{err}", state, logged)
+      [nil, IOS.launch_failure(command, "#{out}#{err}", state, logged)]
     end
 
     # Runs the UI test of +app+'s own project (the scheme's test target,
