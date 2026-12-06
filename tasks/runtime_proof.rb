@@ -106,7 +106,7 @@ class RuntimeProof
   # through rake, which reads the audit, its map of licenses, and the
   # page and the audited findings it writes, the CA bundles the test
   # writes into its runtimes, the library the test helper loads, and the
-  # script that fetches LLVM's readers.
+  # runtime builder's code that unpacks LLVM's readers.
   #
   # A file in none of these runs the smoke tier alone.
   CHECKS = {
@@ -122,7 +122,6 @@ class RuntimeProof
     licensing_page: [
       *AUDIT,
       *RAKE,
-      ".github/scripts/fetch_pin.rb",
       "docs/reference/licensing.md",
       "lib/**/*",
       "runtime/audited.yml",
@@ -130,6 +129,8 @@ class RuntimeProof
       "runtime/sources.yml",
       "tasks/download_cache.rb",
       "tasks/licensing_page.rb",
+      "tasks/runtime_builder.rb",
+      "tasks/runtime_builder/windows.rb",
       "tasks/runtime_proof.rb",
       "test/fixtures/cacert-curl.pem",
       "test/fixtures/cacert-jdx.pem",
@@ -305,16 +306,15 @@ class RuntimeProof
 
   # The licensing page's integration test, with LLVM's readers from the
   # llvm-mingw runtime/sources.yml pins, as the gate runs it, where that
-  # pin has a build for this computer.
+  # pin has a build for this computer. The runtime builder unpacks it, as
+  # it does for a Windows runtime's build: a tarball for a Unix computer,
+  # and for Windows a zip file, which tar cannot read.
   private def licensing_page
-    host = Fledge::Platform.local.name
+    host = runtime_builder.host.name
     return @out.puts("⚠️ no llvm-mingw for #{host}: the licensing page's test is the gate's, in CI") unless
-      YAML.safe_load_file(File.join(ROOT, "runtime", "sources.yml")).dig("llvm-mingw", "hosts", host)
+      runtime_builder.sources.dig("llvm-mingw", "hosts", host)
 
-    archive = capture(RbConfig.ruby, ".github/scripts/fetch_pin.rb", "llvm-mingw", "hosts", host)
-    llvm = File.join(@work, "llvm-mingw")
-    FileUtils.mkdir_p(llvm)
-    step("unpack llvm-mingw", {}, "tar", "-xJf", archive, "-C", llvm, "--strip-components=1")
+    llvm = RuntimeBuilder::Windows.new(builder: runtime_builder, build_dir: @work).unpack_toolchain
     readers = {
       "FLEDGE_LLVM" => File.join(llvm, "bin"),
       "FLEDGE_REQUIRE_READERS" => "1",
@@ -332,6 +332,10 @@ class RuntimeProof
     ok = bundled ? run.call : Bundler.with_original_env(&run)
     raise Failed, "#{label} failed: #{command.join(' ')}" unless ok
   end
+
+  # The runtime builder that unpacks the pins this computer's proof
+  # reads.
+  private def runtime_builder = @runtime_builder ||= RuntimeBuilder.new
 
   private def capture(*command, env: {}, chdir: ROOT)
     out, status = Bundler.with_original_env { Open3.capture2(env, *command, chdir:) }

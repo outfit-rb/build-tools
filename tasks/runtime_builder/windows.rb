@@ -383,8 +383,9 @@ class RuntimeBuilder
 
     # llvm-mingw for the computer the build runs on: a tarball for a Unix
     # one, and a zip file, with the release's one folder in it, for
-    # Windows.
-    private def unpack_toolchain
+    # Windows. Unpacked as llvm-mingw in the build folder, which it
+    # answers.
+    def unpack_toolchain
       pin = @builder.sources.fetch("llvm-mingw").fetch("hosts").fetch(@builder.host.name)
       archive = @builder.fetch(pin.fetch("url"), pin.fetch("sha256"))
       toolchain = File.join(@build_dir, "llvm-mingw")

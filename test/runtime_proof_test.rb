@@ -133,7 +133,7 @@ class RuntimeProofTest < Minitest::Test
     "tasks/test_tiers.rb" => %i[licensing_page],
     "test/test_helper.rb" => %i[licensing_page],
     "test/fixtures/cacert-jdx.pem" => %i[licensing_page],
-    ".github/scripts/fetch_pin.rb" => %i[licensing_page],
+    "tasks/runtime_builder/windows.rb" => %i[parity gem_delivery from_delivery licensing_page],
     ".github/workflows/ci.yml" => %i[from_delivery],
     "mise.toml" => %i[parity],
     ".github/scripts/prepare-from.sh" => %i[from_delivery],
@@ -235,6 +235,68 @@ class RuntimeProofTest < Minitest::Test
     proof.call
 
     assert_equal ["rake parity", "the licensing page's test"], proof.steps
+  end
+
+  # Answers the downloads and unpackers of the runtime builder, which
+  # unpacks the proof's llvm-mingw, with no network and no archive: it
+  # records each command it is asked to run, and lays out the folder a
+  # 7-Zip unpacking of llvm-mingw's Windows zip file makes.
+  class UnpackingBuilder
+    attr_reader :ran, :sources, :host
+
+    def initialize(host)
+      @host = Fledge::Platform.find(host)
+      @sources = YAML.safe_load_file(File.join(ROOT, "runtime", "sources.yml"))
+      @ran = []
+    end
+
+    def fetch(url, _sha256) = File.basename(url)
+    def which(*tools) = tools.first
+
+    def run(*command, **)
+      @ran << command
+      into = command.find { |argument| argument.start_with?("-o") }
+      FileUtils.mkdir_p(File.join(into.delete_prefix("-o"), "llvm-mingw-ucrt-x86_64", "bin")) if into
+    end
+  end
+
+  # Runs the licensing page's check with its steps recorded, each with
+  # the env it was given.
+  class Licensing < RuntimeProof
+    attr_reader :steps
+
+    def initialize(builder:, **)
+      super(**)
+      @steps = []
+      @builder = builder
+    end
+
+    def licensing = licensing_page
+
+    private def runtime_builder = @builder
+
+    private def step(label, env, *)
+      @steps << [label, env]
+    end
+  end
+
+  # llvm-mingw's Windows release is a zip file, which the tar of Windows
+  # (the GNU tar that Git for Windows and MSYS2 put on PATH) reads as a
+  # compressed tarball and fails on: "tar (child): Cannot connect to C:
+  # resolve failed", then "xz: File format not recognized". The runtime
+  # builder reads it as it does for a Windows runtime's build.
+  def test_the_licensing_page_reads_llvm_mingws_windows_zip_file_with_a_zip_reader
+    Dir.mktmpdir do |dir|
+      builder = UnpackingBuilder.new("x64-mingw-ucrt")
+      proof = Licensing.new(builder:, platform: "x64-mingw-ucrt", runtimes: nil, work: dir, out: StringIO.new)
+      proof.licensing
+
+      assert_equal ["the licensing page's test"], proof.steps.map(&:first)
+      assert_equal File.join(dir, "llvm-mingw", "bin"), proof.steps.first.last.fetch("FLEDGE_LLVM")
+      assert_equal %w[7zz], builder.ran.map(&:first)
+      assert_equal File.basename(builder.sources.dig("llvm-mingw", "hosts", "x64-mingw-ucrt", "url")), builder.ran.first.last
+      assert_equal ".zip", File.extname(builder.ran.first.last)
+    end
   end
 
   # A folder that holds the runtime of +platform+, as one FLEDGE_RUNTIME_DIR
