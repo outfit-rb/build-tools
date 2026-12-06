@@ -120,9 +120,10 @@ watched:
   # Ruby itself, from Ruby's own index of every release it has published,
   # which gives each tarball's SHA-256. Ruby's minor versions are lines:
   # a move to the next one is a planned change (releases.md, "Ruby minors
-  # and runtimes").
+  # and runtimes"). musl Linux's Ruby is a snapshot of Ruby's master
+  # until Ruby 4.1.0, and unwatched (below).
   ruby:
-    pins: [ruby, mobile.ruby, musl-ruby.ruby, ruby-build.ruby]
+    pins: [ruby, mobile.ruby, ruby-build.ruby]
     page: https://cache.ruby-lang.org/pub/ruby/index.txt
     pattern: '^ruby-(?<version>\d+\.\d+\.\d+(?:-(?:preview|rc)\d+)?)\t(?<url>\S+\.tar\.gz)\t'
     modified: true
@@ -440,6 +441,7 @@ unwatched:
   replaceability.musl: CI's stand-in for libxcrypt in the replaceability proof, which no runtime carries.
   replaceability.gmp: CI's stand-in for an older GMP in the replaceability proof, which must stay older.
   mobile.xcode: Apple publishes no download to pin; CI chooses Xcode by version on the runner.
+  musl-ruby.ruby: A snapshot of Ruby's master, kept as a pre-release of Fledge's, which no upstream listing orders by version; it moves to a later day's snapshot, which tasks/ruby_snapshot.rb reads, or to Ruby 4.1.0 once that is released.
   ruby-build.rust: Builds no runtime; it follows the Rust that mise.toml pins.
   msys2.packages: "MSYS2's packages are one rolling repository, whose package databases a person reads to choose a consistent set (each package with the dependencies its build names), and one package moved alone may no longer link with the rest; a person moves the set together when the compilers, or a DLL a runtime takes from them, need to move."
   msys2.base: Runs the build's shell and make, and ships nothing; it moves with msys2.packages, whose MSYS2 programs need its runtime.

@@ -287,7 +287,7 @@ aarch64-linux:
     zlib: Ruby OR BSD-2-Clause
 x86_64-linux-musl:
   prefix: ''
-  abi: 4.1.0+5
+  abi: 4.1.0+7
   absent: []
   files:
     libfuse: []
@@ -377,7 +377,7 @@ x86_64-linux-musl:
     zlib: Ruby OR BSD-2-Clause
 aarch64-linux-musl:
   prefix: ''
-  abi: 4.1.0+5
+  abi: 4.1.0+7
   absent: []
   files:
     libfuse: []

@@ -39,6 +39,12 @@ class RubySnapshot < Data.define(:date, :url, :sha256)
   # glibc Linux and macOS (ruby-build).
   FROM_SOURCE = %w[mobile musl-ruby ruby-build].freeze
 
+  # The components of runtime/licenses.yml that describe those Rubies:
+  # the phones' and Fledge's Ruby archives' (ruby), and musl's
+  # (ruby-musl), which hold another revision while the musl runtimes
+  # build a later Ruby than the phones.
+  COMPONENTS = %w[ruby ruby-musl].freeze
+
   # The snapshot the index +json+ describes: its date, and its gzip
   # tarball's URL and SHA-256.
   def self.parse(json)
@@ -62,16 +68,18 @@ class RubySnapshot < Data.define(:date, :url, :sha256)
   end
 
   # The text of runtime/licenses.yml +text+ with the evidence of Ruby's
-  # revision in the from-source Rubies' component made +revision+.
+  # revision in each of the from-source Rubies' COMPONENTS made
+  # +revision+.
   def self.evidence(text, revision)
-    component = YAML.safe_load(text).fetch("components").find do |entry|
-      entry.fetch("id") == "ruby" && entry.fetch("platforms").include?("android")
-    end or raise Error, "runtime/licenses.yml has no ruby component for the phones"
-    old = component.fetch("embedded").first.fetch("evidence")
-    line = %(evidence: "#{old}")
-    raise Error, "runtime/licenses.yml has #{line} #{text.scan(line).size} times" unless text.scan(line).one?
+    components = YAML.safe_load(text).fetch("components").select { |entry| COMPONENTS.include?(entry.fetch("id")) }
+    raise Error, "runtime/licenses.yml lacks a component of #{COMPONENTS.join(', ')}" unless components.size == COMPONENTS.size
 
-    text.sub(line, %(evidence: "#{revision}"))
+    components.map { |component| component.fetch("embedded").first.fetch("evidence") }.tally.reduce(text) do |result, (old, count)|
+      line = %(evidence: "#{old}")
+      raise Error, "runtime/licenses.yml has #{line} #{result.scan(line).size} times" unless result.scan(line).size == count
+
+      result.gsub(line, %(evidence: "#{revision}"))
+    end
   end
 
   # The text of runtime/sources.yml +text+ with each from-source Ruby's

@@ -27,14 +27,6 @@ class RuntimeBuilder
     # library, which is also its dynamic linker.
     ALLOWED = /\A(?:libc\.musl-(?:x86_64|aarch64)\.so\.1|ld-musl-(?:x86_64|aarch64)\.so\.1)\z/
 
-    # The edits of Ruby's source a musl runtime takes (RubySource):
-    # thread_c, since musl's pthread_setname_np, as bionic's, reads the
-    # pthread_t of a thread that has ended, which join freed, and
-    # Thread#name= on such a thread crashed Ruby (ruby/spec's
-    # core/thread/to_s_spec.rb, line 18, a segmentation fault in stock
-    # Ruby and the app alike in run 43354884978, on both musl runtimes).
-    EDITS = %i[thread_c].freeze
-
     # The architecture of each musl target, as OpenSSL's Configure names
     # its Linux targets.
     ARCHES = { "x86_64-linux-musl" => "x86_64", "aarch64-linux-musl" => "aarch64" }.freeze
@@ -60,8 +52,15 @@ class RuntimeBuilder
     # their musl-ruby pins (RubyBuild), and returns the prefix, which the
     # Unix recipe copies a runtime from as it copies rv-ruby's.
     private def unpack_ruby
-      RubyBuild.new(builder: @builder, build_dir: @build_dir, pins: @builder.sources.fetch("musl-ruby"), edits: EDITS,
+      RubyBuild.new(builder: @builder, build_dir: @build_dir, pins: @builder.sources.fetch("musl-ruby"), edits: [],
         openssl_target: "linux-#{ARCHES.fetch(@builder.platform.name)}").call
+    end
+
+    # The bundled gems of the source RubyBuild built Ruby from, which
+    # may be a later Ruby than the one runtime/sources.yml lists them for
+    # (Pruning.bundled_gems).
+    private def bundled_gems
+      Pruning.bundled_gems(File.join(@build_dir, "sources", "ruby"))
     end
 
     # The prefix RubyBuild built OpenSSL and libyaml into, whose headers,

@@ -60,9 +60,6 @@ class LicensingPage
   # every desktop.
   OWN_FILES = "x86_64-linux"
 
-  # The Ruby every runtime is made from, for the page's prose.
-  RUBY_VERSION_SHIPPED = YAML.safe_load_file(LicenseAudit::SOURCES).fetch("ruby").fetch("version")
-
   # What the page reads of one platform's runtime that only the runtime
   # can say, as runtime/audited.yml records it: the tree's {prefix} and
   # {abi} (LicenseAudit#prefix, LicenseAudit#abi); the ids of the
@@ -312,7 +309,7 @@ class LicensingPage
 
       Fledge takes no position on the licenses of the gems your app depends on. Which gems your app uses, and what their licenses ask of you, are your choice and your responsibility, as they are however else you ship a Ruby app. `fledge build` ships every gem your `Gemfile.lock` locks for each platform, in every group `bundle exec` loads, whatever its license, whether or not it declares one, and whatever its compiled files hold. Everything else on this page, the policy and the obligations alike, is about what Fledge itself puts into your app: its runtime.
 
-      Each gem ships as RubyGems or Bundler installs it, with all of its own files, its license files among them, in the app's gem folder (`lib/ruby/gems/4.1.0+5/` on macOS and Linux, `ruby\\lib\\ruby\\gems\\4.1.0+6\\` on Windows, each named for its Ruby's library), and its specification, which declares its license, in that folder's `specifications/`. Fledge writes no notices of its own for your gems: `bundle licenses` lists the license each one's specification declares, and each gem's own notices say what it asks of you. `fledge build` refuses a gem only when it would not run where the app goes: one with an extension that does not compile, one whose `required_ruby_version` excludes Ruby #{RUBY_VERSION_SHIPPED}, or one whose compiled files need a library that neither the operating system, nor the runtime, nor the gem itself provides.
+      Each gem ships as RubyGems or Bundler installs it, with all of its own files, its license files among them, in the app's gem folder (in `lib/ruby/gems/`, or `ruby\\lib\\ruby\\gems\\` on Windows, the folder named for its Ruby's library, such as `4.1.0+5`), and its specification, which declares its license, in that folder's `specifications/`. Fledge writes no notices of its own for your gems: `bundle licenses` lists the license each one's specification declares, and each gem's own notices say what it asks of you. `fledge build` refuses a gem only when it would not run where the app goes: one with an extension that does not compile, one whose `required_ruby_version` excludes the runtime's Ruby, or one whose compiled files need a library that neither the operating system, nor the runtime, nor the gem itself provides.
     GEMS
   end
 
@@ -329,7 +326,7 @@ class LicensingPage
       |---|---|---|---|
       #{rows.join("\n")}
 
-      Its #{summary.gems.values.sum(&:size)} default and bundled gems, the ones every Ruby #{RUBY_VERSION_SHIPPED} installs, by the license each one's specification declares (or `runtime/licenses.yml` corrects):
+      Its #{summary.gems.values.sum(&:size)} default and bundled gems, the ones its Ruby installs, by the license each one's specification declares (or `runtime/licenses.yml` corrects):
 
       #{gems.join("\n")}
 

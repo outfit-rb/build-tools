@@ -749,7 +749,11 @@ class LicenseAuditTest < Minitest::Test
       [*Fledge::Platform.names, *Fledge::MobilePlatform.names].each do |platform|
         report = LicenseAudit.new(platform:, tree:, fledge_version: "0.0.0").call
 
-        ruby = platform.end_with?("mingw-ucrt") ? "ruby-windows" : "ruby"
+        ruby = case platform
+               when /mingw-ucrt\z/ then "ruby-windows"
+               when /linux-musl\z/ then "ruby-musl"
+               else "ruby"
+        end
 
         assert_equal [ruby, false], report.owners.fetch("RUBY_DESCRIPTION").then { |owner| [owner.id, owner.first_party] }, platform
       end

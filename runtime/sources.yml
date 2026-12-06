@@ -6,8 +6,9 @@
 # download whose SHA-256 differs fails the build. Change a pin on purpose, and
 # run Delivery (ci.yml) before trusting it.
 
-# Ruby 4.1.0-preview1 for each target, but Windows,
-# whose Ruby is a snapshot of Ruby's master of a month later, below.
+# Ruby 4.1.0-preview1 for each target, but Windows, whose Ruby is a
+# snapshot of Ruby's master of a month later, and musl Linux, whose Ruby
+# is a later snapshot of Ruby's master (musl-ruby), below.
 #
 # macOS and glibc Linux: jdx/ruby's relocatable CRuby builds
 # (github.com/jdx/ruby, a fork of rv-ruby, whose builds mise installs),
@@ -49,7 +50,10 @@
 # once it is released.
 #
 # bundled_gems lists Ruby 4.1.0-preview1's bundled gems, from
-# gems/bundled_gems at its v4_1_0_preview1 tag (2d08b5f42f). A runtime
+# gems/bundled_gems at its v4_1_0_preview1 tag (2d08b5f42f): the same
+# gems, by name, as musl-ruby's snapshot of Ruby's master (9edafa91ca)
+# bundles, though a Ruby built from source keeps the list its own
+# source gives (RuntimeBuilder::Pruning.bundled_gems). A runtime
 # keeps every default gem and every one of these that its Ruby installs
 # (rv-ruby and jdx/ruby install all but win32ole and win32-registry,
 # which only Windows builds; RubyInstaller all but syslog, which needs a
@@ -696,7 +700,7 @@ mobile:
     sha256: a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29
 
 # The musl Linux runtimes (x86_64-linux-musl, aarch64-linux-musl):
-# CRuby built from its release tarball on a computer of each, in
+# CRuby built from its source on a computer of each, in
 # Alpine, because rv-ruby's musl builds link the standard library's
 # extensions into their own bin/ruby, where Fledge's launcher cannot
 # reach them. Configured as rv-ruby's glibc builds are (a static libruby,
@@ -709,11 +713,27 @@ mobile:
 # carry as libexec/cert.pem. CI builds them in images.alpine-ruby and
 # delivers them on images.alpine, and installs the packages that build
 # them by version (alpine-packages, above).
+#
+# Their Ruby's source is the snapshot of Ruby's master that Ruby's
+# release tool (tool/make-snapshot) published on 2026-11-30 at
+# https://cache.ruby-lang.org/pub/ruby/snapshot/snapshot-master.tar.gz,
+# with the SHA-256 its index (snapshot-master.json) gave, revision
+# 9edafa91ca (9edafa91ca9cd9fae6135b86e5ddea1b8e897f30), the last that
+# Fledge's nightly run against Ruby's master passed on (issue #1). It
+# holds the fixes of Ruby's security advisory of 2026-11-18, which
+# 4.1.0-preview1 lacks. Ruby serves only the newest snapshot there, so
+# Fledge keeps that file, unchanged, as a pre-release in its repository
+# named for its source, day, and revision, and the pin holds that
+# copy's URL. version is the Ruby's version, RUBY_VERSION and its "dev"
+# patch level, which a later snapshot keeps; the snapshot's day and
+# revision are in the URL. The phones' Ruby (mobile) and Fledge's Ruby
+# archives (ruby-build) take the same snapshot once the desktop
+# runtimes their checks compare with build it too.
 musl-ruby:
   ruby:
-    version: 4.1.0-preview1
-    url: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview1.tar.gz
-    sha256: fb530bb88e90de3ae91c1310a27ae090e6bd989b8726de50ef12a890a85b88ef
+    version: 4.1.0-dev
+    url: https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-20261130-9edafa91ca/snapshot-master.tar.gz
+    sha256: 4adc2ae9369227bc384da1ab5222b573f019836c6d1dddfe5e6aa08c668c0620
   openssl:
     version: 3.6.5
     url: https://github.com/openssl/openssl/releases/download/openssl-3.6.5/openssl-3.6.5.tar.gz

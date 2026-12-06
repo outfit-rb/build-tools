@@ -83,16 +83,25 @@ class RuntimeBuilderTest < Minitest::Test
   end
 
   # musl Linux builds its Ruby from source, from pins of its
-  # own: Ruby's release, and what its extensions link statically.
+  # own: Ruby's source, and what its extensions link statically. Ruby's
+  # source is a snapshot of Ruby's master, kept as a pre-release named
+  # for its day and revision, whose revision the license audit looks
+  # for in the musl runtime's programs (runtime/licenses.yml, ruby-musl).
   def test_musl_pins_the_sources_its_ruby_builds_from
     pins = builder("x86_64-linux").sources.fetch("musl-ruby")
+    ruby = YAML.safe_load_file(LicenseAudit::MAP).fetch("components").find { |entry| entry.fetch("id") == "ruby-musl" }
+    revision = ruby.fetch("embedded").first.fetch("evidence")
 
     assert_equal %w[ca-certificates libffi libyaml openssl ruby zlib], pins.keys.sort
     pins.each_value do |pin|
       assert_match(%r{\Ahttps://}, pin.fetch("url"))
       assert_match(/\A\h{64}\z/, pin.fetch("sha256"))
     end
-    assert_equal builder("x86_64-linux").sources.fetch("ruby").fetch("version"), pins.fetch("ruby").fetch("version")
+    assert_equal "4.1.0-dev", pins.dig("ruby", "version")
+    assert_match(%r{\Ahttps://github\.com/setdef/Fledge/releases/download/inputs-ruby-master-\d{8}-#{revision}/snapshot-master\.tar\.gz\z},
+      pins.dig("ruby", "url"))
+    assert_equal pins.dig("ruby", "url"), ruby.fetch("download")
+    assert_equal "4.1.0dev (master #{revision})", ruby.fetch("version")
   end
 
   # Windows on ARM64 takes RubyInstaller's ARM64 build of the same day,
@@ -810,18 +819,34 @@ class RuntimeBuilderTest < Minitest::Test
     end
   end
 
-  # Thread#name= on a thread that has ended crashed Ruby on musl, as it
-  # aborted it on Android (run 43354884978: ruby/spec's
-  # core/thread/to_s_spec.rb, line 18), so the musl runtime takes the
-  # Android runtime's edit of thread.c before it configures Ruby.
-  def test_a_musl_ruby_names_only_a_thread_that_has_not_ended
+  # The musl runtime's Ruby is built from its source as Ruby wrote it:
+  # Thread#name= on a thread that has ended crashed Ruby on musl until
+  # ruby/ruby 6fdd452087, which the pinned snapshot of Ruby's master
+  # holds, and the recipe edits no line of it.
+  def test_a_musl_ruby_is_built_from_its_source_unedited
     Dir.mktmpdir do |dir|
       commands = UnpackedMusl.new(YAML.safe_load_file(File.join(RuntimeBuilder::ROOT, "runtime", "sources.yml")))
       recipe = RuntimeBuilder::Musl.new(builder: commands, build_dir: dir)
       commands.define_singleton_method(:platform) { Fledge::Platform.find("x86_64-linux-musl") }
 
       assert_raises(UnpackedMusl::Configured) { recipe.__send__(:unpack_ruby) }
-      assert_includes File.read(File.join(dir, "sources", "ruby", "thread.c")), "target_th->status != THREAD_KILLED"
+      assert_equal "    if (threadptr_initialized(target_th) && target_th->has_dedicated_nt) {\n",
+        File.read(File.join(dir, "sources", "ruby", "thread.c"))
+    end
+  end
+
+  # A musl runtime keeps the bundled gems its own Ruby's source bundles,
+  # which a later snapshot of Ruby's master may add to, and not
+  # runtime/sources.yml's list of those of the prebuilt Rubies.
+  def test_a_musl_runtime_keeps_the_bundled_gems_of_the_source_it_built
+    Dir.mktmpdir do |dir|
+      gems = File.join(dir, "sources", "ruby", "gems")
+      FileUtils.mkdir_p(gems)
+      File.write(File.join(gems, "bundled_gems"), "# gem-name version-to-bundle repository-url\n" \
+        "minitest 6.1.0 https://github.com/minitest/minitest\nnewer 1.0.0 https://github.com/ruby/newer\n\n")
+      recipe = RuntimeBuilder::Musl.new(builder: builder("x86_64-linux-musl"), build_dir: dir)
+
+      assert_equal %w[minitest newer], recipe.__send__(:bundled_gems)
     end
   end
 

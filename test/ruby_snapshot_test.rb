@@ -73,13 +73,17 @@ class RubySnapshotTest < Minitest::Test
   def test_moves_the_audits_evidence_of_the_from_source_rubys_revision
     before = File.read(File.join(ROOT, "runtime", "licenses.yml"))
     after = RubySnapshot.evidence(before, "21ee43fb1e")
-    rubies = YAML.safe_load(after).fetch("components").select { |component| component.fetch("id") == "ruby" }
-    android = rubies.find { |component| component.fetch("platforms").include?("android") }
-    windows = YAML.safe_load(after).fetch("components").find { |component| component.fetch("id") == "ruby-windows" }
+    components = YAML.safe_load(after).fetch("components")
+    windows = components.find { |component| component.fetch("id") == "ruby-windows" }
 
-    assert_equal ["21ee43fb1e"], android.fetch("embedded").map { |embedded| embedded.fetch("evidence") }
+    RubySnapshot::COMPONENTS.each do |id|
+      ruby = components.find { |component| component.fetch("id") == id }
+      assert_equal ["21ee43fb1e"], ruby.fetch("embedded").map { |embedded| embedded.fetch("evidence") }, id
+    end
     assert_equal YAML.safe_load(before).fetch("components").find { |c| c.fetch("id") == "ruby-windows" }, windows
     assert_equal before.lines.size, after.lines.size
+    assert_raises(RubySnapshot::Error) { RubySnapshot.evidence(before.sub("- id: ruby-musl", "- id: ruby-elsewhere"), "21ee43fb1e") }
+    assert_raises(RubySnapshot::Error) { RubySnapshot.evidence("#{before}# evidence: \"9edafa91ca\"\n", "21ee43fb1e") }
   end
 
   private def write_tarball(path, files)
