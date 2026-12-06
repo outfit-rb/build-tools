@@ -48,7 +48,7 @@ class RuntimeBuilder
         FileUtils.mkdir_p(File.dirname(target))
         FileUtils.cp_r(source, target)
         FileUtils.chmod_R("u+w", target)
-        File.write(target, File.read(target).gsub(named, "${pcfiledir}/../..")) if path.end_with?(".pc")
+        File.binwrite(target, File.binread(target).gsub(named, "${pcfiledir}/../..")) if path.end_with?(".pc")
       end
     end
 
