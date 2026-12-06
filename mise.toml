@@ -327,15 +327,18 @@ FLEDGE_RUST_HOMES = { value = '{% if os() == "windows" %}{{ env.MISE_DATA_DIR | 
 # from the msys2 tool above; MSYS2's own usr/bin, which ridk puts on PATH
 # too, RubyInstaller adds itself whenever it installs a gem, as Fledge's
 # builds do (Fledge::NativeBuild). Elsewhere mise sets the three
-# variables below empty, and only RubyInstaller reads them.
+# variables below empty, and only RubyInstaller reads them. A job that
+# installs only some of this file's tools (install_args in ci.yml's
+# Runtime job) has no path for the others, and mise cannot render a path
+# it lacks, so each variable is empty there too.
 _.file = [
   { path = ".config/mise/{{ os() }}-{{ arch() }}.env", tools = true },
   { path = '.config/mise/{% if tools["http:libclang"] is defined or tools["http:llvm"] is defined %}libclang{% else %}none{% endif %}.env', tools = true, expand = true },
   { path = '.config/mise/{% if os() == "windows" %}rust-homes{% else %}none{% endif %}.env', expand = true },
 ]
-MSYS2_PATH = { value = '{% if os() == "windows" %}{{ tools["http:msys2"].path }}{% endif %}', tools = true }
-RI_DEVKIT = { value = '{% if os() == "windows" %}{{ tools["http:msys2"].path }}{% endif %}', tools = true }
-RUBY_DLL_PATH = { value = '{% if os() == "windows" %}{{ tools["http:msys2-zlib"].path }}/{{ arch(x64="ucrt64", arm64="clangarm64") }}/bin{% if arch() == "x64" %};{{ tools["http:msys2-libgcc"].path }}/ucrt64/bin{% endif %}{% endif %}', tools = true }
+MSYS2_PATH = { value = '{% if os() == "windows" and tools["http:msys2"] is defined %}{{ tools["http:msys2"].path }}{% endif %}', tools = true }
+RI_DEVKIT = { value = '{% if os() == "windows" and tools["http:msys2"] is defined %}{{ tools["http:msys2"].path }}{% endif %}', tools = true }
+RUBY_DLL_PATH = { value = '{% if os() == "windows" and tools["http:msys2-zlib"] is defined %}{{ tools["http:msys2-zlib"].path }}/{{ arch(x64="ucrt64", arm64="clangarm64") }}/bin{% if arch() == "x64" and tools["http:msys2-libgcc"] is defined %};{{ tools["http:msys2-libgcc"].path }}/ucrt64/bin{% endif %}{% endif %}', tools = true }
 # The wheel carries libclang without clang's own headers (stddef.h,
 # stdbool.h), which bindgen's parse of Ruby's headers needs, so where it
 # is installed the C compiler's folder of the same headers is searched
