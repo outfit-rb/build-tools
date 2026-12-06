@@ -10,15 +10,16 @@ require "json"
 require "open3"
 
 class RuntimeBuilder
-  # What a runtime is built from, as a digest per input, so that a runtime
-  # left in tmp/runtime is reused only when nothing it is built from has
-  # changed. The inputs are the pins (runtime/sources.yml), the rest
-  # of runtime/ (the launcher's C, the notices, the license records but
+  # What a build is built from, as a digest per input, so that what it
+  # left is reused only when nothing it is built from has changed. A
+  # runtime's inputs are the pins (runtime/sources.yml), the rest of
+  # runtime/ (the launcher's C, the notices, the license records but
   # runtime/audited.yml, which CI's runs write), the build tasks and the
-  # parts of lib/ they use, the platform, the computer that builds, Fledge's
-  # version, and the toolchain's versions.
+  # parts of lib/ they use, the platform, the computer that builds,
+  # Fledge's version, and the toolchain's versions.
   class Key
-    # The files of each input, as globs under the repository's root.
+    # The files of each input of a runtime, as globs under the
+    # repository's root.
     INPUTS = {
       "pins" => %w[runtime/sources.yml],
       "runtime sources" => %w[runtime/**/*],
@@ -71,17 +72,31 @@ class RuntimeBuilder
     end
 
     # +describing+ is a String naming the platform, the computer, and
-    # Fledge's version; +toolchain+ is what .toolchain returned.
-    def initialize(root:, describing:, toolchain:)
+    # Fledge's version; +toolchain+ is what .toolchain returned. +inputs+
+    # names the files of each input, as globs under +root+, and +left_out+
+    # the files an input's globs match that are not part of it (by
+    # default a runtime's, INPUTS and LEFT_OUT); +values+ names inputs that
+    # are no file, such as some of a file's pins, each a value JSON can
+    # hold.
+    def initialize(root:, describing:, toolchain:, inputs: INPUTS, left_out: LEFT_OUT, values: {})
       @root = root
       @describing = describing
       @toolchain = toolchain
+      @inputs = inputs
+      @left_out = left_out
+      @values = values
     end
 
     # A digest by the name of each input.
     def parts
-      @parts ||= INPUTS.to_h { |name, globs| [name, digest_files(name, globs)] }
+      @parts ||= @inputs.to_h { |name, globs| [name, digest_files(name, globs)] }
+        .merge(@values.transform_values { |value| Digest::SHA256.hexdigest(JSON.generate(value)) })
         .merge("build" => Digest::SHA256.hexdigest(@describing), "toolchain" => Digest::SHA256.hexdigest(JSON.generate(@toolchain)))
+    end
+
+    # One digest of every input, which names what was built from them.
+    def digest
+      Digest::SHA256.hexdigest(JSON.generate(parts.sort.to_h))
     end
 
     # The key as the JSON a runtime's key file holds.
@@ -108,7 +123,7 @@ class RuntimeBuilder
     end
 
     private def digest_files(name, globs)
-      left = LEFT_OUT.fetch(name, [])
+      left = @left_out.fetch(name, [])
       files = globs.flat_map { |glob| Dir.glob(glob, base: @root) }.uniq.sort - left
       digest = Digest::SHA256.new
       files.each do |file|

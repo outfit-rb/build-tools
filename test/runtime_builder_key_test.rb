@@ -149,6 +149,31 @@ class RuntimeBuilderKeyTest < Minitest::Test
     assert_equal("it records no key", builder.rebuild_reason(key))
   end
 
+  def test_a_key_of_other_inputs_reads_only_their_files_and_values
+    narrow = lambda do |pins|
+      RuntimeBuilder::Key.new(root: @root, describing: "x86_64-linux on x86_64-linux", toolchain: {},
+        inputs: { "recipe" => %w[tasks/runtime_builder/linux.rb] }, left_out: {}, values: { "pins" => pins })
+    end
+    recorded = narrow.call({ "ruby" => "4.1.0" }).to_json
+    write("runtime/launcher/main.c", "int main(void) { return 2; }\n")
+    write("tasks/runtime_builder.rb", "# builder, changed\n")
+
+    assert_nil(narrow.call({ "ruby" => "4.1.0" }).mismatch(recorded))
+    assert_equal("its pins changed since it was built", narrow.call({ "ruby" => "4.1.1" }).mismatch(recorded))
+    write("tasks/runtime_builder/linux.rb", "# linux, changed\n")
+
+    assert_equal("its recipe changed since it was built", narrow.call({ "ruby" => "4.1.0" }).mismatch(recorded))
+  end
+
+  def test_the_digest_names_every_input_at_once
+    before = key.digest
+    write("runtime/launcher/main.c", "int main(void) { return 3; }\n")
+
+    assert_match(/\A\h{64}\z/, before)
+    refute_equal(before, key.digest)
+    assert_equal(key.digest, key.digest)
+  end
+
   def test_the_toolchain_probes_name_a_tool_that_is_missing
     found = RuntimeBuilder::Key.toolchain([["no-such-tool-fledge", "--version"]])
 
