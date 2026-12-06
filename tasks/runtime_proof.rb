@@ -33,17 +33,51 @@ class RuntimeProof
   # Raised when a step fails, naming it.
   class Failed < StandardError; end
 
+  # The files that reach a runtime only through its license audit, as
+  # globs: the records it audits against, the audit itself, and the page
+  # the licensing page's test keeps true to them. The audit writes only
+  # the runtime's notices and SBOM, which neither the parity check nor
+  # Delivery reads, so a change to these alone is proven by the build,
+  # which runs the audit, and that test.
+  LICENSE_RECORDS = %w[
+    runtime/licenses.yml
+    runtime/audited.yml
+    runtime/notices/**/*
+    tasks/license_audit.rb
+    tasks/license_audit/**/*
+    docs/reference/licensing.md
+  ].freeze
+
   attr_reader :platform
 
   # +platform+ is a desktop platform's name, or +android+; +runtimes+
   # the folder that holds the runtime already built, or nil to build it.
+  # +changed+ lists the files the change to prove touches, relative to
+  # the checkout (FastCheck#changed), or is nil when they are not known,
+  # and decides the #tier.
   def initialize(platform: Fledge::Platform.local.name, runtimes: ENV.fetch("FLEDGE_RUNTIME_DIR", nil),
-    work: File.join(ROOT, "tmp", "proof"), out: $stdout
+    work: File.join(ROOT, "tmp", "proof"), out: $stdout, changed: nil
   )
     @platform = RuntimeBuilder.platform(platform)
     @runtimes = runtimes && File.expand_path(runtimes)
     @work = work
     @out = out
+    @changed = changed
+  end
+
+  # Which of CI's checks the change reaches, and so which the proof runs:
+  # +:licenses+, the runtime's build and the licensing page's test, for a
+  # change to LICENSE_RECORDS alone; or +:all+ for any other change, or
+  # one whose files are not known. CI runs every check after the push.
+  def tier
+    return :all if @changed.nil? || @changed.empty?
+    return :all unless @changed.all? { |file| license_record?(file) }
+
+    :licenses
+  end
+
+  private def license_record?(file)
+    LICENSE_RECORDS.any? { |glob| File.fnmatch?(glob, file, File::FNM_PATHNAME) }
   end
 
   # The command that builds the runtime for +platform+ (a
@@ -82,6 +116,11 @@ class RuntimeProof
 
   private def desktop
     runtimes = @runtimes || build(platform)
+    if tier == :licenses
+      @out.puts "== the change touches only license records (RuntimeProof::LICENSE_RECORDS): parity and Delivery are CI's"
+      return licensing_page
+    end
+
     env = { "FLEDGE_RUNTIME_DIR" => runtimes, "FLEDGE_RUNTIME_DIR_UNCHECKED" => "1" }
     step("rake parity", env, RbConfig.ruby, "tasks/parity.rb", bundled: true)
     if platform.windows?

@@ -62,6 +62,32 @@ class RuntimeProofTest < Minitest::Test
     private def capture(*) = ""
   end
 
+  def proof(changed)
+    Recording.new(platform: "x86_64-linux", runtimes: nil, work: Dir.mktmpdir, out: StringIO.new, changed:)
+  end
+
+  # A change to the license records reaches a runtime only through its
+  # audit, which its build runs, so the proof builds it and runs the
+  # licensing page's test, and leaves parity and Delivery to CI.
+  def test_a_change_to_license_records_alone_is_proven_by_the_build_and_the_licensing_page
+    proof = proof(%w[runtime/licenses.yml runtime/notices/zlib/LICENSE tasks/license_audit/notices.rb docs/reference/licensing.md])
+    proof.call
+
+    assert_equal :licenses, proof.tier
+    assert_equal "the x86_64-linux runtime", proof.steps.first
+    refute(proof.steps.any? { |step| step.match?(/parity|deliver|fledge build/) }, proof.steps.inspect)
+  end
+
+  # Any other file, or files not known, may reach what an app runs, so
+  # every check runs.
+  def test_a_change_beyond_the_license_records_runs_every_check
+    assert_equal :all, proof(%w[runtime/licenses.yml runtime/launcher/unix.c]).tier
+    assert_equal :all, proof(%w[runtime/sources.yml]).tier
+    assert_equal :all, proof(%w[tasks/runtime_builder/unix.rb]).tier
+    assert_equal :all, proof([]).tier
+    assert_equal :all, proof(nil).tier
+  end
+
   # The Android runtime's build packs its AAR with Gradle, which needs the
   # SDK that bin/android-sdk lays out, as "Android on Linux" in
   # CONTRIBUTING.md runs it first; after the build, the proof failed on a
