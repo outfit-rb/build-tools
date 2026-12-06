@@ -53,10 +53,14 @@ module Fledge
 
       # Those of +entries+, from ::of, that Ruby may load: each in one of
       # +folders+, the gem's require paths, and each shared library
-      # elsewhere.
+      # elsewhere, but a build tree's copy of one the build installed in a
+      # require path, byte for byte, which Ruby loads from there.
       def self.loaded(entries, folders)
+        inside = entries.select { |entry| folders.any? { |folder| entry.path.start_with?("#{folder}/") } }
+        installed = inside.map { |entry| entry.content.to_s }
         entries.select do |entry|
-          folders.any? { |folder| entry.path.start_with?("#{folder}/") } || (entry.path.match?(LIBRARY) && !entry.path.match?(DEBUG))
+          inside.include?(entry) ||
+            (entry.path.match?(LIBRARY) && !entry.path.match?(DEBUG) && !installed.include?(entry.content.to_s))
         end
       end
     end
