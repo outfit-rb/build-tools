@@ -19,8 +19,8 @@ require_relative "parity/windowed"
 #
 # It builds the probe app in test/fixtures/parity with fledge build, from
 # this computer's runtime, runs it, then runs the same main.rb with the
-# very Ruby the runtime was made from (rv-ruby's, or RubyInstaller's,
-# fetched by the pins in runtime/sources.yml and left as it ships), as
+# very Ruby the runtime was made from (the runtime's own, or another
+# project's that a pin in runtime/sources.yml names, left as it ships), as
 # ruby main.rb from the app's folder. Then it does the same for a
 # gem-shaped app: test/fixtures/my_cool_app (on ARM64 Windows, where its
 # sqlite3 cannot be installed, the same app without it) with the probe as
@@ -170,9 +170,9 @@ class Parity
         "Ruby's own default and bundled gems."),
     Justification.new(fact: "requireable", reference: [RV_RUBY_EXTRAS], reason: "As for gems."),
     Justification.new(fact: "$LOADED_FEATURES", app: [%r{\A"<prefix>/lib/ruby/#{ABI}/rubygems/defaults/operating_system\.rb"\z}o],
-      platforms: ["arm64-darwin", "x86_64-linux", "aarch64-linux", "x86_64-linux-musl", "aarch64-linux-musl", "x64-mingw-ucrt", *MOBILE],
+      platforms: ["arm64-darwin", "x86_64-linux", "aarch64-linux", "x86_64-linux-musl", "aarch64-linux-musl", "x64-mingw-ucrt", "aarch64-mingw-ucrt", *MOBILE],
       reason: "Fledge's RubyGems defaults keep RubyGems to the runtime's gems; " \
-        "rv-ruby and jdx/ruby ship no such file, nor does the Ruby a musl or x64 Windows runtime is built from."),
+        "rv-ruby and jdx/ruby ship no such file, nor does the Ruby a musl or Windows runtime is built from."),
     Justification.new(fact: "Windows", platforms: %w[x64-mingw-ucrt aarch64-mingw-ucrt],
       reference: [/\A"code page"=\d+\z/, /\A"narrow DLL load"="no DLL"\z/],
       app: [/\A"code page"=65001\z/, /\A"narrow DLL load"="loaded"\z/],
@@ -420,10 +420,10 @@ class Parity
   end
 
   # Unpacks the Ruby the runtime came from into the work folder, which
-  # must exist, as it ships, and returns its ruby program: RubyInstaller's
-  # release, or, where the runtime build compiles Ruby from source (musl
-  # Linux, macOS, glibc Linux, x64 Windows), the runtime itself, whose
-  # bin/ruby (on Windows ruby\bin\ruby.exe) is Ruby's own main.c linked
+  # must exist, as it ships, and returns its ruby program: another
+  # project's release, where a pin names one, or, where the runtime build
+  # compiles Ruby from source (every desktop runtime), the runtime itself,
+  # whose bin/ruby (on Windows ruby\bin\ruby.exe) is Ruby's own main.c linked
   # against the same libruby or Ruby DLL. Against that reference parity
   # checks what Fledge adds, the launcher and Bundler's setup, and not the
   # Ruby, which is the same on both sides; on Windows it stays so until

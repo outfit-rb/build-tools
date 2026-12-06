@@ -47,17 +47,15 @@ class RuntimeBuilderTest < Minitest::Test
     variables.each_key { |name| saved.key?(name) ? ENV[name] = saved[name] : ENV.delete(name) }
   end
 
-  # macOS and glibc Linux build their Ruby from source, so their pins
-  # name no archive and say so by their build key, so that the license
-  # audit asks for what that build holds; Windows pins RubyInstaller's
-  # archive by SHA-256.
+  # Every desktop but musl Linux builds its Ruby from source, so its pin
+  # names no archive and says so by its build key, so that the license
+  # audit asks for what that build holds; a pin that names an archive
+  # names its SHA-256.
   def test_every_platform_pins_a_ruby_build_by_sha256
     pins = builder("x86_64-linux").sources.fetch("ruby").fetch("platforms")
 
     assert_equal Fledge::Platform.names.reject { |name| name.end_with?("-musl") }.sort, pins.keys.sort
-    %w[arm64-darwin x86_64-linux aarch64-linux].each { |name| assert_equal({ "build" => "fledge" }, pins.fetch(name), name) }
-    pins.each_value { |pin| assert_match(/\A\h{64}\z/, pin.fetch("sha256")) if pin.key?("url") }
-    assert_equal({ "build" => "fledge" }, pins.fetch("x64-mingw-ucrt"))
+    pins.each { |name, pin| assert_equal({ "build" => "fledge" }, pin, name) }
   end
 
   # rv-ruby's archives hold their Ruby in NAME/VERSION/, as Fledge's own
@@ -97,25 +95,6 @@ class RuntimeBuilderTest < Minitest::Test
       pins.dig("ruby", "url"))
     assert_equal pins.dig("ruby", "url"), ruby.fetch("download")
     assert_equal "4.1.0dev (master #{revision})", ruby.fetch("version")
-  end
-
-  # RubyInstaller's rubyinstaller-head URL serves each day's build in
-  # place of the last, so the ARM64 pin names the copy of the day's files
-  # that Fledge keeps as a pre-release of its own repository, named for
-  # the source and the day, and its signature, by the key that signed it.
-  def test_windows_on_arm_pins_rubyinstaller_its_signature_and_the_key_that_signed_it
-    pin = builder("aarch64-mingw-ucrt").sources.fetch("ruby").fetch("platforms").fetch("aarch64-mingw-ucrt")
-    signature = pin.fetch("signature")
-    key = signature.fetch("key")
-
-    assert_equal "https://github.com/setdef/Fledge/releases/download/inputs-rubyinstaller-head-20261110/rubyinstaller-head-arm.7z", pin.fetch("url")
-    assert_equal "7d1ae764cc530ded0ae7f0c6e610eea17c7ef4ce574e529963072674dc234b34", pin.fetch("sha256")
-    assert_equal "#{pin.fetch('url')}.asc", signature.fetch("url")
-    assert_match(/\A\h{64}\z/, signature.fetch("sha256"))
-    assert_match(%r{\Ahttps://raw\.githubusercontent\.com/oneclick/rubyinstaller2/\h{40}/}, key.fetch("url"))
-    assert_match(/\A\h{64}\z/, key.fetch("sha256"))
-    assert_equal "79D1D4E12FF93365DEAA8DCEF98B8484BE8BF1C5", key.fetch("fingerprint")
-    assert_equal "2027-06-15", key.fetch("expires")
   end
 
   # llvm-mingw is pinned for every Unix platform that cross-compiles a
@@ -159,16 +138,6 @@ class RuntimeBuilderTest < Minitest::Test
       ]
       assert_equal ["./configure", "--prefix=#{File.join(dir, 'libxcrypt-prefix')}", *expected], configure
     end
-  end
-
-  def test_gmp_is_pinned_to_msys2s_source_package_and_the_dll_it_built
-    pin = builder("x64-mingw-ucrt").sources.fetch("gmp")
-
-    assert_match(%r{\Ahttps://repo\.msys2\.org/mingw/sources/mingw-w64-gmp-#{pin.fetch('version')}-\d+\.src\.tar\.zst\z}, pin.fetch("url"))
-    assert_match(%r{\Ahttps://repo\.msys2\.org/mingw/ucrt64/}, pin.fetch("package").fetch("url"))
-    [pin, pin.fetch("package")].each { |entry| assert_match(/\A\h{64}\z/, entry.fetch("sha256")) }
-    licensed = YAML.safe_load_file(LicenseAudit::MAP).fetch("components").find { |component| component.fetch("id") == "gmp" }
-    assert_equal pin.fetch("dll_sha256"), licensed.fetch("sha256").values.first
   end
 
   # The DLLs RubyInstaller's head build lacks come from MSYS2's packages,
@@ -242,7 +211,7 @@ class RuntimeBuilderTest < Minitest::Test
   def test_only_the_pins_fetch_pin_reads_name_mirrors_and_each_is_https
     mirrored = mirrored_pins(builder("x86_64-linux").sources)
 
-    assert_equal [%w[msys2 base], %w[msys2 base signature], %w[msys2 keyring], %w[replaceability gmp], %w[replaceability musl]],
+    assert_equal [%w[msys2 base], %w[msys2 base signature], %w[msys2 keyring], %w[replaceability musl]],
       mirrored.keys.sort
     mirrored.each_value do |urls|
       refute_empty urls
@@ -556,7 +525,7 @@ class RuntimeBuilderTest < Minitest::Test
       assert builder.ruby_built_here?
       assert builder("x86_64-linux-musl").ruby_built_here?
       assert builder("x64-mingw-ucrt").ruby_built_here?
-      refute builder("aarch64-mingw-ucrt").ruby_built_here?
+      assert builder("aarch64-mingw-ucrt").ruby_built_here?
     end
   end
 
@@ -930,19 +899,26 @@ class RuntimeBuilderTest < Minitest::Test
   end
 
   # The Windows launcher cross-compiles, so a Windows runtime over
-  # RubyInstaller's Ruby builds where llvm-mingw is pinned for a Unix
-  # computer, and not on Windows itself; one whose Ruby is built from
-  # source builds only on Windows of its own architecture, where MSYS2's
-  # compilers run.
+  # another project's Ruby (a pin that names an archive) builds where
+  # llvm-mingw is pinned for a Unix computer, and not on Windows itself;
+  # one whose Ruby is built from source builds only on Windows of its own
+  # architecture, where MSYS2's compilers run.
   def test_a_windows_runtime_builds_where_its_ruby_can_be_made
     arm = Fledge::Platform.find("aarch64-mingw-ucrt")
     x64 = Fledge::Platform.find("x64-mingw-ucrt")
 
-    error = assert_raises(RuntimeError) { RuntimeBuilder.new(platform: arm, host: arm).call }
-    assert_equal "aarch64-mingw-ucrt runtimes build on x86_64-linux, aarch64-linux, arm64-darwin only; " \
-      "this is aarch64-mingw-ucrt", error.message
+    error = assert_raises(RuntimeError) { RuntimeBuilder.new(platform: arm, host: x64).call }
+    assert_equal "aarch64-mingw-ucrt runtimes build on aarch64-mingw-ucrt only; this is x64-mingw-ucrt", error.message
     error = assert_raises(RuntimeError) { RuntimeBuilder.new(platform: x64, host: Fledge::Platform.find("x86_64-linux")).call }
     assert_equal "x64-mingw-ucrt runtimes build on x64-mingw-ucrt only; this is x86_64-linux", error.message
+    Dir.mktmpdir do |dir|
+      sources = File.join(dir, "sources.yml")
+      archive = { "url" => "https://example.com/rubyinstaller.7z", "sha256" => "0" * 64 }
+      pins = RuntimeBuilder.new.sources
+      File.write(sources, YAML.dump(pins.merge("ruby" => pins.fetch("ruby").merge("platforms" => { "aarch64-mingw-ucrt" => archive }))))
+      error = assert_raises(RuntimeError) { RuntimeBuilder.new(platform: arm, host: arm, sources:).call }
+      assert_equal "aarch64-mingw-ucrt runtimes build on x86_64-linux, aarch64-linux, arm64-darwin only; this is aarch64-mingw-ucrt", error.message
+    end
   end
 
   # A Ruby names a preview or a development build only in the
