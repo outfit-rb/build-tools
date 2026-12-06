@@ -31,6 +31,11 @@ class RuntimeBuilder
     # extension's DLLs (windows.c, add_builtin_dlls).
     GEM_DLLS = %w[libz-1.dll libffi-8.dll].freeze
 
+    # The edits of Ruby's source this Ruby takes (RubySource): a script's
+    # name stays UTF-8 where the console's code page cannot hold it, so an
+    # app unpacked into a folder named outside that code page starts.
+    EDITS = %i[ruby_c_script_name].freeze
+
     # +readers+ are the Fledge::Binary::Readers that read a PE file's
     # imports.
     def initialize(builder:, build_dir:, readers:)
@@ -46,7 +51,7 @@ class RuntimeBuilder
       sources = @builder.sources
       pins = sources.fetch("musl-ruby").merge("ruby" => sources.fetch("ruby-build").fetch("ruby"))
       rust = install_rust
-      prefix = RubyBuild.new(builder: @builder, build_dir: ruby_build_dir, pins:, edits: [], openssl_target: OPENSSL_TARGETS.fetch(platform),
+      prefix = RubyBuild.new(builder: @builder, build_dir: ruby_build_dir, pins:, edits: EDITS, openssl_target: OPENSSL_TARGETS.fetch(platform),
         library: RubyBuild::Shared, runner: @msys2, certificates: Certificates, options: rust ? ["--enable-zjit"] : [],
         env: rust ? { "PATH" => File.join(rust, "bin") } : {}, ldflags: (platform == "x64-mingw-ucrt") ? "-static-libgcc" : nil).call
       strip_debug(prefix)

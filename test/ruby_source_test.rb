@@ -168,6 +168,23 @@ class RubySourceTest < Minitest::Test
     end
   end
 
+  # Windows' Ruby keeps a script's name, and its real path, in UTF-8 when
+  # the locale's encoding cannot hold it, rather than replacing what it
+  # lacks with "?", in the lines Ruby 4.1.0-preview1 and Ruby's master
+  # both have.
+  def test_windows_ruby_keeps_a_scripts_name_the_locale_cannot_hold
+    text = "#if UTF8_PATH\n    if (uenc != lenc) {\n        opt->script_name = str_conv_enc(opt->script_name, uenc, lenc);\n" \
+      "        opt->script = RSTRING_PTR(opt->script_name);\n    }\n#endif\n" \
+      "#if UTF8_PATH\n            if (uenc != lenc) {\n                path = str_conv_enc(path, uenc, lenc);\n            }\n#endif\n"
+
+    edited = Edits.ruby_c_script_name(text)
+    assert_includes edited, "        opt->script_name = rb_str_conv_enc(opt->script_name, uenc, lenc);\n"
+    assert_includes edited, "                path = rb_str_conv_enc(path, uenc, lenc);\n"
+    refute_includes edited, " str_conv_enc("
+    assert_raises(RuntimeError) { Edits.ruby_c_script_name(text.sub("                path = str_conv_enc", "                path = other_conv")) }
+    assert_raises(RuntimeError) { Edits.ruby_c_script_name("opt->script_name = rb_str_conv_enc(opt->script_name, uenc, lenc);\n") }
+  end
+
   # An edit that takes a fix from Ruby's master leaves a Ruby that
   # already has the fix as it is, so a snapshot of master builds with
   # the edits the pinned release needs: Ruby's master of 2026-11-20

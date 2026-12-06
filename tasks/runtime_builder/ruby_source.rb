@@ -8,9 +8,10 @@
 require "fileutils"
 
 class RuntimeBuilder
-  # The edits a mobile runtime makes to Ruby's own source before it builds
-  # it. Each replaces lines of Ruby 4.1.0-preview1's files
-  # that it names, and raises when they are not there, so that a new Ruby
+  # The edits a runtime makes to Ruby's own source before it builds it:
+  # the phones' and musl Linux's, and Windows' one (ruby_c_script_name).
+  # Each replaces lines of Ruby 4.1.0-preview1's files that it names, and
+  # raises when they are not there, so that a new Ruby
   # whose files moved on fails the build at the edit to look at again,
   # rather than building a Ruby that is quietly different. An edit that
   # takes a fix from Ruby's master leaves a Ruby that already has it
@@ -26,6 +27,7 @@ class RuntimeBuilder
       openssl_extconf: "ext/openssl/extconf.rb",
       ruby_c: "ruby.c",
       ruby_c_source: "ruby.c",
+      ruby_c_script_name: "ruby.c",
       prism_compile_c: "prism_compile.c",
       load_c: "load.c",
       file_c: "file.c",
@@ -450,6 +452,27 @@ class RuntimeBuilder
 
       replace(text, /^(    if \(threadptr_initialized\(target_th\) && target_th->has_dedicated_nt)\) \{\n/,
         "\\1 &&\n        target_th->status != THREAD_KILLED) {\n", "rb_thread_setname names the native thread")
+    end
+
+    # On Windows, Ruby reads its command line as UTF-8 (win32/win32.c,
+    # rb_w32_sysinit) and then converts the script's name, and the real
+    # path it runs the script by, to the locale's encoding, which is the
+    # console's code page when there is a console, replacing every
+    # character that code page lacks with "?" (ruby.c, process_options,
+    # the two calls of str_conv_enc with uenc and lenc, at Ruby
+    # 4.1.0-preview1 and at master 9edafa91ca). A script in a folder named
+    # outside that code page, as an app unpacked under "My Apps\日本" is
+    # under code page 437, then fails to load ("Invalid argument"), where
+    # the same script in a folder the code page can name loads. This makes
+    # both conversions the one Ruby already makes for $LOAD_PATH a few
+    # lines on: rb_str_conv_enc, which converts a name the locale's
+    # encoding can hold, as before, and leaves any other as UTF-8, so that
+    # it still names the file.
+    def self.ruby_c_script_name(text)
+      text = replace(text, /^(        opt->script_name = )str_conv_enc(\(opt->script_name, uenc, lenc\);)$/, "\\1rb_str_conv_enc\\2",
+        "ruby.c converts the script's name to the locale's encoding")
+      replace(text, /^(                path = )str_conv_enc(\(path, uenc, lenc\);)$/, "\\1rb_str_conv_enc\\2",
+        "ruby.c converts the script's real path to the locale's encoding")
     end
 
     # dir.c reads each entry's type from readdir's d_type only where the
