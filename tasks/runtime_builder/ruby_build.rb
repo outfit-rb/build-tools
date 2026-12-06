@@ -19,7 +19,9 @@ class RuntimeBuilder
   # as rv-ruby's Ruby finds them (Certificates) or as the computer's own
   # programs do (SystemCertificates). The musl recipe builds its Ruby
   # with it, and RubyArchive the Ruby of the macOS and glibc Linux
-  # runtimes, which Fledge also publishes for developers.
+  # runtimes, which Fledge also publishes for developers. On Windows it
+  # builds Ruby's DLL instead (Shared), in an MSYS2 of the build's own
+  # (Msys2).
   #
   # Ruby is built in its source folder, as rv-ruby builds it
   # (Abstract/rv-ruby.rb, lines 157 to 174, at spinel-coop/rv-ruby
@@ -28,6 +30,48 @@ class RuntimeBuilder
   # source, io-nonblock's specification keeps RubyGems from activating
   # the gem for require "io/nonblock" (Mobile#build_target).
   class RubyBuild
+    # How a Ruby for macOS or Linux is built: a static libruby that
+    # finds its library from the program that holds it, as rv-ruby builds
+    # it for the launcher to link, with YJIT, without Windows' own
+    # extensions, and with the Ruby running the build as its baseruby;
+    # every library is position-independent, since it goes into a
+    # program or a shared object; and OpenSSL's folder is /etc/ssl, as a
+    # Unix computer's own OpenSSL has it.
+    module Static
+      def self.options
+        ["--enable-load-relative", "--disable-shared", "--enable-yjit", "--with-baseruby=#{RbConfig.ruby}", "--with-out-ext=win32,win32ole"]
+      end
+
+      def self.pic = ["-fPIC"]
+      def self.openssl = [*pic, "--openssldir=/etc/ssl"]
+      def self.openssl_make = []
+    end
+
+    # How a Ruby for Windows is built: Ruby's DLL, which the Windows
+    # launcher loads when it runs, with the rest of what Ruby's configure
+    # takes by default on MinGW, which builds a Ruby of its own to run the
+    # build with, since the Ruby running the builder is not one MSYS2's
+    # programs can run. A PE file is relocatable without -fPIC.
+    #
+    # OpenSSL's folders, where it reads its configuration file and looks
+    # for certificates and modules, are compiled in. A MinGW build's
+    # Configure takes them from the prefix, here the build's own folder,
+    # and an absolute --openssldir in MSYS2's form (/etc/ssl) means a
+    # folder at the root of the current drive (C:\etc\ssl): either is a
+    # folder any user of the computer can make and fill with a
+    # configuration file every app's OpenSSL loads (CVE-2019-1552). So
+    # make sets them to C:\Program Files\Common Files\SSL, where OpenSSL's
+    # own Windows builds keep them, which only an administrator can write
+    # to.
+    module Shared
+      FOLDER = "C:/Program Files/Common Files/SSL"
+
+      def self.options = ["--enable-shared", "--without-baseruby"]
+      def self.pic = []
+      def self.openssl = []
+      def self.openssl_make = ["OPENSSLDIR=#{FOLDER}", "ENGINESDIR=#{FOLDER}/engines-3", "MODULESDIR=#{FOLDER}/ossl-modules"]
+    end
+
     # +pins+ holds the pins of ruby, openssl, libyaml, libffi, zlib, and
     # ca-certificates; +edits+ names the RubySource edits Ruby takes;
     # +openssl_target+ is OpenSSL's Configure target; +options+ are
@@ -37,9 +81,12 @@ class RuntimeBuilder
     # sets variables of every step's environment (the Rust compiler's
     # PATH, say). +certificates+ edits OpenSSL's source and Ruby's
     # openssl.rb for how the Ruby finds CA certificates: Certificates, as
-    # rv-ruby's Ruby finds them, or SystemCertificates.
+    # rv-ruby's Ruby finds them, or SystemCertificates. +library+ is how
+    # Ruby is built, Static or Shared, and +runner+ runs each step and
+    # gives each path as its programs read it: the builder itself
+    # (RuntimeBuilder#run and #path), or an Msys2.
     def initialize(builder:, build_dir:, pins:, edits:, openssl_target:, options: [], ldflags: "-static-libgcc",
-      library_path: nil, env: {}, certificates: Certificates
+      library_path: nil, env: {}, certificates: Certificates, library: Static, runner: builder
     )
       @builder = builder
       @build_dir = build_dir
@@ -51,6 +98,8 @@ class RuntimeBuilder
       @library_path = library_path
       @env = env
       @certificates = certificates
+      @library = library
+      @runner = runner
     end
 
     # Builds the libraries and Ruby, installs Ruby into +prefix+, and
@@ -63,14 +112,24 @@ class RuntimeBuilder
       source = unpack(@pins.fetch("ruby"), "ruby")
       RubySource.apply(source, @edits)
       env = ruby_environment(deps)
+      # Ruby's configure takes the folders as they are, in Windows' form there:
+      # the extconf.rb of an extension, which a Windows miniruby runs, looks
+      # for them (ext/openssl/extconf.rb, the OpenSSL library directory).
       logged("ruby-configure", "./configure", *configure_options(prefix, deps), chdir: source, env:)
       logged("ruby-make", "make", "-j#{Etc.nprocessors}", chdir: source, env:)
       logged("ruby-install", "make", "install-nodoc", chdir: source, env:)
       ca = @pins.fetch("ca-certificates")
-      FileUtils.mkdir_p(File.join(prefix, "libexec"))
-      FileUtils.cp(@builder.fetch(ca.fetch("url"), ca.fetch("sha256")), File.join(prefix, "libexec", "cert.pem"))
+      bundle = bundle(prefix)
+      FileUtils.mkdir_p(File.dirname(bundle))
+      FileUtils.cp(@builder.fetch(ca.fetch("url"), ca.fetch("sha256")), bundle)
       @certificates.edit_ruby(File.join(prefix, "lib", "ruby"))
       prefix
+    end
+
+    # Where the Ruby at +prefix+ keeps its CA bundle: where +certificates+
+    # says, when it says, or else libexec/cert.pem.
+    private def bundle(prefix)
+      @certificates.respond_to?(:bundle) ? @certificates.bundle(prefix) : File.join(prefix, "libexec", "cert.pem")
     end
 
     # With Mobile::NO_GIT, the build takes the bundled gems the pinned
@@ -79,19 +138,15 @@ class RuntimeBuilder
       [
         Mobile::NO_GIT,
         "--prefix=#{prefix}",
-        "--enable-load-relative",
-        "--disable-shared",
-        "--enable-yjit",
+        *@library.options,
         *@options,
         "--disable-install-doc",
         "--disable-install-rdoc",
-        "--with-baseruby=#{RbConfig.ruby}",
         "--with-openssl-dir=#{deps}",
         "--with-libyaml-dir=#{deps}",
         "--with-libffi-dir=#{deps}",
         "--with-zlib-dir=#{deps}",
         "--without-gmp",
-        "--with-out-ext=win32,win32ole",
         *(@library_path ? ["CPPFLAGS=-I#{File.join(@library_path, 'include')}"] : []),
         *ldflags_option,
       ]
@@ -119,8 +174,8 @@ class RuntimeBuilder
       source = unpack(@pins.fetch(name), name)
       options = (name == "zlib") ? ["--static"] : ["--disable-shared", "--enable-static", "--with-pic"]
       options += %w[--disable-docs --disable-multi-os-directory] if name == "libffi"
-      logged("#{name}-configure", "./configure", "--prefix=#{prefix}", "--libdir=#{File.join(prefix, 'lib')}", *options,
-        chdir: source, env: { "CFLAGS" => "-O2 -fPIC" })
+      logged("#{name}-configure", "./configure", "--prefix=#{@runner.path(prefix)}", "--libdir=#{@runner.path(File.join(prefix, 'lib'))}",
+        *options, chdir: source, env: { "CFLAGS" => ["-O2", *@library.pic].join(" ") })
       logged("#{name}-make", "make", "-j#{Etc.nprocessors}", chdir: source)
       logged("#{name}-install", "make", "install", chdir: source)
     end
@@ -129,8 +184,8 @@ class RuntimeBuilder
       source = unpack(@pins.fetch("openssl"), "openssl")
       @certificates.edit_openssl(source)
       logged("openssl-configure", "./Configure", @openssl_target, "no-shared", "no-tests", "no-apps", "no-docs", "no-module",
-        "-fPIC", "--prefix=#{prefix}", "--libdir=lib", "--openssldir=/etc/ssl", chdir: source)
-      logged("openssl-make", "make", "-j#{Etc.nprocessors}", "build_libs", chdir: source)
+        *@library.openssl, "--prefix=#{@runner.path(prefix)}", "--libdir=lib", chdir: source)
+      logged("openssl-make", "make", "-j#{Etc.nprocessors}", "build_libs", *@library.openssl_make, chdir: source)
       logged("openssl-install", "make", "install_dev", chdir: source)
     end
 
@@ -142,14 +197,15 @@ class RuntimeBuilder
       # The build owns what it unpacks: as root of a user namespace (the
       # glibc runtimes' image, entered with bubblewrap), tar otherwise
       # keeps the archive's owners, which the namespace cannot map.
-      @builder.run("tar", "-xzf", tarball, "-C", folder, "--strip-components=1", "--no-same-owner")
+      @runner.run("tar", "-xzf", @runner.path(tarball), "-C", @runner.path(folder), "--strip-components=1", "--no-same-owner",
+        chdir: folder)
       folder
     end
 
     private def logged(name, *command, chdir:, env: {})
       path = File.join(@build_dir, "logs", "#{name}.log")
       FileUtils.mkdir_p(File.dirname(path))
-      @builder.run(@env.merge(env), *command, chdir:, out: path, err: [:child, :out])
+      @runner.run(@env.merge(env), *command, chdir:, out: path, err: [:child, :out])
     rescue RuntimeError
       warn File.readlines(path).last(150).join
       raise

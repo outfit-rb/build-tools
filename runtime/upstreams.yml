@@ -441,6 +441,9 @@ unwatched:
   replaceability.gmp: CI's stand-in for an older GMP in the replaceability proof, which must stay older.
   mobile.xcode: Apple publishes no download to pin; CI chooses Xcode by version on the runner.
   ruby-build.rust: Builds no runtime; it follows the Rust that mise.toml pins.
+  msys2.packages: "MSYS2's packages are one rolling repository, whose package databases a person reads to choose a consistent set (each package with the dependencies its build names), and one package moved alone may no longer link with the rest; a person moves the set together when the compilers, or a DLL a runtime takes from them, need to move."
+  msys2.base: Runs the build's shell and make, and ships nothing; it moves with msys2.packages, whose MSYS2 programs need its runtime.
+  msys2.keyring: Checks the packages' signatures, and ships nothing; it moves when MSYS2 signs a package with a key it lacks.
   manylinux-ruby: Runs the glibc runtimes' builder and fledge build in the manylinux image, and ships nothing; it moves with the Ruby mise.toml pins.
   almalinux-perl.perl-open: AlmaLinux's repository keeps every build it has published, of this Perl's stream and of module streams for other Perls, so the pinned build keeps resolving and a newer one is a choice of stream, which the move cannot make; and its version-release (1.11-423.el8_10.1) is no version Ruby's Gem::Version can order. A person moves the AlmaLinux Perl packages together when the image's Perl needs it (runtimes.md, "Alpine's packages").
   almalinux-perl.perl-encoding: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.

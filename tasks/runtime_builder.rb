@@ -241,16 +241,46 @@ class RuntimeBuilder
     fetch(pin.fetch("url"), pin.fetch("sha256"), mirrors: pin.fetch("mirrors", []))
   end
 
-  # The first of +tools+ found on PATH, as a full path, or nil.
+  # The first of +tools+ found on PATH, as a full path, or nil. On
+  # Windows a tool is found by its name with .exe too, as the shell
+  # finds it.
   def which(*tools)
     directories = ENV.fetch("PATH", "").split(File::PATH_SEPARATOR)
     tools.each do |tool|
       directories.each do |directory|
-        path = File.join(directory, tool)
-        return path if File.file?(path) && File.executable?(path)
+        [tool, *("#{tool}.exe" if Gem.win_platform?)].each do |name|
+          path = File.join(directory, name)
+          return path if File.file?(path) && File.executable?(path)
+        end
       end
     end
     nil
+  end
+
+  # Unpacks the Zstandard-compressed tarball +archive+ into +into+, with
+  # tar's +arguments+ after it (the members to take, or options such as
+  # --exclude), with zstd where the computer has it, as GitHub's runners
+  # do, or else with 7-Zip's own 7zz, which mise.toml pins, since Linux
+  # releases of zstd ship no program. LLVM's release is compressed with a
+  # 2 GB window, which zstd reads only with --long=31. The 7z of p7zip,
+  # which Ubuntu's runners also carry, is 16.02 and reads no Zstandard, so
+  # it is never used here.
+  def extract_tar_zst(archive, into, *arguments)
+    decompress = if (zstd = which("zstd"))
+      [zstd, "-dc", "--long=31", archive]
+    elsif (seven_zip = which("7zz"))
+      [seven_zip, "x", "-so", "-bd", archive]
+    else
+      raise "unpacking #{archive} needs zstd or 7-Zip's 7zz on PATH"
+    end
+    statuses = unbundled { Open3.pipeline(decompress, ["tar", "-xf", "-", "-C", into, *arguments]) }
+    raise "could not unpack #{arguments.join(' ')} from #{archive}" unless statuses.all?(&:success?)
+  end
+
+  # The path the programs #run starts give +file+: the same path.
+  # (RuntimeBuilder::Msys2 gives MSYS2's form.)
+  def path(file)
+    file
   end
 
   # Runs a command, echoing it, and raises when it fails. A Hash before
@@ -351,6 +381,8 @@ require_relative "runtime_builder/darwin"
 require_relative "runtime_builder/linux"
 require_relative "runtime_builder/ruby_build"
 require_relative "runtime_builder/musl"
+require_relative "runtime_builder/msys2"
+require_relative "runtime_builder/windows_ruby"
 require_relative "runtime_builder/windows"
 require_relative "runtime_builder/ruby_source"
 require_relative "runtime_builder/mobile"

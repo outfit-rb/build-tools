@@ -330,7 +330,7 @@ class LicenseAudit
   # operating system's or a file in the tree, and returns, for each
   # compiled file, what it needs and where each comes from.
   private def check_links(binaries, files)
-    system = @map.fetch("system_libraries").fetch(@facts.fetch("os")).map { |source| regexp(source) }
+    system = LicenseAudit.system_libraries(@facts.fetch("os"), map: @map)
     by_name = files.group_by { |path| fold(File.basename(path)) }
     binaries.to_h do |path, binary|
       resolved = binary.needed.to_h do |library|
@@ -357,7 +357,16 @@ class LicenseAudit
     (@facts.fetch("os") == "windows") ? name.downcase : name
   end
 
-  private def regexp(source)
+  # The patterns of the shared libraries the operating system +os+
+  # provides, by the license map's system_libraries (+map+, the map's
+  # parsed YAML).
+  def self.system_libraries(os, map: YAML.safe_load_file(MAP))
+    map.fetch("system_libraries").fetch(os).map { |source| regexp(source) }
+  end
+
+  # The Regexp the license map writes as +source+, /BODY/ with an
+  # optional i.
+  def self.regexp(source)
     body, flags = source.match(%r{\A/(.*)/([a-z]*)\z}m).captures
     Regexp.new(body, flags.include?("i") ? Regexp::IGNORECASE : 0)
   end

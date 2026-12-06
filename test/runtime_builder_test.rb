@@ -125,10 +125,13 @@ class RuntimeBuilderTest < Minitest::Test
     assert_equal "2027-06-15", key.fetch("expires")
   end
 
-  def test_llvm_mingw_is_pinned_for_every_unix_platform_that_builds_the_windows_runtime
+  # llvm-mingw is pinned for every Unix platform that cross-compiles a
+  # Windows runtime over RubyInstaller's Ruby, and for Windows itself,
+  # where one whose Ruby is built from source builds.
+  def test_llvm_mingw_is_pinned_for_every_platform_that_builds_the_windows_runtime
     pin = builder("x64-mingw-ucrt").sources.fetch("llvm-mingw")
 
-    assert_equal %w[aarch64-linux arm64-darwin x86_64-linux], pin.fetch("hosts").keys.sort
+    assert_equal %w[aarch64-linux aarch64-mingw-ucrt arm64-darwin x64-mingw-ucrt x86_64-linux], pin.fetch("hosts").keys.sort
     pin.fetch("hosts").each_value do |host|
       assert_match(%r{\Ahttps://github\.com/mstorsjo/llvm-mingw/releases/download/#{pin.fetch('version')}/llvm-mingw-#{pin.fetch('version')}-ucrt-}, host.fetch("url"))
       assert_match(/\A\h{64}\z/, host.fetch("sha256"))
@@ -239,13 +242,15 @@ class RuntimeBuilderTest < Minitest::Test
     end
   end
 
-  # Only .github/scripts/fetch_pin.rb passes a pin's mirrors to the
-  # download (RuntimeBuilder#fetch_pin), and it alone reads the
-  # replaceability pins; mirrors named anywhere else would never be tried.
+  # A pin names mirrors only where RuntimeBuilder#fetch_pin reads it, so
+  # that a mirror is tried: .github/scripts/fetch_pin.rb, which alone reads
+  # the replaceability pins, and RuntimeBuilder::Msys2, which reads
+  # MSYS2's base archive, its signature, and the keyring.
   def test_only_the_pins_fetch_pin_reads_name_mirrors_and_each_is_https
     mirrored = mirrored_pins(builder("x86_64-linux").sources)
 
-    assert_equal [%w[replaceability gmp], %w[replaceability musl]], mirrored.keys.sort
+    assert_equal [%w[msys2 base], %w[msys2 base signature], %w[msys2 keyring], %w[replaceability gmp], %w[replaceability musl]],
+      mirrored.keys.sort
     mirrored.each_value do |urls|
       refute_empty urls
       urls.each { |url| assert_match(%r{\Ahttps://}, url) }
@@ -759,6 +764,10 @@ class RuntimeBuilderTest < Minitest::Test
 
     def capture(*)
       ""
+    end
+
+    def path(file)
+      file
     end
   end
 

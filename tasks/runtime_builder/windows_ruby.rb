@@ -1,0 +1,140 @@
+# frozen_string_literal: true
+
+#--
+# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+# SPDX-License-Identifier: MIT
+#++
+
+require "fileutils"
+require_relative "../../lib/fledge/binary"
+
+class RuntimeBuilder
+  # The Ruby of a Windows runtime whose Ruby pin names no archive: Ruby's
+  # DLL and its extensions, built from ruby-build's Ruby pin and
+  # musl-ruby's library pins, as RubyArchive builds the Ruby of the macOS
+  # and glibc Linux runtimes, in an MSYS2 of the build's own (Msys2).
+  # Ruby's own extensions link OpenSSL, libyaml, libffi, and zlib
+  # statically, and GCC's helpers statically too, so that every file of
+  # the tree imports only Windows' own DLLs and Ruby's (#check_imports).
+  # Windows builds it in place of RubyInstaller's tree.
+  class WindowsRuby
+    # OpenSSL's Configure target for each Windows platform.
+    OPENSSL_TARGETS = { "x64-mingw-ucrt" => "mingw64", "aarch64-mingw-ucrt" => "mingwarm64" }.freeze
+
+    # The DLLs a gem compiled from source against MSYS2's libraries
+    # imports, as rugged's extension imports zlib's and ffi's imports
+    # libffi's, which this Ruby holds none of, since its own extensions
+    # link both statically. The runtime takes them from the pinned MSYS2
+    # that built it, the same environment's builds a developer's gem
+    # compiled against, into ruby\bin\ruby_builtin_dlls, which the
+    # launcher and ruby.exe add to the folders Windows looks in for an
+    # extension's DLLs (windows.c, add_builtin_dlls).
+    GEM_DLLS = %w[libz-1.dll libffi-8.dll].freeze
+
+    # +readers+ are the Fledge::Binary::Readers that read a PE file's
+    # imports.
+    def initialize(builder:, build_dir:, readers:)
+      @builder = builder
+      @build_dir = build_dir
+      @readers = readers
+      @msys2 = Msys2.new(builder:, build_dir:)
+    end
+
+    # Builds the Ruby and returns the prefix it installed into.
+    def tree
+      @msys2.install
+      sources = @builder.sources
+      pins = sources.fetch("musl-ruby").merge("ruby" => sources.fetch("ruby-build").fetch("ruby"))
+      rust = install_rust
+      prefix = RubyBuild.new(builder: @builder, build_dir: ruby_build_dir, pins:, edits: [], openssl_target: OPENSSL_TARGETS.fetch(platform),
+        library: RubyBuild::Shared, runner: @msys2, certificates: Certificates, options: rust ? ["--enable-zjit"] : [],
+        env: rust ? { "PATH" => File.join(rust, "bin") } : {}, ldflags: (platform == "x64-mingw-ucrt") ? "-static-libgcc" : nil).call
+      check_imports(prefix)
+      prefix
+    end
+
+    # The bundled gems the runtime keeps: those of the source the Ruby
+    # came from (gems/bundled_gems), which may be newer than the Ruby
+    # runtime/sources.yml lists them for.
+    def bundled_gems
+      File.foreach(File.join(ruby_build_dir, "sources", "ruby", "gems", "bundled_gems")).filter_map { |line| line[/\A[^#\s]+/] }
+    end
+
+    # Copies GEM_DLLS from the MSYS2 into the Ruby tree +ruby+.
+    def add_dlls(ruby)
+      builtin = File.join(ruby, "bin", "ruby_builtin_dlls")
+      FileUtils.mkdir_p(builtin)
+      bin = File.join(@msys2.root, Msys2::ENVIRONMENTS.fetch(platform).last, "bin")
+      GEM_DLLS.each { |name| FileUtils.cp(File.join(bin, name), builtin) }
+    end
+
+    # Installs rustc and the Rust standard library from ruby-build's Rust
+    # pins for this platform, as RubyArchive installs them, with the
+    # installer each tarball carries, run in the MSYS2, and returns the
+    # prefix; or nil where nothing is pinned for this platform, and the
+    # Ruby then has no JIT: Ruby's configure refuses YJIT on MinGW, and
+    # builds ZJIT there only when asked (configure.ac, YJIT_SUPPORT and
+    # JIT_TARGET_OK).
+    private def install_rust
+      pins = @builder.sources.dig("ruby-build", "rust", "platforms", platform) or return nil
+      rust = File.join(@build_dir, "rust")
+      pins.each do |name, pin|
+        source = File.join(@build_dir, "sources", name)
+        FileUtils.rm_rf(source)
+        FileUtils.mkdir_p(source)
+        tarball = @builder.fetch(pin.fetch("url"), pin.fetch("sha256"))
+        @msys2.run("tar", "-xJf", @msys2.path(tarball), "-C", @msys2.path(source), "--strip-components=1", "--no-same-owner", chdir: source)
+        @msys2.run("sh", "install.sh", "--prefix=#{@msys2.path(rust)}", "--disable-ldconfig", chdir: source)
+      end
+      rust
+    end
+
+    # Fails unless every compiled file of the Ruby at +prefix+ imports
+    # only DLLs Windows ships, Ruby's own DLL, and each other.
+    private def check_imports(prefix)
+      files = Dir.glob(File.join(prefix, "{bin/*.{exe,dll},lib/ruby/**/*.so}"))
+      own = files.map { |file| File.basename(file).downcase }
+      system = LicenseAudit.system_libraries("windows")
+      foreign = Fledge::Binary.read(files, readers: @readers).flat_map do |path, binary|
+        binary.needed.reject { |dll| own.include?(dll.downcase) || system.any? { |pattern| pattern.match?(dll) } }.map { |dll| "#{path}: #{dll}" }
+      end
+      raise "Ruby's files import DLLs Windows does not ship:\n#{foreign.join("\n")}" unless foreign.empty?
+    end
+
+    # How this Ruby finds its CA certificates: in the bundle it carries
+    # where RubyInstaller's carries one, lib/ruby/ABI/etc/ssl/cert.pem
+    # (which the Windows Delivery adds an authority to), unless
+    # SSL_CERT_FILE names another, as RubyInstaller's does, and never in
+    # OpenSSL's compiled-in folder (Shared), which an app run without an
+    # installer does not have. OpenSSL reads the file from a variable of
+    # its own, renamed as Certificates renames it, which openssl.rb sets
+    # before it loads openssl.so.
+    module Certificates
+      def self.bundle(prefix)
+        ruby = File.join(prefix, "lib", "ruby")
+        File.join(ruby, RuntimeBuilder.ruby_abi(ruby), "etc", "ssl", "cert.pem")
+      end
+
+      def self.edit_openssl(source) = RuntimeBuilder::Certificates.rename_variable(source)
+
+      def self.edit_ruby(ruby)
+        openssl_rb = File.join(ruby, RuntimeBuilder.ruby_abi(ruby), "openssl.rb")
+        text = File.read(openssl_rb)
+        raise "#{openssl_rb} no longer requires 'openssl.so'" unless text.include?("require 'openssl.so'")
+
+        File.write(openssl_rb, text.sub("require 'openssl.so'", <<~RUBY.chomp))
+          ENV["#{RuntimeBuilder::Certificates::VARIABLE}"] = ENV["SSL_CERT_FILE"] || File.join(RbConfig::CONFIG["rubylibdir"], "etc", "ssl", "cert.pem")
+          require 'openssl.so'
+        RUBY
+      end
+    end
+
+    private def ruby_build_dir
+      File.join(@build_dir, "ruby-build")
+    end
+
+    private def platform
+      @builder.platform.name
+    end
+  end
+end

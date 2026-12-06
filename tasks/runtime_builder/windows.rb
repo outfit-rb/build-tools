@@ -7,7 +7,6 @@
 
 require "digest"
 require "fileutils"
-require "open3"
 require_relative "recipe"
 require_relative "../../lib/fledge/binary"
 
@@ -35,20 +34,25 @@ class RuntimeBuilder
     IMPORTS = /\A(?:KERNEL32\.dll|api-ms-win-crt-[a-z0-9-]+\.dll)\z/i
     WINDOWED_IMPORTS = /\AUSER32\.dll\z/i
 
+    # A runtime whose Ruby RubyInstaller built cross-compiles on any
+    # computer llvm-mingw is pinned for; one whose Ruby is built here
+    # builds on Windows of its own architecture, where MSYS2's compilers
+    # run.
     def hosts
-      @builder.sources.fetch("llvm-mingw").fetch("hosts").keys
+      return [@builder.platform.name] if @builder.ruby_built_here?
+
+      @builder.sources.fetch("llvm-mingw").fetch("hosts").keys.reject { |name| Fledge::Platform.find(name).windows? }
     end
 
     def build(stage)
-      tree = unpack_rubyinstaller
       @toolchain = unpack_toolchain
+      tree = ruby_tree
       compile(tree, File.join(stage, "launcher.exe"))
       ruby = File.join(stage, "ruby")
       FileUtils.cp_r(tree, ruby)
       FileUtils.chmod_R("u+w", ruby)
-      Pruning.prune_windows(ruby, @builder.bundled_gems)
-      add_missing_dlls(ruby)
-      Windows.reach_gem_dlls(ruby)
+      Pruning.prune_windows(ruby, bundled_gems)
+      add_dlls(ruby)
       compile_ruby(tree, File.join(ruby, "bin"))
       @builder.install_rubygems_defaults(File.join(ruby, "lib", "ruby"))
       copy_nsis(File.join(stage, "tools", "nsis"))
@@ -144,7 +148,7 @@ class RuntimeBuilder
       unpacked = File.join(@build_dir, "msys2", name)
       FileUtils.rm_rf(unpacked)
       FileUtils.mkdir_p(unpacked)
-      extract_tar_zst(package, unpacked, pin.fetch("path"))
+      @builder.extract_tar_zst(package, unpacked, pin.fetch("path"))
 
       file = File.join(unpacked, pin.fetch("path"))
       actual = Digest::SHA256.file(file).hexdigest
@@ -163,7 +167,7 @@ class RuntimeBuilder
       unpacked = File.join(@build_dir, "llvm-readobj")
       FileUtils.rm_rf(unpacked)
       FileUtils.mkdir_p(unpacked)
-      extract_tar_zst(archive, unpacked, pin.fetch("path"))
+      @builder.extract_tar_zst(archive, unpacked, pin.fetch("path"))
 
       file = File.join(unpacked, pin.fetch("path"))
       actual = Digest::SHA256.file(file).hexdigest
@@ -308,6 +312,33 @@ class RuntimeBuilder
       File.basename(dlls.first.to_s)
     end
 
+    # The Ruby tree the runtime is made from: Fledge's own, built here
+    # from source when the platform's Ruby pin names no archive
+    # (WindowsRuby), or else RubyInstaller's.
+    private def ruby_tree
+      return unpack_rubyinstaller unless @builder.ruby_built_here?
+
+      @built = WindowsRuby.new(builder: @builder, build_dir: @build_dir, readers:)
+      @built.tree
+    end
+
+    # The bundled gems the runtime keeps: those of the source a Ruby built
+    # here came from, or else those runtime/sources.yml lists.
+    private def bundled_gems
+      @built ? @built.bundled_gems : @builder.bundled_gems
+    end
+
+    # Puts into the Ruby tree +ruby+ the DLLs an app's gems may import
+    # that its Ruby does not ship: from the MSYS2 that built a Ruby built
+    # here (WindowsRuby::GEM_DLLS), or else from the pins of those
+    # RubyInstaller's Ruby lacks (#add_missing_dlls, .reach_gem_dlls).
+    private def add_dlls(ruby)
+      return @built.add_dlls(ruby) if @built
+
+      add_missing_dlls(ruby)
+      Windows.reach_gem_dlls(ruby)
+    end
+
     private def unpack_rubyinstaller
       pin = @builder.sources.fetch("ruby").fetch("platforms").fetch(@builder.platform.name)
       archive = @builder.fetch_pin(pin)
@@ -337,10 +368,11 @@ class RuntimeBuilder
       puts "#{File.basename(archive)}: good signature from #{fingerprint}"
     end
 
-    # 7-Zip where it is installed (Ubuntu's runners), and libarchive's
-    # bsdtar otherwise (macOS's own tar).
+    # 7-Zip where it is installed (Ubuntu's and Windows' runners, and the
+    # 7za mise.toml pins on Windows), and libarchive's bsdtar otherwise
+    # (macOS's own tar). Each reads 7-Zip archives and zip files alike.
     private def extract_7z(archive, into)
-      if (seven_zip = @builder.which("7zz", "7z"))
+      if (seven_zip = @builder.which("7zz", "7z", "7za"))
         @builder.run(seven_zip, "x", "-y", "-bd", "-o#{into}", archive, out: File::NULL)
       elsif (bsdtar = @builder.which("bsdtar"))
         @builder.run(bsdtar, "-xf", archive, "-C", into)
@@ -349,32 +381,35 @@ class RuntimeBuilder
       end
     end
 
-    # Unpacks the one +member+ of the Zstandard-compressed tarball
-    # +archive+ into +into+, with zstd where the computer has it, as
-    # GitHub's runners do, or else with 7-Zip's own 7zz, which mise.toml
-    # pins, since Linux releases of zstd ship no program. LLVM's release is
-    # compressed with a 2 GB window, which zstd reads only with --long=31. The 7z of
-    # p7zip, which Ubuntu's runners also carry, is 16.02 and reads no
-    # Zstandard, so it is never used here.
-    private def extract_tar_zst(archive, into, member)
-      decompress = if (zstd = @builder.which("zstd"))
-        [zstd, "-dc", "--long=31", archive]
-      elsif (seven_zip = @builder.which("7zz"))
-        [seven_zip, "x", "-so", "-bd", archive]
-      else
-        raise "unpacking #{archive} needs zstd or 7-Zip's 7zz on PATH"
-      end
-      statuses = Open3.pipeline(decompress, ["tar", "-xf", "-", "-C", into, member])
-      raise "could not unpack #{member} from #{archive}" unless statuses.all?(&:success?)
-    end
-
+    # llvm-mingw for the computer the build runs on: a tarball for a Unix
+    # one, and a zip file, with the release's one folder in it, for
+    # Windows.
     private def unpack_toolchain
       pin = @builder.sources.fetch("llvm-mingw").fetch("hosts").fetch(@builder.host.name)
-      tarball = @builder.fetch(pin.fetch("url"), pin.fetch("sha256"))
+      archive = @builder.fetch(pin.fetch("url"), pin.fetch("sha256"))
       toolchain = File.join(@build_dir, "llvm-mingw")
+      FileUtils.rm_rf(toolchain)
       FileUtils.mkdir_p(toolchain)
-      @builder.run("tar", "-xJf", tarball, "-C", toolchain, "--strip-components=1")
+      return unpack_zip_folder(archive, toolchain) if archive.end_with?(".zip")
+
+      @builder.run("tar", "-xJf", archive, "-C", toolchain, "--strip-components=1")
       toolchain
+    end
+
+    # Unpacks the zip file +archive+, whose one top folder holds what it
+    # carries, as +folder+.
+    private def unpack_zip_folder(archive, folder)
+      unpacked = "#{folder}.unpacked"
+      FileUtils.rm_rf(unpacked)
+      FileUtils.mkdir_p(unpacked)
+      extract_7z(archive, unpacked)
+      tops = Dir.children(unpacked)
+      raise "#{archive} does not hold one folder: #{tops}" unless tops.size == 1
+
+      FileUtils.rm_rf(folder)
+      File.rename(File.join(unpacked, tops.first.to_s), folder)
+      FileUtils.rm_rf(unpacked)
+      folder
     end
   end
 end
