@@ -101,7 +101,7 @@ x86_64-linux:
   prefix: ''
   abi: 4.1.0+5
   absent:
-  - libxcrypt-static-jdx
+  - libxcrypt-static
   files:
     fledge:
     - launcher
@@ -192,13 +192,14 @@ x86_64-linux:
     un: Ruby OR BSD-2-Clause
     uri: Ruby OR BSD-2-Clause
     weakref: Ruby OR BSD-2-Clause
+    win32-registry: NOASSERTION
     yaml: Ruby OR BSD-2-Clause
     zlib: Ruby OR BSD-2-Clause
 aarch64-linux:
   prefix: ''
   abi: 4.1.0+5
   absent:
-  - libxcrypt-static-jdx
+  - libxcrypt-static
   files:
     libfuse: []
     libxcrypt:
@@ -284,6 +285,7 @@ aarch64-linux:
     un: Ruby OR BSD-2-Clause
     uri: Ruby OR BSD-2-Clause
     weakref: Ruby OR BSD-2-Clause
+    win32-registry: NOASSERTION
     yaml: Ruby OR BSD-2-Clause
     zlib: Ruby OR BSD-2-Clause
 x86_64-linux-musl:

@@ -75,10 +75,6 @@ class Parity
   # name where the gems are.
   BUNDLE_LOCATIONS = /\A"(?<name>GEM_HOME|PATH)"=/
 
-  # PKG_CONFIG_PATH with the Ruby prefix's pkgconfig folder first, once or
-  # more, and the rest of the value after it.
-  REPEATED_PKGCONFIG = %r{\A"PKG_CONFIG_PATH"="<prefix>/lib/pkgconfig(?::<prefix>/lib/pkgconfig)*(?<rest>(?::.*)?"\z)}
-
   # PATH, as Windows itself spells it.
   SPELLED_LOCATIONS = /\A"(?<name>Path)"=/
 
@@ -129,15 +125,6 @@ class Parity
         reason: "Bundler points GEM_HOME and PATH at the bundle's gems, as bundle exec does: the person's GEM_HOME on " \
           "their computer, the runtime's gem folder in the app. Everything else Bundler sets, it sets over the " \
           "person's own values in both, and records theirs as BUNDLER_ORIG_*.")
-    end,
-    *["ENV", "child ENV", "Bundler.original_env", "Bundler.unbundled_env", "original child ENV", "unbundled child ENV"].map do |fact|
-      Justification.new(fact:, reference: [REPEATED_PKGCONFIG], app: [REPEATED_PKGCONFIG], platforms: %w[arm64-darwin x86_64-linux aarch64-linux],
-        checks: %i[bundle],
-        reason: "jdx/ruby's rbconfig.rb, which every Ruby loads as it boots, puts its prefix's lib/pkgconfig first in " \
-          "PKG_CONFIG_PATH each time, so the folder is there once for each Ruby between the person and the program. " \
-          "bundle exec runs one more than the app, bundle itself, which execs the program's Ruby; the launcher " \
-          "starts that Ruby in its own process. The rest of the value is the same in both, and pkg-config searches " \
-          "the same folders in the same order.")
     end,
     *["ENV", "child ENV", "Bundler.original_env", "Bundler.unbundled_env", "original child ENV", "unbundled child ENV"].map do |fact|
       Justification.new(fact:, reference: [SPELLED_LOCATIONS], app: [SPELLED_LOCATIONS], platforms: %w[x64-mingw-ucrt aarch64-mingw-ucrt],

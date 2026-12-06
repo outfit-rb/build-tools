@@ -83,6 +83,13 @@ class Parity
   # Requiring win32-registry, which opens kernel32.dll as it loads.
   WIN32_REGISTRY = /\A"(?<gem>win32-registry)"="Fiddle::DLError: dlopen\(kernel32\.dll, 0x0009\): tried: #{DLOPEN_TRIED}"\z/
 
+  # Requiring win32-registry on glibc Linux and on Android: each
+  # system's dynamic linker says, in its own words, that it found no
+  # kernel32.dll. The report spells the quotes in bionic's message as
+  # JSON does.
+  WIN32_REGISTRY_GLIBC = /\A"(?<gem>win32-registry)"="Fiddle::DLError: kernel32\.dll: cannot open shared object file: No such file or directory"\z/
+  WIN32_REGISTRY_BIONIC = /\A"(?<gem>win32-registry)"="Fiddle::DLError: dlopen failed: library \\"kernel32\.dll\\" not found"\z/
+
   # Each way an app's Ruby on iOS or
   # Android differs from ruby main.rb on the desktop that runs its simulator,
   # and why each is right.
@@ -109,6 +116,9 @@ class Parity
       reason: "Requiring win32-registry, a bundled gem that only Windows can load, raises the same Fiddle::DLError " \
         "on iOS as on the Mac, since neither has kernel32.dll. dlopen's message lists the paths it tried, which are " \
         "the Mac's own folders under ruby main.rb, and the Simulator's and the app's in the app."),
+    Justification.new(fact: "requireable", reference: [WIN32_REGISTRY_GLIBC], app: [WIN32_REGISTRY_BIONIC], platforms: ANDROID,
+      reason: "As on iOS: requiring win32-registry raises the same Fiddle::DLError on Android as on glibc Linux, since " \
+        "neither has kernel32.dll, and each system's dynamic linker words its message its own way."),
     Justification.new(fact: "RUBY_PLATFORM", reference: [/\A"#{DESKTOP_ARCH}"\z/o], app: [/\A"#{MOBILE_ARCH}"\z/o], platforms: MOBILE,
       reason: "Ruby names the platform it was built for: a desktop's for the macOS it was built on (darwin25 for macOS 26) or glibc Linux, a " \
         "phone's for iOS, which Ruby calls arm64-darwin, or Android, which it calls ARCH-linux-android. Fledge " \
@@ -140,15 +150,6 @@ class Parity
     Justification.new(fact: "RbConfig::CONFIG's JITs", reference: [/\A"(?<jit>[YZ]JIT)_SUPPORT"="yes"\z/],
       app: [/\A"(?<jit>[YZ]JIT)_SUPPORT"="no"\z/], platforms: IOS,
       reason: "As for RubyVM::YJIT.enabled?: iOS's Ruby is built without either JIT, and RbConfig says so."),
-    Justification.new(fact: "RubyVM::ZJIT.enabled?", reference: [/\Anull\z/], app: [/\Afalse\z/], platforms: ANDROID,
-      reason: "Not a difference between Fledge and Ruby, but between two builds of Ruby: the reference is " \
-        "jdx/ruby, which is built without ZJIT, so RubyVM::ZJIT is not defined there. Android's Ruby is " \
-        "Fledge's own build, which has ZJIT compiled in and off until the app enables it, as a standard Ruby " \
-        "built with Rust does; an app that enables ZJIT only where it is defined runs either way. ZJIT enabled " \
-        "in the app is still a difference."),
-    Justification.new(fact: "RbConfig::CONFIG's JITs", reference: [/\A"(?<jit>ZJIT)_SUPPORT"="no"\z/],
-      app: [/\A"(?<jit>ZJIT)_SUPPORT"="yes"\z/], platforms: ANDROID,
-      reason: "As for RubyVM::ZJIT.enabled? on Android: jdx/ruby is built without ZJIT, and its RbConfig says so."),
     Justification.new(fact: "ENV from require 'openssl'", app: [%r{\A"PORTABLE_RUBY_SSL_CERT_FILE"="<prefix>/libexec/cert\.pem"\z}],
       platforms: MOBILE,
       reason: "Not a difference between Fledge and Ruby, but between two builds of Ruby. The phones' Rubies carry " \

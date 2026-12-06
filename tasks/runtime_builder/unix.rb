@@ -9,9 +9,10 @@ require "fileutils"
 require_relative "recipe"
 
 class RuntimeBuilder
-  # macOS and Linux: a prebuilt relocatable Ruby (rv-ruby's on macOS,
-  # jdx/ruby's on glibc Linux, Fledge's own on musl), whose static
-  # libruby the launcher links, so each builds only on its own platform. The runtime is the
+  # macOS and Linux: a relocatable Ruby, which the build compiles from
+  # source (RubyArchive) unless the pin names a prebuilt archive, whose
+  # static libruby the launcher links, so each builds only on its own
+  # platform. The runtime is the
   # launcher with bin/, lib/ruby, the static libruby, and
   # libexec/cert.pem beside it.
   class Unix < Recipe

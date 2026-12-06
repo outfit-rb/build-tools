@@ -13,7 +13,10 @@ require "stringio"
 # and checked against the real runtime/licenses.yml. CI runs it against
 # the four real runtimes and the whole trees they come from.
 class LicenseAuditTest < Minitest::Test
-  RUST = "/rustc/db9d1b20bba1968c1ec1fc49616d4742c1725b4b/"
+  # The Rust and the OpenSSL that Fledge's build of Ruby, which the glibc
+  # Linux runtimes take, compiles in.
+  RUST = "/rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/"
+  OPENSSL = YAML.safe_load_file(File.expand_path("../runtime/sources.yml", __dir__)).dig("musl-ruby", "openssl", "version")
   ARCH = "lib/ruby/4.1.0+5/x86_64-linux"
 
   def setup
@@ -22,10 +25,10 @@ class LicenseAuditTest < Minitest::Test
     write("launcher", Binaries.elf(needed: %w[libcrypt.so.2 libm.so.6 libc.so.6 ld-linux-x86-64.so.2],
       payload: "ruby 4.1.0preview1 (revision 2d08b5f42f) #{RUST} GCC: (Ubuntu 13.3.0)"))
     write("lib/libcrypt.so.2", Binaries.elf(needed: %w[libc.so.6], payload: "XCRYPT_4.4\0yescrypt-ROMhash"))
-    write("#{ARCH}/openssl.so", Binaries.elf(needed: %w[libc.so.6], payload: "OpenSSL 3.5.5 "))
+    write("#{ARCH}/openssl.so", Binaries.elf(needed: %w[libc.so.6], payload: "OpenSSL #{OPENSSL} JDX_RUBY_SSL_CERT_FILE"))
     write("lib/ruby/4.1.0+5/set.rb", "class Set; end\n")
     write("lib/ruby/4.1.0+5/rubygems/defaults/operating_system.rb", "# Fledge's RubyGems defaults for a built app.\n")
-    write("libexec/cert.pem", CaBundles.jdx)
+    write("libexec/cert.pem", CaBundles.curl)
     write_gem("csv", "3.3.5", ["Ruby", "BSD-2-Clause"])
   end
 
@@ -75,7 +78,8 @@ class LicenseAuditTest < Minitest::Test
     report = audit
 
     assert_empty report.violations.map(&:to_s)
-    assert_equal %w[fledge gem-csv-3.3.5 libxcrypt openssl-jdx ruby rust-std-jdx ca-certificates-jdx gcc-runtime].sort, report.present.map(&:id).sort
+    assert_equal %w[fledge gem-csv-3.3.5 libxcrypt openssl-fledge jdx-ruby-certificates ruby rust-std-fledge ca-certificates gcc-runtime].sort,
+      report.present.map(&:id).sort
     assert_equal "lib/libcrypt.so.2", report.links.fetch("launcher").fetch("libcrypt.so.2")
     assert_equal :system, report.links.fetch("launcher").fetch("libc.so.6")
   end
@@ -241,7 +245,7 @@ class LicenseAuditTest < Minitest::Test
     entries = YAML.safe_load_file(LicenseAudit::MAP).fetch("components").select { |entry| entry.fetch("id").start_with?("ca-certificates") }
     sources = YAML.safe_load_file(LicenseAudit::SOURCES)
 
-    assert_equal %w[ca-certificates ca-certificates-jdx ca-certificates-msys2], entries.map { |entry| entry.fetch("id") }
+    assert_equal %w[ca-certificates ca-certificates-msys2], entries.map { |entry| entry.fetch("id") }
     entries.each { |entry| assert_equal entry.fetch("files"), entry.fetch("sha256", {}).keys, entry.fetch("id") }
     mobile = sources.dig("mobile", "ca-certificates", "sha256")
 
@@ -255,27 +259,23 @@ class LicenseAuditTest < Minitest::Test
     assert_includes rules(audit), ["stale", "#{ARCH}/openssl.so"]
   end
 
-  # A runtime made from Fledge's own build of Ruby holds that build's Rust
-  # and OpenSSL, not jdx/ruby's. The platform's Ruby pin says which build
-  # it is, so today's pins ask for jdx/ruby's, and Fledge's passes only
-  # under a pin that names it.
+  # A runtime holds what the build of Ruby its platform's pin names
+  # compiled in: Fledge's own build's libyaml passes under today's pin,
+  # and the same file is stale under a pin of rv-ruby's build, whose
+  # libyaml is older.
   def test_the_build_of_ruby_a_pin_names_decides_what_the_runtime_must_hold
-    write("launcher", Binaries.elf(needed: %w[libcrypt.so.2 libm.so.6 libc.so.6 ld-linux-x86-64.so.2],
-      payload: "ruby 4.1.0preview1 (revision 2d08b5f42f) /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/ GCC: (Ubuntu 13.3.0)"))
-    openssl = YAML.safe_load_file(File.expand_path("../runtime/sources.yml", __dir__)).dig("musl-ruby", "openssl", "version")
-    write("#{ARCH}/openssl.so", Binaries.elf(needed: %w[libc.so.6], payload: "OpenSSL #{openssl} JDX_RUBY_SSL_CERT_FILE"))
-    stale = [["stale", "launcher"], ["stale", "#{ARCH}/openssl.so"]]
+    libyaml = YAML.safe_load_file(LicenseAudit::SOURCES).dig("musl-ruby", "libyaml", "version")
+    write("#{ARCH}/psych.so", Binaries.elf(needed: %w[libc.so.6], payload: "#{libyaml}\0"))
 
-    assert_equal stale, rules(audit) & stale
-    write("libexec/cert.pem", CaBundles.curl)
+    assert_empty rules(audit)
     Dir.mktmpdir("sources") do |dir|
       sources = YAML.safe_load_file(LicenseAudit::SOURCES)
-      sources.dig("ruby", "platforms", "x86_64-linux")["build"] = "fledge"
+      sources.dig("ruby", "platforms", "x86_64-linux").delete("build")
       File.write(File.join(dir, "sources.yml"), YAML.dump(sources))
       report = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, sources: File.join(dir, "sources.yml"),
         fledge_version: "0.0.0").call
 
-      assert_empty report.violations
+      assert_includes rules(report), ["stale", "#{ARCH}/psych.so"]
     end
   end
 
@@ -557,7 +557,7 @@ class LicenseAuditTest < Minitest::Test
     assert_equal report.owners.keys.sort.map { |path| "./#{path}" }, files.keys
     assert(files.each_value.all? { |file| file.fetch("checksums").map { |checksum| checksum.fetch("algorithm") } == %w[SHA1 SHA256] })
     assert_includes relationships, [launcher, "DYNAMIC_LINK", files.fetch("./lib/libcrypt.so.2").fetch("SPDXID")]
-    assert_includes relationships, [launcher, "STATIC_LINK", "SPDXRef-Package-rust-std-jdx"]
+    assert_includes relationships, [launcher, "STATIC_LINK", "SPDXRef-Package-rust-std-fledge"]
     assert_equal "LGPL-2.1-or-later", sbom.fetch("packages").find { |package| package["name"].start_with?("libxcrypt") }.fetch("licenseConcluded")
   end
 

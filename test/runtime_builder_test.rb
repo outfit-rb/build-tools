@@ -46,24 +46,15 @@ class RuntimeBuilderTest < Minitest::Test
     variables.each_key { |name| saved.key?(name) ? ENV[name] = saved[name] : ENV.delete(name) }
   end
 
-  # macOS builds its Ruby from source, so its pin names no archive and
-  # says so by its build key. glibc Linux takes jdx/ruby's builds, built
-  # against glibc 2.17 (runtime/sources.yml), and says so by its build
-  # key, so that the license audit asks for what that build holds. Each
-  # is pinned at the release of one build, VERSION-N, which jdx/ruby
-  # never publishes again, not at VERSION, which it deletes and
-  # publishes again with each build of that Ruby.
+  # macOS and glibc Linux build their Ruby from source, so their pins
+  # name no archive and say so by their build key, so that the license
+  # audit asks for what that build holds; Windows pins RubyInstaller's
+  # archive by SHA-256.
   def test_every_platform_pins_a_ruby_build_by_sha256
     pins = builder("x86_64-linux").sources.fetch("ruby").fetch("platforms")
 
     assert_equal Fledge::Platform.names.reject { |name| name.end_with?("-musl") }.sort, pins.keys.sort
-    assert_equal({ "build" => "fledge" }, pins.fetch("arm64-darwin"))
-    release = builder("x86_64-linux").sources.fetch("ruby").fetch("jdx_release")
-    assert_match(/\A4\.1\.0-preview1-\d+\z/, release, "the release of one build of the Ruby")
-    %w[x86_64-linux aarch64-linux].each do |name|
-      assert pins.dig(name, "url").start_with?("https://github.com/jdx/ruby/releases/download/#{release}/ruby-4.1.0-preview1."), name
-      assert_equal "jdx", pins.dig(name, "build")
-    end
+    %w[arm64-darwin x86_64-linux aarch64-linux].each { |name| assert_equal({ "build" => "fledge" }, pins.fetch(name), name) }
     pins.each_value { |pin| assert_match(/\A\h{64}\z/, pin.fetch("sha256")) if pin.key?("url") }
   end
 
@@ -312,13 +303,13 @@ class RuntimeBuilderTest < Minitest::Test
   # the one the Linux recipe stages, which a tool here must read.
   def linux_stage(root)
     TestReaders.need(self, :elf)
-    rust = "/rustc/db9d1b20bba1968c1ec1fc49616d4742c1725b4b/"
+    rust = "/rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/"
     {
       "launcher" => Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "2d08b5f42f #{rust} GCC: ("),
       "bin/ruby" => Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "2d08b5f42f #{rust} GCC: ( ruby: could not run "),
       "lib/libcrypt.so.2" => Binaries.elf(needed: %w[libc.so.6], payload: "XCRYPT_4.4\0yescrypt-ROMhash"),
       "lib/ruby/4.0.0/set.rb" => "class Set; end\n",
-      "libexec/cert.pem" => CaBundles.jdx,
+      "libexec/cert.pem" => CaBundles.curl,
     }.each do |path, bytes|
       FileUtils.mkdir_p(File.dirname(File.join(root, path)))
       File.binwrite(File.join(root, path), bytes)
@@ -572,7 +563,6 @@ class RuntimeBuilderTest < Minitest::Test
       assert_equal "/built/deps", recipe.__send__(:gem_libraries)
       assert_equal %w[rake debug], recipe.__send__(:bundled_gems)
       assert builder.ruby_built_here?
-      refute builder("x86_64-linux").ruby_built_here?
       assert builder("x86_64-linux-musl").ruby_built_here?
       refute builder("x64-mingw-ucrt").ruby_built_here?
     end

@@ -27,11 +27,6 @@ class RuntimeBuilder
   # An app puts lib/ and libexec/ with its own code in one asset, which
   # the Java class unpacks on the first launch of each installed version.
   class Android < Mobile
-    # win32-registry, which jdx/ruby's x86_64-linux Ruby, the desktop
-    # Ruby Android's parity check compares with, leaves out (Mobile's
-    # LEFT_OUT_GEMS).
-    LEFT_OUT_GEMS = %w[win32-registry].freeze
-
     # What configure is told about bionic that it cannot find out by
     # compiling. Android's seccomp filter for apps stops a process with
     # SIGSYS when it calls setgid, setuid, setregid, setreuid, setresgid,
