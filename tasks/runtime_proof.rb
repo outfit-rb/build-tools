@@ -168,14 +168,19 @@ class RuntimeProof
   end
 
   # The command that builds the runtime for +platform+ (a
-  # Fledge::Platform or Mobile::Platform) as CI's Runtime jobs do, or
-  # raises Failed with what to do instead where no command here can.
-  def self.build_command(platform)
+  # Fledge::Platform or Mobile::Platform) as CI's Runtime jobs do on
+  # the computer +host+ (a Fledge::Platform), or raises Failed with what
+  # to do instead where no command here can. +sources+ is the path of
+  # runtime/sources.yml, which says where a Windows runtime builds.
+  def self.build_command(platform, host: Fledge::Platform.local, sources: File.join(ROOT, "runtime", "sources.yml"))
     name = platform.name
     if name == "android" then [RbConfig.ruby, "tasks/runtime_builder.rb", name]
     elsif platform.is_a?(Fledge::Platform) && platform.windows?
+      hosts = RuntimeBuilder.new(platform:, host:, sources:).hosts
+      return [RbConfig.ruby, "tasks/runtime_builder.rb", name] if host.name == name && hosts.include?(name)
+
       raise Failed, "the runtime proof needs a runtime for #{name}, which does not build here: " \
-        "it builds on Linux or macOS (ruby tasks/runtime_builder.rb #{name}); build it there and name its folder in FLEDGE_RUNTIME_DIR"
+        "it builds on #{hosts.join(', ')} (ruby tasks/runtime_builder.rb #{name}); build it there and name its folder in FLEDGE_RUNTIME_DIR"
     elsif platform.is_a?(Fledge::Platform) && platform.musl?
       raise Failed, "the runtime proof needs a runtime for #{name}, which does not build here: " \
         "it builds in CI's Alpine image (ci.yml, runtime-musl); name a runtime's folder in FLEDGE_RUNTIME_DIR"

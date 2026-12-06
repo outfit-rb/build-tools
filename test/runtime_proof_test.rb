@@ -8,8 +8,10 @@ require_relative "../tasks/runtime_proof"
 class RuntimeProofTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
 
-  def build_command(name)
-    RuntimeProof.build_command(RuntimeBuilder.platform(name))
+  MAC = Fledge::Platform.find("arm64-darwin")
+
+  def build_command(name, host: MAC)
+    RuntimeProof.build_command(RuntimeBuilder.platform(name), host:)
   end
 
   # A glibc Linux runtime is built in the image CI's Runtime job builds
@@ -28,6 +30,23 @@ class RuntimeProofTest < Minitest::Test
       error = assert_raises(RuntimeProof::Failed) { build_command(name) }
 
       assert_includes error.message, "FLEDGE_RUNTIME_DIR", name
+    end
+  end
+
+  # A Windows runtime whose Ruby is built from source builds on a Windows
+  # computer of its own platform, where the proof runs its apps, and
+  # nowhere else.
+  def test_a_windows_runtime_whose_ruby_is_built_from_source_builds_on_its_own_windows
+    Dir.mktmpdir do |dir|
+      sources = YAML.safe_load_file(File.join(ROOT, "runtime", "sources.yml"))
+      sources.fetch("ruby").fetch("platforms")["x64-mingw-ucrt"] = { "build" => "fledge" }
+      path = File.join(dir, "sources.yml")
+      File.write(path, YAML.dump(sources))
+      x64 = Fledge::Platform.find("x64-mingw-ucrt")
+
+      assert_equal [RbConfig.ruby, "tasks/runtime_builder.rb", "x64-mingw-ucrt"], RuntimeProof.build_command(x64, host: x64, sources: path)
+      error = assert_raises(RuntimeProof::Failed) { RuntimeProof.build_command(x64, host: MAC, sources: path) }
+      assert_includes error.message, "builds on x64-mingw-ucrt"
     end
   end
 

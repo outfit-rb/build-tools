@@ -93,6 +93,12 @@ class RuntimeBuilder
     BuiltRuby.new(self, folder: @rubies)
   end
 
+  # The names of the platforms whose computers can build this runtime
+  # (Recipe#hosts).
+  def hosts
+    recipe_class.new(builder: self, build_dir:).hosts
+  end
+
   # Builds the runtime, audits it, and returns the path of its archive,
   # with the release assets that go with it beside it (#assets). A
   # runtime already in the work folder, built from the very inputs this
