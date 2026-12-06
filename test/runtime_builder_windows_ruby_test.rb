@@ -37,6 +37,34 @@ class RuntimeBuilderWindowsRubyTest < Minitest::Test
     RuntimeBuilder::WindowsRuby.new(builder:, build_dir: dir, readers: nil)
   end
 
+  # The Ruby is built with the edits of Ruby's source that keep a script's
+  # name and Ruby's $LOAD_PATH in UTF-8, and each is one RubySource knows;
+  # without them an app unpacked into a folder the console's code page
+  # cannot hold fails to start.
+  def test_the_ruby_is_built_with_the_edits_that_keep_utf8_paths
+    Dir.mktmpdir do |dir|
+      given = nil
+      windows_ruby = windows_ruby(dir)
+      windows_ruby.instance_variable_get(:@msys2).define_singleton_method(:install) { nil }
+      windows_ruby.define_singleton_method(:strip_debug) { |_prefix| nil }
+      windows_ruby.define_singleton_method(:check_imports) { |_prefix| nil }
+      build = RuntimeBuilder::RubyBuild
+      build.define_singleton_method(:new) do |**options|
+        given = options
+        Struct.new(:call).new("prefix")
+      end
+
+      begin
+        assert_equal "prefix", windows_ruby.tree
+      ensure
+        build.singleton_class.remove_method(:new)
+      end
+
+      assert_equal %i[ruby_c_script_name ruby_c_load_path], given.fetch(:edits)
+      assert_empty given.fetch(:edits) - RuntimeBuilder::RubySource::FILES.keys
+    end
+  end
+
   # A gem compiled against MSYS2's zlib or libffi finds the DLL it imports
   # in ruby_builtin_dlls, copied from the MSYS2 that built the Ruby.
   def test_the_dlls_gems_compiled_against_msys2_import_come_from_its_msys2
