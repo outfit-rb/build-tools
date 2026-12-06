@@ -160,9 +160,11 @@ class LicenseAuditTest < Minitest::Test
     assert_includes rules(audit), ["static-copyleft", "launcher"]
   end
 
-  # GNU MP's code is allowed in GNU MP's own DLL on each Windows, whose
-  # entries are gmp and gmp-arm64, two ids of one source pin.
-  def test_gnu_mp_in_its_own_dll_passes_on_both_windows
+  # GNU MP's code is allowed in GNU MP's own DLL on Windows on ARM64,
+  # whose Ruby is RubyInstaller's and ships it (the gmp-arm64 entry). The
+  # Ruby that Fledge builds for x64 Windows has no GMP, so no entry owns
+  # a libgmp-10.dll there.
+  def test_gnu_mp_in_its_own_dll_passes_on_windows_on_arm64_and_has_no_owner_on_x64
     TestReaders.need(self, :pe)
     dll = "ruby/bin/ruby_builtin_dlls/libgmp-10.dll"
     tree = Dir.mktmpdir("license-audit-windows")
@@ -170,12 +172,12 @@ class LicenseAuditTest < Minitest::Test
     FileUtils.mkdir_p(File.join(tree, File.dirname(dll)))
     File.binwrite(File.join(tree, dll), Binaries.pe(needed: %w[KERNEL32.dll], payload: "GNU MP: Cannot allocate memory"))
 
-    %w[x64-mingw-ucrt aarch64-mingw-ucrt].each do |platform|
-      report = LicenseAudit.new(platform:, tree:, fledge_version: "0.0.0", readers: TestReaders.all).call
+    arm = LicenseAudit.new(platform: "aarch64-mingw-ucrt", tree:, fledge_version: "0.0.0", readers: TestReaders.all).call
+    x64 = LicenseAudit.new(platform: "x64-mingw-ucrt", tree:, fledge_version: "0.0.0", readers: TestReaders.all).call
 
-      assert_equal (platform == "x64-mingw-ucrt") ? "gmp" : "gmp-arm64", report.owners.fetch(dll).id
-      refute_includes rules(report), ["static-copyleft", dll], platform
-    end
+    assert_equal "gmp-arm64", arm.owners.fetch(dll).id
+    refute_includes rules(arm), ["static-copyleft", dll]
+    refute x64.owners.key?(dll)
   ensure
     FileUtils.rm_rf(tree) if tree
   end
@@ -755,7 +757,7 @@ class LicenseAuditTest < Minitest::Test
         report = LicenseAudit.new(platform:, tree:, fledge_version: "0.0.0").call
 
         ruby = case platform
-               when /mingw-ucrt\z/ then "ruby-windows"
+               when "aarch64-mingw-ucrt" then "ruby-windows"
                when /linux-musl\z/ then "ruby-musl"
                else "ruby"
         end

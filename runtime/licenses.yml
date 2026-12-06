@@ -1141,7 +1141,7 @@ components:
     embedded:
       - files: ["{prefix}bin/{x64,aarch64}-ucrt-ruby*.dll"]
 
-  # Ruby 4.1.0-preview1, everywhere but Windows and musl Linux
+  # Ruby 4.1.0-preview1, everywhere but Windows on ARM64 and musl Linux
   # (runtime/sources.yml).
   - id: ruby
     name: Ruby, with the third-party code its LEGAL lists (Onigmo, and others)
@@ -1151,11 +1151,11 @@ components:
     supplier: "Organization: Ruby core team"
     download: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview1.tar.gz
     notice: ruby
-    ships: "compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, and on Android, libfledgeruby), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries"
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, ios, android]
+    ships: "compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, on Android, libfledgeruby, and on Windows, Ruby's DLL in ruby/bin/ and, as main.c, ruby.exe and rubyw.exe beside it), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries"
+    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x64-mingw-ucrt, ios, android]
     fallback: true
     embedded:
-      - files: [launcher, "{prefix}bin/ruby", FledgeRuby.xcframework/*/FledgeRuby.framework/FledgeRuby, FledgeRuby.aar!jni/*/libfledgeruby.so]
+      - files: [launcher, "{prefix}bin/ruby", "{prefix}bin/x64-ucrt-ruby*.dll", FledgeRuby.xcframework/*/FledgeRuby.framework/FledgeRuby, FledgeRuby.aar!jni/*/libfledgeruby.so]
         evidence: "2d08b5f42f"
     files:
       - "{prefix}lib/ruby/{abi}/**"
