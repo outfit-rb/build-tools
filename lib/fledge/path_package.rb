@@ -234,6 +234,26 @@ module Fledge
       destination
     end
 
+    # Every file of the gem's folder that ships, by its path in the folder,
+    # with its path on this computer: the files a compiled file of the gem
+    # may load from outside its gemspec's (Fledge::Linkage), such as the
+    # libraries a task of the gem's repository built under its tmp/.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   package.folder_files["tmp/lib/libSDL3.so.0"] # => "/home/me/Lota/tmp/lib/libSDL3.so.0"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def folder_files
+      GemFiles.in_folder(checkout)
+    end
+
     # The bytes of the file at +path+ in the gem's folder, or +nil+ when
     # the folder has none there: what a file of a copy is compared with to
     # tell what a build wrote (Fledge::NativeBuild::BuiltFiles).

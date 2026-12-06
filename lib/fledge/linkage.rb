@@ -209,6 +209,15 @@ module Fledge
     # (<tt>lib/libraylib.aarch64.so</tt> beside
     # <tt>lib/libraylib.x86_64.so</tt>).
     #
+    # +beside+ holds the other files the app carries in the gem's folder,
+    # by path, each as a proc that reads its bytes: a git or path gem
+    # ships its whole folder, and its compiled files may load a library
+    # from there that its gemspec does not list, as Lota's extension, built
+    # in a clone of Lota, loads the libraries a task of Lota's built under
+    # its tmp/. A library there that a judged file loads, by its name, or on
+    # macOS where dyld's run paths lead, provides the need, and is judged
+    # too, with what it loads in turn. The rest of +beside+ is never read.
+    #
     # === Example
     #
     #--
@@ -222,9 +231,8 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def problems(label, files)
-      loadable = files.select { |_, content| Binary.format_of(content.byteslice(0, 8).to_s) == FORMATS.fetch(@os) }
-      binaries = Binary.parse(loadable, readers: @readers).select { |_, binary| native?(binary) }.sort.to_h
+    def problems(label, files, beside: {})
+      binaries = with_beside(loadable(files), beside)
       shipped = (binaries.keys.map { |path| File.basename(path) } + @provided).map(&:downcase)
       dyld = Dyld.new(binaries) if @os == "darwin"
       loaded = binaries.values.filter_map(&:soname)
@@ -242,6 +250,49 @@ module Fledge
           end
         end
         refusals.group_by(&:first).map { |kind, found| __send__(kind, label, path, found.map(&:last)) }
+      end
+    end
+
+    # Of +files+ (paths and bytes), those in the format of the system's
+    # loader and for the app's processor, read.
+    private def loadable(files)
+      found = files.select { |_, content| Binary.format_of(content.byteslice(0, 8).to_s) == FORMATS.fetch(@os) }
+      Binary.parse(found, readers: @readers).select { |_, binary| native?(binary) }
+    end
+
+    # +binaries+, with each file of +beside+ that one of them loads, and
+    # each that those load, until none loads another, sorted by path.
+    private def with_beside(binaries, beside)
+      loop do
+        wanted = loaded_beside(binaries, beside)
+        return binaries.sort.to_h if wanted.empty?
+
+        binaries = binaries.merge(loadable(wanted.to_h { |path| [path, beside.fetch(path).call] }))
+        beside = beside.except(*wanted)
+      end
+    end
+
+    # The paths in +beside+ of the libraries +binaries+ need and do not
+    # provide themselves: by file name, or on macOS where dyld would look.
+    private def loaded_beside(binaries, beside)
+      names = binaries.keys.map { |path| File.basename(path).downcase }
+      needs = [] # : Array[[String, String]]
+      binaries.each do |path, binary|
+        binary.needed.each { |library| needs << [path, library] unless system?(library) || names.include?(File.basename(library).downcase) }
+      end
+      return [] if needs.empty? || beside.empty?
+
+      if @os == "darwin"
+        dyld = Dyld.new(binaries, others: beside.keys)
+        found = [] # : Array[String]
+        needs.each do |path, library|
+          target = dyld.resolve(path, library)
+          found << target if target.is_a?(String) && beside.key?(target)
+        end
+        found.uniq
+      else
+        wanted = needs.map { |need| File.basename(need.last).downcase }
+        beside.keys.select { |path| wanted.include?(File.basename(path).downcase) }
       end
     end
 

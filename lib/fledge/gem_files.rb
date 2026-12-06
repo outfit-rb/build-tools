@@ -51,5 +51,29 @@ module Fledge
       listed = spec.files.to_set
       files.select { |path, _| listed.include?(path) || folders.any? { |folder| path.start_with?(folder) } }
     end
+
+    # Every file in the git or path gem's folder +folder+, less git's
+    # files, by its path in the folder, with its path on this computer. A
+    # link to a file counts as that file, as a loader follows it: a Linux
+    # library is usually found through a link named for its soname.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::GemFiles.in_folder("vendor/lota")["tmp/lib/libSDL3.so.0"] # => "vendor/lota/tmp/lib/libSDL3.so.0"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def self.in_folder(folder)
+      found = {} # : Hash[String, String]
+      Dir.glob("**/*", File::FNM_DOTMATCH, base: folder).each_with_object(found) do |relative, files|
+        path = File.join(folder, relative)
+        files[relative] = path if File.file?(path) && !relative.split("/").include?(".git")
+      end
+    end
   end
 end

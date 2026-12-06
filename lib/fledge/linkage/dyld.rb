@@ -31,10 +31,12 @@ module Fledge
       PREFIXES = %w[@rpath/ @loader_path/ @executable_path/].freeze
 
       # Creates the loader's view of +binaries+, the gem's Mach-O files by
-      # their paths in its folder (Fledge::Binary).
-      def initialize(binaries)
+      # their paths in its folder (Fledge::Binary), and of +others+, the
+      # paths of the other files its folder holds, which a name may lead to
+      # too.
+      def initialize(binaries, others: [])
         @binaries = binaries
-        @shipped = binaries.keys.to_h { |path| [path.downcase, path] }
+        @shipped = [*others, *binaries.keys].to_h { |path| [path.downcase, path] }
         @chains = binaries.to_h { |path, binary| [path, binary.rpaths.map { |rpath| [path, rpath] }] }
         inherit
       end
@@ -66,7 +68,7 @@ module Fledge
           grown = @binaries.sum do |path, binary|
             binary.needed.sum do |library|
               target = resolve(path, library)
-              next 0 unless target.is_a?(String) && target != path
+              next 0 unless target.is_a?(String) && target != path && @chains.key?(target)
 
               added = @chains.fetch(path) - @chains.fetch(target)
               @chains[target] = @chains.fetch(target) + added

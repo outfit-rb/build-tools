@@ -336,13 +336,26 @@ module Fledge
         linkage = Linkage.new(os: platform.libraries, cpu: platform.cpu, provided: runtime.libraries, system: @app.config.system_libraries(platform.os), readers:,
           visual_c_runtime: way, carried: @app.config.carried_libraries(platform.os))
         found = packages.flat_map do |gem, package|
-          [*package.problems(ruby_version: runtime.ruby_version), *linkage.problems(gem.to_s, package.gem_files)]
+          [*package.problems(ruby_version: runtime.ruby_version), *linkage.problems(gem.to_s, package.gem_files, beside: beside(package))]
         end
         carried = VisualCRuntime.new((way == "local") ? linkage.visual_c_libraries : [], folder: @system32, readers:)
         @carried = carried.entries("#{runtime.bin_dir}/ruby_builtin_dlls")
         @visual_c_runtime = (way == "central") ? linkage.visual_c_libraries.map(&:downcase).sort : []
         [*found, *linkage.unused, *carried.problems]
       end
+    end
+
+    # The files the app carries in a git or path gem's folder beyond those
+    # Linkage judges, which a compiled file of the gem may load
+    # (Linkage#problems): the folder's files, and what the gem's build
+    # wrote there, each as a proc that reads its bytes. A gem from a gem
+    # server carries only what Linkage judges.
+    private def beside(package)
+      base = package.is_a?(CompiledGem) ? package.package : package
+      folder = {} # : Hash[String, ^() -> String]
+      folder = base.folder_files.transform_values { |path| -> { File.binread(path) } } if base.is_a?(GitPackage) || base.is_a?(PathPackage)
+      built = package.is_a?(CompiledGem) ? package.built.select { |entry| entry.type == :file } : [] # : Array[Entry]
+      folder.merge(built.to_h { |entry| [entry.path, -> { entry.content.to_s }] })
     end
 
     # The app's files with what a macOS app carries from this computer,

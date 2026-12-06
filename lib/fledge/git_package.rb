@@ -227,6 +227,25 @@ module Fledge
       GemFiles.of(spec, contents)
     end
 
+    # Every file of the gem's folder in the checkout, by its path in the
+    # folder, with its path on this computer: the files a compiled file of
+    # the gem may load from outside its gemspec's (Fledge::Linkage).
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   package.folder_files.key?("lib/idna.rb") # => true
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def folder_files
+      GemFiles.in_folder(File.join(checkout, folder))
+    end
+
     # Git's own files in the checkout: its <tt>.git</tt> folder, and the
     # <tt>.git</tt> file of each submodule.
     private def git_files

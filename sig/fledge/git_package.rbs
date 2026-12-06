@@ -22,6 +22,8 @@ module Fledge
 
     def entries: (String gem_dir) -> Array[Entry]
 
+    def folder_files: () -> Hash[String, String]
+
     def contents: () -> Hash[String, String]
 
     def gem_files: () -> Hash[String, String]

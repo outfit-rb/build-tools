@@ -33,9 +33,15 @@ module Fledge
 
     def visual_c_libraries: () -> Array[String]
 
-    def problems: (String label, Hash[String, String] files) -> Array[String]
+    def problems: (String label, Hash[String, String] files, ?beside: Hash[String, ^() -> String]) -> Array[String]
 
     def unused: () -> Array[String]
+
+    private def loadable: (Hash[String, String] files) -> Hash[String, Binary]
+
+    private def with_beside: (Hash[String, Binary] binaries, Hash[String, ^() -> String] beside) -> Hash[String, Binary]
+
+    private def loaded_beside: (Hash[String, Binary] binaries, Hash[String, ^() -> String] beside) -> Array[String]
 
     private def loaded_by_name?: (String library, Array[String] loaded) -> bool
 

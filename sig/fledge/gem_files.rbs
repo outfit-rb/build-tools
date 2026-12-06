@@ -1,5 +1,7 @@
 module Fledge
   module GemFiles
     def self.of: (Gem::Specification spec, Hash[String, String] files) -> Hash[String, String]
+
+    def self.in_folder: (String folder) -> Hash[String, String]
   end
 end

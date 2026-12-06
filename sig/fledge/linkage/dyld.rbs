@@ -7,7 +7,7 @@ module Fledge
       @shipped: Hash[String, String]
       @chains: Hash[String, Array[[String, String]]]
 
-      def initialize: (Hash[String, Binary] binaries) -> void
+      def initialize: (Hash[String, Binary] binaries, ?others: Array[String]) -> void
 
       def self.relative?: (String library) -> bool
 
