@@ -134,6 +134,7 @@ class RuntimeProofTest < Minitest::Test
     "test/test_helper.rb" => %i[licensing_page],
     "test/fixtures/cacert-jdx.pem" => %i[licensing_page],
     "tasks/runtime_builder/windows.rb" => %i[parity gem_delivery from_delivery licensing_page],
+    "tasks/runtime_builder/recipe.rb" => %i[parity gem_delivery from_delivery licensing_page],
     ".github/workflows/ci.yml" => %i[from_delivery],
     "mise.toml" => %i[parity],
     ".github/scripts/prepare-from.sh" => %i[from_delivery],

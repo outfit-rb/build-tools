@@ -130,6 +130,7 @@ class RuntimeProof
       "tasks/download_cache.rb",
       "tasks/licensing_page.rb",
       "tasks/runtime_builder.rb",
+      "tasks/runtime_builder/recipe.rb",
       "tasks/runtime_builder/windows.rb",
       "tasks/runtime_proof.rb",
       "test/fixtures/cacert-curl.pem",
