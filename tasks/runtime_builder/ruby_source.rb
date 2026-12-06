@@ -28,6 +28,7 @@ class RuntimeBuilder
       ruby_c: "ruby.c",
       ruby_c_source: "ruby.c",
       ruby_c_script_name: "ruby.c",
+      ruby_c_load_path: "ruby.c",
       prism_compile_c: "prism_compile.c",
       load_c: "load.c",
       file_c: "file.c",
@@ -473,6 +474,25 @@ class RuntimeBuilder
         "ruby.c converts the script's name to the locale's encoding")
       replace(text, /^(                path = )str_conv_enc(\(path, uenc, lenc\);)$/, "\\1rb_str_conv_enc\\2",
         "ruby.c converts the script's real path to the locale's encoding")
+    end
+
+    # Ruby makes its own $LOAD_PATH entries, from the folder its DLL is in,
+    # as strings with no encoding (ASCII-8BIT; ruby.c, ruby_init_loadpath,
+    # RUBY_RELATIVE), and on Windows then converts each from UTF-8 to the
+    # locale's encoding (process_options, rb_str_conv_enc with uenc and
+    # lenc). Where the locale's encoding cannot hold a folder's name, as
+    # code page 437 cannot hold "日本", that conversion leaves the entry
+    # as it was, with no encoding, so rbconfig.rb's folder, Gem.dir, and
+    # every path made from them cannot be joined with a UTF-8 path outside
+    # ASCII ("incompatible character encodings: UTF-8 and BINARY"), which
+    # Bundler's setup of an app in such a folder does. This gives such an
+    # entry UTF-8, its encoding, as the same loop gives an entry it
+    # converts the locale's, with copy_str, the function the loop uses
+    # where Ruby reads paths in the locale's encoding.
+    def self.ruby_c_load_path(text)
+      replace(text, /^(            VALUE newpath = rb_str_conv_enc\(path, uenc, lenc\);\n            if \(newpath == path)\) continue;$/,
+        "\\1 && !(newpath = copy_str(path, uenc, !mark))) continue;",
+        "ruby.c leaves a $LOAD_PATH entry the locale's encoding cannot hold as it was")
     end
 
     # dir.c reads each entry's type from readdir's d_type only where the

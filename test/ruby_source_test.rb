@@ -185,6 +185,19 @@ class RubySourceTest < Minitest::Test
     assert_raises(RuntimeError) { Edits.ruby_c_script_name("opt->script_name = rb_str_conv_enc(opt->script_name, uenc, lenc);\n") }
   end
 
+  # Windows' Ruby gives a $LOAD_PATH entry of its own that the locale's
+  # encoding cannot hold UTF-8, rather than leaving it with no encoding,
+  # in the lines of Ruby 4.1.0-preview1.
+  def test_windows_ruby_keeps_a_load_path_entry_the_locale_cannot_hold_in_utf8
+    text = "#if UTF8_PATH\n            VALUE newpath = rb_str_conv_enc(path, uenc, lenc);\n" \
+      "            if (newpath == path) continue;\n            path = newpath;\n#else\n"
+
+    edited = Edits.ruby_c_load_path(text)
+    assert_includes edited, "            if (newpath == path && !(newpath = copy_str(path, uenc, !mark))) continue;\n" \
+      "            path = newpath;\n"
+    assert_raises(RuntimeError) { Edits.ruby_c_load_path(edited) }
+  end
+
   # An edit that takes a fix from Ruby's master leaves a Ruby that
   # already has the fix as it is, so a snapshot of master builds with
   # the edits the pinned release needs: Ruby's master of 2026-11-20
