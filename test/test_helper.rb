@@ -174,9 +174,18 @@ module FakeRuntime
     return nil unless Gem.win_platform? && real
     return @windows if defined?(@windows)
 
+    archive = windows_archive
+    @windows = archive ? unpack_windows(archive) : nil
+  end
+
+  # The path of the real Windows runtime that +windows+ unpacks, which is
+  # named for this version, or nil where this computer has none.
+  def self.windows_archive
+    return nil unless Gem.win_platform? && real
+
     runtimes = ENV.fetch("FLEDGE_RUNTIME_DIR", File.expand_path("../tmp/runtime", __dir__))
     archive = File.join(runtimes, Fledge::Runtimes.file_name(Fledge::Platform.local))
-    @windows = File.file?(archive) ? unpack_windows(archive) : nil
+    archive if File.file?(archive)
   end
 
   private_class_method def self.unpack_windows(archive)
