@@ -19,9 +19,9 @@ module Fledge
 
       def self.msys2_locations: (String listing) -> Array[String]
 
-      def self.reg_query: (String key) -> String
+      def self.reg_query: (String key, ?command: String) -> String
 
-      def self.scoop: () -> Array[String]
+      def self.scoop: (?command: String) -> Array[String]
 
       def self.locale: (String msys_bin) -> String?
 

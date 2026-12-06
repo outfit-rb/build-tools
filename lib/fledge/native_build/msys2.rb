@@ -126,16 +126,17 @@ module Fledge
       end
 
       # What <tt>reg query</tt> prints of +key+ and the keys under it, or
-      # nothing where there is no +reg+.
-      def self.reg_query(key)
-        IO.popen(["reg", "query", key, "/s"], err: File::NULL, &:read).to_s
+      # nothing where there is no +command+.
+      def self.reg_query(key, command: "reg")
+        IO.popen([command, "query", key, "/s"], err: File::NULL, &:read).to_s
       rescue SystemCallError
         ""
       end
 
-      # The folder Scoop installed MSYS2 into, if Scoop is installed.
-      def self.scoop
-        [IO.popen(["scoop", "prefix", "msys2"], &:read).strip]
+      # The folder Scoop installed MSYS2 into, if Scoop is installed as
+      # +command+.
+      def self.scoop(command: "scoop")
+        [IO.popen([command, "prefix", "msys2"], &:read).strip]
       rescue SystemCallError
         []
       end
