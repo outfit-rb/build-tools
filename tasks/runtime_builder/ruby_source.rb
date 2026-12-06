@@ -9,13 +9,11 @@ require "fileutils"
 
 class RuntimeBuilder
   # The edits a runtime makes to Ruby's own source before it builds it:
-  # the phones' and musl Linux's, and Windows' one (ruby_c_script_name).
-  # Each replaces lines of Ruby 4.1.0-preview1's files that it names, and
-  # raises when they are not there, so that a new Ruby
-  # whose files moved on fails the build at the edit to look at again,
-  # rather than building a Ruby that is quietly different. An edit that
-  # takes a fix from Ruby's master leaves a Ruby that already has it
-  # alone, so a snapshot of master builds too.
+  # the phones', and Windows' (ruby_c_script_name and ruby_c_load_path).
+  # Each replaces lines of Ruby's files that it names, and raises when
+  # they are not there, so that a new Ruby whose files moved on fails the
+  # build at the edit to look at again, rather than building a Ruby that
+  # is quietly different.
   module RubySource
     # The file each edit changes, relative to Ruby's source.
     FILES = {
@@ -32,12 +30,9 @@ class RuntimeBuilder
       prism_compile_c: "prism_compile.c",
       load_c: "load.c",
       file_c: "file.c",
-      process_c: "process.c",
       process_c_umask: "process.c",
       process_c_ids: "process.c",
       file_c_umask: "file.c",
-      thread_pthread_c: "thread_pthread.c",
-      thread_c: "thread.c",
       dir_c: "dir.c",
       setproctitle_c: "missing/setproctitle.c",
     }.freeze
@@ -239,28 +234,6 @@ class RuntimeBuilder
         "\\1    if (groups == -1) return FALSE;\n\\2", "rb_group_member counts the groups with getgroups")
     end
 
-    # rb_fork_ruby unlocks the fork lock in the child as in the parent,
-    # but on FreeBSD (process.c, lines 4084 to 4095 at 4.1.0-preview1),
-    # then destroys it and initializes it again (thread_pthread.c,
-    # rb_thread_reset_fork_lock, lines 1454 to 1466). The parent's
-    # thread holds it for writing across fork, and bionic's
-    # pthread_rwlock_unlock refuses with EPERM a write lock whose writer
-    # is not the calling thread, by thread ID (libc/bionic/pthread_rwlock.cpp,
-    # lines 487 to 495 at 731631f), while the child's only thread has an
-    # ID of its own, which fork's clone writes into it
-    # (libc/bionic/fork.cpp, lines 36 to 50), so the child stops in
-    # Ruby's [BUG] handler. Had it got past, bionic's
-    # pthread_rwlock_destroy returns EBUSY for a lock that is held (lines
-    # 255 to 262). Ruby's master resets the child's copy without
-    # unlocking it (ruby/ruby e06b9da3f2, [Bug #22445], for macOS's
-    # EBUSY), which these two edits take. A Ruby that has that commit
-    # (master's release_fork_lock_after_fork) is left as it is.
-    def self.process_c(text)
-      return text if text.match?(FORK_RESET_UPSTREAM)
-
-      replace(text, Regexp.new(Regexp.escape(FORK_UNLOCK)), FORK_RESET, "rb_fork_ruby releases the fork lock in the child but on FreeBSD")
-    end
-
     # Process.spawn's, #exec's, and #system's umask: option, and
     # File.umask, pass the mask they are given to umask(2) as it is
     # (process.c, rb_execarg_run_options, line 3441, and file.c,
@@ -432,29 +405,6 @@ class RuntimeBuilder
       replace(text, /^(        omask = umask\(NUM2MODET\(argv\[0\]\))\);/, "\\1 & 0777);", "rb_file_s_umask calls umask with its argument")
     end
 
-    def self.thread_pthread_c(text)
-      replace(text, /^(rb_thread_reset_fork_lock\(void\)\n\{\n).*?^\}\n/m, "\\1#{RESET_FORK_LOCK}}\n",
-        "rb_thread_reset_fork_lock destroys and initializes the lock")
-    end
-
-    # Thread#name= names the native thread of a thread that has ended
-    # (thread.c, rb_thread_setname, lines 3977 to 3980 at
-    # 4.1.0-preview1), whose pthread_t the C library has freed with the
-    # thread. bionic looks a pthread_t up among its live threads and,
-    # for an app that targets API level 26 or later, aborts on one it
-    # does not find (libc/bionic/pthread_internal.cpp,
-    # __pthread_internal_find, lines 96 to 125 at 731631f), as
-    # pthread_setname_np does (libc/bionic/pthread_setname_np.cpp, line
-    # 98). Ruby's master names only a thread that has not ended
-    # (ruby/ruby 6fdd452087, [Bug #22471]), which this takes, and a Ruby
-    # that has that commit is left as it is.
-    def self.thread_c(text)
-      return text if text.match?(/target_th->has_dedicated_nt &&\s+target_th->status != THREAD_KILLED\) \{/)
-
-      replace(text, /^(    if \(threadptr_initialized\(target_th\) && target_th->has_dedicated_nt)\) \{\n/,
-        "\\1 &&\n        target_th->status != THREAD_KILLED) {\n", "rb_thread_setname names the native thread")
-    end
-
     # On Windows, Ruby reads its command line as UTF-8 (win32/win32.c,
     # rb_w32_sysinit) and then converts the script's name, and the real
     # path it runs the script by, to the locale's encoding, which is the
@@ -605,53 +555,6 @@ class RuntimeBuilder
       }
       #endif
     C
-
-    # rb_fork_ruby's release of the fork lock after fork, at
-    # 4.1.0-preview1.
-    FORK_UNLOCK = <<~C
-              if (
-      #if defined(__FreeBSD__)
-                  pid != 0 &&
-      #endif
-                  true) {
-                  rb_thread_release_fork_lock();
-              }
-              if (pid == 0) {
-                  rb_thread_reset_fork_lock();
-              }
-    C
-
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-License-Identifier: Ruby OR BSD-2-Clause
-    # SPDX-SnippetCopyrightText: Douglas Eichelberger
-    # SPDX-SnippetComment: From ruby/ruby e06b9da3f20455ba4cff99a7821f013b7bdde5de,
-    #   "Reset the fork lock in the child without unlocking it" (process.c,
-    #   release_fork_lock_after_fork, and thread_pthread.c,
-    #   rb_thread_reset_fork_lock).
-    #++
-    FORK_RESET = <<~C.gsub(/^/, " " * 8)
-      if (pid == 0) {
-          rb_thread_reset_fork_lock();
-      }
-      else {
-          rb_thread_release_fork_lock();
-      }
-    C
-
-    # FORK_RESET as ruby/ruby e06b9da3f2 itself lays it out, in
-    # release_fork_lock_after_fork, whatever its indent.
-    FORK_RESET_UPSTREAM = /if \(pid == 0\) \{\s+rb_thread_reset_fork_lock\(\);\s+\}\s+else \{\s+rb_thread_release_fork_lock\(\);/
-
-    RESET_FORK_LOCK = <<~C.gsub(/^/, " " * 4)
-      // On macOS the child's copy still counts a thread waiting for this lock
-      // at fork: unlocking it leaves kernel state that later waiters hang on,
-      // and destroying or initializing it fails with EBUSY.
-      rb_thread_fork_rw_lock = (pthread_rwlock_t)PTHREAD_RWLOCK_INITIALIZER;
-    C
-    #--
-    # SPDX-SnippetEnd
-    #++
 
     # The gate's C, before search_required; %<table>s is each gem's
     # extension feature with its gem's full name.

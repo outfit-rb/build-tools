@@ -6,9 +6,11 @@
 # download whose SHA-256 differs fails the build. Change a pin on purpose, and
 # run Delivery (ci.yml) before trusting it.
 
-# Ruby 4.1.0-preview1 for each target, but Windows on ARM64, whose Ruby
-# is a snapshot of Ruby's master of a month later, and musl Linux, whose
-# Ruby is a later snapshot of Ruby's master (musl-ruby), below.
+# Every target's Ruby is a snapshot of Ruby's master until Ruby 4.1.0:
+# Windows on ARM64's is RubyInstaller's build of Ruby's master of
+# 2026-11-10, and every other target's is Fledge's build of one later
+# snapshot, which musl-ruby, mobile, and ruby-build pin alike, below.
+# version names the Ruby release before them, 4.1.0-preview1.
 #
 # macOS and glibc Linux: Fledge's own build of Ruby, from ruby-build's
 # Ruby pin and musl-ruby's libraries, below, which the Runtime job
@@ -44,9 +46,9 @@
 #
 # bundled_gems lists Ruby 4.1.0-preview1's bundled gems, from
 # gems/bundled_gems at its v4_1_0_preview1 tag (2d08b5f42f): the same
-# gems, by name, as musl-ruby's snapshot of Ruby's master (9edafa91ca)
-# bundles, though a Ruby built from source keeps the list its own
-# source gives (RuntimeBuilder::Pruning.bundled_gems). A runtime
+# gems, by name, as the snapshot of Ruby's master (9edafa91ca) that
+# Fledge builds bundles, though a Ruby built from source keeps the list
+# its own source gives (RuntimeBuilder::Pruning.bundled_gems). A runtime
 # keeps every default gem and every one of these that its Ruby installs
 # (Ruby built from source installs all but win32ole, whose extension
 # only Windows builds; RubyInstaller all but syslog, which needs a
@@ -611,9 +613,9 @@ nsis:
 # iOS and iPadOS and for Android, interpreter only, as a shared library
 # with its extensions as files, which no prebuilt Ruby offers. Each builds on its
 # own system: iOS on a Mac with the Xcode below, Android on
-# Linux with the NDK below. Their sources are Ruby's release tarball, the
-# same 4.1.0-preview1 the macOS and Linux runtimes carry, one pin for
-# each phone (ruby-ios, ruby-android), since each phone's checks
+# Linux with the NDK below. Their Ruby's source is the snapshot of Ruby's
+# master that the macOS and Linux runtimes build (musl-ruby, below), one
+# pin for each phone (ruby-ios, ruby-android), since each phone's checks
 # compare it with a desktop's Ruby (iOS's with the Mac's, Android's
 # with glibc Linux's) and it moves with that desktop; OpenSSL 3.5, the long-term
 # support line, which OpenSSL supports until 2030-04-08, where 3.6, which
@@ -631,13 +633,13 @@ nsis:
 # and install, as Google publishes it on GitHub.
 mobile:
   ruby-ios:
-    version: 4.1.0-preview1
-    url: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview1.tar.gz
-    sha256: fb530bb88e90de3ae91c1310a27ae090e6bd989b8726de50ef12a890a85b88ef
+    version: 4.1.0-dev
+    url: https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-20261130-9edafa91ca/snapshot-master.tar.gz
+    sha256: 4adc2ae9369227bc384da1ab5222b573f019836c6d1dddfe5e6aa08c668c0620
   ruby-android:
-    version: 4.1.0-preview1
-    url: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview1.tar.gz
-    sha256: fb530bb88e90de3ae91c1310a27ae090e6bd989b8726de50ef12a890a85b88ef
+    version: 4.1.0-dev
+    url: https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-20261130-9edafa91ca/snapshot-master.tar.gz
+    sha256: 4adc2ae9369227bc384da1ab5222b573f019836c6d1dddfe5e6aa08c668c0620
   openssl:
     version: 3.5.10
     url: https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
@@ -711,8 +713,9 @@ mobile:
 # copy's URL. version is the Ruby's version, RUBY_VERSION and its "dev"
 # patch level, which a later snapshot keeps; the snapshot's day and
 # revision are in the URL. The phones' Ruby (mobile) and Fledge's Ruby
-# archives (ruby-build) take the same snapshot once the desktop
-# runtimes their checks compare with build it too.
+# for macOS and glibc Linux (ruby-build) take the same snapshot, since
+# a phone's parity and ruby/spec compare it with a desktop runtime's
+# Ruby of the same revision.
 musl-ruby:
   ruby:
     version: 4.1.0-dev
@@ -743,15 +746,16 @@ musl-ruby:
 # (tasks/ruby_archive.rb), which a runtime whose ruby pin has no url
 # builds in its own build, and which a developer may install as their
 # Ruby, in rv-ruby's archives' shape: ruby names the source it builds
-# from, with musl-ruby's OpenSSL, libyaml, libffi, zlib, and
+# from, the snapshot of Ruby's master that musl-ruby pins, with
+# musl-ruby's OpenSSL, libyaml, libffi, zlib, and
 # CA certificates, and rust the Rust compiler and standard library that
 # compile YJIT and ZJIT, the release the mise.toml Rust names, from
 # static.rust-lang.org, whose SHA-256s are those its .sha256 files give.
 ruby-build:
   ruby:
-    version: 4.1.0-preview1
-    url: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview1.tar.gz
-    sha256: fb530bb88e90de3ae91c1310a27ae090e6bd989b8726de50ef12a890a85b88ef
+    version: 4.1.0-dev
+    url: https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-20261130-9edafa91ca/snapshot-master.tar.gz
+    sha256: 4adc2ae9369227bc384da1ab5222b573f019836c6d1dddfe5e6aa08c668c0620
   rust:
     version: 1.99.1
     platforms:
