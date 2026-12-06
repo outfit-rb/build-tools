@@ -48,6 +48,9 @@ class RuntimeBuilder
     # Files an input's globs match that are not part of it.
     LEFT_OUT = { "runtime sources" => %w[runtime/sources.yml runtime/audited.yml] }.freeze
 
+    # The inputs every key has, whatever else it names.
+    OWN = %w[build toolchain].freeze
+
     # The commands whose first line of output names the toolchain's
     # versions, for the runtime of +platform+ built by +cc+ (the C
     # compiler's name). Windows' toolchain is pinned in sources.yml, and
@@ -77,8 +80,13 @@ class RuntimeBuilder
     # the files an input's globs match that are not part of it (by
     # default a runtime's, INPUTS and LEFT_OUT); +values+ names inputs that
     # are no file, such as some of a file's pins, each a value JSON can
-    # hold.
+    # hold. A value named as another input would hide that input's
+    # digest, so that a change to it went unseen, and raises
+    # ArgumentError.
     def initialize(root:, describing:, toolchain:, inputs: INPUTS, left_out: LEFT_OUT, values: {})
+      clash = values.keys.find { |name| inputs.key?(name) || OWN.include?(name) }
+      raise ArgumentError, "a key's value #{clash} has the name of another of its inputs" if clash
+
       @root = root
       @describing = describing
       @toolchain = toolchain

@@ -165,6 +165,16 @@ class RuntimeBuilderKeyTest < Minitest::Test
     assert_equal("its recipe changed since it was built", narrow.call({ "ruby" => "4.1.0" }).mismatch(recorded))
   end
 
+  def test_a_value_may_not_take_the_name_of_another_input
+    ["build", "toolchain", "pins"].each do |name|
+      error = assert_raises(ArgumentError) do
+        RuntimeBuilder::Key.new(root: @root, describing: "x", toolchain: {}, values: { name => "anything" })
+      end
+
+      assert_equal("a key's value #{name} has the name of another of its inputs", error.message)
+    end
+  end
+
   def test_the_digest_names_every_input_at_once
     before = key.digest
     write("runtime/launcher/main.c", "int main(void) { return 3; }\n")
