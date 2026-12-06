@@ -158,9 +158,11 @@ class RuntimeBuilderWindowsRubyTest < Minitest::Test
       deps = File.join(dir, "ruby-build", "deps")
       make_files(deps, %w[include/openssl/ssl.h include/yaml.h lib/libssl.a lib/libcrypto.a lib/libyaml.a lib/libz.a include/zlib.h])
       FileUtils.mkdir_p(File.join(deps, "lib", "pkgconfig"))
-      File.write(File.join(deps, "lib", "pkgconfig", "libcrypto.pc"),
-        "prefix=#{deps}\nlibdir=${prefix}/lib\nLibs: -L${libdir} -lcrypto\nLibs.private: -lws2_32 -lgdi32 -lcrypt32\n")
-      File.write(File.join(deps, "lib", "pkgconfig", "yaml-0.1.pc"), "prefix=#{deps}\nLibs: -L${libdir} -lyaml\n")
+      # As MSYS2's make wrote them: its spelling of the folder, and LF.
+      msys2 = RuntimeBuilder::Msys2.new(builder: Builder.new, build_dir: dir).path(deps)
+      File.binwrite(File.join(deps, "lib", "pkgconfig", "libcrypto.pc"),
+        "prefix=#{msys2}\nlibdir=${prefix}/lib\nLibs: -L${libdir} -lcrypto\nLibs.private: -lws2_32 -lgdi32 -lcrypt32\n")
+      File.binwrite(File.join(deps, "lib", "pkgconfig", "yaml-0.1.pc"), "prefix=#{msys2}\nLibs: -L${libdir} -lyaml\n")
       ruby = File.join(dir, "ruby")
 
       windows_ruby(dir).add_gem_libraries(ruby)
@@ -168,8 +170,8 @@ class RuntimeBuilderWindowsRubyTest < Minitest::Test
       assert_equal %w[include/openssl/ssl.h include/yaml.h lib/libcrypto.a lib/libssl.a lib/libyaml.a lib/pkgconfig/libcrypto.pc lib/pkgconfig/yaml-0.1.pc],
         Dir.glob("**/*", base: ruby).select { |path| File.file?(File.join(ruby, path)) }.sort
       assert_equal "prefix=${pcfiledir}/../..\nlibdir=${prefix}/lib\nLibs: -L${libdir} -lcrypto -lws2_32 -lgdi32 -lcrypt32\n" \
-        "Libs.private: -lws2_32 -lgdi32 -lcrypt32\n", File.read(File.join(ruby, "lib", "pkgconfig", "libcrypto.pc"))
-      assert_equal "prefix=${pcfiledir}/../..\nLibs: -L${libdir} -lyaml\n", File.read(File.join(ruby, "lib", "pkgconfig", "yaml-0.1.pc"))
+        "Libs.private: -lws2_32 -lgdi32 -lcrypt32\n", File.binread(File.join(ruby, "lib", "pkgconfig", "libcrypto.pc"))
+      assert_equal "prefix=${pcfiledir}/../..\nLibs: -L${libdir} -lyaml\n", File.binread(File.join(ruby, "lib", "pkgconfig", "yaml-0.1.pc"))
     end
   end
 
