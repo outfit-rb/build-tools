@@ -8,6 +8,7 @@ require_relative "git_package"
 require_relative "path_package"
 require_relative "archive"
 require_relative "native_build/bindgen"
+require_relative "native_build/msys2"
 require_relative "native_build/built_files"
 require_relative "native_build/floors"
 require_relative "native_build/runtime_ruby"
@@ -66,6 +67,8 @@ module Fledge
 
     # The file of NativeBuild::Bindgen, which SCRIPT begins with.
     BINDGEN = File.join(File.dirname(__FILE__), "native_build", "bindgen.rb")
+    # The file of NativeBuild::Msys2, which SCRIPT holds next.
+    MSYS2 = File.join(File.dirname(__FILE__), "native_build", "msys2.rb")
 
     # What the runtime's Ruby runs, given the path of a plan: install each
     # gem as Gem::Installer#install does, or for a git gem build its
@@ -76,19 +79,24 @@ module Fledge
     # holds the build's output, as <tt>gem install</tt> does, and no
     # backtrace, and its name goes in the result, for the error Fledge
     # raises. On Windows, it first puts MSYS2's tools on PATH as RubyInstaller's own
-    # operating_system.rb does before it installs a gem with extensions.
+    # operating_system.rb does before it installs a gem with extensions
+    # (NativeBuild::Msys2, which needs no RubyInstaller in the runtime).
     # It begins with NativeBuild::Bindgen, whose source BINDGEN names, and
     # tells bindgen the width of +rb_len_t+ before any gem's extension is
     # built.
-    SCRIPT = File.read(BINDGEN) + <<~RUBY
+    SCRIPT = File.read(BINDGEN) + File.read(MSYS2) + <<~RUBY
       require "json"
       require "rubygems/installer"
       require "rubygems/ext"
       plan = JSON.parse(File.read(ARGV.fetch(0)))
       home = plan.fetch("home")
       if Gem.win_platform?
-        require "ruby_installer/runtime"
-        RubyInstaller::Runtime.enable_msys_apps(for_gem_install: true)
+        begin
+          ENV.update(Fledge::NativeBuild::Msys2.environment(ENV.to_h, platform: RUBY_PLATFORM, ruby_bin: File.join(RbConfig::TOPDIR, "bin")))
+        rescue RuntimeError => e
+          warn e.message
+          exit 1
+        end
       end
       ENV.update(Fledge::NativeBuild::Bindgen.env(ENV.to_h, RbConfig::CONFIG.fetch("CPPFLAGS", "")))
       building = nil

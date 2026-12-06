@@ -2,6 +2,7 @@ module Fledge
   class NativeBuild
     SCRUBBED: Regexp
     BINDGEN: String
+    MSYS2: String
     SCRIPT: String
     STUBS: String
     LOGS: Array[String]
