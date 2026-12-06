@@ -105,12 +105,18 @@ class RuntimeBuilder
     # only DLLs Windows ships, Ruby's own DLL, and each other.
     private def check_imports(prefix)
       files = Dir.glob(File.join(prefix, "{bin/*.{exe,dll},lib/ruby/**/*.so}"))
-      own = files.map { |file| File.basename(file).downcase }
-      system = LicenseAudit.system_libraries("windows")
-      foreign = Fledge::Binary.read(files, readers: @readers).flat_map do |path, binary|
+      foreign = WindowsRuby.foreign_imports(Fledge::Binary.read(files, readers: @readers))
+      raise "Ruby's files import DLLs Windows does not ship:\n#{foreign.join("\n")}" unless foreign.empty?
+    end
+
+    # Each DLL that one of +binaries+ (Fledge::Binary, by path) imports
+    # and that is neither one of them, in any case, nor one Windows ships
+    # (runtime/licenses.yml's system_libraries), as "PATH: DLL".
+    def self.foreign_imports(binaries, system: LicenseAudit.system_libraries("windows"))
+      own = binaries.keys.map { |path| File.basename(path).downcase }
+      binaries.flat_map do |path, binary|
         binary.needed.reject { |dll| own.include?(dll.downcase) || system.any? { |pattern| pattern.match?(dll) } }.map { |dll| "#{path}: #{dll}" }
       end
-      raise "Ruby's files import DLLs Windows does not ship:\n#{foreign.join("\n")}" unless foreign.empty?
     end
 
     # How this Ruby finds its CA certificates: in the bundle it carries
