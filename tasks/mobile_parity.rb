@@ -295,24 +295,32 @@ class MobileParity
   class CutShort < RuntimeError
   end
 
+  # The line the probe prints after its report: the SHA-256 of the
+  # report's JSON, in hex. A log can lose an entry from the middle of a
+  # long line and leave text that is still JSON (Android's liblog drops
+  # an entry when logd's socket is full), so only the digest tells a
+  # whole report from one with a piece missing.
+  DIGEST = /\AFLEDGE-PARITY-SHA256 ([0-9a-f]{64})\z/
+
   # The probe's report, from the system log's +entries+ (its lines, in
-  # order, those of standard output alone, Logged#output): the entry that begins it, joined with those after it up to
-  # where they make a JSON object. The host's line with the app's status
-  # may come among them, since the host logs it from Ruby's thread while
-  # the embedding API's thread is still logging what Ruby printed, so it
-  # is left out. Without a whole report it raises CutShort.
+  # order, those of standard output alone, Logged#output): the entry that
+  # begins it, joined with those after it up to the probe's digest
+  # (DIGEST), which the joined text must make. The host's line with the
+  # app's status may come among them, since the host logs it from Ruby's
+  # thread while the embedding API's thread is still logging what Ruby
+  # printed, so it is left out. Without a whole report it raises
+  # CutShort.
   def self.report(entries)
     start = entries.index { |entry| entry.start_with?("FLEDGE-PARITY ") } or raise CutShort, "the probe printed no report"
-    text = +""
-    entries.drop(start).grep_v(STATUS).each do |entry|
-      text << entry
-      begin
-        return JSON.parse(text.delete_prefix("FLEDGE-PARITY "))
-      rescue JSON::ParserError
-        next
-      end
-    end
-    raise CutShort, "the probe's report ends before it is whole: #{text[-200..]}"
+    pieces = entries.drop(start).grep_v(STATUS)
+    last = pieces.index { |entry| entry.match?(DIGEST) } or
+      raise CutShort, "the probe's report ends before it is whole: #{pieces.join.then { |tail| tail[-200..] || tail }}"
+    text = pieces.first(last).join.delete_prefix("FLEDGE-PARITY ")
+    digest = Digest::SHA256.hexdigest(text)
+    printed = pieces.fetch(last)[DIGEST, 1]
+    raise CutShort, "the probe's report lost a log entry: its #{text.bytesize} bytes make SHA-256 #{digest}, not #{printed}" unless digest == printed
+
+    JSON.parse(text)
   end
 
   # The status a host app reported Ruby exited with, or nil before it
