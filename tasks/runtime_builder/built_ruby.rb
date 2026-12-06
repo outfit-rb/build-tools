@@ -142,7 +142,7 @@ class RuntimeBuilder
       File.write(File.join(archive.build_dir, BUILT_IN), archive.build_dir)
       partial = "#{kept}.#{SecureRandom.hex(8)}.part"
       begin
-        @builder.run("tar", "-czf", partial, "-C", archive.build_dir, BUILT_IN, *archive.outputs)
+        @builder.run("tar", "-czf", File.basename(partial), "-C", archive.build_dir, BUILT_IN, *archive.outputs, chdir: @folder)
         # The record first: a build that finds the archive finds its
         # record, and one that finds a record alone finds no archive.
         write_checksum(key, Digest::SHA256.file(partial).hexdigest)
@@ -174,8 +174,10 @@ class RuntimeBuilder
       # The build owns what it unpacks: as root of a user namespace (the
       # glibc runtimes' image, entered with bubblewrap), tar otherwise
       # keeps the archive's owners, which the namespace cannot map
-      # (RubyBuild#unpack).
-      @builder.run("tar", "-xzf", kept, "-C", archive.build_dir, "--no-same-owner")
+      # (RubyBuild#unpack). The archive is named by its file name, from
+      # its own folder: GNU tar reads "C:" in the path of C:/x.tar.gz as a
+      # remote host.
+      @builder.run("tar", "-xzf", File.basename(kept), "-C", archive.build_dir, "--no-same-owner", chdir: File.dirname(kept))
       relocate(archive.build_dir)
       nil
     rescue RuntimeError, SystemCallError => e

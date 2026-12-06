@@ -367,6 +367,6 @@ class RuntimeBuilderBuiltRubyTest < Minitest::Test
   end
 
   def test_the_folder_is_beside_the_downloads
-    assert_equal("/cache/fledge/rubies", RuntimeBuilder::BuiltRuby.folder({ "XDG_CACHE_HOME" => "/cache" }))
+    assert_equal(File.expand_path("/cache/fledge/rubies"), RuntimeBuilder::BuiltRuby.folder({ "XDG_CACHE_HOME" => File.expand_path("/cache") }))
   end
 end
