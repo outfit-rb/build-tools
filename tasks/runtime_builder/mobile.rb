@@ -50,6 +50,12 @@ class RuntimeBuilder
       end
     end
 
+    # The folder the Rubies of a phone's targets are built in (ruby_build and
+    # ruby_root), as BuiltRuby keeps and unpacks it, and the paths in it,
+    # relative to it, that a build keeps for the next: the rest is what
+    # only compiling reads.
+    Rubies = Data.define(:build_dir, :outputs)
+
     # The oldest iOS a runtime runs on, xord/cruby's floor and the spike's.
     IOS_MINIMUM = "15.0"
 
@@ -95,28 +101,45 @@ class RuntimeBuilder
     end
 
     def build(stage)
-      @roots = compile_rubies
+      @roots = rubies
       @roots.each_value { |root| finish_tree(root) }
       package(stage)
+    end
+
+    # The folder each target's Ruby is installed into, by target, as make
+    # leaves it: a Ruby built here, and, in a subclass that keeps them
+    # (IOSCrossBuild), one an earlier build kept.
+    private def rubies
+      compile_rubies
     end
 
     # Builds Ruby for every target, and returns the folder each installed
     # into, by target.
     private def compile_rubies
-      @source = prepare_source(File.join(@build_dir, "sources", "ruby"))
+      @source = prepare_source(ruby_source)
       @host = build_host_miniruby
       @builder.platform.targets.to_h { |target| [target, build_target(target)] }
     end
 
-    # The folders Ruby is built in for +target+, and installed into. They
-    # are in a folder of their own, which holds nothing else a build
-    # writes, so that Ruby's build is that folder and no other.
+    # The folder every target's Ruby is built and installed in, which
+    # holds nothing else a build writes.
+    private def rubies_dir
+      File.join(@build_dir, "rubies")
+    end
+
+    # The folder Ruby's source is unpacked in, whose gems/bundled_gems the
+    # pruning reads (#bundled_gems), and the folders Ruby is built in for
+    # +target+ and installed into.
+    private def ruby_source
+      File.join(rubies_dir, "source")
+    end
+
     private def ruby_build(target)
-      File.join(@build_dir, "rubies", target.name, "ruby")
+      File.join(rubies_dir, target.name, "ruby")
     end
 
     private def ruby_root(target)
-      File.join(@build_dir, "rubies", target.name, "root")
+      File.join(rubies_dir, target.name, "root")
     end
 
     private def pin(name)

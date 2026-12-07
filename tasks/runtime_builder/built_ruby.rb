@@ -57,10 +57,31 @@ class RuntimeBuilder
       ],
     }.freeze
 
+    # The files iOS's Ruby's build reads. Packing the XCFramework
+    # (ios.rb) is not among them, since it changes no byte of the Ruby;
+    # IOSCrossBuild keeps for it what it reads of the build.
+    IOS_INPUTS = {
+      "Ruby's build" => %w[
+        tasks/download_cache.rb
+        tasks/runtime_builder.rb
+        tasks/runtime_builder/built_ruby.rb
+        tasks/runtime_builder/certificates.rb
+        tasks/runtime_builder/ios_cross_build.rb
+        tasks/runtime_builder/mobile.rb
+        tasks/runtime_builder/recipe.rb
+        tasks/runtime_builder/ruby_source.rb
+        lib/fledge/download.rb
+      ],
+    }.freeze
+
     # The pins of runtime/sources.yml a Ruby's build reads (RubyArchive):
     # ruby-build's Ruby and Rust, musl-ruby's libraries and CA bundle,
     # libxcrypt, and the image and tools glibc Linux builds in.
     PINS = %w[ruby-build musl-ruby libxcrypt manylinux manylinux-ruby almalinux-perl].freeze
+
+    # The pins under mobile in runtime/sources.yml that iOS's Ruby is
+    # built from, besides Ruby's own: the libraries it links.
+    IOS_LIBRARIES = %w[openssl libyaml libffi].freeze
 
     # How many archives of each platform the folder keeps: those used
     # last, so that a computer that moves between a few commits keeps
@@ -84,10 +105,18 @@ class RuntimeBuilder
       File.join(File.dirname(DownloadCache.folder(env)), "rubies")
     end
 
+    # The files the Ruby of +platform+'s runtime is built from, as globs
+    # under the repository's root, by input.
+    def self.inputs(platform)
+      (platform.name == "ios") ? IOS_INPUTS : INPUTS
+    end
+
     # The pins of +sources+ (runtime/sources.yml) the Ruby of +platform+'s
     # runtime is built from. musl-ruby's own Ruby is left out: the build
     # takes ruby-build's.
     def self.pins(sources, platform)
+      return sources.fetch("mobile").slice("ruby-ios", *IOS_LIBRARIES) if platform.name == "ios"
+
       PINS.to_h { |name| [name, sources[name]] }
         .merge("musl-ruby" => sources.fetch("musl-ruby", {}).except("ruby"),
           "platform" => sources.dig("ruby", "platforms", platform.name))
@@ -113,7 +142,8 @@ class RuntimeBuilder
     end
 
     # Unpacks the Ruby +key+ names into the build folder of +archive+ (a
-    # RubyArchive), as its #ruby would have left it, and returns true; or
+    # RubyArchive, or Mobile::Rubies), as its build would have left it
+    # (its #outputs), and returns true; or
     # returns false, and changes nothing, when no Ruby of that key is
     # kept. A kept Ruby that is not whole, whether its record of the
     # archive's SHA-256 is missing or another, or it does not unpack,

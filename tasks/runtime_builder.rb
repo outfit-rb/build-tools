@@ -142,7 +142,7 @@ class RuntimeBuilder
   # version, which nothing in the Ruby holds.
   def ruby_key
     Key.new(root: ROOT, describing: "#{platform.name}'s Ruby on #{host.name}", toolchain:,
-      inputs: BuiltRuby::INPUTS, left_out: {}, values: { "pins" => BuiltRuby.pins(sources, platform) })
+      inputs: BuiltRuby.inputs(platform), left_out: {}, values: { "pins" => BuiltRuby.pins(sources, platform) })
   end
 
   # The versions of the compilers this runtime's build runs (Key.toolchain).

@@ -22,6 +22,48 @@ class RuntimeBuilder
     # frames, as on macOS, so it is not here.
     MISSING = %w[system syscall __syscall getentropy dup3 pipe2].freeze
 
+    # Ruby for each target: the one an earlier build kept from the same
+    # inputs (BuiltRuby), or else one compiled here, and kept for the next
+    # build. What is kept is what the packing reads of Ruby's build, which
+    # is the part of it that its inputs make: each target's installed
+    # tree, before it is finished (Mobile#finish_tree), its static and
+    # shared libruby, and the source's list of bundled gems. A file the
+    # packing reads from the build folder that is not among them is absent
+    # from a kept Ruby (#kept_outputs).
+    private def rubies
+      store = @builder.built_rubies
+      key = @builder.ruby_key
+      return unpacked_rubies if store.unpack(key, Mobile::Rubies.new(rubies_dir, []))
+
+      roots = compile_rubies
+      store.keep(key, Mobile::Rubies.new(rubies_dir, kept_outputs))
+      roots
+    end
+
+    # Each target's installed tree, by target, with its static libruby and
+    # the source's list of bundled gems found where the compiler left them
+    # in the folder #rubies unpacked.
+    private def unpacked_rubies
+      @source = ruby_source
+      @archives = {}
+      @builder.platform.targets.to_h do |target|
+        @archives[target] = archives(ruby_build(target))
+        [target, ruby_root(target)]
+      end
+    end
+
+    # The paths, relative to rubies_dir, of what #rubies keeps.
+    private def kept_outputs
+      kept = @builder.platform.targets.flat_map { |target| [ruby_root(target), shared_libruby(target), *@archives.fetch(target)] }
+      [*kept, File.join(ruby_source, "gems", "bundled_gems")].map { |path| path.delete_prefix("#{rubies_dir}/") }
+    end
+
+    # The shared libruby the build of +target+ links, whose install name
+    # the packing reads.
+    private def shared_libruby(target)
+      File.join(ruby_build(target), "lib#{Mobile::SONAME}.dylib")
+    end
+
     # Writes the stub sys/vnode.h the iOS SDK lacks (RubySource), then
     # compiles.
     private def compile_rubies

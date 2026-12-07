@@ -194,7 +194,13 @@ class RuntimeBuilderKeyTest < Minitest::Test
     probes = -> (name) { RuntimeBuilder::Key.probes(RuntimeBuilder.platform(name), cc: "cc") }
 
     assert_empty(probes.call("x64-mingw-ucrt"))
-    assert_includes(probes.call("ios"), ["xcodebuild", "-version"])
+    ios = probes.call("ios").map { |command| command.join(" ") }
+
+    assert_equal("xcodebuild -version", ios.first)
+    assert_includes(ios, "xcrun --sdk iphoneos --show-sdk-build-version")
+    assert_includes(ios, "xcrun --sdk iphonesimulator --show-sdk-build-version")
+    assert_includes(ios, "#{RbConfig.ruby} --version")
+    assert_empty(ios.grep(/rustc/))
     assert_equal([["rustc", "--version"]], probes.call("android"))
     assert_equal([["cc", "--version"], ["rustc", "--version"]], probes.call("x86_64-linux"))
   end
