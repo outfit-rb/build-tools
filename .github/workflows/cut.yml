@@ -12,8 +12,9 @@
 #   gh workflow run cut.yml -f commit=SHA -f publish=true
 #
 # It pushes the tag with a token of the GitHub App whose pushes start
-# workflows, whose ID and private key the environment release holds: a
-# tag pushed with the run's own token starts no workflow.
+# workflows, whose ID is the repository variable RELEASE_APP_ID and whose
+# private key the environment release holds: a tag pushed with the run's
+# own token starts no workflow.
 
 name: Cut a release
 
@@ -47,7 +48,7 @@ jobs:
     runs-on: ubuntu-24.04
     # release.yml's run, with its installed.yml, takes about an hour.
     timeout-minutes: 120
-    # Limited to trunk, it holds the App's ID and private key.
+    # It holds the App's private key, for the refs a release comes from.
     environment: release
     permissions:
       contents: read
@@ -81,7 +82,7 @@ jobs:
         id: tag-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ secrets.RELEASE_APP_ID }}
+          app-id: ${{ vars.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-workflows: write

@@ -51,8 +51,8 @@ jobs:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.event != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    # Limited to trunk, it holds the App's ID and private key, which the
-    # release uses to push workflow files (releases.md, "The push token").
+    # It holds the App's private key, which the release uses to push
+    # workflow files (releases.md, "The push token").
     environment: release
     permissions:
       contents: read
@@ -77,7 +77,7 @@ jobs:
         id: push-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ secrets.RELEASE_APP_ID }}
+          app-id: ${{ vars.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-workflows: write
