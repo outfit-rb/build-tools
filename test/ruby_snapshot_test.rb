@@ -72,18 +72,47 @@ class RubySnapshotTest < Minitest::Test
     assert_equal before.lines.grep(/^\s*#/), after.lines.grep(/^\s*#/)
   end
 
-  def test_moves_the_audits_evidence_of_the_from_source_rubys_revision
+  # Ruby's day and revision are in the kept copy's name, since Ruby
+  # serves only the newest snapshot at the URL its index gives.
+  def test_the_kept_copy_is_a_pre_release_named_for_the_snapshots_day_and_revision
+    kept = snapshot.kept("setdef/Fledge", "21ee43fb1e")
+
+    assert_equal "inputs-ruby-master-20261120-21ee43fb1e", RubySnapshot.tag("2026-11-20", "21ee43fb1e")
+    assert_equal "https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-20261120-21ee43fb1e/snapshot-master.tar.gz", kept.url
+    assert_equal [snapshot.date, snapshot.sha256], [kept.date, kept.sha256]
+  end
+
+  def test_pins_the_kept_copy_as_it_pins_the_days_tarball
+    kept = snapshot.kept("setdef/Fledge", "21ee43fb1e")
+    pins = YAML.safe_load(kept.pin(File.read(File.join(ROOT, "runtime", "sources.yml"))))
+
+    RubySnapshot::FROM_SOURCE.each do |path|
+      assert_equal kept.url, pins.dig(*path, "url")
+      assert_equal SHA, pins.dig(*path, "sha256")
+    end
+  end
+
+  def test_moves_the_audits_entry_of_the_from_source_rubys_revision_and_download
     before = File.read(File.join(ROOT, "runtime", "licenses.yml"))
-    after = RubySnapshot.evidence(before, "21ee43fb1e")
+    kept = snapshot.kept("setdef/Fledge", "21ee43fb1e")
+    after = kept.licenses(before, "21ee43fb1e")
     components = YAML.safe_load(after).fetch("components")
     windows = components.find { |component| component.fetch("id") == "ruby-windows" }
 
     ruby = components.find { |component| component.fetch("id") == RubySnapshot::COMPONENT }
     assert_equal ["21ee43fb1e"], ruby.fetch("embedded").map { |embedded| embedded.fetch("evidence") }
+    assert_equal "4.1.0dev (master 21ee43fb1e)", ruby.fetch("version")
+    assert_equal kept.url, ruby.fetch("download")
     assert_equal YAML.safe_load(before).fetch("components").find { |c| c.fetch("id") == "ruby-windows" }, windows
     assert_equal before.lines.size, after.lines.size
-    assert_raises(RubySnapshot::Error) { RubySnapshot.evidence(before.sub("  - id: ruby\n", "  - id: ruby-elsewhere\n"), "21ee43fb1e") }
-    assert_raises(RubySnapshot::Error) { RubySnapshot.evidence("#{before}# evidence: \"9edafa91ca\"\n", "21ee43fb1e") }
+  end
+
+  def test_an_audit_that_cannot_be_moved_fails
+    before = File.read(File.join(ROOT, "runtime", "licenses.yml"))
+
+    assert_raises(RubySnapshot::Error) { snapshot.licenses(before.sub("  - id: ruby\n", "  - id: ruby-elsewhere\n"), "21ee43fb1e") }
+    revision = YAML.safe_load(before).fetch("components").find { |c| c.fetch("id") == "ruby" }.fetch("embedded").first.fetch("evidence")
+    assert_raises(RubySnapshot::Error) { snapshot.licenses("#{before}# evidence: \"#{revision}\"\n", "21ee43fb1e") }
   end
 
   private def write_tarball(path, files)

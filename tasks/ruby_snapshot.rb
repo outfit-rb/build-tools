@@ -17,14 +17,24 @@ require_relative "../lib/fledge/download"
 #
 # This moves the pins of the Rubies Fledge builds from source, every
 # runtime's but Windows', to that tarball, and the license audit's
-# evidence of Ruby's revision with them, in a checkout that is never
-# committed.
-# The SHA-256 is the index's, so the build still checks the download.
+# entry for Ruby with them. The SHA-256 is the index's, so the build
+# still checks the download.
+#
+# Ruby serves only the newest snapshot at that URL, so the nightly
+# workflow moves the pins in its own checkout to that URL and builds.
+# When everything passes, it keeps the tarball as a pre-release of
+# Fledge's repository, named for its day and revision (RubySnapshot.tag),
+# and commits the pins that name that copy (+kept+).
 #
 # Use it in the nightly workflow, or in a scratch clone, before
 # <tt>rake runtime</tt>:
 #
 #   ruby tasks/ruby_snapshot.rb   # rewrites runtime/sources.yml and runtime/licenses.yml
+#
+# The workflow's landing job names the snapshot it kept, and the
+# repository in GITHUB_REPOSITORY that keeps it:
+#
+#   ruby tasks/ruby_snapshot.rb keep DATE REVISION SHA256
 class RubySnapshot < Data.define(:date, :url, :sha256)
   # The index or the tarball is not what this expects.
   class Error < StandardError; end
@@ -65,15 +75,32 @@ class RubySnapshot < Data.define(:date, :url, :sha256)
     raise Error, "#{path} has no revision.h"
   end
 
-  # The text of runtime/licenses.yml +text+ with the evidence of Ruby's
-  # revision in the from-source Rubies' COMPONENT made +revision+.
-  def self.evidence(text, revision)
+  # The name of the pre-release of Fledge's repository that keeps the
+  # snapshot of +date+ whose Ruby is at +revision+.
+  def self.tag(date, revision)
+    "inputs-ruby-master-#{date.delete('-')}-#{revision}"
+  end
+
+  # This snapshot as the pre-release of +repository+ (as "owner/name")
+  # that keeps it, given Ruby's +revision+ in it: the same tarball, at a
+  # URL that Ruby's next snapshot leaves alone.
+  def kept(repository, revision)
+    with(url: "https://github.com/#{repository}/releases/download/#{self.class.tag(date, revision)}/#{File.basename(url)}")
+  end
+
+  # The text of runtime/licenses.yml +text+ with the version, download,
+  # and evidence of Ruby's revision in the from-source Rubies' COMPONENT
+  # made this snapshot's, whose Ruby is at +revision+.
+  def licenses(text, revision)
     component = YAML.safe_load(text).fetch("components").find { |entry| entry.fetch("id") == COMPONENT } or
       raise Error, "runtime/licenses.yml has no #{COMPONENT} component"
-    line = %(evidence: "#{component.fetch('embedded').first.fetch('evidence')}")
-    raise Error, "runtime/licenses.yml has #{line} #{text.scan(line).size} times" unless text.scan(line).one?
-
-    text.sub(line, %(evidence: "#{revision}"))
+    was = component.fetch("embedded").first.fetch("evidence")
+    version = component.fetch("version")
+    [
+      ["version: #{version}", "version: #{version.sub(was, revision)}"],
+      ["download: #{component.fetch('download')}", "download: #{url}"],
+      [%(evidence: "#{was}"), %(evidence: "#{revision}")],
+    ].reduce(text) { |result, (old, new)| replace_once(result, old, new) }
   end
 
   # The text of runtime/sources.yml +text+ with each from-source Ruby's
@@ -90,16 +117,27 @@ class RubySnapshot < Data.define(:date, :url, :sha256)
 
     text.gsub(old, new)
   end
+
+  private def replace_once(text, old, new)
+    raise Error, "runtime/licenses.yml has #{old} #{text.scan(old).size} times" unless text.scan(old).one?
+
+    text.sub(old, new)
+  end
 end
 
 if $PROGRAM_NAME == __FILE__
   root = File.expand_path("..", __dir__)
-  snapshot = RubySnapshot.parse(Fledge::Download.read(RubySnapshot::INDEX))
-  revision = RubySnapshot.revision(DownloadCache.new.fetch(snapshot.url, snapshot.sha256))
   sources = File.join(root, "runtime", "sources.yml")
   licenses = File.join(root, "runtime", "licenses.yml")
+  verb, date, revision, sha256 = ARGV
+  if verb == "keep"
+    snapshot = RubySnapshot.new(date:, url: "#{RubySnapshot::BASE}snapshot-master.tar.gz", sha256:).kept(ENV.fetch("GITHUB_REPOSITORY"), revision)
+  else
+    snapshot = RubySnapshot.parse(Fledge::Download.read(RubySnapshot::INDEX))
+    revision = RubySnapshot.revision(DownloadCache.new.fetch(snapshot.url, snapshot.sha256))
+  end
   File.write(sources, snapshot.pin(File.read(sources)))
-  File.write(licenses, RubySnapshot.evidence(File.read(licenses), revision))
+  File.write(licenses, snapshot.licenses(File.read(licenses), revision))
   puts "Ruby's master of #{snapshot.date}, #{revision}: #{snapshot.url}, SHA-256 #{snapshot.sha256}"
   if (output = ENV.fetch("GITHUB_OUTPUT", nil))
     File.write(output, "date=#{snapshot.date}\nrevision=#{revision}\nsha256=#{snapshot.sha256}\n", mode: "a")
