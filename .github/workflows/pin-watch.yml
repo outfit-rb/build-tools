@@ -18,9 +18,9 @@
 # could not be moved, or a pin's proof was red. A pin held for a person and behind for less is
 # only reported in the summary, and the rest move beside it.
 #
-# Once a move is on trunk and green there, Release cuts a release of it
-# (cut.yml), so that the fix reaches apps with nobody in the loop; a
-# red run of that calls a person as the rest do.
+# Once a move is on trunk, the first run of ci.yml there that passes
+# releases it, as it releases any change with a CHANGELOG entry, so that
+# the fix reaches apps with nobody in the loop.
 
 name: Pin watch
 
@@ -180,80 +180,6 @@ jobs:
           PIN: ${{ matrix.pin }}
           PIN_PROVE_LAND: ${{ github.event_name != 'workflow_dispatch' || inputs.land }}
         run: .github/scripts/pin-prove.sh tmp/pin-watch.json "$PIN"
-
-  # The commit to release: Move's release output, the move's own commit
-  # or a later one that holds it, whose own run is green; or else, for
-  # what Alone landed, whose matrix's jobs share no outputs, the newest
-  # move of this run, found on trunk by its author and subject, and the
-  # first commit from it on whose own run is green
-  # (tasks/green_walk.rb).
-  pick:
-    name: Pick the move to release
-    needs: [move, alone]
-    if: always() && (needs.move.outputs.release != '' || needs.alone.result == 'success' || needs.alone.result == 'failure')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      actions: read
-    outputs:
-      commit: ${{ steps.pick.outputs.commit }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          ref: trunk
-          fetch-depth: 200
-
-      - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
-        with:
-          cache_save: ${{ github.ref == 'refs/heads/trunk' }}
-          version: 2026.10.11
-          install_args: ruby
-
-      - name: Pick the newest move this run landed
-        id: pick
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE: ${{ needs.move.outputs.release }}
-        run: |
-          commit=$RELEASE
-          if [ -z "$commit" ]; then
-            since=$(gh run view "$GITHUB_RUN_ID" --json createdAt --jq .createdAt)
-            moved=$(git log --format=%H --author='github-actions\[bot\]' --since="$since" --grep='^chore: move ' -1)
-            # A move that was rebased has no green run of its own when a
-            # push followed it: the first commit from it on with one holds it.
-            if [ -n "$moved" ]; then
-              commit=$(ruby tasks/green_walk.rb "$moved" trunk) || {
-                echo "::warning::The move $moved landed on trunk, and no commit from it to trunk's head has a green run of ci.yml: nothing to release"
-                commit=
-              }
-            fi
-          fi
-          # A move of pins that ship nothing adds no CHANGELOG line, and
-          # a release of nothing fails (releases.md, "How a release is
-          # made"): none is started unless the picked commit has an
-          # unreleased entry from before.
-          if [ -n "$commit" ]; then
-            git show "$commit:CHANGELOG.md" > "$RUNNER_TEMP/changelog.md"
-            ruby tasks/release_commit.rb pending "$RUNNER_TEMP/changelog.md" || commit=
-          fi
-          echo "Release: ${commit:-nothing to release}"
-          echo "commit=$commit" >> "$GITHUB_OUTPUT"
-
-  release:
-    name: Release
-    needs: pick
-    if: always() && needs.pick.outputs.commit != ''
-    permissions:
-      contents: write
-      actions: write
-    uses: ./.github/workflows/cut.yml
-    with:
-      commit: ${{ needs.pick.outputs.commit }}
-      # Stops before the tag until cut.yml has gone that far on GitHub
-      # once, green (runtimes.md, "The proof"); then true.
-      publish: false
 
   # GitHub disables a public repository's scheduled workflows after 60
   # days with no activity in it, and a disabled schedule fails no run.

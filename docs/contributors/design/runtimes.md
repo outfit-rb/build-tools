@@ -42,14 +42,13 @@ The rest of a runtime build is the same on every platform: compile the launchers
 | - | - |
 | `rake runtime[PLATFORM]` | builds this computer's runtime, or PLATFORM's (such as `android` on a Mac or Linux), into `tmp/runtime` |
 | `rake runtime:prove[PLATFORM]` | builds the runtime and runs CI's checks of apps built from it, before the push of a runtime change |
-| `rake runtime:pin[RUN]` | writes `lib/fledge/SHA256SUMS` from the runtimes a CI run built, before a release is tagged |
 
 ## Traps
 
 - **A runtime builds only on the platform it is for,** except Android's.
 - **A runtime's glibc floor is 2.28.** The Linux build names any of the runtime's files that needs a newer glibc, since every app built on that runtime would inherit the need.
 - **Pins move together.** A Ruby pin appears in several places; `runtime/upstreams.yml` says which pins each upstream moves, and [Project tools](project-tools.md) moves them.
-- **`SHA256SUMS` is one release's.** Every line is one of that release's assets; `rake runtime:pin` writes them all, and a hand-edited line breaks every build of that platform.
+- **A release's runtimes are the ones its commit's run built.** Runtime builds aren't reproducible, so a release publishes the very files that run tested, and a runtime rebuilt from the same commit has other bytes, which `SHA256SUMS` refuses.
 
 ## What this part doesn't do
 

@@ -1,68 +1,25 @@
-# Publishes a Fledge release when a vX.Y.Z tag is pushed. Only when CI passed on
-# every job, the license audit and Delivery included, for the tagged commit's
-# parent, and for the tagged commit the short CI a pin commit runs, does it
-# create the GitHub Release, with, for each platform:
+# Publishes a Fledge release when a vX.Y.Z tag is pushed, as cut.yml
+# pushes one for a release that Cutter's release job in ci.yml didn't
+# publish (docs/contributors/design/project-tools.md, "Releasing"). Only
+# when the tagged commit's own run of ci.yml passed on every job, the
+# license audit and Delivery included, does it create the GitHub Release,
+# with the files that run built and tested, as Cutter's release job
+# publishes them: each platform's runtime, with its SPDX SBOM, NOTICES,
+# and for Linux and Windows the source its licenses ask for; each example
+# app; the gem built from the tag; and a SHA256SUMS of every one of them
+# (tasks/release_files.rb). fledge build at that version downloads its
+# runtimes from this release, and checks each against that SHA256SUMS.
 #
-#   fledge-runtime-VERSION-PLATFORM.tar.gz              the runtime
-#   fledge-runtime-VERSION-PLATFORM.spdx.json           its SPDX 2.3 SBOM
-#   fledge-runtime-VERSION-PLATFORM-NOTICES.txt         its notices
-#   fledge-runtime-VERSION-PLATFORM-lgpl-sources.tar.gz the source of its
-#                                                       LGPL libraries and
-#                                                       of what its licenses
-#                                                       ask the source of
-#                                                       (Linux, Windows)
-#
-# and, once, the gem built from the tag, fledge-VERSION.gem, so that
-# Fledge can be installed from the release when RubyGems.org is down;
-# the example apps, built and delivered by the release commit's CI run,
-# each for the platforms it targets:
-#
-#   fledge-example-NAME-VERSION-PLATFORM.EXTENSION      an archive or an
-#                                                       installer; an APK
-#                                                       on android; an
-#                                                       Xcode project, as
-#                                                       a .tar.gz, on
-#                                                       ios-project
-#
-# and a SHA256SUMS over the runtimes, which is the tagged commit's
-# lib/fledge/SHA256SUMS (the gem and the examples are not runtimes, and
-# no pin names them). fledge build at that version downloads its
-# runtimes from this release, by the names Fledge::Runtimes gives them,
-# and checks each against the SHA-256 its own gem pins. A version with
-# anything but digits and periods in it (RubyGems' prerelease form, such
-# as 0.0.1.pre.1, which the versions before 0.1.0 had, or SemVer's, such
-# as 1.0.0-beta.1) is marked a prerelease; an ordinary MAJOR.MINOR.PATCH
-# version, such as 0.1.0, is not.
-#
-# A release takes two commits, as Homebrew's bottles do: the release
-# commit, whose CI run on trunk builds the runtimes, and on it a commit
-# that changes only lib/fledge/SHA256SUMS, written from those runtimes
-# by rake runtime:pin, which is the one tagged. Runtime builds are not
-# reproducible, so this publishes the runtimes the release commit's CI
-# run built, and only when every one matches its pin.
-#
-# The examples come from the same CI run as the runtimes, which passed
-# on every job, Delivery's among them, and are checked against what the
-# tagged commit's tasks/release_examples.rb says a release carries. CI keeps
-# them ninety days, as it keeps the runtimes.
-#
-# It does not run CI again. CI ran on both commits, on a push or a
-# dispatch (releases.md, "Which runs are a commit's"), and this looks
-# those runs up (tasks/ci_runs.rb) and refuses
-# the tag unless both are green, naming a run still going, or a run and
-# the jobs in it that did not pass. A second run of the same
-# commit would test the same files, throw its runtimes away, and draw
-# every flaky download again; that is how 0.2.0 went unpublished.
+# It does not run CI again. A second run of the same commit would test
+# the same files, throw its runtimes away, and draw every flaky download
+# again; that is how 0.2.0 went unpublished. Runtime builds are not
+# reproducible, so it publishes the runtimes of the very run that tested
+# them.
 #
 # Run it by hand (workflow_dispatch) with a tag that exists to check a
-# release without making one: the same checks on that tag's commit and
-# the same runtimes, with the checks from the commit it is run from, up
-# to the assets it would publish, which it keeps as the run's artifact.
-# Only the Publish job writes, and it runs on a pushed tag, or by hand
-# with publish set. cut.yml pushes the tag with a token of a GitHub App,
-# whose pushes start workflows, so that push is what starts the run that
-# publishes, and cut.yml starts none by hand. Try a change to this workflow so, from a branch,
-# before a release depends on it.
+# release without making one: the same checks, up to the files it would
+# publish, which it keeps as the run's artifact. Only the Publish job
+# writes, and it runs on a pushed tag, or by hand with publish set.
 #
 # Releases are never deleted: each runtime's NOTICES points at its LGPL
 # source bundle here, and app developers may rely on that link for as
@@ -72,10 +29,9 @@
 # each platform and builds and delivers the examples there with runtimes
 # downloaded from the release itself (installed.yml).
 #
-# Before 1.0, agents may push tags and create releases, on a commit
-# whose CI is green. From 1.0.0, once the maintainer has set
-# RubyGems.org to trust this workflow, its last job pushes the gem there; before
-# that, nothing here publishes to RubyGems.org.
+# From 1.0.0, once the maintainer has set RubyGems.org to trust this
+# workflow, its last job pushes the gem there; before that, nothing here
+# publishes to RubyGems.org.
 
 name: Release
 
@@ -83,7 +39,7 @@ on:
   push:
     tags: ["v*"]
   # A dry run against a tag that exists: every check a release makes, on
-  # that tag's commit and the runtimes its pins name, up to the assets it
+  # that tag's commit and the files its run built, up to the files it
   # would publish, and no write. Only with publish does it create the
   # release; a pushed tag always does.
   workflow_dispatch:
@@ -110,37 +66,23 @@ env:
 
 jobs:
   # Everything a release checks, with no permission to write to the
-  # repository: the assets it would publish, checked against the tag's
-  # pins, are kept as this run's artifact for the job that publishes.
+  # repository: the files it would publish are kept as this run's
+  # artifact for the job that publishes.
   check:
-    name: Check the tag and assemble its assets
+    name: Check the tag and gather its files
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: read
-      # Finding both commits' CI runs and downloading the runtimes.
+      # Finding the commit's CI run and downloading what it built.
       actions: read
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      # The tagged commit, and its parent, whose files are checked.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 2
           ref: refs/tags/${{ env.TAG }}
-
-      # The checks themselves come from this workflow's own commit: the
-      # tag's, when a tag is pushed, and the checks as they are now in a
-      # dry run against an older tag.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          path: checks
-          sparse-checkout: |
-            .github/scripts
-            tasks
-          sparse-checkout-cone-mode: false
 
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
@@ -162,128 +104,64 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      # The tagged commit pins the runtimes its parent's CI run built, and
-      # changes nothing else, so the runtimes it pins were built from the
-      # very source it tags.
-      - name: Check the tagged commit changes only the pins
-        run: |
-          changed=$(git diff --name-only HEAD^ HEAD)
-          if [ "$changed" != "lib/fledge/SHA256SUMS" ]; then
-            echo "::error::The tagged commit must change only lib/fledge/SHA256SUMS, written by rake runtime:pin from its parent's runtimes; it changes: $changed"
-            exit 1
-          fi
-
-      # Tag only a commit whose CI is green. Its run,
-      # on a push or a dispatch, must have finished with the latest attempt of
-      # every job a success, so failed jobs run again and passed count.
-      # A pin commit's run is the short one: the gate and ci.yml's Changes
-      # job, which checks the pins, pass, and every other job is skipped.
-      - name: Check the tagged commit passed CI
+      # Its run, on a push or a dispatch, must have finished with the
+      # latest attempt of every job a success, so failed jobs run again
+      # and passed count, and a job skipped keeps it out.
+      - name: Find the tagged commit's CI run, in which every job passed
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          run=$(ruby checks/tasks/ci_runs.rb green "$(git rev-parse HEAD)")
-          echo "The tagged commit passed CI run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run"
-
-      # The parent's run, in which every job ran and passed, built the
-      # runtimes the tag pins: the newest such run, as rake runtime:pin
-      # and the pin commit's Changes job take it. With the short CI that
-      # skipped the rest of the pin commit's jobs, this is what makes the
-      # tagged commit green on every job.
-      - name: Find the CI run whose runtimes the tag pins
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          built=$(git rev-parse HEAD^)
-          run=$(ruby checks/tasks/ci_runs.rb green "$built" --every-job)
-          echo "Publishing the runtimes CI run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run built from $built"
+          run=$(ruby tasks/ci_runs.rb green "$(git rev-parse HEAD)" --every-job)
+          echo "Publishing what CI run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run built"
           echo "RUN=$run" >> "$GITHUB_ENV"
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: runtime-*
           merge-multiple: true
-          path: release
+          path: ${{ runner.temp }}/runtimes
           run-id: ${{ env.RUN }}
           github-token: ${{ github.token }}
 
-      # Every name fledge build and each runtime's NOTICES will ask for
-      # must be here, and nothing else: the names come from the tagged
-      # commit's Fledge::Runtimes and RuntimeBuilder#assets, the code that
-      # uses them (RuntimeBuilder.release_assets). Every asset must be the
-      # one the gem pins, and the gem must pin every asset; the pins
-      # become the release's SHA256SUMS.
-      - name: Check the assets against the gem's pins
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: example-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/examples
+          run-id: ${{ env.RUN }}
+          github-token: ${{ github.token }}
+
+      # Fledge's own gems, without its development group's, which read
+      # the examples' fledge.kdl.
+      - name: Install Fledge's gems
         run: |
-          checks/.github/scripts/check-pins.sh release lib/fledge/SHA256SUMS "$GITHUB_WORKSPACE"
-          cp lib/fledge/SHA256SUMS release/SHA256SUMS
-          ls -l release
-          echo "$(find release -type f | wc -l) assets for $TAG"
+          bundle config set --local without development
+          bundle install
+
+      # Exactly the files the tag's Fledge asks for and the release
+      # carries, and the SHA256SUMS of each, as Cutter writes it.
+      - name: Build the gem, gather the release's files, and sum them
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gem build fledge.gemspec --output "$RUNNER_TEMP/fledge-$VERSION.gem"
+          bundle exec ruby tasks/release_files.rb "$RUNNER_TEMP/runtimes" "$RUNNER_TEMP/examples" \
+            "$RUNNER_TEMP/fledge-$VERSION.gem" release
+          (cd release && sha256sum -- * > "$RUNNER_TEMP/SHA256SUMS")
+          mv "$RUNNER_TEMP/SHA256SUMS" release/SHA256SUMS
+          du -ch release/* | tail -1
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-assets
           path: release
           if-no-files-found: error
-          retention-days: 3
-
-      # The examples that run built, staged under the names the release
-      # gives them (tasks/release_examples.rb), from the same run as the
-      # runtimes. The tagged commit's list of them says which files a
-      # release carries, as it says which runtimes (above), so a platform
-      # whose job staged none, or a stray file, fails here, before
-      # anything is published.
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: example-*
-          merge-multiple: true
-          path: release-examples
-          run-id: ${{ env.RUN }}
-          github-token: ${{ github.token }}
-
-      # Fledge's own gems, without its development group's, which read
-      # the examples' fledge.kdl below.
-      - name: Install Fledge's gems
-        run: |
-          bundle config set --local without development
-          bundle install
-
-      - name: Check the examples are exactly the tagged commit's
-        run: |
-          bundle exec ruby tasks/release_examples.rb check release-examples
-          (cd release-examples && sha256sum -- * > "$RUNNER_TEMP/examples.sha256")
-          mv "$RUNNER_TEMP/examples.sha256" release-examples/SHA256SUMS
-          du -ch release-examples/fledge-example-* | tail -1
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-examples
-          path: release-examples
-          if-no-files-found: error
-          # Archives and installers are compressed already.
+          # Runtimes, archives, and installers are compressed already.
           compression-level: 0
           retention-days: 3
 
-      # The .gem of the tagged commit, attached to the release beside the
-      # runtimes, so that a developer can install Fledge from it when
-      # RubyGems.org is down. It is no runtime asset, so it is kept apart
-      # from them and from their pins, which cannot name the file that
-      # holds them; the tag it was built from is what vouches for it.
-      - name: Build the gem from the tag
-        run: |
-          mkdir gem
-          gem build fledge.gemspec --output "gem/fledge-$(ruby -Ilib -rfledge/version -e 'print Fledge::VERSION').gem"
-          ls -l gem
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-gem
-          path: gem
-          if-no-files-found: error
-          retention-days: 3
-
   # The one job that writes: on a pushed tag, or a dry run asked to
-  # publish. It checks the assets it received against the pins once more
+  # publish. It checks the files it received against their sums once more
   # and creates the release with them.
   release:
     name: Publish the GitHub Release
@@ -300,51 +178,25 @@ jobs:
           name: release-assets
           path: release
 
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: release-gem
-          path: gem
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: release-examples
-          path: release-examples
-
-      - name: Check the assets against the pins they came with
+      - name: Check the files against the sums they came with
         run: (cd release && sha256sum --strict -c SHA256SUMS)
 
-      # The examples' sums, written by the job that checked them, are
-      # no release asset: the pins are the runtimes', and the release page
-      # shows each file's digest.
-      - name: Check the examples against the sums they came with
-        run: |
-          (cd release-examples && sha256sum --strict -c SHA256SUMS)
-          rm release-examples/SHA256SUMS
-
-      - name: Check the gem is this version
-        env:
-          VERSION: ${{ needs.check.outputs.version }}
-        run: test "$(ls gem)" = "fledge-$VERSION.gem"
-
-      - name: Create the release with its assets attached
+      - name: Create the release with its files attached
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.check.outputs.version }}
         run: |
+          test -f "release/fledge-$VERSION.gem"
           prerelease=()
           case "$VERSION" in *[!0-9.]*) prerelease=(--prerelease) ;; esac
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag "${prerelease[@]}" --title "Fledge $TAG" \
-            --notes "Runtimes for fledge build at $TAG, one per platform, each to build that platform's apps on a computer of that platform, with its SPDX SBOM and NOTICES; and, for Linux and Windows, the source the runtime's licenses ask for: its LGPL libraries', AppImage's runtime's, and NSIS's. What Fledge puts into each platform's app and installer, and what its licenses ask of you: docs/reference/licensing.md at $TAG. Each example app, built and delivered by CI for the platforms it targets, as fledge-example-NAME-VERSION-PLATFORM: the archive and installers of a desktop, a debug-signed APK for Android, and for iOS the Xcode project, archived, for a developer to sign with their team. What changed: CHANGELOG.md." \
-            release/fledge-runtime-* release/SHA256SUMS "gem/fledge-$VERSION.gem" release-examples/fledge-example-*
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag "${prerelease[@]}" --title "Fledge $VERSION" \
+            --notes "What changed: CHANGELOG.md at $TAG. Each file's SHA-256 is in SHA256SUMS." release/*
 
-  # installed.yml asks to read Actions, for a run by hand that serves a
-  # CI run's runtimes, so its call grants that too.
   installed:
     name: Installed from the tag
     needs: release
     permissions:
       contents: read
-      actions: read
     uses: ./.github/workflows/installed.yml
     with:
       tag: ${{ inputs.tag || github.ref_name }}
