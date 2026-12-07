@@ -30,8 +30,6 @@ A Fledge that has no SHA-256 for a runtime refuses to download it. `Runtimes#at_
 
 `runtime/sources.yml` pins every input by version and SHA-256, and says which build of Ruby each platform starts from.
 
-Until Ruby 4.1.0, the Rubies Fledge builds from source take a snapshot of Ruby's master, which `ruby-master.yml` replaces every night with the newest one that passes. It moves the pins in its own checkout to the day's snapshot (`tasks/ruby_snapshot.rb`), builds the musl and phone runtimes from them, and checks the musl runtimes' parity. When every job passes, it keeps the tarball as a pre-release of this repository and commits the pins that name that copy, so trunk carries a Ruby master that passed within a day. Ruby serves only the newest snapshot at its URL, which is why a pin never names that URL for longer than a night: its SHA-256 would fail the next day. GitHub disables a schedule after 60 days with no repository activity and doesn't define the term; the nightly commit is activity on any plain reading of it, which is why the workflow has no keepalive job.
-
 `tasks/ruby_archive.rb` builds a Ruby archive from source, with `ruby-build`'s pins in `sources.yml`, in place of another project's build, as an archive a platform's `build` can name.
 
 The rest of a runtime build is the same on every platform: compile the launchers with hardening flags and check the result has the protections its platform allows (`RuntimeBuilder::Hardening`); prune what no Ruby code reads, and gems' build leftovers, while keeping every default and bundled gem (`::Pruning`); install `runtime/rubygems/operating_system.rb` as RubyGems' defaults, so the runtime looks for gems only in its gem folder; write `RUBY_DESCRIPTION`; run the license audit; and pack the archive.
@@ -49,7 +47,6 @@ The rest of a runtime build is the same on every platform: compile the launchers
 
 - **A runtime builds only on the platform it is for,** except Android's.
 - **A runtime's glibc floor is 2.28.** The Linux build names any of the runtime's files that needs a newer glibc, since every app built on that runtime would inherit the need.
-- **A night's commit has not run `ci.yml`.** The nightly run builds only the musl and phone runtimes, and a push with the workflow's token starts no run, so the Rubies of macOS and glibc Linux are first built from a new snapshot by the next run on trunk. The build cop reverts the commit when that run goes red because of it.
 - **Pins move together.** A Ruby pin appears in several places; `runtime/upstreams.yml` says which pins each upstream moves, and [Project tools](project-tools.md) moves them.
 ## What this part doesn't do
 
