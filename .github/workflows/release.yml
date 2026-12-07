@@ -9,6 +9,12 @@
 # (tasks/release_files.rb). fledge build at that version downloads its
 # runtimes from this release, and checks each against that SHA256SUMS.
 #
+# A tag that Cutter's release job made starts this workflow too, since
+# Cutter tags with the token of a GitHub App, whose pushes start workflows.
+# The run that tagged the commit is still going, and its release job
+# publishes the release, so the cutter job finds that run and every job
+# after it is skipped.
+#
 # It does not run CI again. A second run of the same commit would test
 # the same files, throw its runtimes away, and draw every flaky download
 # again; that is how 0.2.0 went unpublished. Runtime builds are not
@@ -64,11 +70,50 @@ env:
   TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
+  # Cutter's release job in ci.yml tags a commit with the token of a
+  # GitHub App, which starts this workflow while the run that tagged it is
+  # still going, and that run publishes the release. A tag that cut.yml
+  # pushes comes after a run that passed, so no run of its commit is going.
+  cutter:
+    name: Leave a tag Cutter tagged to Cutter
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # Finding the commit's runs of ci.yml.
+      actions: read
+    outputs:
+      run: ${{ steps.pending.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: refs/tags/${{ env.TAG }}
+          sparse-checkout: tasks/ci_runs.rb
+          sparse-checkout-cone-mode: false
+
+      # The runner's own Ruby, which every GitHub-hosted Ubuntu image has:
+      # the task needs only Ruby's standard library.
+      - name: Find the run of the commit that has not finished
+        id: pending
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          commit=$(git rev-parse HEAD)
+          run=$(ruby tasks/ci_runs.rb pending "$commit")
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          if [ -n "$run" ]; then
+            echo "::notice::Run $run of ci.yml on $commit has not finished, so its release job releases the tag, and this run has nothing to do"
+          fi
+
   # Everything a release checks, with no permission to write to the
   # repository: the files it would publish are kept as this run's
   # artifact for the job that publishes.
   check:
     name: Check the tag and gather its files
+    needs: cutter
+    if: ${{ !cancelled() && needs.cutter.result != 'failure' && needs.cutter.outputs.run == '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
