@@ -79,8 +79,9 @@ module Fledge
       # [ruby] The version of the Ruby running the build (default:
       #        +RUBY_VERSION+), whose minor version the runtime's Ruby
       #        must have.
-      # [pins] The file of SHA-256s Fledge::Runtimes checks runtimes
-      #        against (default: Fledge::Runtimes::PINS).
+      # [sums] The path of a SHA256SUMS file Fledge::Runtimes checks
+      #        runtimes against in place of the release's (default: +nil+,
+      #        the release's).
       # [gemspec_loads] What tells Fledge::Bundle the files evaluating a
       #                 project's gemspec loads (default:
       #                 Fledge::Bundle::GemspecLoads, which starts a Ruby
@@ -90,7 +91,7 @@ module Fledge
       #         project</tt> does (default: +nil+, the desktop app).
       # [name] The command each line of an error begins with (default:
       #        <tt>fledge build</tt>, or <tt>fledge PHONE project</tt>).
-      def initialize(out:, err:, env: ENV, host: Gem::Platform.local, ruby: RUBY_VERSION, pins: Runtimes::PINS, gemspec_loads: Bundle::GemspecLoads.new,
+      def initialize(out:, err:, env: ENV, host: Gem::Platform.local, ruby: RUBY_VERSION, sums: nil, gemspec_loads: Bundle::GemspecLoads.new,
         phone: nil, name: nil
       )
         @out = out
@@ -98,7 +99,7 @@ module Fledge
         @env = env
         @host = host
         @ruby = ruby
-        @pins = pins
+        @sums = sums
         @gemspec_loads = gemspec_loads
         @phone = phone
         @name = name || (phone ? phone.project_command : "fledge build")
@@ -122,7 +123,7 @@ module Fledge
       def call(argv)
         options = Options.parse(argv, phone: @phone&.name)
         host = Platform.local(@host)
-        from = options.from&.then { |path| BuiltApp.at(path, platform: host, runtimes: Runtimes.new(env: @env, log: @err, pins: @pins)) }
+        from = options.from&.then { |path| BuiltApp.at(path, platform: host, runtimes: Runtimes.new(env: @env, log: @err, sums: @sums)) }
         phone = @phone
         gone(options.path) unless phone
         app = App.at(options.path)
@@ -162,7 +163,7 @@ module Fledge
 
       private def build(app, platform, out, signing)
         out_dir = out_dir(app, out)
-        runtimes = Runtimes.new(env: @env, log: @err, pins: @pins)
+        runtimes = Runtimes.new(env: @env, log: @err, sums: @sums)
         work_folder do |work|
           gems = gems_for(app, runtimes, work)
           runtime = runtimes.archive(platform)
@@ -206,7 +207,7 @@ module Fledge
         phone.check_host(host)
         out_dir = out_dir(app, out)
 
-        runtimes = Runtimes.new(env: @env, log: @err, pins: @pins)
+        runtimes = Runtimes.new(env: @env, log: @err, sums: @sums)
         writer = MobileProject.for(phone)
         work_folder do |work|
           gems = gems_for(app, runtimes, work)

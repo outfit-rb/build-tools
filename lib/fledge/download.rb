@@ -121,7 +121,11 @@ module Fledge
     end
 
     # The body at +url+, as a String. Raises Fledge::Error when the
-    # server does not answer with success.
+    # server does not answer with success, and Fledge::Download::Missing
+    # when it answers 404 or 410. A read that fails with
+    # Fledge::Download::Unavailable or Fledge::Download::Unreachable is
+    # tried again after each of +waits+, in seconds (by default none),
+    # saying so on +log+ when one is given, as #save does.
     #
     # === Example
     #
@@ -134,10 +138,12 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def self.read(url)
-      body = +""
-      get(url) { |response| response.read_body { |chunk| body << chunk } }
-      body
+    def self.read(url, waits: [], log: nil)
+      again(waits, log) do
+        body = +""
+        get(url) { |response| response.read_body { |chunk| body << chunk } }
+        body
+      end
     end
 
     # Saves the file at +url+ to the path +to+, creating its folder, and

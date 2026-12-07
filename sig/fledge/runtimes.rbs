@@ -8,39 +8,34 @@ module Fledge
 
     RELEASES: String
     EXTENSION: String
-    PINS: String
-    VERSIONED: Regexp
+    SUMS: String
+    SUM: Regexp
 
     @env: _Env
     @releases: String
     @log: CLI::_Output?
-    @pins: String
+    @sums: String?
     @waits: Array[Integer]
     @checked: Hash[String, String]
+    @released: Hash[String, String]?
 
     def self.file_name: (target platform, ?version: String) -> String
 
-    def self.release_folder: (String name) -> String
-
-    def initialize: (?env: _Env, ?releases: String, ?log: CLI::_Output?, ?pins: String, ?waits: Array[Integer]) -> void
+    def initialize: (?env: _Env, ?releases: String, ?log: CLI::_Output?, ?sums: String?, ?waits: Array[Integer]) -> void
 
     def archive: (target platform) -> String
 
-    def archive_name: (target platform) -> String
-
     def at_hand: (Platform platform) -> String?
-
-    private def find: (String name) -> String
 
     def cache: () -> String
 
-    private def in_directory: (String directory, String name) -> String?
+    private def in_directory: (String directory, String name) { () -> Hash[String, String]? } -> String?
 
-    private def checked: (String directory, String name, String path) -> String
+    private def checked: (String directory, String name, String path, ^() -> Hash[String, String]? sums) -> String
 
     private def unchecked?: () -> bool
 
-    private def pinned?: (String cached, String sha256) -> bool
+    private def cached_matches?: (String cached, String sha256) -> bool
 
     private def download: (String name, String destination, String sha256) -> String
 
@@ -48,12 +43,18 @@ module Fledge
 
     private def from: (String base, String name, String destination, String sha256) -> String
 
-    private def pinned: (String name) -> String?
+    private def listed: (String name, target platform) -> String
 
-    private def pinned_names: () -> Array[String]
+    private def released: () -> Hash[String, String]
 
-    private def pins: () -> Array[[String, String]]
+    private def kept_sums: () -> Hash[String, String]?
 
-    private def pin: (String name) -> String
+    private def kept: () -> String
+
+    private def fetched_sums: () -> Hash[String, String]
+
+    private def keep: (String text) -> void
+
+    private def parse: (String text, String source) -> Hash[String, String]
   end
 end

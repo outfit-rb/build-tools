@@ -11,7 +11,7 @@ require "tmpdir"
 
 # The runtimes the integration tests build apps from, in tmp/runtime or
 # the folder FLEDGE_RUNTIME_DIR names, are this checkout's own, which
-# its pins do not name: every fledge build they run is told so, and says
+# no release lists: every fledge build they run is told so, and says
 # on standard error that its runtime is unchecked. A unit test passes
 # its environment in and is untouched by this.
 ENV["FLEDGE_RUNTIME_DIR_UNCHECKED"] = "1"
@@ -50,23 +50,20 @@ module FakeRuntime
       "  CONFIG[\"arch\"] = \"#{ARCH.fetch(platform.name)}\"\nend\n"
   end
 
-  # Pins every runtime archive in +directory+, as a release's SHA256SUMS
-  # pins its runtimes, and returns the file's path: a build of the
-  # test's own runtimes then checks them as fledge build checks a
-  # release's, whatever this commit's own pins name.
-  def self.pins(directory)
+  # Writes a SHA256SUMS of every runtime archive in +directory+, as a
+  # release's lists its runtimes, and returns the file's path: a build of
+  # the test's own runtimes then checks them as fledge build checks a
+  # release's, with no network.
+  def self.sums(directory)
     path = File.join(directory, "SHA256SUMS")
     archives = Dir.glob("fledge-runtime-*", base: directory).sort
     File.write(path, archives.map { |name| "#{Digest::SHA256.file(File.join(directory, name)).hexdigest}  #{name}\n" }.join)
     path
   end
 
-  # The file name of +platform+'s runtime as fledge build looks it up: the
-  # one the pins list for it, or the one this version builds when they list
-  # none. Name a fake runtime so, and not from the version, which a version
-  # bump changes before the pins follow.
+  # The file name of +platform+'s runtime as fledge build looks it up.
   def self.archive_name(platform)
-    Fledge::Runtimes.new(env: {}).archive_name(platform)
+    Fledge::Runtimes.file_name(platform)
   end
 
   # Writes the runtime for +platform+ into +directory+, named as

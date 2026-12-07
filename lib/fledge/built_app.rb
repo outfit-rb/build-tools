@@ -321,7 +321,7 @@ module Fledge
       if archive.nil? && @platform.windows?
         raise Error, "--from takes a Windows app's launchers and rcedit from the tools folder of an app built with build-tools #true, " \
           "which #{@given} has not, or else from Fledge #{VERSION}'s runtime for #{@platform}, which this computer has not: " \
-          "put #{@runtimes.archive_name(@platform)} in FLEDGE_RUNTIME_DIR or #{@runtimes.cache}."
+          "put #{Runtimes.file_name(@platform)} in FLEDGE_RUNTIME_DIR or #{@runtimes.cache}."
       end
 
       only = [Assembly::LAUNCHER, Assembly::WINDOWED_LAUNCHER].map { |name| @platform.executable(name) } + [Assembly::TOOLS]

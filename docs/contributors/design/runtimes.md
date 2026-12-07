@@ -1,16 +1,16 @@
 # Runtimes
 
-A runtime is the part of an app Fledge doesn't build per app: a relocatable CRuby with its standard library and default and bundled gems, Fledge's launchers, the tools a build needs on that platform, and the notices of everything in it. Fledge's CI builds one per platform from pinned inputs, and the release publishes them; the gem pins each by SHA-256 and downloads the one it needs (ADR 093). This document maps both halves: building runtimes in `tasks/`, and finding them in `lib/`.
+A runtime is the part of an app Fledge doesn't build per app: a relocatable CRuby with its standard library and default and bundled gems, Fledge's launchers, the tools a build needs on that platform, and the notices of everything in it. Fledge's CI builds one per platform from pinned inputs, and the release of the commit that run tested publishes them with a `SHA256SUMS` of every asset; the gem downloads the one it needs from its own version's release and checks it against that file (ADR 093). This document maps both halves: building runtimes in `tasks/`, and finding them in `lib/`.
 
 ## Where fledge build finds a runtime
 
-`Runtimes#archive(platform)` answers a path to the platform's archive, `fledge-runtime-VERSION-PLATFORM.tar.gz`. The name is the one the pins hold for that platform; with no pin, it is the name this Fledge's version builds:
+`Runtimes#archive(platform)` answers a path to the platform's archive, `fledge-runtime-VERSION-PLATFORM.tar.gz`, where VERSION is this Fledge's:
 
-1. **`FLEDGE_RUNTIME_DIR`,** when set, is the only place it looks. A file there must match the pin, unless `FLEDGE_RUNTIME_DIR_UNCHECKED` is set; one with no pin is used, and said to be unchecked. This is how a contributor builds apps on a runtime built locally.
-2. **The cache,** `XDG_CACHE_HOME/fledge/runtimes` or `~/.cache/fledge/runtimes`, when its copy matches the pin. One that doesn't is downloaded again.
-3. **A download,** from `FLEDGE_RUNTIME_MIRROR/vVERSION` when set, or else from the release, where VERSION is the one the name carries (`Runtimes.release_folder` is the one place a name maps to its release), into the cache, through `Download.save`: locked against a second process downloading the same file, retried on transient failures, given up when it stalls, and kept only once its SHA-256 matches.
+1. **`FLEDGE_RUNTIME_DIR`,** when set, is the only place it looks. A file there must match the release's `SHA256SUMS`, unless `FLEDGE_RUNTIME_DIR_UNCHECKED` is set, which uses it unchecked, says so, and reads nothing from GitHub. This is how CI and a contributor build apps on a runtime built locally, at a version that may have no release.
+2. **The cache,** `XDG_CACHE_HOME/fledge/runtimes` or `~/.cache/fledge/runtimes`, when its copy matches the release's `SHA256SUMS`. One that doesn't is downloaded again.
+3. **A download,** from `FLEDGE_RUNTIME_MIRROR/vVERSION` when set, or else from the release, into the cache, through `Download.save`: locked against a second process downloading the same file, retried on transient failures, given up when it stalls, and kept only once its SHA-256 matches.
 
-The pins are `lib/fledge/SHA256SUMS`, one release's `sha256sum` output, shipped in the gem. A Fledge that pins nothing for a runtime refuses to download it. `Runtimes#at_hand` is the no-network form, for `--from`, which must not download.
+The release's `SHA256SUMS` comes from GitHub, never from a mirror: a mirror serves bytes, and the release on GitHub says which bytes the CI run of its commit built and tested. The gem reads it the first time it needs it and keeps it in the cache as `vVERSION/SHA256SUMS`, so a build with its runtime cached reads nothing from the network. A tree can't carry these checksums itself: the CI run that builds the runtimes comes after the commit, and runtime builds aren't reproducible. A Fledge whose version has no release downloads nothing. `Runtimes#at_hand` is the no-network form, for `--from`, which must not download, and reads only a `SHA256SUMS` already in the cache.
 
 `RuntimeContents.read` lists an archive with `tar` and reads its `rbconfig.rb` and `RUBY_DESCRIPTION` without unpacking it: the Ruby version and patch level, the arch, the gem folder and the gems it holds, its shared libraries, its RubyGems plugins, its executables, and its extension API folder. Gems, Linkage, and the CLI's Ruby check all read these instead of guessing.
 
