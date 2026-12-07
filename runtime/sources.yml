@@ -43,9 +43,8 @@
 #
 # bundled_gems lists Ruby 4.1.0-preview1's bundled gems, from
 # gems/bundled_gems at its v4_1_0_preview1 tag (2d08b5f42f): the same
-# gems, by name, as the snapshot of Ruby's master (9edafa91ca) that
-# Fledge builds bundles, though a Ruby built from source keeps the list
-# its own source gives (RuntimeBuilder::Pruning.bundled_gems). A runtime
+# gems, by name, as Ruby's master held at 9edafa91ca, though a Ruby
+# built from source keeps the list its own source gives (RuntimeBuilder::Pruning.bundled_gems). A runtime
 # keeps every default gem and every one of these that its Ruby installs
 # (Ruby built from source installs all but win32ole, whose extension
 # only Windows builds; RubyInstaller all but syslog, which needs a
@@ -706,22 +705,24 @@ mobile:
 # delivers them on images.alpine, and installs the packages that build
 # them by version (alpine-packages, above).
 #
-# Their Ruby's source is the snapshot of Ruby's master that Ruby's
-# release tool (tool/make-snapshot) published on 2026-11-30 at
+# Their Ruby's source is a snapshot of Ruby's master, which Ruby's
+# release tool (tool/make-snapshot) publishes each day at
 # https://cache.ruby-lang.org/pub/ruby/snapshot/snapshot-master.tar.gz,
-# with the SHA-256 its index (snapshot-master.json) gave, revision
-# 9edafa91ca (9edafa91ca9cd9fae6135b86e5ddea1b8e897f30), the last that
-# Fledge's nightly run against Ruby's master passed on (issue #1). It
-# holds the fixes of Ruby's security advisory of 2026-11-18, which
-# 4.1.0-preview1 lacks. Ruby serves only the newest snapshot there, so
-# Fledge keeps that file, unchanged, as a pre-release in its repository
-# named for its source, day, and revision, and the pin holds that
-# copy's URL. version is the Ruby's version, RUBY_VERSION and its "dev"
-# patch level, which a later snapshot keeps; the snapshot's day and
-# revision are in the URL. The phones' Ruby (mobile) and Fledge's Ruby
-# for macOS and glibc Linux (ruby-build) take the same snapshot, since
-# a phone's parity and ruby/spec checks compare it with a desktop
-# runtime's Ruby of the same revision.
+# with the SHA-256 its index (snapshot-master.json) gives. When the
+# nightly run against Ruby's master (.github/workflows/ruby-master.yml)
+# passes on a snapshot, it commits these pins, and the Ruby entry of
+# runtime/licenses.yml, to that snapshot, so the pins name the newest
+# snapshot that run passed on. Every snapshot since 2026-11-30 holds the
+# fixes of Ruby's security advisory of 2026-11-18, which 4.1.0-preview1
+# lacks. Ruby serves only the newest snapshot there, so the run keeps
+# that file, unchanged, as a pre-release in this repository named for
+# its source, day, and revision, and the pin holds that copy's URL.
+# version is the Ruby's version, RUBY_VERSION and its "dev" patch level,
+# which a later snapshot keeps; the snapshot's day and revision are in
+# the URL. The phones' Ruby (mobile) and Fledge's Ruby for macOS and
+# glibc Linux (ruby-build) take the same snapshot, since a phone's
+# parity and ruby/spec checks compare it with a desktop runtime's Ruby
+# of the same revision.
 musl-ruby:
   ruby:
     version: 4.1.0-dev
