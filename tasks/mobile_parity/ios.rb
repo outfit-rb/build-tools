@@ -97,7 +97,20 @@ class MobileParity
       end
     end
 
-    def initialize(runtimes:, work: File.join(ROOT, "tmp", "mobile-parity", "ios"), out: $stdout)
+    # The folder the check works in, and CI reads each project from.
+    WORK = File.join(ROOT, "tmp", "mobile-parity", "ios")
+
+    # Writes the Xcode project of each example a release carries into the
+    # folder "projects" of +work+, as fledge ios project does, and builds,
+    # archives, and runs none of them. Returns true.
+    def self.write_example_projects(runtimes:, work: WORK)
+      FileUtils.rm_rf(work)
+      FileUtils.mkdir_p(work)
+      MobileParity.projects("ios", runtimes: File.expand_path(runtimes), out: File.join(work, "projects"), apps: MobileParity.examples("ios"))
+      true
+    end
+
+    def initialize(runtimes:, work: WORK, out: $stdout)
       @runtimes = File.expand_path(runtimes)
       @work = File.expand_path(work)
       @out = out

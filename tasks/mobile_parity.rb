@@ -186,6 +186,12 @@ class MobileParity
     APPS.select { |app| app.phones.include?(phone) && (paths.nil? || paths.include?(app.path)) }
   end
 
+  # The apps of APPS that live under examples/ and run on +phone+, or on
+  # any phone when it is nil: the ones a release carries.
+  def self.examples(phone = nil)
+    APPS.select { |app| app.path.start_with?("examples/") && (phone.nil? || app.phones.include?(phone)) }
+  end
+
   # Writes each app's project for +phone+ into +out+ with fledge ios
   # project or fledge android project, as a developer would, taking the
   # runtime from +runtimes+, and returns each app's project folder: what
@@ -496,13 +502,14 @@ if $PROGRAM_NAME == __FILE__
   command, path = ARGV
   passed = case command
   when "ios" then MobileParity::IOS.new(runtimes: path).call
+  when "ios-projects" then MobileParity::IOS.write_example_projects(runtimes: path)
   when "android-build" then MobileParity::Android.build(runtimes: path)
   when "android" then MobileParity::Android.new.call
   when "android-check" then MobileParity::Android.check(path, $stdout) || true
   when "android-bundle"
     work = File.join(MobileParity::ROOT, "tmp", "mobile-parity", "android", "bundle")
     MobileParity::Android.check_bundle(path, apks: File.join(work, "app.apks"), work:, out: $stdout) || true
-  else abort "usage: ruby tasks/mobile_parity.rb ios RUNTIMES_DIR | android-build RUNTIMES_DIR | android | android-check APK | android-bundle AAB"
+  else abort "usage: ruby tasks/mobile_parity.rb ios RUNTIMES_DIR | ios-projects RUNTIMES_DIR | android-build RUNTIMES_DIR | android | android-check APK | android-bundle AAB"
   end
   exit(passed ? 0 : 1)
 end
