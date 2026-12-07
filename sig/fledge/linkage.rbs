@@ -28,6 +28,7 @@ module Fledge
     @readers: Binary::Readers
     @visual_c_runtime: String?
     @visual_c: Array[String]
+    @libraries: Hash[String, Array[String]]
 
     def initialize: (os: String, ?cpu: String?, ?provided: Array[String], ?system: Array[String], ?readers: Binary::Readers, ?visual_c_runtime: String?, ?carried: Array[String]) -> void
 
@@ -35,11 +36,13 @@ module Fledge
 
     def problems: (String label, Hash[String, String] files, ?beside: Hash[String, ^() -> String]) -> Array[String]
 
+    def libraries: (String label) -> Array[String]
+
     def unused: () -> Array[String]
 
     private def loadable: (Hash[String, String] files) -> Hash[String, Binary]
 
-    private def with_beside: (Hash[String, Binary] binaries, Hash[String, ^() -> String] beside) -> Hash[String, Binary]
+    private def with_beside: (Hash[String, Binary] binaries, Hash[String, ^() -> String] beside) -> [Hash[String, Binary], Array[String]]
 
     private def loaded_beside: (Hash[String, Binary] binaries, Hash[String, ^() -> String] beside) -> Array[String]
 

@@ -14,15 +14,19 @@ module Fledge
   #
   # A gem from a folder outside the project (Fledge::PathGem) ships in
   # Bundler's own place for one, <tt>vendor/cache/NAME</tt> beside the
-  # app's Gemfile, whole but for git's files and with its gemspecs
-  # evaluated, as <tt>bundle cache --all</tt> copies it
-  # (Bundler::Source::Path#cache) and as a git gem's are. A gem with an
-  # extension is compiled by Fledge::NativeBuild in a copy of its folder,
-  # as a git gem is compiled in its checkout, and what the build wrote
+  # app's Gemfile, with its gemspecs evaluated, as
+  # <tt>bundle cache --all</tt> copies it (Bundler::Source::Path#cache)
+  # and as a git gem's are, but with the files a RubyGems install of the
+  # gem would leave, not its whole folder
+  # (Fledge::GemFiles.shipped). A gem with an
+  # extension is compiled by Fledge::NativeBuild in a copy of its whole
+  # folder, as a git gem is compiled in its checkout, which a build that
+  # needs the repository's other files requires. What the build wrote
   # that ships (Fledge::NativeBuild::BuiltFiles) goes over the developer's own (usually compiled for their Ruby, in the same
   # place, by rake-compiler), inside the
   # project as a replacement for the file the project holds, and outside
-  # in the copy.
+  # in the copy; and so do the libraries from the folder that the gem's
+  # compiled files load (#library_entries).
   #
   # Use it as the package of a Fledge::PathGem.
   #
@@ -234,10 +238,11 @@ module Fledge
       destination
     end
 
-    # Every file of the gem's folder that ships, by its path in the folder,
+    # Every file of the gem's folder less git's, by its path in the folder,
     # with its path on this computer: the files a compiled file of the gem
     # may load from outside its gemspec's (Fledge::Linkage), such as the
-    # libraries a task of the gem's repository built under its tmp/.
+    # libraries a task of the gem's repository built under its tmp/. Of
+    # these the app ships only the libraries a file loads (#library_entries).
     #
     # === Example
     #
@@ -342,9 +347,12 @@ module Fledge
 
     # The entries that put a gem from a folder outside the project in
     # Bundler's place for it, in the built app, with paths relative to the
-    # folder that holds +app+: the gem's whole folder less git's files, its
-    # gemspecs evaluated, and +built+ (the Entry of each file a compile
-    # wrote, with paths relative to the gem's folder) over it.
+    # folder that holds +app+: the files of the gem's folder that a
+    # RubyGems install of the gem would leave (Fledge::GemFiles.shipped),
+    # its gemspecs evaluated, and +built+ (the Entry of each file a
+    # compile wrote, with paths relative to the gem's folder) over them.
+    # The rest of the folder stays out, a build tree and vendored sources
+    # among it.
     #
     # === Example
     #
@@ -361,13 +369,34 @@ module Fledge
       top = "app/#{@gem.app_path}"
       replacements = built.to_h { |entry| [entry.path, entry] }
       gemspecs = evaluated_gemspecs
-      files = Entry.walk(checkout, skip: git_files).map do |entry|
+      files = Entry.at(checkout, GemFiles.shipped(spec, checkout, always: gemspecs.keys)).map do |entry|
         next entry if entry.type != :file
 
         entry = entry.with(content: gemspecs.fetch(entry.path)) if gemspecs.key?(entry.path)
         replacements.delete(entry.path) || entry
       end
       [Entry.directory(top), *[*files, *replacements.values].map { |entry| entry.with(path: "#{top}/#{entry.path}") }]
+    end
+
+    # The entries, with paths relative to the gem's folder, of the libraries
+    # at +paths+ in it that the gem's compiled files load, which
+    # #app_entries leaves out as the gemspec does not list them, and what
+    # their links lead to (Fledge::GemFiles.library_entries).
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   package.library_entries(["tmp/lib/libSDL3.so.0"]).map(&:path)
+    #   # => ["tmp", "tmp/lib", "tmp/lib/libSDL3.so.0", "tmp/lib/libSDL3.so.0.2.5"]
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def library_entries(paths)
+      GemFiles.library_entries(checkout, paths)
     end
 
     # The files that replace the project's own for a gem inside the

@@ -1,14 +1,20 @@
 # frozen_string_literal: true
 
+require_relative "entry"
+
 module Fledge
-  # The files of a git or path gem's folder that the linkage check reads.
+  # The files of a git or path gem's folder that the linkage check reads,
+  # and that an app ships.
   #
-  # An app carries a git or path gem's whole folder, as bundle exec has
-  # it, and a repository holds more than its gem: tests, and the compiled
-  # fixtures some tests read, which no install of the gem holds and no
-  # Ruby loads. Judging every compiled file in the folder refused such a
-  # gem, though it runs wherever the app goes (Fledge's own repository,
-  # whose test/fixtures/binaries link libraries on purpose, among them).
+  # A git or path gem's build sees its whole folder, and a repository
+  # holds more than its gem: tests, vendored sources, the trees other
+  # builds left, and the compiled fixtures some tests read, which no
+  # install of the gem holds and no Ruby loads. An app ships what
+  # <tt>gem install</tt> of the gem would leave, and what its compiled
+  # files load from the rest of the folder (#library_entries); judging
+  # every compiled file in the folder refused such a gem, though it runs
+  # wherever the app goes (Fledge's own repository, whose
+  # test/fixtures/binaries link libraries on purpose, among them).
   #
   # This module takes the files the gemspec lists, which are all a
   # RubyGems install of the gem holds, and every file under its require
@@ -45,11 +51,82 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def self.of(spec, files)
+      keeping = keeper(spec)
+      keeping ? files.select { |path, _| keeping.call(path) } : files
+    end
+
+    # A test of a path, true of those the gem holds: the gemspec lists it,
+    # or it is under a require path. +nil+ when the gem holds the whole
+    # folder.
+    private_class_method def self.keeper(spec)
       folders = spec.require_paths.reject { |path| File.absolute_path?(path) }.map { |path| File.join(path, "") }
-      return files if spec.files.empty? || folders.include?("./")
+      return nil if spec.files.empty? || folders.include?("./")
 
       listed = spec.files.to_set
-      files.select { |path, _| listed.include?(path) || folders.any? { |folder| path.start_with?(folder) } }
+      -> (path) { listed.include?(path) || folders.any? { |folder| path.start_with?(folder) } }
+    end
+
+    # The paths in the folder +folder+ of a git or path gem that an app
+    # ships of it, sorted: each file or link that #of keeps, and each of
+    # +always+ (paths relative to the folder, such as the gemspec Bundler
+    # finds the gem by), less git's files.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::GemFiles.shipped(spec, "vendor/lota", always: ["lota.gemspec"]) # => ["lib/lota.rb", "lota.gemspec"]
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def self.shipped(spec, folder, always: [])
+      keeping = keeper(spec)
+      found = Dir.glob("**/*", File::FNM_DOTMATCH, base: folder).select do |relative|
+        path = File.join(folder, relative)
+        (File.symlink?(path) || File.file?(path)) && !relative.split("/").include?(".git") &&
+          (keeping.nil? || keeping.call(relative) || always.include?(relative))
+      end
+      found.sort
+    end
+
+    # The entries of libraries that a git or path gem's compiled files load
+    # from its folder +folder+: the files at +paths+ (relative to it), and,
+    # for each that is a link, every link and the file it leads to, as a
+    # library found by its soname is a link to the file that holds it, with
+    # the folders above them. A path the folder does not hold, and a link
+    # that leads out of it, add nothing beyond the link itself, as the app
+    # carries only the folder's files.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::GemFiles.library_entries("vendor/lota", ["tmp/lib/libSDL3.so.0"]).map(&:path)
+    #   # => ["tmp", "tmp/lib", "tmp/lib/libSDL3.so.0", "tmp/lib/libSDL3.so.0.2.5"]
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def self.library_entries(folder, paths)
+      Entry.at(folder, paths.flat_map { |path| link_chain(folder, path, []) }.uniq)
+    end
+
+    # +path+, then each path that a link on the way from it leads to, as
+    # long as it is in the folder and not one that came before.
+    private_class_method def self.link_chain(folder, path, seen)
+      full = File.join(folder, path)
+      return [] unless File.symlink?(full) || File.file?(full)
+      return [path] unless File.symlink?(full) && !seen.include?(path)
+
+      target = Pathname(File.dirname(path)).join(File.readlink(full)).cleanpath.to_s
+      return [path] if Pathname(target).absolute? || target.split("/").first == ".."
+
+      [path, *link_chain(folder, target, [*seen, path])]
     end
 
     # Every file in the git or path gem's folder +folder+, less git's
