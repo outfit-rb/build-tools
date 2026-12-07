@@ -2,6 +2,7 @@
 
 require "fileutils"
 require "open3"
+require_relative "../gradle_dependencies"
 
 class MobileParity
   # The check on an Android emulator: each app's Gradle project, as fledge
@@ -78,8 +79,9 @@ class MobileParity
     def self.gradle(project, *tasks, log:, out: $stdout)
       FileUtils.mkdir_p(File.dirname(log))
       gradlew = File.join(project, Gem.win_platform? ? "gradlew.bat" : "gradlew")
+      GradleDependencies.verify(project)
       succeeded = gradle_with_a_second_try(log, step: "Gradle #{tasks.join(' ')} of #{File.basename(project)}", out:) do
-        system(gradlew, "--no-daemon", "--info", "--project-dir", project, *tasks, out: [log, "a"], err: %i[child out])
+        system(gradlew, "--no-daemon", "--info", *GradleDependencies.offline_arguments, "--project-dir", project, *tasks, out: [log, "a"], err: %i[child out])
       end
       out.puts gradle_failure(File.read(log)) unless succeeded
       succeeded

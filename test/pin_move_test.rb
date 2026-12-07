@@ -967,13 +967,17 @@ class PinMoveTest < Minitest::Test
   end
 
   # Where a line may name a pin's version beside the input's name: the
-  # pins and the license map, which the move rewrites; and the record of what
-  # changed.
+  # pins and the license map, which the move rewrites; the record of what
+  # changed; and the SHA-256s of what Gradle fetched, which name the
+  # versions it resolved, and which a move of the Android Gradle plugin or
+  # of Gradle regenerates (tasks/gradle_dependencies.rb).
   RECORDS = %w[
     CHANGELOG.md
     runtime/sources.yml
     runtime/licenses.yml
     docs/reference/licensing.md
+    runtime/mobile/android/gradle/verification-metadata.xml
+    runtime/mobile/android-app-verification-metadata.xml
     test/fixtures/pin_watch
     test/pin_watch_test.rb
     test/pin_move_test.rb
