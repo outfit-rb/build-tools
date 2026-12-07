@@ -211,9 +211,15 @@ class RuntimeBuilder
       # kernel32.dll through fiddle and loads nowhere else
       # (lib/win32/registry.rb, line 166 at 0.1.2): requiring it raises
       # Fiddle::DLError on a phone as on a desktop.
-      Pruning.prune(ruby, @builder.bundled_gems)
+      Pruning.prune(ruby, bundled_gems)
       Certificates.point_openssl_rb(ruby)
       @builder.install_rubygems_defaults(ruby)
+    end
+
+    # The bundled gems the Ruby's own source lists (Pruning.bundled_gems),
+    # which a later snapshot of Ruby's master may add to.
+    private def bundled_gems
+      Pruning.bundled_gems(@source)
     end
 
     # The ABI version of the Ruby built in the folder +build+, as RubyGems

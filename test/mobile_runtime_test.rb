@@ -183,6 +183,21 @@ class MobileRuntimeTest < Minitest::Test
     end
   end
 
+  # A phone's runtime keeps the bundled gems its own Ruby's source
+  # bundles, as a musl runtime does, which a later snapshot of Ruby's
+  # master may add to, and not runtime/sources.yml's list of the
+  # bundled gems of a preview.
+  def test_a_phone_runtime_keeps_the_bundled_gems_of_the_source_it_built
+    Dir.mktmpdir do |source|
+      FileUtils.mkdir_p(File.join(source, "gems"))
+      File.write(File.join(source, "gems", "bundled_gems"), "# gem-name version-to-bundle repository-url\n" \
+        "minitest 6.1.0 https://example.test/minitest\nnewer 1.0.0 https://example.test/newer\n\n")
+      ios = RuntimeBuilder::IOS.allocate.tap { |runtime| runtime.instance_variable_set(:@source, source) }
+
+      assert_equal %w[minitest newer], ios.__send__(:bundled_gems)
+    end
+  end
+
   # iOS's Ruby is a dynamic library, as Android's is, and links each
   # extension as one too (-dynamiclib, not the -bundle iOS takes in no
   # framework), with room in its header for the install name its
