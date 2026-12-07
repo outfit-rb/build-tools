@@ -1,9 +1,8 @@
 # Releases a trunk commit by hand, for a release that Cutter's release
-# job in ci.yml didn't publish (docs/contributors/design/project-tools.md,
-# "Releasing"). The commit's run of ci.yml must have passed on every job,
-# and its tree must state a version no tag holds yet, as Cutter's version
-# commit, "chore: write vX.Y.Z into the version files", makes it. The run
-# tags the commit, and the tag's push starts release.yml, which publishes
+# job in ci.yml didn't publish. The commit's run of ci.yml must have passed
+# on every job, and its tree must state a version no tag holds yet, as
+# Cutter's version commit, "chore: write vX.Y.Z into the version files",
+# makes it. The run tags the commit, and the tag's push starts release.yml, which publishes
 # what that run built; Cutter's next run on trunk records the release in
 # CHANGELOG.md. A tag on a commit off trunk, which no later commit on
 # trunk follows, would keep Cutter from ever releasing that version, so

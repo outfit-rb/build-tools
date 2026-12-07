@@ -191,7 +191,7 @@ class MobileParity
   # runtime from +runtimes+, and returns each app's project folder: what
   # that command prints on standard output, as what it downloads goes to
   # standard error.
-  # The runtime is one this checkout built, which its pins do not name,
+  # The runtime is one this checkout built, which no release lists,
   # so the build is told so (FLEDGE_RUNTIME_DIR_UNCHECKED).
   def self.projects(phone, runtimes:, out:, apps: self.apps(phone), env: {})
     HTTPS.prepare if apps.any?(&:https)

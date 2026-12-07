@@ -1,9 +1,8 @@
 # Publishes a Fledge release when a vX.Y.Z tag is pushed, as cut.yml
 # pushes one for a release that Cutter's release job in ci.yml didn't
-# publish (docs/contributors/design/project-tools.md, "Releasing"). Only
-# when the tagged commit's own run of ci.yml passed on every job, the
-# license audit and Delivery included, does it create the GitHub Release,
-# with the files that run built and tested, as Cutter's release job
+# publish. Only when the tagged commit's run of ci.yml passed on every
+# job, the license audit and Delivery included, does it create the GitHub
+# Release, with the files that run built and tested, as Cutter's release job
 # publishes them: each platform's runtime, with its SPDX SBOM, NOTICES,
 # and for Linux and Windows the source its licenses ask for; each example
 # app; the gem built from the tag; and a SHA256SUMS of every one of them

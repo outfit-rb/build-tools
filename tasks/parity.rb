@@ -406,7 +406,7 @@ class Parity
   # folder, which must exist, and returns its launcher, the program
   # +name+. The ruby/spec comparison (tasks/ruby_spec.rb) builds its app
   # with it too.
-  # The runtime is one this checkout built, which its pins do not name,
+  # The runtime is one this checkout built, which no release lists,
   # so the build is told so (FLEDGE_RUNTIME_DIR_UNCHECKED) and says it
   # is unchecked.
   def build_app(path = PROBE, name = "Parity")
