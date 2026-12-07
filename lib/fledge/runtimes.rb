@@ -13,7 +13,7 @@ module Fledge
   #
   # A runtime is a launcher and a relocatable Ruby, built once per
   # platform by Fledge's own CI and attached to the GitHub Release of
-  # the Fledge version that built it (ADR 093). You should not need to
+  # the Fledge version that built it (ADR 109). You should not need to
   # build a Ruby, or own the toolchain that builds one, to ship an app,
   # so <tt>fledge build</tt> does not build runtimes itself; it fetches
   # them. Fetching on every build

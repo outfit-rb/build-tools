@@ -1,6 +1,6 @@
 # Runtimes
 
-A runtime is the part of an app Fledge doesn't build per app: a relocatable CRuby with its standard library and default and bundled gems, Fledge's launchers, the tools a build needs on that platform, and the notices of everything in it. Fledge's CI builds one per platform from pinned inputs, and the release publishes them; the gem downloads the one it needs (ADR 093). This document maps both halves: building runtimes in `tasks/`, and finding them in `lib/`.
+A runtime is the part of an app Fledge doesn't build per app: a relocatable CRuby with its standard library and default and bundled gems, Fledge's launchers, the tools a build needs on that platform, and the notices of everything in it. Fledge's CI builds one per platform from pinned inputs, and the release publishes them; the gem downloads the one it needs (ADR 109). This document maps both halves: building runtimes in `tasks/`, and finding them in `lib/`.
 
 ## Where fledge build finds a runtime
 

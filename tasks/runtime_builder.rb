@@ -14,7 +14,7 @@ require_relative "../lib/fledge/platform"
 require_relative "../lib/fledge/runtimes"
 require_relative "../lib/fledge/version"
 
-# Builds a runtime (ADR 093).
+# Builds a runtime (ADR 109).
 #
 # On macOS and Linux, a runtime is the launcher in runtime/launcher/,
 # compiled against the static libruby of the Ruby the runtime's build
