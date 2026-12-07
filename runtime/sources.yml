@@ -10,7 +10,7 @@
 # Windows' is RubyInstaller's build of Ruby's master of 2026-11-10, below,
 # and every other target's is Fledge's build of one later snapshot, which
 # musl-ruby, mobile, and ruby-build pin alike (musl-ruby, below). version
-# names the release before them, 4.1.0-preview1.
+# is the release before them, 4.1.0-preview1.
 #
 # macOS and glibc Linux: Fledge's own build of Ruby, from ruby-build's
 # Ruby pin and musl-ruby's libraries, below, which the Runtime job
