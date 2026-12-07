@@ -65,7 +65,6 @@ class Parity
     # come in the same order, and each justification that pairs elements
     # (Justification#paired?) pairs those it explains.
     def self.compare(reference, app, platform:, check: :script)
-      revisions_differ = ruby_revision(reference) != ruby_revision(app)
       (reference.keys | app.keys).filter_map do |fact|
         expected = elements(reference[fact])
         actual = elements(app[fact])
@@ -73,20 +72,13 @@ class Parity
 
         only_in_reference = expected - actual
         only_in_app = actual - expected
-        applicable = JUSTIFIED.select { |candidate| candidate.applies?(fact, platform, check, revisions_differ:) }
+        applicable = JUSTIFIED.select { |candidate| candidate.applies?(fact, platform, check) }
         explained = only_in_reference.map { |element| [element, :reference, applicable.find { |candidate| candidate.explains?(element, :reference) }] } +
           only_in_app.map { |element| [element, :app, applicable.find { |candidate| candidate.explains?(element, :app) }] }
         used = explained.map(&:last)
         justified = !used.empty? && used.none?(&:nil?) && (expected - only_in_reference) == (actual - only_in_app) && paired?(explained)
         Difference.new(fact:, only_in_reference:, only_in_app:, justifications: justified ? used.compact.uniq : [])
       end
-    end
-
-    # The revision of Ruby's source that +report+'s Ruby was built from,
-    # as its RUBY_DESCRIPTION gives it ("ruby 4.1.0dev (2026-12-01 master
-    # 9edafa91ca) ..."), or nil where it names none.
-    def self.ruby_revision(report)
-      report["RUBY_DESCRIPTION"].to_s[/\(\S+ (?:master|revision) (\h+)\)/, 1]
     end
 
     # Whether each justification in +explained+ (element, side, and

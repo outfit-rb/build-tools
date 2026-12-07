@@ -21,25 +21,18 @@ class Parity
   # check (:windowed), whose desktop may start an app with no locale,
   # allows whatever the script check and the check with no locale allow.
   #
-  # +across_revisions+ limits it to runs whose Rubies are built from
-  # different revisions of Ruby's source.
-  #
   # When patterns on both sides name groups, the justification pairs
   # the elements it explains: what the groups capture from those found
   # in the reference only must be what they capture from those found in
   # the app only, one for one, so that a folder or a feature renamed is
   # allowed and one missing from either side is not.
-  class Justification < Data.define(:fact, :reference, :app, :reason, :platforms, :checks, :across_revisions)
-    def self.new(fact:, reason:, reference: [], app: [], platforms: nil, checks: %i[script bundle], across_revisions: false)
+  class Justification < Data.define(:fact, :reference, :app, :reason, :platforms, :checks)
+    def self.new(fact:, reason:, reference: [], app: [], platforms: nil, checks: %i[script bundle])
       super
     end
 
-    # +revisions_differ+ is whether the two runs' Rubies are two points in
-    # Ruby's source (Reports.ruby_revision). A justification that lists
-    # +across_revisions+ explains differences between such Rubies only.
-    def applies?(fact_name, platform, check, revisions_differ: false)
+    def applies?(fact_name, platform, check)
       fact == fact_name && (platforms.nil? || platforms.include?(platform)) &&
-        (!across_revisions || revisions_differ) &&
         (checks.include?(check) || (ALSO.fetch(check, []) & checks).any?)
     end
 
