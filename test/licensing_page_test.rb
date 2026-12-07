@@ -50,11 +50,16 @@ class LicensingPageTest < Minitest::Test
     end
   end
 
-  def test_the_page_names_fledges_version_wherever_it_names_a_release_asset
+  # Cutter writes a release's version into the one line of the page that
+  # .config/cutter.yml declares, and runs no generator, so the page names
+  # the version there alone, and VERSION everywhere else.
+  def test_the_page_names_fledges_version_once_and_says_version_elsewhere
     text = page.text
 
     assert_includes text, "for Fledge 9.8.7, every third-party component"
-    assert_includes linux(text), "`fledge-runtime-9.8.7-x86_64-linux-lgpl-sources.tar.gz`"
+    assert_equal 1, text.scan("9.8.7").size
+    assert_includes linux(text), "`fledge-runtime-VERSION-x86_64-linux-lgpl-sources.tar.gz`"
+    assert_match(/^\| Fledge launcher and RubyGems defaults \| VERSION \| `MIT` \|/, linux(text))
     refute_includes text, Fledge::VERSION
   end
 

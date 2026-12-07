@@ -168,6 +168,11 @@ class LicensingPage
     { AUDITED => page.audited, PAGE => page.text }
   end
 
+  # What the page writes for Fledge's version everywhere but its first
+  # sentence: Cutter's version commit rewrites that sentence alone
+  # (.config/cutter.yml), and runs no generator.
+  NAMED = "VERSION"
+
   def initialize(findings, version: Fledge::VERSION, map: LicenseAudit::MAP, sources: LicenseAudit::SOURCES)
     @version = version
     @map = YAML.safe_load_file(map)
@@ -212,7 +217,7 @@ class LicensingPage
   # +found+ says of the tree.
   private def components(platform, found)
     facts = @map.fetch("platforms").fetch(platform)
-    expand = -> (text) { LicenseAudit.expand(text, facts, prefix: -> { found.prefix }, abi: -> { found.abi }, fledge_version: @version) }
+    expand = -> (text) { LicenseAudit.expand(text, facts, prefix: -> { found.prefix }, abi: -> { found.abi }, fledge_version: NAMED) }
     LicenseAudit.entries(@map, @sources, platform).map { |entry| LicenseAudit::Component.from_map(entry, expand) }
   end
 
@@ -247,7 +252,7 @@ class LicensingPage
 
       # What Ships Inside an App Built with Fledge, and What Its Licenses Ask of You
 
-      This page lists, for Fledge #{@version}, every third-party component of the runtime that `fledge build` copies into an app on each platform, the license it is under, and what that license asks of you when you give the app to other people. Your app's own gems are yours, not Fledge's, and [their section](#your-apps-own-gems) says what Fledge does with them. Fledge's CI writes it from the same license audit that every runtime must pass before it is published, so it lists what the runtimes hold, not what someone remembered.
+      This page lists, for Fledge #{@version}, every third-party component of the runtime that `fledge build` copies into an app on each platform, the license it is under, and what that license asks of you when you give the app to other people. Where a version or a file's name below says VERSION, it is that version of Fledge. Your app's own gems are yours, not Fledge's, and [their section](#your-apps-own-gems) says what Fledge does with them. Fledge's CI writes it from the same license audit that every runtime must pass before it is published, so it lists what the runtimes hold, not what someone remembered.
 
       It states facts and cites the sections of each license they come from. It is not legal advice, and it makes no claim about what any license requires of you in your situation: ask your own lawyer.
 
@@ -344,7 +349,7 @@ class LicensingPage
   end
 
   private def source_place(platform, summary)
-    bundle = "`#{LicenseAudit::Notices.source_bundle(@version, platform)}`"
+    bundle = "`#{LicenseAudit::Notices.source_bundle(NAMED, platform)}`"
     return "#{bundle} in Fledge's release" unless summary.sources
 
     "in every app, in `#{LicenseAudit::SourceBundle::FOLDER}/`, and in Fledge's release as #{bundle}"
