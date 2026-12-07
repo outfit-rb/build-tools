@@ -229,7 +229,7 @@ class RuntimeBuilder
       FileUtils.mkdir_p(folder)
       cc = environment(target).fetch("CC")
       static = @archives.fetch(target)
-      build = File.join(@build_dir, target.name, "ruby")
+      build = ruby_build(target)
       members = static.flat_map { |archive| @builder.capture(File.join(tools, "llvm-ar"), "t", archive).split }
       objects = %w[dmyext.o dmyenc.o].reject { |object| members.include?(object) }.map { |object| File.join(build, object) }
       library = File.join(folder, "libfledgeruby.so")

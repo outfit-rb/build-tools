@@ -23,8 +23,8 @@ class RuntimeBuilder
     MISSING = %w[system syscall __syscall getentropy dup3 pipe2].freeze
 
     # Writes the stub sys/vnode.h the iOS SDK lacks (RubySource), then
-    # builds.
-    def build(stage)
+    # compiles.
+    private def compile_rubies
       @stub = File.join(@build_dir, "stub")
       RubySource.write_vnode_stub(@stub)
       super

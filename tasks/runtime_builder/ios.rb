@@ -192,7 +192,7 @@ class RuntimeBuilder
     # line for Ruby's own library (#library_line).
     private def list_extensions(target, slice, library)
       ruby = File.join(slice, "lib", "ruby")
-      libruby = @builder.capture("xcrun", "otool", "-D", File.join(@build_dir, target.name, "ruby", "lib#{SONAME}.dylib")).lines.last.strip
+      libruby = @builder.capture("xcrun", "otool", "-D", File.join(ruby_build(target), "lib#{SONAME}.dylib")).lines.last.strip
       named = {} # : Hash[String, String]
       digests = {} # : Hash[String, String]
       lines = Dir.glob("**/*.bundle", base: ruby).sort.filter_map do |path|

@@ -95,10 +95,28 @@ class RuntimeBuilder
     end
 
     def build(stage)
+      @roots = compile_rubies
+      @roots.each_value { |root| finish_tree(root) }
+      package(stage)
+    end
+
+    # Builds Ruby for every target, and returns the folder each installed
+    # into, by target.
+    private def compile_rubies
       @source = prepare_source(File.join(@build_dir, "sources", "ruby"))
       @host = build_host_miniruby
-      @roots = @builder.platform.targets.to_h { |target| [target, build_target(target)] }
-      package(stage)
+      @builder.platform.targets.to_h { |target| [target, build_target(target)] }
+    end
+
+    # The folders Ruby is built in for +target+, and installed into. They
+    # are in a folder of their own, which holds nothing else a build
+    # writes, so that Ruby's build is that folder and no other.
+    private def ruby_build(target)
+      File.join(@build_dir, "rubies", target.name, "ruby")
+    end
+
+    private def ruby_root(target)
+      File.join(@build_dir, "rubies", target.name, "root")
     end
 
     private def pin(name)
@@ -170,8 +188,7 @@ class RuntimeBuilder
 
     # Builds Ruby, with the libraries it links, for +target+, and
     # returns the folder it installed into: its prefix, lib/ruby and
-    # include/ among it, with Fledge's RubyGems defaults, pruned as a
-    # desktop runtime prunes Ruby.
+    # include/ among it, as make leaves it (#finish_tree).
     #
     # Ruby is configured in its own source folder, as rv-ruby configures
     # the Ruby a desktop runtime is (Abstract/rv-ruby.rb, lines 157 to
@@ -187,8 +204,8 @@ class RuntimeBuilder
     # gem; bundler's listed none of the files its gemspec globs for.
     private def build_target(target)
       deps = build_dependencies(target)
-      build = File.join(@build_dir, target.name, "ruby")
-      root = File.join(@build_dir, target.name, "root")
+      build = ruby_build(target)
+      root = ruby_root(target)
       FileUtils.rm_rf(root)
       prepare_source(build)
       logged("#{target.name}-configure", "./configure", *configure_options(target, deps), chdir: build,
@@ -198,13 +215,14 @@ class RuntimeBuilder
       @extension_api = Mobile.extension_api(build)
       logged("#{target.name}-install", "make", "install-nodoc", "DESTDIR=#{root}", *MAKE_VARIABLES, chdir: build,
         env: environment(target))
-      finish_tree(target, root)
       @archives ||= {}
       @archives[target] = archives(build)
       root
     end
 
-    private def finish_tree(target, root)
+    # Prunes the Ruby installed in +root+ as a desktop runtime prunes
+    # Ruby, and gives it Fledge's RubyGems defaults.
+    private def finish_tree(root)
       ruby = File.join(root, "lib", "ruby")
       # Every bundled gem, as Ruby's own install puts them in a desktop's
       # Ruby built from source, win32-registry too, though it calls Windows'
