@@ -66,9 +66,10 @@ jobs:
   cut:
     name: Cut the release
     runs-on: ubuntu-24.04
-    # The release commit's full run takes one to three hours, beside
-    # installed.yml's, and release.yml's run with its own installed.yml
-    # an hour more; GitHub stops a job at six.
+    # The release commit's full run takes one to three hours, then
+    # installed.yml's on the pin commit up to forty minutes, and
+    # release.yml's run with its own installed.yml an hour more; GitHub
+    # stops a job at six.
     timeout-minutes: 350
     # Limited to trunk, it holds the App's ID and private key.
     environment: release
@@ -119,7 +120,7 @@ jobs:
           RELEASE_PUSH_TOKEN: ${{ steps.branch-token.outputs.token }}
         run: .github/scripts/release-cut.sh branch "$COMMIT"
 
-      - name: Wait for the release commit's CI and installed.yml
+      - name: Wait for the release commit's CI
         run: .github/scripts/release-cut.sh wait
 
       - name: Mint a token for the pin commit's push
@@ -131,7 +132,7 @@ jobs:
           permission-contents: write
           permission-workflows: write
 
-      - name: Make the pin commit, push it, and wait for its CI
+      - name: Make the pin commit, push it, and wait for its CI and installed.yml
         env:
           RELEASE_PUSH_TOKEN: ${{ steps.pin-token.outputs.token }}
         run: .github/scripts/release-cut.sh pin

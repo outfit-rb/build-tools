@@ -337,9 +337,14 @@ jobs:
             --notes "Runtimes for fledge build at $TAG, one per platform, each to build that platform's apps on a computer of that platform, with its SPDX SBOM and NOTICES; and, for Linux and Windows, the source the runtime's licenses ask for: its LGPL libraries', AppImage's runtime's, and NSIS's. What Fledge puts into each platform's app and installer, and what its licenses ask of you: docs/reference/licensing.md at $TAG. Each example app, built and delivered by CI for the platforms it targets, as fledge-example-NAME-VERSION-PLATFORM: the archive and installers of a desktop, a debug-signed APK for Android, and for iOS the Xcode project, archived, for a developer to sign with their team. What changed: CHANGELOG.md." \
             release/fledge-runtime-* release/SHA256SUMS "gem/fledge-$VERSION.gem" release-examples/fledge-example-*
 
+  # installed.yml asks to read Actions, for a run by hand that serves a
+  # CI run's runtimes, so its call grants that too.
   installed:
     name: Installed from the tag
     needs: release
+    permissions:
+      contents: read
+      actions: read
     uses: ./.github/workflows/installed.yml
     with:
       tag: ${{ inputs.tag || github.ref_name }}
