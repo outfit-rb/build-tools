@@ -4,8 +4,6 @@ require "json"
 require "rubygems/package"
 require "yaml"
 require "zlib"
-require_relative "download_cache"
-require_relative "../lib/fledge/download"
 
 # A day's snapshot of Ruby's master, as cache.ruby-lang.org publishes it.
 #
@@ -133,6 +131,10 @@ if $PROGRAM_NAME == __FILE__
   if verb == "keep"
     snapshot = RubySnapshot.new(date:, url: "#{RubySnapshot::BASE}snapshot-master.tar.gz", sha256:).kept(ENV.fetch("GITHUB_REPOSITORY"), revision)
   else
+    # Only the night's download needs these, which take longer to load
+    # than the rest of the file runs.
+    require_relative "download_cache"
+    require_relative "../lib/fledge/download"
     snapshot = RubySnapshot.parse(Fledge::Download.read(RubySnapshot::INDEX))
     revision = RubySnapshot.revision(DownloadCache.new.fetch(snapshot.url, snapshot.sha256))
   end
