@@ -47,10 +47,11 @@ class RuntimeBuilderWindowsRubyTest < Minitest::Test
   end
 
   # The Ruby is built with the edits of Ruby's source that keep a script's
-  # name and Ruby's $LOAD_PATH in UTF-8, and each is one RubySource knows;
-  # without them an app unpacked into a folder the console's code page
-  # cannot hold fails to start.
-  def test_the_ruby_is_built_with_the_edits_that_keep_utf8_paths
+  # name and Ruby's $LOAD_PATH in UTF-8, without which an app unpacked into
+  # a folder the console's code page cannot hold fails to start, and the
+  # one that links openssl.so with Winsock before Ruby's library, without
+  # which every TLS connection fails; each is one RubySource knows.
+  def test_the_ruby_is_built_with_its_edits
     Dir.mktmpdir do |dir|
       given = nil
       windows_ruby = windows_ruby(dir)
@@ -69,7 +70,7 @@ class RuntimeBuilderWindowsRubyTest < Minitest::Test
         build.singleton_class.remove_method(:new)
       end
 
-      assert_equal %i[ruby_c_script_name ruby_c_load_path], given.fetch(:edits)
+      assert_equal %i[ruby_c_script_name ruby_c_load_path openssl_extconf_winsock], given.fetch(:edits)
       assert_empty given.fetch(:edits) - RuntimeBuilder::RubySource::FILES.keys
     end
   end

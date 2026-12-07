@@ -270,6 +270,18 @@ class RubySourceTest < Minitest::Test
     assert_raises(RuntimeError) { Edits.openssl_extconf("create_makefile('openssl')\n") }
   end
 
+  # On Windows, the openssl extension names Winsock's library among its
+  # own, which its link puts before Ruby's, so that the OpenSSL linked
+  # into it calls Winsock's socket functions and not Ruby's, which Ruby's
+  # DLL exports by the same names and which take a file descriptor.
+  def test_the_openssl_extension_links_winsock_before_rubys_library
+    text = "create_header\ncreate_makefile(\"openssl\")\nLogging::message \"Done.\\n\"\n"
+
+    assert_equal "create_header\n$LOCAL_LIBS = \"-lws2_32 \#{$LOCAL_LIBS}\"\ncreate_makefile(\"openssl\")\n" \
+      "Logging::message \"Done.\\n\"\n", Edits.openssl_extconf_winsock(text)
+    assert_raises(RuntimeError) { Edits.openssl_extconf_winsock("create_makefile('openssl')\n") }
+  end
+
   # A require of a linked extension's file by its path or by DLEXT, which
   # finds no file, looks the extension up by the feature it is registered
   # as: after Ruby's own lookup of linked extensions, before the switch on

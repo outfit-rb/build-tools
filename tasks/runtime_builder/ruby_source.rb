@@ -23,6 +23,7 @@ class RuntimeBuilder
       configure_macos_minimum: "configure",
       configure_soname: "configure",
       openssl_extconf: "ext/openssl/extconf.rb",
+      openssl_extconf_winsock: "ext/openssl/extconf.rb",
       ruby_c: "ruby.c",
       ruby_c_source: "ruby.c",
       ruby_c_script_name: "ruby.c",
@@ -103,6 +104,25 @@ class RuntimeBuilder
     def self.openssl_extconf(text)
       replace(text, /^create_makefile\("openssl"\)$/,
         "$DLDFLAGS << \" -Wl,--wrap=X509_get_default_cert_file\"\ncreate_makefile(\"openssl\")", "openssl's extconf.rb makes its Makefile")
+    end
+
+    # Ruby's DLL exports recv, send, connect, and Winsock's other socket
+    # functions under their own names, as its rb_w32_ functions, which
+    # take a file descriptor (win32/mkexports.rb, read_substitution), and
+    # an extension's call of one gets Ruby's. OpenSSL, linked statically
+    # into openssl.so, calls them with a socket, and needs Winsock's. mkmf
+    # names Ruby's import library before ws2_32 (lib/mkmf.rb, line 2505
+    # at 9edafa91ca), and LLD, CLANGARM64's linker, binds each name to the
+    # first library on the command line that defines it, so openssl.so
+    # imported them all from Ruby's DLL, and every TLS connection failed
+    # with ENOTSOCK. This names ws2_32 among the extension's local
+    # libraries, which mkmf puts before Ruby's; openssl's own C calls none
+    # of those functions. GNU ld, UCRT64's, binds a name to the first
+    # library after the file that needs it, so x64's openssl.so imports
+    # the same with or without it.
+    def self.openssl_extconf_winsock(text)
+      replace(text, /^create_makefile\("openssl"\)$/,
+        "$LOCAL_LIBS = \"-lws2_32 \#{$LOCAL_LIBS}\"\ncreate_makefile(\"openssl\")", "openssl's extconf.rb makes its Makefile")
     end
 
     # configure refuses a darwin target whose MAC_OS_X_VERSION_MIN_REQUIRED

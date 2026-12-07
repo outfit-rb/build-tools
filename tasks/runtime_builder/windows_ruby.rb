@@ -39,8 +39,9 @@ class RuntimeBuilder
     # the $LOAD_PATH entries Ruby makes stay UTF-8 under every code page,
     # so an app unpacked into a folder named outside the console's code
     # page starts and sets up its gems, and so does one under code page
-    # 65001.
-    EDITS = %i[ruby_c_script_name ruby_c_load_path].freeze
+    # 65001; and the OpenSSL in openssl.so calls Winsock's socket
+    # functions, not those Ruby's DLL exports by the same names.
+    EDITS = %i[ruby_c_script_name ruby_c_load_path openssl_extconf_winsock].freeze
 
     # +readers+ are the Fledge::Binary::Readers that read a PE file's
     # imports.
