@@ -73,9 +73,16 @@ class MobileRuntimeTest < Minitest::Test
       assert_match(/\A\h{64}\z/, pins.fetch(name).fetch("sha256"), name)
     end
     assert_equal %w[arm64-darwin x86_64-linux], pins.fetch("ndk").fetch("hosts").keys.sort
+  end
+
+  # A phone's parity and ruby/spec checks compare its Ruby with a
+  # desktop's, so each is built from the one revision of Ruby's source
+  # that musl Linux, macOS, and glibc Linux are built from.
+  def test_each_phones_ruby_is_the_snapshot_the_other_runtimes_build
+    sources = RuntimeBuilder.new(platform: mobile("ios")).sources
+
     %w[ruby-ios ruby-android].each do |name|
-      assert_equal "4.1.0-preview1", pins.fetch(name).fetch("version")
-      assert_equal RuntimeBuilder.new.sources.fetch("ruby").fetch("version"), pins.fetch(name).fetch("version")
+      assert_equal sources.dig("musl-ruby", "ruby"), sources.dig("mobile", name), name
     end
   end
 

@@ -105,7 +105,7 @@ class RuntimeBuilder
       @builder.sources.fetch("mobile").fetch(name)
     end
 
-    # Ruby's release tarball, unpacked into the fresh folder +source+,
+    # Ruby's source tarball, unpacked into the fresh folder +source+,
     # with this platform's edits made, and load.c's lookup of linked
     # extensions taught the names a desktop finds their files by
     # (RubySource.load_c), for the app's own gems' extensions, which
@@ -247,13 +247,13 @@ class RuntimeBuilder
     # names -test- itself, holds.
     MAKE_VARIABLES = ["yes_cross_compiling="].freeze
 
-    # A preview's gems/bundled_gems names a commit for some bundled gems
-    # (debug, irb, and prism in 4.1.0-preview1), and where the build
-    # machine has git, extract-gems clones each from GitHub and builds
-    # its gem from that commit (common.mk, lines 1573 to 1589 at
-    # 4.1.0-preview1) in place of the one the release's tarball carries
-    # in gems/. Without git (configure.ac, lines 138 to 156) the build
-    # takes the tarball's, which its SHA-256 pins, and downloads nothing.
+    # Ruby's gems/bundled_gems may name a commit for a bundled gem (debug,
+    # irb, and prism in 4.1.0-preview1; debug at master 9edafa91ca), and
+    # where the build machine has git, extract-gems clones each from
+    # GitHub and builds its gem from that commit (common.mk, lines 1573 to
+    # 1589 at 4.1.0-preview1) in place of the one the tarball carries in
+    # gems/. Without git (configure.ac, lines 138 to 156) the build takes
+    # the tarball's, which its SHA-256 pins, and downloads nothing.
     NO_GIT = "--without-git"
 
     # What configure is told for every target: a shared Ruby named

@@ -10,7 +10,7 @@
 ---
 arm64-darwin:
   prefix: ''
-  abi: 4.1.0+5
+  abi: 4.1.0+7
   absent: []
   files: {}
   embedded: {}
@@ -99,13 +99,13 @@ arm64-darwin:
     zlib: Ruby OR BSD-2-Clause
 x86_64-linux:
   prefix: ''
-  abi: 4.1.0+5
+  abi: 4.1.0+7
   absent:
   - libxcrypt-static
   files:
     fledge:
     - launcher
-    - lib/ruby/4.1.0+5/rubygems/defaults/operating_system.rb
+    - lib/ruby/4.1.0+7/rubygems/defaults/operating_system.rb
     libfuse: []
     libxcrypt:
     - lib/libcrypt.so.2
@@ -197,7 +197,7 @@ x86_64-linux:
     zlib: Ruby OR BSD-2-Clause
 aarch64-linux:
   prefix: ''
-  abi: 4.1.0+5
+  abi: 4.1.0+7
   absent:
   - libxcrypt-static
   files:
@@ -654,7 +654,7 @@ aarch64-mingw-ucrt:
     zlib: Ruby OR BSD-2-Clause
 ios:
   prefix: "{FledgeRuby.xcframework/ios-arm64/,FledgeRuby.xcframework/ios-arm64-simulator/}"
-  abi: 4.1.0+5
+  abi: 4.1.0+7
   absent: []
   files: {}
   embedded: {}
@@ -743,7 +743,7 @@ ios:
     zlib: Ruby OR BSD-2-Clause
 android:
   prefix: ''
-  abi: 4.1.0+5
+  abi: 4.1.0+7
   absent: []
   files: {}
   embedded: {}
