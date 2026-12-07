@@ -183,7 +183,6 @@ module Fledge
       @readers = readers
       @visual_c_runtime = visual_c_runtime
       @visual_c = [] # : Array[String]
-      @libraries = {} # : Hash[String, Array[String]]
     end
 
     # The DLLs of Microsoft's Visual C++ runtime that the files #problems
@@ -210,14 +209,14 @@ module Fledge
     # (<tt>lib/libraylib.aarch64.so</tt> beside
     # <tt>lib/libraylib.x86_64.so</tt>).
     #
-    # +beside+ holds the other files of the gem's folder, by path, each as
-    # a proc that reads its bytes: a git or path gem's compiled files may
-    # load a library from there that its gemspec does not list, as Lota's
-    # extension, built in a clone of Lota, loads the libraries a task of
-    # Lota's built under its tmp/. A library there that a judged file loads,
-    # by its name, or on macOS where dyld's run paths lead, provides the
-    # need, and is judged too, with what it loads in turn; #libraries names
-    # those the app then carries. The rest of +beside+ is never read.
+    # +beside+ holds the other files the app carries in the gem's folder,
+    # by path, each as a proc that reads its bytes: a git or path gem
+    # ships its whole folder, and its compiled files may load a library
+    # from there that its gemspec does not list, as Lota's extension, built
+    # in a clone of Lota, loads the libraries a task of Lota's built under
+    # its tmp/. A library there that a judged file loads, by its name, or on
+    # macOS where dyld's run paths lead, provides the need, and is judged
+    # too, with what it loads in turn. The rest of +beside+ is never read.
     #
     # === Example
     #
@@ -233,8 +232,7 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def problems(label, files, beside: {})
-      binaries, found = with_beside(loadable(files), beside)
-      @libraries[label] = found
+      binaries = with_beside(loadable(files), beside)
       shipped = (binaries.keys.map { |path| File.basename(path) } + @provided).map(&:downcase)
       dyld = Dyld.new(binaries) if @os == "darwin"
       loaded = binaries.values.filter_map(&:soname)
@@ -255,27 +253,6 @@ module Fledge
       end
     end
 
-    # The paths in the +beside+ that #problems took for the gem named
-    # +label+: the libraries that a judged file loads, and that those
-    # load in turn, which the app carries for the gem, or none. Ask after
-    # #problems has judged the gem.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   linkage.problems("lota 0.8.0", files, beside: { "tmp/lib/libSDL3.so.0" => -> { bytes } })
-    #   linkage.libraries("lota 0.8.0") # => ["tmp/lib/libSDL3.so.0"]
-    #--
-    # SPDX-SnippetEnd
-    #++
-    def libraries(label)
-      @libraries.fetch(label, [])
-    end
-
     # Of +files+ (paths and bytes), those in the format of the system's
     # loader and for the app's processor, read.
     private def loadable(files)
@@ -284,16 +261,13 @@ module Fledge
     end
 
     # +binaries+, with each file of +beside+ that one of them loads, and
-    # each that those load, until none loads another, sorted by path, and
-    # the paths of the files of +beside+ that it added.
+    # each that those load, until none loads another, sorted by path.
     private def with_beside(binaries, beside)
-      added = [] # : Array[String]
       loop do
         wanted = loaded_beside(binaries, beside)
-        return [binaries.sort.to_h, added.sort] if wanted.empty?
+        return binaries.sort.to_h if wanted.empty?
 
         binaries = binaries.merge(loadable(wanted.to_h { |path| [path, beside.fetch(path).call] }))
-        added.concat(wanted.select { |path| binaries.key?(path) })
         beside = beside.except(*wanted)
       end
     end

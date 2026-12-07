@@ -143,32 +143,6 @@ module Fledge
       entries
     end
 
-    # The entries for +paths+ (relative to +root+, with <tt>/</tt> between
-    # folders), and for the folders above them, in name order, so that
-    # a folder comes before what it holds. Reads only the files +paths+
-    # names, which a walk of a large folder would read whole, and
-    # permissions are normalized as ::walk normalizes them.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   Fledge::Entry.at("my_app", ["lib/a.rb"]).map(&:path) # => ["lib", "lib/a.rb"]
-    #--
-    # SPDX-SnippetEnd
-    #++
-    def self.at(root, paths)
-      full = File.expand_path(root)
-      folders = paths.flat_map do |path|
-        names = path.split("/").first(path.count("/"))
-        names.each_index.map { |count| names.first(count + 1).join("/") }
-      end
-      [*folders.uniq.map { |path| directory(path) }, *paths.uniq.map { |path| from_disk(File.join(full, path), path) }].sort_by(&:path)
-    end
-
     private_class_method def self.walk_into(root, relative, skipped, prune, entries) # :nodoc:
       Dir.children(File.join(root, relative)).sort.each do |child|
         path = relative.empty? ? child : "#{relative}/#{child}"

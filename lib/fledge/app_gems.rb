@@ -90,7 +90,6 @@ module Fledge
       @visual_c_runtime = [] # : Array[String]
       @warnings = [] # : Array[String]
       @gem_folders = {} # : Hash[String, String]
-      @libraries = {} # : Hash[locked_gem, Array[String]]
     end
 
     # What the app's +app+ folder holds in place of the project's own
@@ -300,22 +299,13 @@ module Fledge
     # compiled for it noted as files that replace the project's own.
     private def entries_for(gem, package, gem_dir)
       path = package.is_a?(CompiledGem) ? package.package : package
-      return [*package.entries(gem_dir), *library_entries(gem, path, package.installed_path(gem_dir))] unless gem.is_a?(PathGem) && path.is_a?(PathPackage)
+      return package.entries(gem_dir) unless gem.is_a?(PathGem) && path.is_a?(PathPackage)
 
       built = package.is_a?(CompiledGem) ? package.built : [] # : Array[Entry]
-      return [*path.app_entries(built), *library_entries(gem, path, path.installed_path(gem_dir))] unless gem.inside
+      return path.app_entries(built) unless gem.inside
 
       @path_files.merge!(path.app_files(built))
       []
-    end
-
-    # The libraries in a git or path gem's folder that its compiled files
-    # load (Linkage#libraries), which its gemspec does not list, as
-    # entries in the app's copy of the folder, which is at +installed+.
-    private def library_entries(gem, package, installed)
-      return [] unless package.is_a?(GitPackage) || package.is_a?(PathPackage)
-
-      package.library_entries(@libraries.fetch(gem, [])).map { |entry| entry.with(path: "#{installed}/#{entry.path}") }
     end
 
     # What +package+'s compiled files need where the app goes that the
@@ -346,9 +336,7 @@ module Fledge
         linkage = Linkage.new(os: platform.libraries, cpu: platform.cpu, provided: runtime.libraries, system: @app.config.system_libraries(platform.os), readers:,
           visual_c_runtime: way, carried: @app.config.carried_libraries(platform.os))
         found = packages.flat_map do |gem, package|
-          problems = linkage.problems(gem.to_s, package.gem_files, beside: beside(package))
-          @libraries[gem] = linkage.libraries(gem.to_s)
-          [*package.problems(ruby_version: runtime.ruby_version), *problems]
+          [*package.problems(ruby_version: runtime.ruby_version), *linkage.problems(gem.to_s, package.gem_files, beside: beside(package))]
         end
         carried = VisualCRuntime.new((way == "local") ? linkage.visual_c_libraries : [], folder: @system32, readers:)
         @carried = carried.entries("#{runtime.bin_dir}/ruby_builtin_dlls")
@@ -357,11 +345,11 @@ module Fledge
       end
     end
 
-    # The files of a git or path gem's folder beyond those Linkage judges,
-    # which a compiled file of the gem may load (Linkage#problems): the
-    # folder's files, and what the gem's build wrote there, each as a proc
-    # that reads its bytes. The app carries those a judged file loads. A
-    # gem from a gem server has only what Linkage judges.
+    # The files the app carries in a git or path gem's folder beyond those
+    # Linkage judges, which a compiled file of the gem may load
+    # (Linkage#problems): the folder's files, and what the gem's build
+    # wrote there, each as a proc that reads its bytes. A gem from a gem
+    # server carries only what Linkage judges.
     private def beside(package)
       base = package.is_a?(CompiledGem) ? package.package : package
       folder = {} # : Hash[String, ^() -> String]

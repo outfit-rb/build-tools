@@ -30,8 +30,6 @@ module Fledge
 
     def folder_files: () -> Hash[String, String]
 
-    def library_entries: (Array[String] paths) -> Array[Entry]
-
     def original: (String path) -> String?
 
     def original_link: (String path) -> String?

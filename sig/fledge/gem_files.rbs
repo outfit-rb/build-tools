@@ -2,14 +2,6 @@ module Fledge
   module GemFiles
     def self.of: (Gem::Specification spec, Hash[String, String] files) -> Hash[String, String]
 
-    private def self.keeper: (Gem::Specification spec) -> (^(String) -> bool)?
-
-    def self.shipped: (Gem::Specification spec, String folder, ?always: Array[String]) -> Array[String]
-
-    def self.library_entries: (String folder, Array[String] paths) -> Array[Entry]
-
-    private def self.link_chain: (String folder, String path, Array[String] seen) -> Array[String]
-
     def self.in_folder: (String folder) -> Hash[String, String]
   end
 end

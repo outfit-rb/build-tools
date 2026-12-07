@@ -8,7 +8,6 @@ module Fledge
     @checkouts: GitCheckout
     @compiler: NativeBuild
     @path_files: Hash[String, String]
-    @libraries: Hash[locked_gem, Array[String]]
     @extension_packages: Hash[locked_gem, package]
     @extension_dependencies: Hash[locked_gem, package]
     @bundler: String?
@@ -48,8 +47,6 @@ module Fledge
     private def wrappers: (Gem::Specification spec, package package, String bin_dir) -> Array[Entry]
 
     private def entries_for: (locked_gem gem, package package, String gem_dir) -> Array[Entry]
-
-    private def library_entries: (locked_gem gem, package package, String installed) -> Array[Entry]
 
     private def warnings_for: (locked_gem gem, package package, Platform platform) -> Array[String]
 
