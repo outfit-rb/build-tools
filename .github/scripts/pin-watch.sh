@@ -39,6 +39,13 @@ status=0
 
 mkdir -p tmp
 
+# jq.exe writes CRLF, and a CR left on a name matches no file, tag, or
+# heading. The script runs on Linux in the workflow, and on Windows in
+# its test.
+jq() {
+  command jq "$@" | tr -d '\r'
+}
+
 say() {
   echo "$*" | tee -a "$summary"
 }
