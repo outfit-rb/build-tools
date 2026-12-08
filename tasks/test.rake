@@ -22,6 +22,18 @@ Rake::Task["test"].clear if Rake::Task.task_defined?("test")
   end
 end
 
+namespace :test do
+  desc "Fetch the gems the integration tests' builds take into tmp/cache, so that no test reaches the internet (tasks/test_gems.rb)"
+  task :gems do
+    require_relative "test_gems"
+    TestGems.new.fetch
+  end
+end
+
+# The integration tests take their builds' gems from what rake test:gems
+# fetched, so both test tasks that run them fetch first.
+%w[test:integration test:all].each { |name| Rake::Task[name].enhance(["test:gems"]) }
+
 {
   "test" => "Run the unit tests, or the files TEST names",
   "test:integration" => "Run the integration tests, or the files TEST names",
