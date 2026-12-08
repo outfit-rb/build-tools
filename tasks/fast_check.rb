@@ -8,10 +8,12 @@ require_relative "lint_files"
 # be pushed, which of them git parses no Provenance trailer in, and the
 # files they and the working tree change, which decide what it lints.
 # The commits are those since the base: the commit named, or else where
-# HEAD left its upstream, or else origin/trunk; with none of these known,
-# the last commit alone.
+# HEAD left its upstream, or else origin/trunk. With none of these
+# known, nothing says which commits are about to be pushed, so the check
+# stops and asks for the base instead of reading the last commit alone,
+# which would pass a push whose earlier commits it never read.
 class FastCheck
-  # Raised for a base that names no commit.
+  # Raised for a base that names no commit, and when none is known.
   class Error < StandardError; end
 
   # The trailer every commit carries (CONTRIBUTING.md), as git parses it.
@@ -35,20 +37,20 @@ class FastCheck
     @named = base
   end
 
-  # The commit the commits checked sit on, or nil when none is known.
+  # The commit the commits checked sit on. Raises Error when none is
+  # named and BASES names none.
   def base
-    return @base if defined?(@base)
-
-    @base = if @named
+    @base ||= if @named
       merge_base(@named) or raise Error, "#{@named} names no commit"
     else
-      BASES.lazy.filter_map { |ref| merge_base(ref) }.first
+      BASES.lazy.filter_map { |ref| merge_base(ref) }.first or
+        raise Error, "no base to check the commits since: this checkout has none of #{BASES.join(', ')}; pass the base, as bin/check BASE"
     end
   end
 
   # The commits checked, newest first.
   def commits
-    @commits ||= base ? git("rev-list", "#{base}..HEAD").split : [git("rev-parse", "HEAD").strip]
+    @commits ||= git("rev-list", "#{base}..HEAD").split
   end
 
   # The commits checked whose message git parses no Provenance:
@@ -75,7 +77,7 @@ class FastCheck
   # and run after a push of the file, so a lint that skipped it here
   # would first meet it there.
   def changed
-    @changed ||= (git("diff", "--name-only", "--no-renames", "-z", since).split("\0") +
+    @changed ||= (git("diff", "--name-only", "--no-renames", "-z", base).split("\0") +
       git("ls-files", "--others", "--exclude-standard", "-z").split("\0")).uniq.sort
   end
 
@@ -101,15 +103,6 @@ class FastCheck
 
   private def touches?(pattern)
     changed.any? { |path| path.match?(pattern) }
-  end
-
-  # What the working tree is compared with: the base, or else the last
-  # commit's parent, or else, for a first commit, the empty tree.
-  private def since
-    return base if base
-
-    parent = git?("rev-parse", "--verify", "--quiet", "HEAD^")
-    parent ? parent.strip : git("hash-object", "-t", "tree", "--stdin", stdin: "").strip
   end
 
   private def merge_base(ref)

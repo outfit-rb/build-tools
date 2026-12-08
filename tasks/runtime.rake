@@ -22,7 +22,7 @@ namespace :runtime do
     # On GitHub Actions every check runs, whatever the commit touches.
     changed = FastCheck.new(root: File.expand_path("..", __dir__), base: arguments[:base]).changed unless ENV["GITHUB_ACTIONS"] == "true"
     RuntimeProof.new(**{ platform: arguments[:platform] }.compact, changed:).call
-  rescue RuntimeProof::Failed => e
+  rescue RuntimeProof::Failed, FastCheck::Error => e
     abort "❌ #{e.message}"
   end
 end

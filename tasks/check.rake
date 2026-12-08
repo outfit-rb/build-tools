@@ -14,7 +14,7 @@
 # its gemspec's gems, as nothing else here does, in about two seconds. It runs each and then fails if any failed.
 # RubyCritic, which fails nothing, and the integration tests are the
 # gate's (rake), on every system, which CI runs after the push.
-desc "The fast check before a push, of the commits since BASE (default: the upstream, or origin/trunk); bin/check sets up and runs it"
+desc "The fast check before a push, of the commits since BASE (default: the upstream, or origin/trunk, and with neither it stops and asks for one); bin/check sets up and runs it"
 task :check, [:base] do |_task, arguments|
   require_relative "fast_check"
   require_relative "lint_files"
@@ -23,7 +23,11 @@ task :check, [:base] do |_task, arguments|
 
   root = File.expand_path("..", __dir__)
   check = FastCheck.new(root:, base: arguments[:base])
-  puts "Checking #{check.commits.size} commit(s) since #{check.base ? check.base[0, 12] : 'the last commit\'s parent'}"
+  begin
+    puts "Checking #{check.commits.size} commit(s) since #{check.base[0, 12]}"
+  rescue FastCheck::Error => e
+    abort "❌ #{e.message}"
+  end
   failures = check.unmarked.map { |commit| check.problem(commit) }
   failures.each { |failure| warn "❌ #{failure}" }
 

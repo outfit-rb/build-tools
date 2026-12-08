@@ -15,7 +15,8 @@
 # The script sets the checkout up (tasks/setup.rb, the same file on every
 # system), then runs rake check (tasks/check.rake) with the Ruby and
 # tools mise.toml pins, of the commits since BASE, which defaults to the
-# upstream, or else origin/trunk.
+# upstream, or else origin/trunk; a checkout with neither (one cloned
+# without its remote, say) needs it passed.
 #
 #   mise x -- ruby bin/check --runtime[=PLATFORM] [BASE]
 #
