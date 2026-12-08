@@ -27,6 +27,8 @@ module Fledge
 
     def copy_to: (String destination) -> String
 
+    def holds?: (String path, GemFolder copy) -> bool
+
     def library_entries: (Array[String] paths) -> Array[Entry]
 
     def contents: () -> Hash[String, String]

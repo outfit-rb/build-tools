@@ -224,7 +224,27 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def contents
-      @files.select { |entry| entry.type == :file }.to_h { |entry| [entry.path, entry.content.to_s] }
+      @contents ||= @files.select { |entry| entry.type == :file }.to_h { |entry| [entry.path, entry.content.to_s] }
+    end
+
+    # Whether the gem holds the file at +path+ of +copy+ (a
+    # Fledge::GemFolder of the folder Gem::Installer installed it in) with
+    # the same bytes, so that its build did not write it
+    # (Fledge::NativeBuild::BuiltFiles). A link is never the gem's.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   package.holds?("lib/greet.rb", Fledge::GemFolder.new("home/gems/greet-1.0.0")) # => true
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def holds?(path, copy)
+      copy.link(path).nil? && contents[path] == copy.read(path)
     end
 
     # The specification as Gem::Installer#write_spec writes it, marked as

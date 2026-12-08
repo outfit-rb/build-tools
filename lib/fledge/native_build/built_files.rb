@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative "../entry"
+require_relative "../gem_folder"
 
 module Fledge
   class NativeBuild
@@ -32,32 +32,17 @@ module Fledge
       DEBUG = %r{\.dSYM/}
 
       # The entries of what the build wrote into +gem_dir+, the folder it
-      # built +package+ in, with paths relative to it: each file the
-      # package does not have, or whose bytes differ from the package's
-      # (a path gem's own copy of what the build wrote there, compiled by
-      # its developer for their Ruby). A path gem's copy holds its whole
-      # folder (PathPackage#copy_to), so a file there whose bytes are the
-      # folder's, or a link that leads where the folder's does, is the
-      # developer's. Neither git's files, such as a
-      # submodule's <tt>.git</tt> in a git gem's copy, which a git or path
-      # gem ships without, nor a path gem's evaluated gemspec, which
-      # Fledge wrote into its copy, is the build's.
+      # built +package+ in, with paths relative to it: each file or link
+      # the package does not hold as it is there (+holds?+ of each
+      # package: for a gem from a server, the same bytes; for a git or
+      # path gem, whose build copied its folder keeping times, the same
+      # size and time, so that only what the build wrote is read). Git's
+      # files, such as a submodule's <tt>.git</tt>, are never the
+      # build's.
       def self.of(package, gem_dir)
-        own = package.gem_files.merge(package.contents)
-        path = package if package.is_a?(PathPackage)
-        Entry.walk(gem_dir, prune: -> (folder) { File.basename(folder) == ".git" }).reject do |entry|
-          content = entry.content.to_s
-          entry.type == :directory || own[entry.path] == content || File.basename(entry.path) == ".git" ||
-            (path && (entry.path == path.gemspec || developers?(path, entry, content)))
-        end
+        copy = GemFolder.new(gem_dir)
+        copy.entries(copy.paths.reject { |path| package.holds?(path, copy) }).reject { |entry| entry.type == :directory }
       end
-
-      # Whether +entry+ of +package+'s copy, whose bytes are +content+, is
-      # as the folder it was copied from holds it.
-      def self.developers?(package, entry, content)
-        (entry.type == :symlink) ? package.original_link(entry.path) == entry.link : package.original(entry.path) == content
-      end
-      private_class_method :developers?
 
       # Those of +entries+, from ::of, that Ruby may load: each in one of
       # +folders+, the gem's require paths, and each shared library

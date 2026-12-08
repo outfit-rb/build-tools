@@ -102,8 +102,11 @@ module Fledge
       @read[path] ||= File.binread(File.join(root, path))
     end
 
-    # The bytes of the file at +path+, or +nil+ when the folder has no
-    # file there, or a link.
+    # Whether the file or link at +path+ is as the folder +other+ (a
+    # GemFolder) holds it at the same path: a link that leads to the same
+    # place, or a file of the same size and modification time, as a copy
+    # that keeps times (#copy_to) holds a file no one wrote since. Reads
+    # neither file.
     #
     # === Example
     #
@@ -112,13 +115,18 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   folder.file("lib/lota.rb") # => "require \"lota/native\"\n"
-    #   folder.file("lib/missing.rb") # => nil
+    #   folder.same?("lib/lota.rb", Fledge::GemFolder.new("tmp/copy")) # => true
     #--
     # SPDX-SnippetEnd
     #++
-    def file(path)
-      read(path) if found[path] == :file
+    def same?(path, other)
+      return false unless found.key?(path)
+
+      mine = File.lstat(File.join(root, path))
+      theirs = File.lstat(File.join(other.root, path))
+      return link(path) == other.link(path) if mine.symlink? && theirs.symlink?
+
+      mine.file? && theirs.file? && mine.size == theirs.size && mine.mtime == theirs.mtime
     end
 
     # Where the link at +path+ leads, as the link says it, or +nil+ when

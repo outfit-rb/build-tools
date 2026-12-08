@@ -285,9 +285,12 @@ module Fledge
       destination
     end
 
-    # The bytes of the file at +path+ in the gem's folder, or +nil+ when
-    # the folder has none there: what a file of a copy is compared with to
-    # tell what a build wrote (Fledge::NativeBuild::BuiltFiles).
+    # Whether the folder holds the file or link at +path+ of +copy+ (a
+    # Fledge::GemFolder of the copy #copy_to made) as it is there
+    # (Fledge::GemFolder#same?), so that the build did not write it: a
+    # file whose bytes are the folder's is the developer's, usually
+    # compiled for their Ruby. The gemspec is Fledge's, which #copy_to
+    # wrote evaluated (Fledge::NativeBuild::BuiltFiles).
     #
     # === Example
     #
@@ -296,31 +299,12 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   package.original("lib/greeter.rb") # => "module Greeter; end\n"
+    #   package.holds?("lib/greeter.rb", Fledge::GemFolder.new("tmp/copy")) # => true
     #--
     # SPDX-SnippetEnd
     #++
-    def original(path)
-      @files.file(path)
-    end
-
-    # Where the link at +path+ in the gem's folder leads, as the link says
-    # it, or +nil+ when the folder has no link there: what a link of a
-    # copy is compared with (Fledge::NativeBuild::BuiltFiles).
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   package.original_link("vendor/product.env") # => "../fixtures/game/product.env"
-    #--
-    # SPDX-SnippetEnd
-    #++
-    def original_link(path)
-      @files.link(path)
+    def holds?(path, copy)
+      path == gemspec || @files.same?(path, copy)
     end
 
     # The entries that put a gem from a folder outside the project in

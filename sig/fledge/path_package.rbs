@@ -33,9 +33,7 @@ module Fledge
 
     def library_entries: (Array[String] paths) -> Array[Entry]
 
-    def original: (String path) -> String?
-
-    def original_link: (String path) -> String?
+    def holds?: (String path, GemFolder copy) -> bool
 
     def app_entries: (Array[Entry] built) -> Array[Entry]
 

@@ -7,8 +7,6 @@ module Fledge
 
       def self.of: (package package, String gem_dir) -> Array[Entry]
 
-      private def self.developers?: (PathPackage package, Entry entry, String content) -> bool
-
       def self.loaded: (Array[Entry] entries, Array[String] folders) -> Array[Entry]
     end
   end

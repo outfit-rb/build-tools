@@ -215,6 +215,26 @@ module Fledge
       ((folder == ".") ? @files : GemFolder.new(checkout)).copy_to(destination)
     end
 
+    # Whether the gem's folder holds the file or link at +path+ of +copy+
+    # (a Fledge::GemFolder of the gem's folder in the copy #copy_to made)
+    # as it is there (Fledge::GemFolder#same?), so that its build did not
+    # write it (Fledge::NativeBuild::BuiltFiles).
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   package.holds?("lib/idna.rb", Fledge::GemFolder.new("tmp/copy/gems/idna")) # => true
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def holds?(path, copy)
+      @files.same?(path, copy)
+    end
+
     # The entries, with paths relative to the gem's folder, of the libraries
     # at +paths+ in it that the gem's compiled files load, which
     # #entries leaves out as the gemspec does not list them, and what

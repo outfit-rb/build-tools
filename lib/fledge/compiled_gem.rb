@@ -99,6 +99,13 @@ module Fledge
       package.spec
     end
 
+    # Whether its package holds the file or link at +path+ of +copy+ as it
+    # is there (+holds?+ of Fledge::GemPackage, Fledge::GitPackage, and
+    # Fledge::PathPackage).
+    def holds?(path, copy)
+      package.holds?(path, copy)
+    end
+
     # Whether it still has an extension to compile: no.
     #
     # === Example

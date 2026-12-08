@@ -1,6 +1,7 @@
 module Fledge
   class GemPackage
     @files: Array[Entry]
+    @contents: Hash[String, String]?
 
     attr_reader spec: Gem::Specification
     attr_reader path: String
@@ -18,6 +19,8 @@ module Fledge
     def entries: (String gem_dir) -> Array[Entry]
 
     def contents: () -> Hash[String, String]
+
+    def holds?: (String path, GemFolder copy) -> bool
 
     def gem_files: () -> Hash[String, String]
 

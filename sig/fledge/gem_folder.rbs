@@ -17,7 +17,7 @@ module Fledge
 
     def read: (String path) -> String
 
-    def file: (String path) -> String?
+    def same?: (String path, GemFolder other) -> bool
 
     def link: (String path) -> String?
 
