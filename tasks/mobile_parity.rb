@@ -30,9 +30,10 @@ require_relative "parity"
 # whose gem's Rust extension, with no crates, Cargo builds for each of
 # the phone's targets; test/fixtures/ffi_phone, whose gem, tally,
 # builds the library it carries from its Makefile, and which calls C
-# through Fiddle, with a Ruby block as a callback; test/fixtures/ffi_library_phone, whose gems from
-# rubygems.org, llhttp-ffi and scrypt, each build a library for ffi to
-# open from a Rakefile, which the app carries as a framework of its own
+# through Fiddle, with a Ruby block as a callback;
+# test/fixtures/ffi_library_phone, whose gem, glaze, builds a library
+# for Fiddle to open from a Rakefile that needs kiln, a gem with a C
+# extension of its own, which the app carries as a framework of its own
 # on iOS and a native library of its own on Android; a script that requires json and csv, a bundled
 # gem, parses with prism, a bundled gem whose extension compiles its own
 # libprism, and
@@ -142,7 +143,7 @@ class MobileParity
     App.new(path: "test/fixtures/ffi_phone", name: "FfiPhone", identifier: "com.setdef.fledge.FfiPhone",
       prints: /\AFfiPhone: tally 1\.0\.0 sums 6, and fiddle 1\.1\.8 sorts \[1, 2, 3\] with a Ruby block, on (?:arm64-darwin|aarch64-linux-android|x86_64-linux-android)\z/),
     App.new(path: "test/fixtures/ffi_library_phone", name: "FfiLibraryPhone", identifier: "com.setdef.fledge.FfiLibraryPhone",
-      prints: %r{\AFfiLibraryPhone: llhttp-ffi 0\.5\.1 parses GET /hello, and scrypt 3\.1\.0's key matches RFC 7914, on (?:arm64-darwin|aarch64-linux-android|x86_64-linux-android)\z}),
+      prints: %r{\AFfiLibraryPhone: glaze 1\.0\.0 fires cone 6 at 1263 degrees from (?:aarch64-darwin/libglaze_ext\.bundle|(?:aarch64|x86_64)-linux/libglaze_ext\.so), on (?:arm64-darwin|aarch64-linux-android|x86_64-linux-android)\z}),
     App.new(path: "test/fixtures/mobile_hello", name: "MobileHello", identifier: "com.setdef.fledge.MobileHello", prints: HELLO, https: true,
       also: /\ANUL: before\0after\z/),
     App.new(path: "test/fixtures/mobile_commands", name: "MobileCommands", identifier: "com.setdef.fledge.MobileCommands",
