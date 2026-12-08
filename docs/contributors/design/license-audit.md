@@ -45,7 +45,7 @@ The audit runs inside every runtime build, so a runtime that breaks the policy i
 ## Traps
 
 - **Add the component first.** A new library in a runtime fails the audit until its entry in `licenses.yml` lists its files, license, and notice. Write the entry before the pin in `sources.yml`.
-- **Generated files are generated.** `docs/reference/licensing.md` and `runtime/audited.yml` say so in their headers; change `tasks/licensing_page.rb` or the map, and regenerate with `rake licensing[DIR]`.
+- **Generated files are generated.** `docs/reference/licensing.md` and `runtime/audited.yml` say so in their headers; change `tasks/licensing_page.rb` or the map, and regenerate with `rake licensing[DIR]`. When a change to what a runtime holds leaves them behind on trunk, the build cop pushes them from CI's run ([Project tools](project-tools.md)), since only CI builds every platform's runtime.
 - **The notices describe the runtime alone.** They say so, and point at the release's source bundle; an app's gems and code are the developer's to give notices for.
 
 ## What the audit doesn't do

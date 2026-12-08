@@ -161,8 +161,6 @@ while IFS=$'\t' read -r name version source; do
     "$server"/*/actions/runs/*)
       echo "The red run: $source"
       echo
-      echo "When the only job that failed is \"Licensing page is current\", the run's licensing-page artifact holds docs/reference/licensing.md and runtime/audited.yml as its runtimes call for them, and moving the pin again with those two files lands it."
-      echo
       echo "The end of each failed step's log:"
       echo
       echo '```'
