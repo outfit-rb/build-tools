@@ -4,12 +4,16 @@ module Fledge
       INSTALL: String
       ALIVE: ^(Integer) -> bool
       SIMCTL: ^(*String) -> String
+      SLEEPER: ^(Integer) -> void
+      DENIED: Regexp
+      DENIED_WAIT: Integer
 
       @name: String
       @identifier: String
       @udid: String
       @alive: ^(Integer) -> bool
       @clock: ^() -> Time
+      @sleeper: ^(Integer) -> void
       @simctl: ^(*String) -> String
       @pid: Integer
       @since: String
@@ -20,11 +24,13 @@ module Fledge
 
       def self.read: (String ndjson, Integer pid, String name) -> Logged
 
+      def self.process: (String ndjson) -> Integer?
+
       private def self.entry: (String row) -> [Integer, String, String, String]?
 
       attr_reader name: String
 
-      def initialize: (name: String, identifier: String, udid: String, ?alive: ^(Integer) -> bool, ?clock: ^() -> Time, ?simctl: ^(*String) -> String) -> void
+      def initialize: (name: String, identifier: String, udid: String, ?alive: ^(Integer) -> bool, ?clock: ^() -> Time, ?sleeper: ^(Integer) -> void, ?simctl: ^(*String) -> String) -> void
 
       def launch: (String bundle) -> void
 
@@ -33,6 +39,10 @@ module Fledge
       def running?: () -> bool
 
       def stop: () -> void
+
+      private def denied: (String refusal) -> Integer
+
+      private def log: () -> String
 
       private def simctl: (*String arguments) -> String
     end

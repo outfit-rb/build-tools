@@ -38,6 +38,17 @@ module Fledge
       # printed, as Fledge::Command does.
       SIMCTL = -> (*arguments) { Command.run("xcrun", "simctl", *arguments, install: INSTALL) }
 
+      # Waits a number of seconds.
+      SLEEPER = -> (seconds) { sleep(seconds) }
+
+      # What simctl prints when SpringBoard denied its request to launch
+      # an app (FBSOpenApplicationServiceErrorDomain's code 1).
+      DENIED = /domain=FBSOpenApplicationServiceErrorDomain, code=1\b/
+
+      # The seconds a launch SpringBoard denied waits for the app's
+      # process to show in the log.
+      DENIED_WAIT = 30
+
       # Builds the Xcode project +project+ wrote for the app named +name+
       # for the Simulator, unsigned, into the project's own DerivedData,
       # and returns the built app's path. Raises Fledge::Error when
@@ -83,6 +94,12 @@ module Fledge
         Logged.new(lines:, status:)
       end
 
+      # The process that logged the last entry in +ndjson+, what <tt>log
+      # show --style ndjson</tt> printed, or +nil+ when it holds none.
+      def self.process(ndjson)
+        ndjson.each_line.filter_map { |row| entry(row)&.first }.last
+      end
+
       # The process, category, type, and message of the entry +row+
       # holds, or +nil+ for a row that holds none, as the lines log show
       # prints before and after its entries.
@@ -102,31 +119,39 @@ module Fledge
       # Creates the device for the app named +name+, whose bundle
       # identifier is +identifier+, on the Simulator +udid+. +alive+ says
       # whether a process runs (default: ALIVE), +clock+ what time it is
-      # (default: Time.now), and +simctl+ runs simctl (default: SIMCTL).
-      def initialize(name:, identifier:, udid:, alive: ALIVE, clock: -> { Time.now }, simctl: SIMCTL)
+      # (default: Time.now), +sleeper+ waits a number of seconds (default:
+      # SLEEPER), and +simctl+ runs simctl (default: SIMCTL).
+      def initialize(name:, identifier:, udid:, alive: ALIVE, clock: -> { Time.now }, sleeper: SLEEPER, simctl: SIMCTL)
         @name = name
         @identifier = identifier
         @udid = udid
         @alive = alive
         @clock = clock
+        @sleeper = sleeper
         @simctl = simctl
         @pid = 0
         @since = ""
       end
 
       # Installs the app at +bundle+ and launches it, ending a copy that
-      # still runs, since Ruby starts once a process.
+      # still runs, since Ruby starts once a process. A launch SpringBoard
+      # denied follows the process the log shows instead (#denied).
       def launch(bundle)
         simctl("install", @udid, bundle)
         @since = (@clock.call - 2).strftime("%Y-%m-%d %H:%M:%S")
-        launched = simctl("launch", "--terminate-running-process", @udid, @identifier)
+        begin
+          launched = simctl("launch", "--terminate-running-process", @udid, @identifier)
+        rescue Error => e
+          raise unless e.message.match?(DENIED)
+
+          return @pid = denied(e.message)
+        end
         @pid = Integer(launched[/: (\d+)\s*\z/, 1] || raise(Error, "simctl launch printed no process ID: #{launched}"), 10)
       end
 
       # What the app's process has logged since its launch.
       def logged
-        IOS.read(simctl("spawn", @udid, "log", "show", "--start", @since, "--style", "ndjson", "--info", "--predicate",
-          "subsystem == \"#{@identifier}\""), @pid, @name)
+        IOS.read(log, @pid, @name)
       end
 
       # Whether the app's process still runs.
@@ -137,6 +162,29 @@ module Fledge
       # Ends the app, if it still runs.
       def stop
         Open3.capture2e("xcrun", "simctl", "terminate", @udid, @identifier)
+      end
+
+      # The process of a launch SpringBoard denied with +refusal+, from the
+      # log. The app's process may have run to its end before SpringBoard
+      # answered simctl, as a program that ends at once ends it
+      # (Host/main.m), and SpringBoard then denies the request though the
+      # app ran; the log shows that process. Raises Fledge::Error with
+      # +refusal+ when the log shows none in DENIED_WAIT seconds.
+      private def denied(refusal)
+        deadline = @clock.call + DENIED_WAIT
+        loop do
+          pid = IOS.process(log)
+          return pid if pid
+          raise Error, "The Simulator denied the launch of #{@name}, and it logged nothing in #{DENIED_WAIT} seconds:\n#{refusal}" if @clock.call > deadline
+
+          @sleeper.call(1)
+        end
+      end
+
+      # What the app's subsystem has logged since its launch, as <tt>log
+      # show --style ndjson</tt> prints it.
+      private def log
+        simctl("spawn", @udid, "log", "show", "--start", @since, "--style", "ndjson", "--info", "--predicate", "subsystem == \"#{@identifier}\"")
       end
 
       private def simctl(*)
