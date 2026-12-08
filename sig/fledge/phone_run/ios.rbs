@@ -3,12 +3,14 @@ module Fledge
     class IOS
       INSTALL: String
       ALIVE: ^(Integer) -> bool
+      SIMCTL: ^(*String) -> String
 
       @name: String
       @identifier: String
       @udid: String
       @alive: ^(Integer) -> bool
       @clock: ^() -> Time
+      @simctl: ^(*String) -> String
       @pid: Integer
       @since: String
 
@@ -22,7 +24,7 @@ module Fledge
 
       attr_reader name: String
 
-      def initialize: (name: String, identifier: String, udid: String, ?alive: ^(Integer) -> bool, ?clock: ^() -> Time) -> void
+      def initialize: (name: String, identifier: String, udid: String, ?alive: ^(Integer) -> bool, ?clock: ^() -> Time, ?simctl: ^(*String) -> String) -> void
 
       def launch: (String bundle) -> void
 

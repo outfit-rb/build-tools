@@ -34,6 +34,10 @@ module Fledge
         false
       end
 
+      # Runs <tt>xcrun simctl</tt> with its arguments, and returns what it
+      # printed, as Fledge::Command does.
+      SIMCTL = -> (*arguments) { Command.run("xcrun", "simctl", *arguments, install: INSTALL) }
+
       # Builds the Xcode project +project+ wrote for the app named +name+
       # for the Simulator, unsigned, into the project's own DerivedData,
       # and returns the built app's path. Raises Fledge::Error when
@@ -97,14 +101,15 @@ module Fledge
 
       # Creates the device for the app named +name+, whose bundle
       # identifier is +identifier+, on the Simulator +udid+. +alive+ says
-      # whether a process runs (default: ALIVE), and +clock+ what time it
-      # is (default: Time.now).
-      def initialize(name:, identifier:, udid:, alive: ALIVE, clock: -> { Time.now })
+      # whether a process runs (default: ALIVE), +clock+ what time it is
+      # (default: Time.now), and +simctl+ runs simctl (default: SIMCTL).
+      def initialize(name:, identifier:, udid:, alive: ALIVE, clock: -> { Time.now }, simctl: SIMCTL)
         @name = name
         @identifier = identifier
         @udid = udid
         @alive = alive
         @clock = clock
+        @simctl = simctl
         @pid = 0
         @since = ""
       end
@@ -135,7 +140,7 @@ module Fledge
       end
 
       private def simctl(*)
-        Command.run("xcrun", "simctl", *, install: INSTALL)
+        @simctl.call(*)
       end
     end
   end
