@@ -80,19 +80,19 @@ class RubySnapshot < Data.define(:date, :url, :sha256)
     with(url: "https://github.com/#{repository}/releases/download/#{self.class.tag(date, revision)}/#{File.basename(url)}")
   end
 
+  # The components of runtime/licenses.yml that name the same source by
+  # its version and download alone: Ruby's win32/win32.c, compiled into
+  # the DLL of the Windows Ruby that Fledge builds from it.
+  SAME_SOURCE = %w[ruby-win32-fledge].freeze
+
   # The text of runtime/licenses.yml +text+ with the version, download,
   # and evidence of Ruby's revision in the from-source Rubies' COMPONENT
-  # made this snapshot's, whose Ruby is at +revision+.
+  # made this snapshot's, whose Ruby is at +revision+, and the version
+  # and download of each SAME_SOURCE component too.
   def licenses(text, revision)
-    component = YAML.safe_load(text).fetch("components").find { |entry| entry.fetch("id") == COMPONENT } or
-      raise Error, "runtime/licenses.yml has no #{COMPONENT} component"
-    was = component.fetch("embedded").first.fetch("evidence")
-    version = component.fetch("version")
-    [
-      ["version: #{version}", "version: #{version.sub(was, revision)}"],
-      ["download: #{component.fetch('download')}", "download: #{url}"],
-      [%(evidence: "#{was}"), %(evidence: "#{revision}")],
-    ].reduce(text) { |result, (old, new)| replace_once(result, old, new) }
+    was = component(text, COMPONENT).fetch("embedded").first.fetch("evidence")
+    moved = move(text, COMPONENT, was, revision, [[%(evidence: "#{was}"), %(evidence: "#{revision}")]])
+    SAME_SOURCE.reduce(moved) { |result, id| move(result, id, was, revision, []) }
   end
 
   # The text of runtime/sources.yml +text+ with each from-source Ruby's
@@ -102,6 +102,24 @@ class RubySnapshot < Data.define(:date, :url, :sha256)
     rubies = FROM_SOURCE.map { |path| pins.dig(*path) }
     lines = rubies.flat_map { |ruby| [["url: #{ruby.fetch('url')}", "url: #{url}"], ["sha256: #{ruby.fetch('sha256')}", "sha256: #{sha256}"]] }
     lines.uniq.reduce(text) { |result, (old, new)| replace(result, old, new) }
+  end
+
+  private def component(text, id)
+    YAML.safe_load(text).fetch("components").find { |entry| entry.fetch("id") == id } or
+      raise Error, "runtime/licenses.yml has no #{id} component"
+  end
+
+  # +text+ with the component +id+'s version and download made this
+  # snapshot's, and its +more+ edits, each within that component's lines.
+  private def move(text, id, was, revision, more)
+    entry = component(text, id)
+    lines = text[/^  - id: #{Regexp.escape(id)}\n.*?(?=^  - id: |\z)/m]
+    edits = [
+      ["version: #{entry.fetch('version')}", "version: #{entry.fetch('version').sub(was, revision)}"],
+      ["download: #{entry.fetch('download')}", "download: #{url}"],
+      *more,
+    ]
+    text.sub(lines) { edits.reduce(lines) { |result, (old, new)| replace_once(result, old, new) } }
   end
 
   private def replace(text, old, new)

@@ -945,7 +945,8 @@ class PinMoveTest < Minitest::Test
     pin = "    version: 4.1.0-dev\n    url: #{OLD_SNAPSHOT}\n    sha256: #{OLD_SHA256}\n"
     sources = "mobile:\n  ruby-ios:\n#{pin}  ruby-android:\n#{pin}musl-ruby:\n  ruby:\n#{pin}ruby-build:\n  ruby:\n#{pin}"
     licenses = "components:\n  - id: ruby\n    version: 4.1.0dev (master 9edafa91ca)\n    download: #{OLD_SNAPSHOT}\n" \
-      "    embedded:\n      - files: [launcher]\n        evidence: \"9edafa91ca\"\n"
+      "    embedded:\n      - files: [launcher]\n        evidence: \"9edafa91ca\"\n" \
+      "  - id: ruby-win32-fledge\n    version: 4.1.0dev (master 9edafa91ca)\n    download: #{OLD_SNAPSHOT}\n"
     checkout("runtime/sources.yml" => sources, "runtime/licenses.yml" => licenses) do |root|
       tarball = File.join(root, "snapshot-master.tar.gz")
       File.open(tarball, "wb") do |file|
@@ -983,7 +984,7 @@ class PinMoveTest < Minitest::Test
       assert_equal [["#{RubySnapshot::BASE}snapshot-master.tar.gz", SNAPSHOT_SHA]], downloads.asked
       assert_equal %w[runtime/sources.yml runtime/licenses.yml], changed.keys
       assert_equal 4, move.read("runtime/sources.yml").scan("url: #{kept}\n    sha256: #{SNAPSHOT_SHA}").size
-      assert_includes move.read("runtime/licenses.yml"), "download: #{kept}"
+      assert_equal 2, move.read("runtime/licenses.yml").scan("download: #{kept}\n").size
       assert_equal [["inputs-ruby-master-20261207-21ee43fb1e", tarball]], move.keeps.map { |keep| keep.values_at("tag", "file") }
       assert_includes move.keeps.first.fetch("notes"), SNAPSHOT_SHA
     end

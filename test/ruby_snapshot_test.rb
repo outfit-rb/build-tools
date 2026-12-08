@@ -112,7 +112,24 @@ class RubySnapshotTest < Minitest::Test
 
     assert_raises(RubySnapshot::Error) { snapshot.licenses(before.sub("  - id: ruby\n", "  - id: ruby-elsewhere\n"), "21ee43fb1e") }
     revision = YAML.safe_load(before).fetch("components").find { |c| c.fetch("id") == "ruby" }.fetch("embedded").first.fetch("evidence")
-    assert_raises(RubySnapshot::Error) { snapshot.licenses("#{before}# evidence: \"#{revision}\"\n", "21ee43fb1e") }
+    twice = before.sub("  - id: ruby\n", "  - id: ruby\n    # evidence: \"#{revision}\"\n")
+    assert_raises(RubySnapshot::Error) { snapshot.licenses(twice, "21ee43fb1e") }
+    assert_raises(RubySnapshot::Error) { snapshot.licenses(before.sub("  - id: ruby-win32-fledge\n", "  - id: ruby-elsewhere\n"), "21ee43fb1e") }
+  end
+
+  # Ruby's win32/win32.c is compiled into the DLL of the Windows Ruby
+  # Fledge builds from the same snapshot, so its entry names that
+  # snapshot too.
+  def test_moves_the_version_and_download_of_the_entries_that_name_the_same_source
+    before = File.read(File.join(ROOT, "runtime", "licenses.yml"))
+    kept = snapshot.kept("setdef/Fledge", "21ee43fb1e")
+    components = YAML.safe_load(kept.licenses(before, "21ee43fb1e")).fetch("components")
+
+    RubySnapshot::SAME_SOURCE.each do |id|
+      entry = components.find { |component| component.fetch("id") == id }
+      assert_equal "4.1.0dev (master 21ee43fb1e)", entry.fetch("version"), id
+      assert_equal kept.url, entry.fetch("download"), id
+    end
   end
 
   private def write_tarball(path, files)

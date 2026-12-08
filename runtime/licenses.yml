@@ -1247,14 +1247,16 @@ components:
   # (runtime/sources.yml): ruby-build's Ruby, compiled in a pinned MSYS2
   # (RuntimeBuilder::WindowsRuby), with the libraries Ruby's extensions
   # link statically, and the two DLLs it copies from that MSYS2 for gems
-  # compiled against MSYS2's libraries. ruby-win32-fledge's version is
-  # ruby-build's Ruby's, which a move of that pin moves too.
+  # compiled against MSYS2's libraries. ruby-win32-fledge's version and
+  # download are those of the Ruby it is compiled from, the snapshot of
+  # Ruby's master that ruby-build pins (ruby), which
+  # tasks/ruby_snapshot.rb moves with ruby's.
   - id: ruby-win32-fledge
     name: Ruby's win32/win32.c, compiled into Ruby's DLL (Ruby's LEGAL)
-    version: 4.1.0-preview1
+    version: 4.1.0dev (master 9edafa91ca)
     license: GPL-1.0-or-later OR Artistic-1.0-Perl
     kind: program
-    download: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview1.tar.gz
+    download: https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-20261130-9edafa91ca/snapshot-master.tar.gz
     notice: ruby
     ships: compiled into Ruby's DLL in ruby/bin/
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
