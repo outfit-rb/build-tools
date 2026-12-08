@@ -20,18 +20,6 @@ alibi ".github/scripts/deliver-deb.sh" {
     """
 }
 
-alibi ".github/scripts/gather-mesa.sh" {
-  snippet #"""
-    # shellcheck disable=SC2086 # the names hold no spaces
-    set -- $queue
-    """#
-  reason """
-    `queue` is the list of DLL names still to read, which the loop splits
-    into words, takes the first of, and puts the rest of back in `queue`.
-    A DLL's name holds no space, so splitting is exact. The script is
-    POSIX `sh`, which has no array to hold the list in.
-    """
-}
 
 alibi ".github/scripts/make-test-identity.sh" {
   snippet #"""

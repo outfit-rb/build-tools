@@ -50,12 +50,6 @@ class RuntimeProofTest < Minitest::Test
     end
   end
 
-  # deliver-from.sh reads the status a refusal exits with from the
-  # workflow's env, which the proof takes from ci.yml.
-  def test_takes_the_workflows_env_from_ci_yml
-    assert_equal "1", RuntimeProof.workflow_env.fetch("FROM_REFUSES_A_BAD_APP_WITH")
-  end
-
   # Each of CI's scripts the proof runs is one ci.yml runs, so the proof
   # and CI cannot drift apart into two copies.
   def test_runs_only_scripts_ci_runs
@@ -63,7 +57,7 @@ class RuntimeProofTest < Minitest::Test
     ci = File.read(File.join(ROOT, ".github", "workflows", "ci.yml"))
     scripts = proof.scan(%r{\.github/scripts/[\w.-]+}).uniq
 
-    assert_operator scripts.size, :>=, 5
+    refute_empty scripts
     scripts.each do |script|
       assert_path_exists File.join(ROOT, script)
       assert_includes ci, script
@@ -79,8 +73,6 @@ class RuntimeProofTest < Minitest::Test
     end
 
     private def capture(*) = ""
-
-    private def reference(*) = "ruby"
 
     # The licensing page's step needs LLVM's readers, which only some
     # computers have a pin for; the tests check whether the proof runs it.
@@ -108,9 +100,9 @@ class RuntimeProofTest < Minitest::Test
     Recording.new(platform:, runtimes:, work: Dir.mktmpdir, out: StringIO.new, changed:)
   end
 
-  # What every runtime change runs: the runtime built, and hello
-  # delivered from it.
-  SMOKE = ["the x86_64-linux runtime", "fledge build hello", "fledge build parity", "deliver.sh Hello"].freeze
+  # What every runtime change runs: the runtime built, and the built-app
+  # tests on it.
+  SMOKE = ["the x86_64-linux runtime", "the built-app tests"].freeze
 
   # A change no check reads runs the smoke tier alone.
   def test_a_change_no_check_reads_runs_the_smoke_tier_alone
@@ -126,43 +118,36 @@ class RuntimeProofTest < Minitest::Test
   # Each area of a runtime that a check reads selects that check, and
   # only the checks that read it, found by reading what each runs: parity
   # builds and runs the probe and the gem-shaped apps against the Ruby the
-  # runtime came from; Delivery of the gem-shaped app unpacks the app and
-  # reads the notices the audit wrote into it; Delivery of build --from
-  # runs the builder app; the licensing page reads the audit's records.
+  # runtime came from; the licensing page reads the audit's records.
   CHECKS_BY_FILE = {
-    "runtime/launcher/unix.c" => %i[parity gem_delivery from_delivery],
-    "runtime/rubygems/operating_system.rb" => %i[parity gem_delivery from_delivery],
-    "runtime/sources.yml" => %i[parity gem_delivery from_delivery licensing_page],
-    "tasks/runtime_builder/unix.rb" => %i[parity gem_delivery from_delivery],
-    "lib/fledge/cli.rb" => %i[parity gem_delivery from_delivery licensing_page],
-    "lib/fledge/binary/elf.rb" => %i[parity gem_delivery from_delivery licensing_page],
-    "tasks/parity.rb" => %i[parity gem_delivery],
-    "tasks/parity/windowed.rb" => %i[parity gem_delivery],
-    "test/fixtures/parity/main.rb" => %i[parity gem_delivery],
+    "runtime/launcher/unix.c" => %i[parity],
+    "runtime/rubygems/operating_system.rb" => %i[parity],
+    "runtime/sources.yml" => %i[parity licensing_page],
+    "tasks/runtime_builder/unix.rb" => %i[parity],
+    "lib/fledge/cli.rb" => %i[parity licensing_page],
+    "lib/fledge/binary/elf.rb" => %i[parity licensing_page],
+    "tasks/parity.rb" => %i[parity],
+    "tasks/parity/windowed.rb" => %i[parity],
+    "test/fixtures/parity/main.rb" => %i[parity],
     "test/fixtures/bundled_with/Gemfile.lock" => %i[parity],
-    "test/fixtures/my_cool_app/Gemfile.lock" => %i[parity gem_delivery],
-    ".github/scripts/deliver.sh" => %i[gem_delivery],
-    "runtime/licenses.yml" => %i[gem_delivery licensing_page],
-    "runtime/notices/zlib/LICENSE" => %i[gem_delivery licensing_page],
-    "tasks/license_audit.rb" => %i[parity gem_delivery licensing_page],
-    "tasks/license_audit/notices.rb" => %i[parity gem_delivery licensing_page],
-    "Gemfile" => %i[parity gem_delivery from_delivery licensing_page],
-    "README.rdoc" => %i[parity gem_delivery from_delivery licensing_page],
+    "test/fixtures/my_cool_app/Gemfile.lock" => %i[parity],
+    "runtime/licenses.yml" => %i[licensing_page],
+    "runtime/notices/zlib/LICENSE" => %i[licensing_page],
+    "tasks/license_audit.rb" => %i[parity licensing_page],
+    "tasks/license_audit/notices.rb" => %i[parity licensing_page],
+    "Gemfile" => %i[parity licensing_page],
+    "README.rdoc" => %i[parity licensing_page],
     "Rakefile" => %i[licensing_page],
     "tasks/test_tiers.rb" => %i[licensing_page],
     "test/test_helper.rb" => %i[licensing_page],
     "test/fixtures/cacert-jdx.pem" => %i[licensing_page],
-    "tasks/runtime_builder/windows.rb" => %i[parity gem_delivery from_delivery licensing_page],
-    "tasks/runtime_builder/recipe.rb" => %i[parity gem_delivery from_delivery licensing_page],
-    ".github/workflows/ci.yml" => %i[from_delivery],
+    "tasks/runtime_builder/windows.rb" => %i[parity licensing_page],
+    "tasks/runtime_builder/recipe.rb" => %i[parity licensing_page],
     "mise.toml" => %i[parity],
-    ".github/scripts/prepare-from.sh" => %i[from_delivery],
-    ".github/scripts/deliver-from.sh" => %i[from_delivery],
-    "test/fixtures/from/game/fledge.kdl" => %i[from_delivery],
     "runtime/audited.yml" => %i[licensing_page],
     "docs/reference/licensing.md" => %i[licensing_page],
     "tasks/licensing_page.rb" => %i[licensing_page],
-    "tasks/runtime_proof.rb" => %i[parity gem_delivery from_delivery licensing_page],
+    "tasks/runtime_proof.rb" => %i[parity licensing_page],
   }.freeze
 
   def test_a_change_selects_the_checks_that_read_it
@@ -191,11 +176,11 @@ class RuntimeProofTest < Minitest::Test
   end
 
   def test_a_change_selects_the_checks_of_each_of_its_files
-    assert_equal %i[from_delivery licensing_page], proof(%w[docs/reference/licensing.md .github/scripts/deliver-from.sh]).checks.sort
+    assert_equal %i[licensing_page parity], proof(%w[docs/reference/licensing.md test/fixtures/parity/main.rb]).checks.sort
   end
 
   # A change to the records the licensing page is made from reaches no
-  # app: the proof builds the runtime, delivers hello, and runs the page's
+  # app: the proof builds the runtime, runs the built-app tests, and runs the page's
   # test.
   def test_a_change_to_the_audited_records_alone_runs_the_smoke_tier_and_the_licensing_page
     proof = proof(%w[runtime/audited.yml docs/reference/licensing.md])
@@ -204,31 +189,15 @@ class RuntimeProofTest < Minitest::Test
     assert_equal [*SMOKE, "the licensing page's test"], proof.steps
   end
 
-  # The audit writes the notices and SBOM that Delivery reads from the
-  # app, so a change to its records runs Delivery too.
-  def test_a_change_to_the_license_records_runs_delivery_of_the_gem_shaped_app_and_the_licensing_page
-    proof = proof(%w[runtime/licenses.yml])
-    proof.call
-
-    assert_equal [
-      *SMOKE,
-      "fledge build parity-bundle",
-      "fledge build my_cool_app",
-      "bundle install for my_cool_app",
-      "deliver.sh MyCoolApp",
-      "the licensing page's test",
-], proof.steps
-  end
-
   # The runtime builder that parity loads loads the audit.
   def test_a_change_to_the_license_audits_code_runs_parity_too
-    assert_equal %i[parity gem_delivery licensing_page], proof(%w[tasks/license_audit/notices.rb]).checks
+    assert_equal %i[parity licensing_page], proof(%w[tasks/license_audit/notices.rb]).checks
   end
 
   # CI's jobs pass no files, and a proof that does not know them cannot
   # leave a check out, so each runs every check.
   def test_files_not_known_run_every_check
-    every = %i[parity gem_delivery from_delivery licensing_page]
+    every = %i[parity licensing_page]
 
     assert_equal every, proof(nil).checks
     assert_equal every, proof([]).checks
@@ -238,23 +207,16 @@ class RuntimeProofTest < Minitest::Test
     assert_equal [
       *SMOKE,
       "rake parity",
-      "fledge build parity-bundle",
-      "fledge build my_cool_app",
-      "bundle install for my_cool_app",
-      "deliver.sh MyCoolApp",
-      "prepare-from.sh",
-      "deliver-from.sh",
       "the licensing page's test",
 ], proof.steps
   end
 
-  # Windows runtimes have no Delivery here: deliver.ps1 has run only on CI's
-  # Windows runners.
-  def test_a_windows_proof_delivers_nothing
+  # A Windows proof runs the built-app tests too, as CI's Windows legs do.
+  def test_a_windows_proof_runs_the_built_app_tests
     proof = proof(nil, platform: "x64-mingw-ucrt", runtimes: runtimes_holding("x64-mingw-ucrt"))
     proof.call
 
-    assert_equal ["rake parity", "the licensing page's test"], proof.steps
+    assert_equal ["the built-app tests", "rake parity", "the licensing page's test"], proof.steps
   end
 
   # Answers the downloads and unpackers of the runtime builder, which
