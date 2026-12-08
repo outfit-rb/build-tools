@@ -130,7 +130,7 @@ class MobileParity
     App.new(path: "examples/hello", name: "Hello", identifier: "com.setdef.fledge.Hello",
       prints: /\AHello from Ruby 4\.1\.0 on (?:arm64-darwin|aarch64-linux-android|x86_64-linux-android)\z/),
     App.new(path: "test/fixtures/mobile_app", name: "Mobile App", identifier: "com.setdef.fledge.MobileApp",
-      prints: /\AMobileApp 1\.2\.3 says hello through i18n 1\.15\.2 and concurrent-ruby 1\.3\.8, set up by Bundler\z/),
+      prints: /\AMobileApp 1\.2\.3 says hello through phrasebook 1\.0\.0 and glossary 1\.0\.0, set up by Bundler\z/),
     App.new(path: "test/fixtures/native_phone", name: "NativePhone", identifier: "com.setdef.fledge.NativePhone",
       prints: /\ANativePhone adds 5 and totals 10 with a C extension \(C and C\+\+\) on (?:arm64-darwin|aarch64-linux-android|x86_64-linux-android)\z/),
     App.new(path: "test/fixtures/cmake_phone", name: "CmakePhone", identifier: "com.setdef.fledge.CmakePhone",
