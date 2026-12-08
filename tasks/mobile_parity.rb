@@ -25,8 +25,8 @@ require_relative "parity"
 # extconf.rb builds a C++ library with CMake for each of the phone's
 # targets, and whose Android host loads the native libraries a host may
 # name in a fixed list; test/fixtures/rake_phone,
-# whose gem from rubygems.org, digest-crc, builds its C extensions from a
-# Rakefile, with mkmf, and prints whether they ran; test/fixtures/rust_phone,
+# whose path gem, rakesum, builds its C extensions from a Rakefile, with
+# mkmf, as digest-crc's does; test/fixtures/rust_phone,
 # whose gem's Rust extension (rb-sys and magnus) Cargo builds for each of
 # the phone's targets; test/fixtures/ffi_phone, whose ffi gem from
 # rubygems.org builds the libffi it bundles and calls C by name, with a
@@ -136,7 +136,7 @@ class MobileParity
     App.new(path: "test/fixtures/cmake_phone", name: "CmakePhone", identifier: "com.setdef.fledge.CmakePhone",
       prints: /\ACmakePhone totals 10 in C\+\+ that CMake \d+\.\d+\.\d+ built for (?:iOS(?: Simulator)? on arm64, on arm64-darwin|Android on (?:arm64, on aarch64|x86_64, on x86_64)-linux-android)\z/),
     App.new(path: "test/fixtures/rake_phone", name: "RakePhone", identifier: "com.setdef.fledge.RakePhone",
-      prints: /\ARakePhone: CRC32 of hello is 3610a686 in C, from digest-crc 0\.7\.0's Rakefile, on (?:arm64-darwin|aarch64-linux-android|x86_64-linux-android)\z/),
+      prints: /\ARakePhone: Adler-32 of hello is 62c0215 and Fletcher-16 is 2d16, from rakesum's Rakefile, on (?:arm64-darwin|aarch64-linux-android|x86_64-linux-android)\z/),
     App.new(path: "test/fixtures/rust_phone", name: "RustPhone", identifier: "com.setdef.fledge.RustPhone",
       prints: /\ARustPhone totals 10 in Rust built for (?:ios on aarch64, on arm64-darwin|android on (?:aarch64, on aarch64|x86_64, on x86_64)-linux-android)\z/),
     App.new(path: "test/fixtures/ffi_phone", name: "FfiPhone", identifier: "com.setdef.fledge.FfiPhone",
