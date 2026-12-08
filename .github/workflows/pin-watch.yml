@@ -56,7 +56,7 @@ jobs:
 
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
-          cache_save: ${{ github.ref == 'refs/heads/trunk' }}
+          cache: false
           version: 2026.10.11
           install_args: ruby
 
@@ -106,7 +106,7 @@ jobs:
 
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
-          cache_save: ${{ github.ref == 'refs/heads/trunk' }}
+          cache: false
           version: 2026.10.11
           install_args: ruby
 
@@ -157,7 +157,7 @@ jobs:
 
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
-          cache_save: ${{ github.ref == 'refs/heads/trunk' }}
+          cache: false
           version: 2026.10.11
           install_args: ruby
 
@@ -180,20 +180,3 @@ jobs:
           PIN: ${{ matrix.pin }}
           PIN_PROVE_LAND: ${{ github.event_name != 'workflow_dispatch' || inputs.land }}
         run: .github/scripts/pin-prove.sh tmp/pin-watch.json "$PIN"
-
-  # GitHub disables a public repository's scheduled workflows after 60
-  # days with no activity in it, and a disabled schedule fails no run.
-  # This job enables the workflow again each time its schedule starts
-  # it, which the action's README says keeps GitHub from disabling it
-  # (liskin/gh-workflow-keepalive, whose one step is a request to the
-  # workflow's enable endpoint). A workflow a person disabled never
-  # runs, so this leaves it disabled.
-  keepalive:
-    name: Keep this workflow enabled
-    if: github.event_name == 'schedule'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      actions: write
-    steps:
-      - uses: liskin/gh-workflow-keepalive@f72ff1a1336129f29bf0166c0fd0ca6cf1bcb38c # v1.2.1

@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "digest"
 require "etc"
 require "fileutils"
 require "json"
@@ -100,16 +101,6 @@ class MobileParity
     # The folder the check works in, and CI reads each project from.
     WORK = File.join(ROOT, "tmp", "mobile-parity", "ios")
 
-    # Writes the Xcode project of each example a release carries into the
-    # folder "projects" of +work+, as fledge ios project does, and builds,
-    # archives, and runs none of them. Returns true.
-    def self.write_example_projects(runtimes:, work: WORK)
-      FileUtils.rm_rf(work)
-      FileUtils.mkdir_p(work)
-      MobileParity.projects("ios", runtimes: File.expand_path(runtimes), out: File.join(work, "projects"), apps: MobileParity.examples("ios"))
-      true
-    end
-
     def initialize(runtimes:, work: WORK, out: $stdout)
       @runtimes = File.expand_path(runtimes)
       @work = File.expand_path(work)
@@ -156,6 +147,15 @@ class MobileParity
       File.join(derived, "Build", "Products", "Debug-iphonesimulator", "#{app.name}.app")
     end
 
+    # The symbols +binary+ imports, as nm lists them, by the binary's
+    # SHA-256: the examples embed the same frameworks' binaries byte for
+    # byte, so a run reads each distinct one once.
+    def self.imports = (@imports ||= {})
+
+    private def imported_symbols(binary)
+      IOS.imports[Digest::SHA256.file(binary).hexdigest] ||= capture("xcrun", "nm", "-u", binary).lines.map { |line| line.strip.delete_prefix("_") }
+    end
+
     # Fails unless the privacy manifest in the app +bundle+ names each
     # category of PRIVACY_APIS whose functions +executable+ or the binary
     # of a framework in the bundle imports, as nm, Apple's own tool, lists
@@ -167,7 +167,7 @@ class MobileParity
     # (IOSArchive::OPENSSL).
     private def check_privacy(bundle, executable)
       binaries = [executable, *Dir.glob(File.join(bundle, "Frameworks", "*.framework")).map { |folder| File.join(folder, File.basename(folder, ".framework")) }]
-      imported = binaries.flat_map { |binary| capture("xcrun", "nm", "-u", binary).lines.map { |line| line.strip.delete_prefix("_") } }.uniq
+      imported = binaries.flat_map { |binary| imported_symbols(binary) }.uniq
       manifest = capture("plutil", "-convert", "json", "-o", "-", File.join(bundle, "PrivacyInfo.xcprivacy"))
       parsed = JSON.parse(manifest)
       declared = parsed.fetch("NSPrivacyAccessedAPITypes").map { |type| type.fetch("NSPrivacyAccessedAPIType") }
@@ -249,7 +249,7 @@ class MobileParity
             "#{messages(udid, since, pid, app).entries.last(40).join("\n")}\n#{diagnosis(udid, app)}"
         end
 
-        sleep 5
+        sleep 1
       end
       @out.puts "#{app.name}: the system denied the launch, and the app ran all the same" if refusal
       add_and_delete(udid, app) if app.adds
@@ -259,7 +259,7 @@ class MobileParity
 
     # What the process +pid+ of +app+ logged since +since+, once the log settles.
     private def settled_messages(udid, since, pid, app)
-      MobileParity.settled(interval: 5) { messages(udid, since, pid, app) }
+      MobileParity.settled(interval: 1) { messages(udid, since, pid, app) }
     end
 
     # The message of a launch that +command+ made and SpringBoard or

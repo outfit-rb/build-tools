@@ -19,8 +19,7 @@ namespace :runtime do
   task :prove, [:platform, :base] do |_task, arguments|
     require_relative "runtime_proof"
     require_relative "fast_check"
-    # A GitHub Actions job (runtime-proof.yml) proves a commit after its
-    # push, where every check runs, whatever the commit touches.
+    # On GitHub Actions every check runs, whatever the commit touches.
     changed = FastCheck.new(root: File.expand_path("..", __dir__), base: arguments[:base]).changed unless ENV["GITHUB_ACTIONS"] == "true"
     RuntimeProof.new(**{ platform: arguments[:platform] }.compact, changed:).call
   rescue RuntimeProof::Failed => e

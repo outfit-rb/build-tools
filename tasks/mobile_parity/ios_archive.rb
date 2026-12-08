@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "digest"
 require "fileutils"
 require "json"
 require "open3"
@@ -289,6 +290,16 @@ class MobileParity
     # A framework's binary is checked the same way, +own+ its install
     # name, which otool lists first.
     private def executable_problems(executable, own: nil)
+      IOSArchive.checked[[Digest::SHA256.file(executable).hexdigest, own, ruby_dynamic?]] ||= binary_problems(executable, own)
+    end
+
+    # What #executable_problems finds, by each binary's SHA-256, the
+    # install name allowed, and whether Ruby is dynamic: the examples
+    # embed the same frameworks' binaries byte for byte, so a run checks
+    # each distinct binary once.
+    def self.checked = (@checked ||= {})
+
+    private def binary_problems(executable, own)
       problems = []
       archs = capture("xcrun", "lipo", "-archs", executable).split
       problems << "the executable's architectures are #{archs}, not [\"arm64\"]" unless archs == ["arm64"]
