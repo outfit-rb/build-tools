@@ -244,7 +244,7 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def holds?(path, copy)
-      copy.link(path).nil? && contents[path] == copy.read(path)
+      contents.key?(path) && copy.link(path).nil? && contents[path] == copy.read(path)
     end
 
     # The specification as Gem::Installer#write_spec writes it, marked as

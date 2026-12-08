@@ -321,7 +321,7 @@ module Fledge
     private def compiled_gem(gem, package, args, result)
       gem_dir = result.fetch("gem_dir").to_s
       extension_dir = result.fetch("extension_dir").to_s
-      built = BuiltFiles.of(package, gem_dir)
+      built = BuiltFiles.of(package, gem_dir, whole: gem.is_a?(PathGem) && gem.inside)
       extensions = files_in(extension_dir).reject { |entry| LOGS.include?(entry.path) }
       build_info = File.join(home, "build_info", "#{package.spec.full_name}.info")
       loaded = BuiltFiles.loaded(built, package.spec.require_paths) + extensions

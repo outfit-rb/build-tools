@@ -4,8 +4,11 @@ module Fledge
 
     GIT: String
 
+    BUILD_TREE: String
+
     @read: Hash[String, String]
     @found: Hash[String, kind]?
+    @build_trees: Array[String]?
 
     attr_reader root: String
 
@@ -14,6 +17,10 @@ module Fledge
     def paths: () -> Array[String]
 
     def files: () -> Array[String]
+
+    def build_tree?: (String path) -> bool
+
+    private def build_trees: () -> Array[String]
 
     def read: (String path) -> String
 

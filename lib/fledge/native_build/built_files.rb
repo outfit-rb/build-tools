@@ -39,9 +39,21 @@ module Fledge
       # size and time, so that only what the build wrote is read). Git's
       # files, such as a submodule's <tt>.git</tt>, are never the
       # build's.
-      def self.of(package, gem_dir)
+      #
+      # Of a CMake build tree the build left (Fledge::GemFolder#build_tree?),
+      # such as Lota's <tt>ext/lota/build</tt>, only what Ruby may load
+      # (::loaded) is the gem's, and the rest is never read, unless
+      # +whole+: the build tree of a path gem inside the project, whose
+      # files the project ships whole.
+      def self.of(package, gem_dir, whole: false)
         copy = GemFolder.new(gem_dir)
-        copy.entries(copy.paths.reject { |path| package.holds?(path, copy) }).reject { |entry| entry.type == :directory }
+        wrote = copy.paths.reject { |path| package.holds?(path, copy) }
+        trees, rest = wrote.partition { |path| !whole && copy.build_tree?(path) }
+        outside = copy.entries(rest).reject { |entry| entry.type == :directory }
+        folders = package.spec.require_paths
+        candidates = trees.select { |path| path.match?(LIBRARY) || folders.any? { |folder| path.start_with?("#{folder}/") } }
+        inside = copy.entries(candidates).reject { |entry| entry.type == :directory }
+        outside + (loaded(outside + inside, folders) & inside)
       end
 
       # Those of +entries+, from ::of, that Ruby may load: each in one of

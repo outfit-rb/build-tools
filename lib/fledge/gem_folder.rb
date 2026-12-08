@@ -40,6 +40,11 @@ module Fledge
     # to it, which a gem's folder holds and a build never needs.
     GIT = ".git"
 
+    # The file CMake keeps at the top of each build tree it configures,
+    # which marks the folder that holds it as one: a gem's own build's,
+    # such as Lota's <tt>ext/lota/build</tt>, or a dependency's.
+    BUILD_TREE = "CMakeCache.txt"
+
     # The folder, on this computer.
     attr_reader :root
 
@@ -82,6 +87,30 @@ module Fledge
     #++
     def files
       found.select { |_, kind| kind == :file }.keys
+    end
+
+    # Whether +path+ is a folder of a CMake build tree in the folder, or in
+    # one: a folder below the top that holds BUILD_TREE.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   folder.build_tree?("ext/lota/build/CMakeFiles/lota.dir/lota.o") # => true
+    #   folder.build_tree?("ext/lota/extconf.rb") # => false
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def build_tree?(path)
+      build_trees.any? { |tree| "#{path}/".start_with?(tree) }
+    end
+
+    # Each CMake build tree's folder, with a separator after it.
+    private def build_trees
+      @build_trees ||= files.filter_map { |file| File.join(File.dirname(file), "") if File.basename(file) == BUILD_TREE && file.include?("/") }
     end
 
     # The bytes of the file at +path+ in the folder, or of the file a link
@@ -165,9 +194,11 @@ module Fledge
       Entry.at(root, paths) { |path| read(path) }
     end
 
-    # Makes +destination+ a copy of the folder, without git's files or a
-    # folder tagged as a build's output (Fledge::CacheTag), keeping links
-    # as links and each file's modification time, and returns it.
+    # Makes +destination+ a copy of the folder, without git's files, a
+    # folder tagged as a build's output (Fledge::CacheTag), or a CMake
+    # build tree (#build_tree?), which CMake refuses to configure again
+    # anywhere but where it was made, keeping links as links and each
+    # file's modification time, and returns it.
     #
     # === Example
     #
@@ -185,7 +216,7 @@ module Fledge
       tagged = [] # : Array[String]
       found.each do |path, kind|
         source = File.join(root, path)
-        next if tagged.any? { |folder| path.start_with?(folder) }
+        next if tagged.any? { |folder| path.start_with?(folder) } || build_tree?(path)
         next tagged << File.join(path, "") if kind == :directory && CacheTag.tagged?(source)
 
         copy(source, File.join(destination, path), kind)
