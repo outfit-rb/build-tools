@@ -126,10 +126,12 @@ class RuntimeProof
   # the folder that holds the runtime already built, or nil to build it.
   # +changed+ lists the files the change to prove touches, relative to
   # the checkout (FastCheck#changed), or is nil when they are not known;
-  # #checks reads them.
+  # #checks reads them. +host+ is the computer the proof runs on, a
+  # Fledge::Platform, which decides whether the runtime builds here.
   def initialize(platform: Fledge::Platform.local.name, runtimes: ENV.fetch("FLEDGE_RUNTIME_DIR", nil),
-    work: File.join(ROOT, "tmp", "proof"), out: $stdout, changed: nil
+    work: File.join(ROOT, "tmp", "proof"), out: $stdout, changed: nil, host: Fledge::Platform.local
   )
+    @host = host
     @platform = RuntimeBuilder.platform(platform)
     @runtimes = File.expand_path(runtimes) unless runtimes.to_s.empty?
     @work = work
@@ -220,7 +222,7 @@ class RuntimeProof
   end
 
   private def build(each)
-    step("the #{each} runtime", {}, *RuntimeProof.build_command(each))
+    step("the #{each} runtime", {}, *RuntimeProof.build_command(each, host: @host))
     File.join(ROOT, "tmp", "runtime")
   end
 

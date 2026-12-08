@@ -96,8 +96,10 @@ class RuntimeProofTest < Minitest::Test
     seen
   end
 
-  def proof(changed, platform: "x86_64-linux", runtimes: nil)
-    Recording.new(platform:, runtimes:, work: Dir.mktmpdir, out: StringIO.new, changed:)
+  # A proof as on a Mac, whatever computer the test runs on, since where
+  # a runtime builds depends on the computer.
+  def proof(changed, platform: "x86_64-linux", runtimes: nil, host: MAC)
+    Recording.new(platform:, runtimes:, work: Dir.mktmpdir, out: StringIO.new, changed:, host:)
   end
 
   # What every runtime change runs: the runtime built, and the built-app
