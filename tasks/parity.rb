@@ -257,6 +257,7 @@ class Parity
     project = Parity.gem_probe(File.join(@work, "#{program}-app"), source:, program:)
     reference = Parity.gem_probe(File.join(@work, "reference-#{program}-app"), source:, program:)
     bundle = File.join(File.dirname(@ruby), "bundle")
+    install_bundler(env)
     install = [@ruby, bundle, "install", "--quiet"]
     system(developer(env).merge("BUNDLE_FROZEN" => "true"), *install, chdir: reference, unsetenv_others: true, exception: true)
     launcher = build_app(File.join(project, "exe", program), name)
@@ -268,6 +269,25 @@ class Parity
     return differences.all?(&:justified?) unless platform.windows? && program == "my_cool_app"
 
     [differences.all?(&:justified?), check_spelled_otherwise(env, [@ruby, bundle, "exec", @ruby, "exe/#{program}"], reference, launcher)].all?
+  end
+
+  # Installs into the person's GEM_HOME the Bundler every fixture locks,
+  # which a developer's bundle install would download from RubyGems.org and
+  # install there, from the .gem file Fledge's setup installed it from
+  # (Parity.bundler_gem), so the check reaches no server
+  # (setdef/Fledge#314).
+  private def install_bundler(env)
+    gem = File.join(File.dirname(@ruby), "gem")
+    system(developer(env), @ruby, gem, "install", "--local", "--no-document", "--quiet", Parity.bundler_gem,
+      unsetenv_others: true, exception: true)
+  end
+
+  # The .gem file of the Bundler that runs Fledge's bundle, the one
+  # Fledge and every fixture lock (test/fixture_lockfiles_test.rb), in the
+  # cache of the gem folder Fledge's setup installed it into.
+  def self.bundler_gem
+    path = Gem.loaded_specs.fetch("bundler").cache_file
+    File.file?(path) ? path : raise("no #{File.basename(path)} where Fledge's setup installed Bundler; run bin/setup")
   end
 
   # On Windows, whose variable names ignore case, the gem-shaped check
