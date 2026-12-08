@@ -113,11 +113,9 @@ in_image() {
   local status=0
   ruby tasks/runtime_builder.rb "$platform" || status=$?
   # The checkout, the downloads, and the built Rubies are the caller's:
-  # hand back what the build wrote there.
-  if [ -n "${FLEDGE_OWNER:-}" ]; then
-    chown -R "$FLEDGE_OWNER" "$(dirname "$archive")/.." "$XDG_CACHE_HOME/fledge/rubies"
-    [ ! -d tmp/runtime ] || chown -R "$FLEDGE_OWNER" tmp/runtime
-  fi
+  # hand back what the build wrote there, tmp, which the build may have
+  # made, included, since the runner's next step writes beside tmp/runtime.
+  .github/scripts/hand-back.sh /fledge "$XDG_CACHE_HOME/fledge"
   exit "$status"
 }
 
