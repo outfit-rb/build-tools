@@ -261,7 +261,7 @@ module Fledge
         return nil unless app.gemfile
 
         cache = File.dirname(runtimes.cache)
-        fetcher = GemFetcher.new(cache: File.join(cache, "gems"), project: app.root, log: @err)
+        fetcher = GemFetcher.new(cache: File.join(cache, "gems"), project: app.root, log: @err, env: @env)
         checkouts = GitCheckout.new(cache: File.join(cache, "git"), work:, log: @err)
         AppGems.new(app:, bundle: Bundle.new(app, gemspec_loads: @gemspec_loads), fetcher:, checkouts:, compiler: compiler(runtimes, work), system32: VisualCRuntime.system32(@env))
       end

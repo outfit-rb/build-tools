@@ -63,13 +63,16 @@ module Fledge
     #                  PUBLIC_SERVERS).
     # [waits] The seconds to wait before each try again of a download
     #         that failed for a moment (default: Download::WAITS).
-    def initialize(cache:, project:, gem_path: Gem.path, log: nil, public_servers: PUBLIC_SERVERS, waits: Download::WAITS)
+    # [env] The environment whose proxy settings a download uses
+    #       (default: ENV).
+    def initialize(cache:, project:, gem_path: Gem.path, log: nil, public_servers: PUBLIC_SERVERS, waits: Download::WAITS, env: ENV)
       @cache = cache
       @project = project
       @gem_path = gem_path
       @log = log
       @public_servers = public_servers
       @waits = waits
+      @env = env
     end
 
     # The path of a <tt>.gem</tt> file for +gem+ (a Fledge::LockedGem)
@@ -93,7 +96,7 @@ module Fledge
       return found if found
 
       @log&.puts "Downloading #{gem.file_name} from #{gem.remote}"
-      Download.save(gem.url, to: cached, sha256: gem.sha256, credentials: gem.credentials, waits: @waits, log: @log)
+      Download.save(gem.url, to: cached, sha256: gem.sha256, credentials: gem.credentials, waits: @waits, log: @log, env: @env)
     rescue Download::Missing => e
       raise Error, missing(gem, e.status)
     rescue Download::Refused => e

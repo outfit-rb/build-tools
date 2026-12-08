@@ -125,7 +125,8 @@ module Fledge
     # when it answers 404 or 410. A read that fails with
     # Fledge::Download::Unavailable or Fledge::Download::Unreachable is
     # tried again after each of +waits+, in seconds (by default none),
-    # saying so on +log+ when one is given, as #save does.
+    # saying so on +log+ when one is given, as #save does. It connects
+    # through the proxy that +env+ (ENV by default) names, as #save does.
     #
     # === Example
     #
@@ -138,10 +139,10 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def self.read(url, waits: [], log: nil)
+    def self.read(url, waits: [], log: nil, env: ENV)
       again(waits, log) do
         body = +""
-        get(url) { |response| response.read_body { |chunk| body << chunk } }
+        get(url, env:) { |response| response.read_body { |chunk| body << chunk } }
         body
       end
     end
@@ -169,6 +170,11 @@ module Fledge
     # Fledge::Download::Stalled, an Unreachable, and one that takes long
     # says on +log+ how far it got.
     #
+    # A download connects through the proxy that +env+ (ENV by default)
+    # names in <tt>http_proxy</tt>, unless <tt>no_proxy</tt> lists its
+    # host, as Net::HTTP does with ENV. A command given another +env+
+    # downloads through that one's proxy.
+    #
     # === Example
     #
     #--
@@ -180,14 +186,14 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def self.save(url, to:, sha256:, credentials: nil, waits: WAITS, log: nil, pace: PACE)
+    def self.save(url, to:, sha256:, credentials: nil, waits: WAITS, log: nil, pace: PACE, env: ENV)
       FileUtils.mkdir_p(File.dirname(to))
       locked(to, log) do
         next if File.file?(to) && Digest::SHA256.file(to).hexdigest == sha256.downcase
 
         partial = "#{to}.part"
         begin
-          verify(url, again(waits, log) { stream(url, partial, credentials, pace, log) }, sha256)
+          verify(url, again(waits, log) { stream(url, partial, credentials, pace, log, env) }, sha256)
           File.rename(partial, to)
         ensure
           FileUtils.rm_f(partial)
@@ -214,10 +220,10 @@ module Fledge
 
     # Writes the body at +url+ to +partial+, from its first byte, held to
     # +pace+ and reporting on +log+, and returns its SHA-256.
-    private_class_method def self.stream(url, partial, credentials, pace, log) # :nodoc:
+    private_class_method def self.stream(url, partial, credentials, pace, log, env) # :nodoc:
       digest = Digest::SHA256.new
       File.open(partial, "wb") do |file|
-        get(url, credentials:, pace:) do |response|
+        get(url, credentials:, pace:, env:) do |response|
           meter = Meter.new(url, pace, response.content_length, log)
           response.read_body do |chunk|
             digest << chunk
@@ -259,11 +265,13 @@ module Fledge
     # Net::HTTP would otherwise take for the whole body (+ignore_eof+ is
     # true by default), so a connection that broke off is Unreachable
     # and tried again, not a Mismatch.
-    private_class_method def self.get(url, redirects = REDIRECTS, credentials: nil, pace: PACE, &block) # :nodoc:
+    private_class_method def self.get(url, redirects = REDIRECTS, credentials: nil, pace: PACE, env: ENV, &block) # :nodoc:
       uri = URI(url)
       raise Error, "#{url} is not an http or https URL" unless uri.is_a?(URI::HTTP) && uri.host
 
-      Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https", ignore_eof: false, read_timeout: pace.seconds) do |http|
+      proxy = proxy_for(uri, env)
+      Net::HTTP.start(uri.host, uri.port, proxy&.hostname, proxy&.port, proxy&.user, proxy&.password,
+        use_ssl: uri.scheme == "https", ignore_eof: false, read_timeout: pace.seconds) do |http|
         request = Net::HTTP::Get.new(uri.request_uri)
         if credentials
           user, password = login(credentials)
@@ -272,7 +280,7 @@ module Fledge
         http.request(request) do |response|
           case response
           when Net::HTTPSuccess then block.call(response)
-          when Net::HTTPRedirection then follow(uri, response["location"].to_s, redirects, credentials, pace, &block)
+          when Net::HTTPRedirection then follow(uri, response["location"].to_s, redirects, credentials, pace, env, &block)
           when Net::HTTPUnauthorized, Net::HTTPForbidden
             raise Refused.new("could not download #{url}: #{response.code} #{response.message}", response.code.to_i)
           when Net::HTTPNotFound, Net::HTTPGone
@@ -285,6 +293,13 @@ module Fledge
       raise Unreachable, "could not download #{url}: #{e.message}"
     end
 
+    # The proxy +env+ names for a request to +uri+, or +nil+. It reads
+    # +http_proxy+ and +no_proxy+ for a request to either scheme, as
+    # Net::HTTP reads them from ENV when it is given no proxy.
+    private_class_method def self.proxy_for(uri, env) # :nodoc:
+      URI::HTTP.build(host: uri.host, port: uri.port).find_proxy(env)
+    end
+
     # The error for a response that is neither a success, a redirect, nor
     # a login or missing-file answer: Unavailable when another try may
     # succeed, Unsuccessful when it will not.
@@ -294,13 +309,13 @@ module Fledge
       kind.new("could not download #{url}: #{response.code} #{response.message}", status)
     end
 
-    private_class_method def self.follow(from, location, redirects, credentials, pace, &) # :nodoc:
+    private_class_method def self.follow(from, location, redirects, credentials, pace, env, &) # :nodoc:
       raise Error, "#{from} redirected more than #{REDIRECTS} times" if redirects.zero?
 
       to = from.merge(location)
       raise Error, "#{from} redirected from HTTPS to plain HTTP (#{to}); refusing" if from.scheme == "https" && to.scheme != "https"
 
-      get(to.to_s, redirects - 1, credentials: (credentials if to.host == from.host && to.port == from.port), pace:, &)
+      get(to.to_s, redirects - 1, credentials: (credentials if to.host == from.host && to.port == from.port), pace:, env:, &)
     end
 
     # The user and password in +credentials+, decoded as a URL's are.

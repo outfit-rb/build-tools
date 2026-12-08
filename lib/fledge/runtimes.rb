@@ -270,7 +270,7 @@ module Fledge
     private def from(base, name, destination, sha256)
       folder = "#{base}/v#{VERSION}"
       @log&.puts "Downloading #{name} from #{folder}"
-      Download.save("#{folder}/#{name}", to: destination, sha256:, waits: @waits, log: @log)
+      Download.save("#{folder}/#{name}", to: destination, sha256:, waits: @waits, log: @log, env: @env)
     end
 
     # The SHA-256 the release lists for +name+, the runtime of +platform+.
@@ -302,7 +302,7 @@ module Fledge
       @log&.puts "Downloading #{SUMS} from #{folder}"
       url = "#{folder}/#{SUMS}"
       text = begin
-        Download.read(url, waits: @waits, log: @log)
+        Download.read(url, waits: @waits, log: @log, env: @env)
       rescue Download::Missing => e
         raise Error, "Fledge #{VERSION} has no release to take runtimes from: #{e.message}. Install Fledge from a release " \
           "tag, or set FLEDGE_RUNTIME_DIR to a folder of runtimes you built (rake runtime) and FLEDGE_RUNTIME_DIR_UNCHECKED=1."

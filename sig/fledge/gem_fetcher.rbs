@@ -7,9 +7,10 @@ module Fledge
     @gem_path: Array[String]
     @log: CLI::_Output?
     @waits: Array[Integer]
+    @env: Runtimes::_Env
     attr_reader public_servers: Array[String]
 
-    def initialize: (cache: String, project: String, ?gem_path: Array[String], ?log: CLI::_Output?, ?public_servers: Array[String], ?waits: Array[Integer]) -> void
+    def initialize: (cache: String, project: String, ?gem_path: Array[String], ?log: CLI::_Output?, ?public_servers: Array[String], ?waits: Array[Integer], ?env: Runtimes::_Env) -> void
 
     def fetch: (LockedGem gem) -> String
 
