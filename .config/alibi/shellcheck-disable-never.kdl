@@ -6,21 +6,6 @@
 files "{bin/*,.github/scripts/*,.github/workflows/*.yml}"
 pattern #"#\s*shellcheck\s+disable\s*="#
 
-alibi ".github/scripts/deliver-deb.sh" {
-  snippet #"""
-    # shellcheck disable=SC2086 # $as is a command and its arguments
-    (cd / && env -i PATH="$empty" HOME="$work" TMPDIR="$work" "$@" $as "$program" "$report" 4) >"$work/out" 2>"$work/err"
-    """#
-  reason """
-    `$as` is empty, or the `setpriv` command that runs the program as the
-    user `nobody`, with its options, and the shell has to split it into
-    words, which quoting it would stop. The script is POSIX `sh`, which has
-    no array to hold a command in. `"$@"` before it is already the
-    caller's own words, so `set --` can't carry `$as` as well.
-    """
-}
-
-
 alibi ".github/scripts/make-test-identity.sh" {
   snippet #"""
     # shellcheck disable=SC2046 # each keychain on the list is its own argument
