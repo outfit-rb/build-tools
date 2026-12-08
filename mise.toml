@@ -71,7 +71,7 @@ jq = "1.8.2"
 # Rust compiles the Rust gems of the examples and fixtures: rust_phone's
 # for each phone's targets, whose standard libraries rustup adds (the
 # iOS device and Simulator, and Android's arm64-v8a and x86_64), and
-# native_app's and rust_lengths' for the desktop. The release CI's
+# rust_lengths' for the desktop. The release CI's
 # RUST_TOOLCHAIN names, which Ferro's gems are tested with. mise
 # installs it with rustup, which checks every component it downloads
 # against the SHA-256 that release's manifest lists
@@ -321,7 +321,7 @@ platforms.macos-arm64 = { url = "https://dist.pkgx.dev/tukaani.org/xz/darwin/aar
 platforms.macos-x64 = { url = "https://dist.pkgx.dev/tukaani.org/xz/darwin/x86-64/v5.8.4.tar.xz", checksum = "sha256:d93afe9dbb1b19e4e60c336d6f0893e90be3815c025d482a42e6bdd72bb4b63f", bin_path = "tukaani.org/xz/v5.8.4/bin" }
 
 # On Linux, libclang, which bindgen loads to read Ruby's headers when
-# rb-sys builds a Rust gem (test/fixtures/native_app's ferro-idna). GitHub's
+# rb-sys builds a Rust gem. GitHub's
 # runners have one, a stock Linux computer does not. The libclang 18.1.1
 # wheel of PyPI's libclang package (LLVM's own build, which clang's
 # Python bindings load), by the SHA-256 PyPI records for each file. A
