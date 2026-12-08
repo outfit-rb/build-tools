@@ -6,9 +6,8 @@ require_relative "../tasks/runtime_builder"
 # The parts of the mobile runtimes (ADR 099) that need no Xcode or NDK:
 # their names and targets, their pins, their release assets, the edits
 # they make to Ruby's source, and how Ruby's bundled gems with C
-# extensions stay gems. CI's mobile runtime jobs build the real ones, and
-# its mobile parity jobs run them in the iOS Simulator and an Android
-# emulator.
+# extensions stay gems. CI's macOS and x86_64 Linux legs build the real
+# ones, and run apps on them in the iOS Simulator and an Android emulator.
 class MobileRuntimeTest < Minitest::Test
   def mobile(name)
     RuntimeBuilder.platform(name)

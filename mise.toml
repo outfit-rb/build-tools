@@ -212,7 +212,7 @@ os = ["windows"]
 platforms.windows-x64 = { url = "https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.buildtools/10.0.28000.2705/microsoft.windows.sdk.buildtools.10.0.28000.2705.nupkg", checksum = "sha256:8bfdfb6ca2633f531cf80b5fa22512ba61a394d7988f0970db83baadc67929ed", format = "zip", bin_path = "bin/10.0.28000.0/x64" }
 platforms.windows-arm64 = { url = "https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.buildtools/10.0.28000.2705/microsoft.windows.sdk.buildtools.10.0.28000.2705.nupkg", checksum = "sha256:8bfdfb6ca2633f531cf80b5fa22512ba61a394d7988f0970db83baadc67929ed", format = "zip", bin_path = "bin/10.0.28000.0/arm64" }
 
-# On Windows, PowerShell 7, which runs the Delivery scripts in
+# On Windows, PowerShell 7, which runs the PowerShell scripts in
 # .github/scripts as CI runs them (pwsh -NoProfile -File SCRIPT), on a
 # Windows computer that has only Windows PowerShell, whose execution
 # policy may forbid scripts; pwsh's own default on Windows,
@@ -276,7 +276,7 @@ os = ["windows"]
 platforms.windows-x64 = { url = "https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-win.zip", checksum = "sha256:07fc8261b42b20e71d1720b39068c2e14ffcee6396b76fb7a795fb460b78dc65" }
 platforms.windows-arm64 = { url = "https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-winarm64.zip", checksum = "sha256:e52f0bdef9dfb1003229dbd6508a508c4073fd017247002adc66e5e806cb0391" }
 
-# ccache, which CI's Build jobs put before the compiler for
+# ccache, which CI's legs put before the compiler for
 # examples/lota_pop, through CMAKE_C_COMPILER_LAUNCHER and
 # CMAKE_CXX_COMPILER_LAUNCHER, which Lota's extconf.rb passes to CMake:
 # fledge build compiles LÖVE's engine and Lota's extension afresh in
@@ -339,7 +339,7 @@ platforms.linux-arm64 = { url = "https://files.pythonhosted.org/packages/3c/3d/f
 # mise.rust.toml, bindgen loads its libclang: LIBCLANG_PATH, which
 # .config/mise/libclang.env sets from FLEDGE_LIBCLANG, names its folder,
 # with forward slashes, and clang-sys then searches that folder alone.
-# Where neither is, as on a Mac or in CI's jobs that install only some
+# Where neither is, as on a Mac or in CI's legs that install only some
 # tools, mise
 # reads no such file and FLEDGE_LIBCLANG is empty, and clang-sys finds
 # the computer's own libclang as before. An empty LIBCLANG_PATH would
@@ -360,9 +360,9 @@ FLEDGE_RUST_HOMES = { value = '{% if os() == "windows" %}{{ env.MISE_DATA_DIR | 
 # from the msys2 tool above; MSYS2's own usr/bin, which ridk puts on PATH
 # too, RubyInstaller adds itself whenever it installs a gem, as Fledge's
 # builds do (Fledge::NativeBuild). Elsewhere mise sets the three
-# variables below empty, and only RubyInstaller reads them. A job that
+# variables below empty, and only RubyInstaller reads them. A leg that
 # installs only some of this file's tools (install_args in ci.yml's
-# Runtime job) has no path for the others, and mise cannot render a path
+# matrix) has no path for the others, and mise cannot render a path
 # it lacks, so each variable is empty there too.
 _.file = [
   { path = ".config/mise/{{ os() }}-{{ arch() }}.env", tools = true },
@@ -376,8 +376,8 @@ RUBY_DLL_PATH = { value = '{% if os() == "windows" and tools["http:msys2-zlib"] 
 # stdbool.h), which bindgen's parse of Ruby's headers needs, so where it
 # is installed the C compiler's folder of the same headers is searched
 # after every other, ahead of whatever the environment already gives.
-# Where LLVM is, on Windows, clang gets the arguments CI's Windows Build
-# job gives it (ci.yml, "Point bindgen and RubyInstaller at MSYS2"):
+# Where LLVM is, on Windows, clang gets the arguments CI's x64 Windows
+# leg gives it (ci.yml, "Point bindgen and RubyInstaller at MSYS2"):
 # MinGW's target and the MSYS2 above as its sysroot, with forward
 # slashes, since bindgen splits the variable as a shell would, and two
 # defines that keep it out of AVX-512 headers it cannot parse

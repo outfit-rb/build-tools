@@ -8,7 +8,7 @@ class MobileParity
   # The HTTPS server the mobile check's app asks (test/fixtures/mobile_hello),
   # on the computer that runs the check, so that the check reaches
   # nothing beyond it and a server anyone else runs cannot turn it red:
-  # the one Delivery's desktop checks ask (.github/scripts/https-server.sh),
+  # the one the desktop checks ask (.github/scripts/https-server.sh),
   # whose certificate a test authority made for the run has signed.
   #
   # The check puts that authority where the phone's Ruby reads its

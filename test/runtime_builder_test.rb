@@ -7,7 +7,7 @@ require_relative "support/ruby_source_pin"
 require_relative "../tasks/runtime_builder"
 
 # The parts of rake runtime that need no compiler: the pins it reads, the
-# pruning it does, and the license audit it runs before it archives. CI's runtime jobs build real
+# pruning it does, and the license audit it runs before it archives. CI's legs build real
 # runtimes, and test/integration/built_app_test.rb runs them.
 class RuntimeBuilderTest < Minitest::Test
   LEAKED = { "RUBYOPT" => "-rbundler/setup", "BUNDLE_GEMFILE" => "/nowhere/Gemfile", "RUBYLIB" => "/nowhere/lib" }.freeze

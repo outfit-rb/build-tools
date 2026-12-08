@@ -579,7 +579,7 @@ class LicenseAuditTest < Minitest::Test
     refute_includes text, "Third-party software in this app"
     assert_includes text.split("COMPONENTS").first.tr("\n", " "),
       "The app's own code, and the gems its developer added, are not listed here"
-    assert_match(/^This app was built with Fledge 0\.0\.0 /, text, "Delivery's scripts find the notices by this line")
+    assert_match(/^This app was built with Fledge 0\.0\.0 /, text, "installed.yml's delivery scripts find the notices by this line")
   end
 
   # Ruby's LEGAL and the license texts hold non-ASCII bytes, and a build

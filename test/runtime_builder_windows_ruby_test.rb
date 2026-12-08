@@ -5,7 +5,7 @@ require_relative "../tasks/runtime_builder"
 
 # The parts of a Windows runtime whose Ruby is built from source that
 # need no Windows (RuntimeBuilder::WindowsRuby and what it shares with the
-# Windows recipe); CI's Windows Runtime job builds the real one.
+# Windows recipe).
 class RuntimeBuilderWindowsRubyTest < Minitest::Test
   SOURCES = YAML.safe_load_file(File.join(RuntimeBuilder::ROOT, "runtime", "sources.yml"))
 

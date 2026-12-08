@@ -6,7 +6,7 @@ source "https://rubygems.org"
 gemspec
 
 # The tools that test, lint, and document Fledge. A computer that only
-# runs fledge from this checkout, as CI's Build jobs do, installs the
+# runs fledge from this checkout, as CI's legs that build apps do, installs the
 # gemspec's gems alone with bundle config set without development.
 group :development do
   gem "irb"

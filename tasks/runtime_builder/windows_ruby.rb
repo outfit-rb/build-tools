@@ -203,7 +203,7 @@ class RuntimeBuilder
 
     # How this Ruby finds its CA certificates: in the bundle it carries
     # where RubyInstaller's carries one, lib/ruby/ABI/etc/ssl/cert.pem
-    # (which the Windows Delivery adds an authority to), unless
+    # (to which installed.yml's Windows delivery adds an authority), unless
     # SSL_CERT_FILE names another, as RubyInstaller's does, and never in
     # OpenSSL's compiled-in folder (Shared), which an app run without an
     # installer does not have. OpenSSL reads the file from a variable of

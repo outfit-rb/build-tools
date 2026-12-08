@@ -391,7 +391,7 @@ class PinMove
   # runtime/licenses.yml's platform to that name where it differs. A Ruby
   # names its platform (RbConfig's arch, so RUBY_PLATFORM and the RubyGems
   # platform Bundler runs as) for the macOS it was built on, and the
-  # license audit, parity, and Delivery read the name there (runtimes.md,
+  # license audit and parity read the name there (runtimes.md,
   # "The move").
   private def archive(upstream, platform, pattern, compiled, changed)
     sources = YAML.safe_load(read("runtime/sources.yml"))

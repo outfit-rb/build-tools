@@ -29,7 +29,7 @@ alibi ".rubocop.yml" {
     `test/fixtures/package_managers/` holds the recipes of each package
     manager, which that manager reads, and Homebrew's formula in it is the
     one Ruby file. The proof installs that file as it is, with Homebrew,
-    in CI's jobs, so a style change to it is not one to make for a linter
+    in the package managers' workflow, so a style change to it is not one to make for a linter
     before a push. RuboCop finds two offenses in it today: a
     missing `frozen_string_literal` comment, and no space around the `/` of
     `libexec/"Hello"`.

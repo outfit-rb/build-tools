@@ -5,8 +5,7 @@ require_relative "../tasks/runtime_builder"
 
 # A Windows runtime whose Ruby pin names no archive builds that Ruby
 # from source, in an MSYS2 of its own unpacked from pinned, signed files
-# (RuntimeBuilder::Msys2). CI's Windows Runtime jobs build real ones;
-# these tests need no Windows.
+# (RuntimeBuilder::Msys2). These tests need no Windows.
 class RuntimeBuilderMsys2Test < Minitest::Test
   SOURCES = YAML.safe_load_file(File.join(RuntimeBuilder::ROOT, "runtime", "sources.yml"))
   FINGERPRINT = SOURCES.dig("msys2", "base", "signature", "key", "fingerprint")

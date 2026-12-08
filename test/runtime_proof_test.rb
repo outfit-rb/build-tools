@@ -14,7 +14,7 @@ class RuntimeProofTest < Minitest::Test
     RuntimeProof.build_command(RuntimeBuilder.platform(name), host:)
   end
 
-  # A glibc Linux runtime is built in the image CI's Runtime job builds
+  # A glibc Linux runtime is built in the image CI's Linux legs build
   # it in, by the same script; a Mac's and Android's by the builder.
   def test_builds_each_runtime_as_cis_runtime_jobs_do
     assert_equal ["bash", ".github/scripts/glibc-runtime.sh", "x86_64-linux"], build_command("x86_64-linux")
@@ -194,7 +194,7 @@ class RuntimeProofTest < Minitest::Test
     assert_equal %i[parity licensing_page], proof(%w[tasks/license_audit/notices.rb]).checks
   end
 
-  # CI's jobs pass no files, and a proof that does not know them cannot
+  # CI passes no files, and a proof that does not know them cannot
   # leave a check out, so each runs every check.
   def test_files_not_known_run_every_check
     every = %i[parity licensing_page]

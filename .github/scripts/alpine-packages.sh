@@ -17,7 +17,7 @@
 #                               kernel's headers, which build-base leaves
 #                               out and the libffi ffi 1.17.4 carries
 #                               includes
-#   alpine-packages.sh deliver  what Delivery checks a built app with, on
+#   alpine-packages.sh deliver  what installed.yml's delivery checks a built app with, on
 #                               a computer with no Ruby: script(1) and
 #                               pgrep for the console,
 #                               desktop-file-validate; file, which
@@ -35,7 +35,7 @@
 # only each package's newest build, so a rebuild of the pinned version
 # installs and a new upstream version fails the job until the pin watch
 # moves it.
-# The versions are read with awk, since Delivery's Alpine has no Ruby.
+# The versions are read with awk, since installed.yml's delivery Alpine has no Ruby.
 
 set -eu
 

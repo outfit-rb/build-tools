@@ -615,7 +615,7 @@ class PinMoveTest < Minitest::Test
   # (rv-ruby 20261119's, built on macOS 15, calls itself arm64-darwin24
   # where 20261023's said arm64-darwin23). The move reads the name in
   # the new archive and moves runtime/licenses.yml's platform to it,
-  # which the license audit, parity, and Delivery read, with a line in
+  # which the license audit and parity read, with a line in
   # CHANGELOG.md, since RUBY_PLATFORM is what an app's code sees.
   def test_an_rv_ruby_release_that_renames_its_platform_moves_the_platform
     rv_ruby(rv_archive(arch: "arm64-darwin24")) do |move, answers|
