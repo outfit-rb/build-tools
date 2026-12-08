@@ -27,7 +27,7 @@ require_relative "parity"
 # name in a fixed list; test/fixtures/rake_phone,
 # whose path gem, rakesum, builds its C extensions from a Rakefile, with
 # mkmf, as digest-crc's does; test/fixtures/rust_phone,
-# whose gem's Rust extension (rb-sys and magnus) Cargo builds for each of
+# whose gem's Rust extension, with no crates, Cargo builds for each of
 # the phone's targets; test/fixtures/ffi_phone, whose ffi gem from
 # rubygems.org builds the libffi it bundles and calls C by name, with a
 # Ruby block as a callback; test/fixtures/ffi_library_phone, whose gems from
