@@ -28,6 +28,12 @@ namespace :test do
     require_relative "test_gems"
     TestGems.new.fetch
   end
+
+  desc "Build again the gems fixtures keep in vendor/cache from test/fixtures/gems, and write their SHA-256s into the fixtures' lockfiles (tasks/fixture_gems.rb)"
+  task :fixture_gems do
+    require_relative "fixture_gems"
+    FixtureGems.refresh
+  end
 end
 
 # The integration tests take their builds' gems from what rake test:gems

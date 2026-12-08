@@ -12,8 +12,8 @@
 #                               squashfs-tools' mksquashfs for an
 #                               AppImage, and a C toolchain with
 #                               pkg-config, which compile a gem with no
-#                               build for the Ruby, as sqlite3 2.10.2 has
-#                               none for 4.1, and linux-headers, the
+#                               build for the Ruby, as my_cool_app's
+#                               ledger has none for 4.1, and linux-headers, the
 #                               kernel's headers, which build-base leaves
 #                               out and the libffi ffi 1.17.4 carries
 #                               includes

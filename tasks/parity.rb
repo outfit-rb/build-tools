@@ -22,8 +22,8 @@ require_relative "parity/windowed"
 # very Ruby the runtime was made from (rv-ruby's, or RubyInstaller's,
 # fetched by the pins in runtime/sources.yml and left as it ships), as
 # ruby main.rb from the app's folder. Then it does the same for a
-# gem-shaped app: test/fixtures/my_cool_app (on ARM64 Windows, where its
-# sqlite3 cannot be installed, the same app without it) with the probe as
+# gem-shaped app: test/fixtures/my_cool_app (on ARM64 Windows, where CI
+# builds it no native gem, the same app without one) with the probe as
 # its exe/my_cool_app, built with its locked gems, against bundle exec ruby
 # exe/my_cool_app on the same Ruby, with the bundle installed there as
 # its developer would install it (bundle install, into GEM_HOME); and
@@ -51,12 +51,12 @@ class Parity
   PROBE = File.join(ROOT, "test", "fixtures", "parity")
   # The gem-shaped app whose exe/my_cool_app the probe stands in for.
   GEM_APP = File.join(ROOT, "test", "fixtures", "my_cool_app")
-  # Platforms on which GEM_APP's sqlite3 cannot be installed: it
-  # publishes no aarch64-mingw-ucrt build, and its source build fails
-  # there, SQLite's own configure not knowing aarch64-w64-windows-gnu.
-  WITHOUT_SQLITE3 = %w[aarch64-mingw-ucrt].freeze
-  # GEM_APP without sqlite3, which stands in for it on WITHOUT_SQLITE3.
-  GEM_APP_WITHOUT_SQLITE3 = File.join(ROOT, "test", "fixtures", "my_cool_app_without_sqlite3")
+  # Platforms on which the gem-shaped check takes GEM_APP without its
+  # native gem, ledger: those whose CI jobs build no my_cool_app
+  # (ci.yml's build-aarch64-mingw-ucrt).
+  WITHOUT_LEDGER = %w[aarch64-mingw-ucrt].freeze
+  # GEM_APP without ledger, which stands in for it on WITHOUT_LEDGER.
+  GEM_APP_WITHOUT_LEDGER = File.join(ROOT, "test", "fixtures", "my_cool_app_without_ledger")
   # The app whose Gemfile.lock names another Bundler than the runtime's,
   # whose exe/bundled_with the probe stands in for.
   BUNDLED_WITH_APP = File.join(ROOT, "test", "fixtures", "bundled_with")
@@ -105,8 +105,8 @@ class Parity
       app: [%r{\A"#{APP_GEMS}/(?<gem>(?:gems|extensions)/.*)\z}], checks: %i[bundle],
       reason: "bundle install put the gems in the person's GEM_HOME; fledge build put the same gems in the runtime's gem " \
         "folder, beside Ruby's own. " \
-        "Bundler sets up the same gems, in the same order, from each, and a gem compiled as it installs, as sqlite3 " \
-        "is on a Ruby its prebuilt gems do not yet support, adds its extensions folder from each."),
+        "Bundler sets up the same gems, in the same order, from each, and a gem compiled as it installs, as ledger " \
+        "is on a Ruby its prebuilt gems do not support, adds its extensions folder from each."),
     Justification.new(fact: "$LOADED_FEATURES", reference: [%r{\A"#{PERSON_GEMS}/gems/(?<file>bundler-(?!.*/bundler/feature_flag\.rb"\z).*)\z}],
       app: [%r{\A"#{APP_GEMS}/gems/(?<file>bundler-.*)\z}],
       checks: %i[bundle],
@@ -241,9 +241,9 @@ class Parity
   end
 
   # The gem-shaped app on the platform named +platform+: GEM_APP, or
-  # GEM_APP_WITHOUT_SQLITE3 where sqlite3 cannot be installed.
+  # GEM_APP_WITHOUT_LEDGER on WITHOUT_LEDGER.
   def self.gem_app(platform)
-    WITHOUT_SQLITE3.include?(platform) ? GEM_APP_WITHOUT_SQLITE3 : GEM_APP
+    WITHOUT_LEDGER.include?(platform) ? GEM_APP_WITHOUT_LEDGER : GEM_APP
   end
 
   # The gem-shaped check: the probe as the program exe/PROGRAM of

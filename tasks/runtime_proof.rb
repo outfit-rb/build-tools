@@ -62,7 +62,7 @@ class RuntimeProof
     tasks/parity.rb
     tasks/parity/**/*
     test/fixtures/my_cool_app/**/*
-    test/fixtures/my_cool_app_without_sqlite3/**/*
+    test/fixtures/my_cool_app_without_ledger/**/*
     test/fixtures/parity/**/*
   ].freeze
 
