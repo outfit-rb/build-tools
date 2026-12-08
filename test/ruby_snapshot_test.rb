@@ -6,7 +6,7 @@ require "zlib"
 require_relative "test_helper"
 require_relative "../tasks/ruby_snapshot"
 
-# The nightly run against Ruby's master moves the pins of the Rubies
+# The move of Ruby's master moves the pins of the Rubies
 # Fledge builds from source, and the license audit's evidence of Ruby's
 # revision, to the day's snapshot, and leaves everything else as it is.
 class RubySnapshotTest < Minitest::Test

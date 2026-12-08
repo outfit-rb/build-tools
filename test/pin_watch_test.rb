@@ -409,10 +409,58 @@ class PinWatchTest < Minitest::Test
     assert_equal ["https://api.github.com/repos/example/tool/releases?per_page=100", "https://api.github.com/repos/example/tool/releases?per_page=100&page=2"], answers.asked
   end
 
+  # A move the build cop reverted turned trunk red at that release, and
+  # moving to it again would only turn trunk red again; a newer release
+  # may hold the fix.
+  def test_a_pin_is_held_back_from_the_release_a_reverted_move_took_it_to_and_from_no_newer_one
+    sources = { "mobile" => { "openssl" => { "version" => "3.6.4" } }, "musl-ruby" => { "openssl" => { "version" => "3.6.4" } } }
+    hold = -> (version) { { "version" => version, "run" => "https://github.com/setdef/Fledge/actions/runs/1" } }
+    watched = -> (reverted) { PinWatch.new(sources:, upstreams: [PinWatch::Upstream.from("openssl", entry("openssl"), reverted)], unwatched: {}).run(Answers.new).first }
+
+    held = watched.(hold.("3.6.5"))
+    cleared = watched.(hold.("3.6.4.1"))
+
+    assert_equal [:reverted, "3.6.5", hold.("3.6.5")], [held.status, held.newer, held.to_h["reverted"]]
+    assert_equal [:newer, nil], [cleared.status, cleared.reverted]
+    assert_equal 0, PinWatch.exit_status([held]), "the hold's issue calls a person, not the watch's failure"
+  end
+
+  def test_the_watch_reads_each_hold_from_the_reverted_list
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, "runtime"))
+      FileUtils.cp(File.join(ROOT, "runtime/sources.yml"), File.join(root, "runtime"))
+      text = File.read(File.join(ROOT, "runtime/upstreams.yml")).sub(/^reverted:.*\z/m, "")
+      File.write(File.join(root, "runtime/upstreams.yml"), "#{text}reverted:\n  libffi: {version: 9.9.9, run: https://example.com/1}\n")
+      upstreams = PinWatch.load(root).upstreams.to_h { |upstream| [upstream.name, upstream.reverted] }
+
+      assert_equal({ "version" => "9.9.9", "run" => "https://example.com/1" }, upstreams.fetch("libffi"))
+      assert_nil upstreams.fetch("zlib")
+    end
+  end
+
+  # Ruby's index of master's snapshot dates it 2026-12-07, and the
+  # pre-release that keeps a snapshot is named for 20261207.
+  def test_a_snapshot_is_behind_once_the_index_names_a_later_day
+    snapshot = {
+"pins" => ["musl-ruby.ruby"],
+"field" => "url",
+"current" => "inputs-ruby-master-(?<version>\\d{8})-",
+"snapshot" => "https://cache.ruby-lang.org/pub/ruby/snapshot/snapshot-master.json",
+}
+    pinned = -> (day) { { "musl-ruby" => { "ruby" => { "url" => "https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-#{day}-9edafa91ca/snapshot-master.tar.gz" } } } }
+    index = { snapshot.fetch("snapshot") => '[{"date":"2026-12-07","filename":{"gz":"snapshot-master.tar.gz"}}]' }
+
+    behind = finding(pinned.("20261130"), "ruby-master", snapshot, Answers.new(index))
+    current = finding(pinned.("20261207"), "ruby-master", snapshot, Answers.new(index))
+
+    assert_equal [:newer, "20261130", "20261207"], [behind.status, behind.current, behind.newer]
+    assert_equal :current, current.status
+  end
+
   def test_the_watch_fails_for_an_unread_upstream_an_overdue_hold_or_an_ended_line_and_not_for_a_hold_in_time
     found = -> (status) { Struct.new(:status).new(status) }
 
-    assert_equal 0, PinWatch.exit_status([found.(:current), found.(:held), found.(:beyond)])
+    assert_equal 0, PinWatch.exit_status([found.(:current), found.(:held), found.(:beyond), found.(:reverted)])
     assert_equal 3, PinWatch.exit_status([found.(:held), found.(:newer)])
     assert_equal 1, PinWatch.exit_status([found.(:newer), found.(:overdue)])
     assert_equal 1, PinWatch.exit_status([found.(:newer), found.(:error)])

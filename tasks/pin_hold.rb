@@ -1,0 +1,127 @@
+# frozen_string_literal: true
+
+require "json"
+require "open3"
+require "yaml"
+require_relative "pin_watch"
+
+# Holds a pin back from the release a reverted move took it to.
+#
+# The pin watch lands each move on trunk with no proof of its own, and
+# trunk's next full run of CI proves it. When that run is red because of
+# the move, the build cop reverts it, as it reverts any commit. The
+# watch would then find the pin behind the same release the next day and
+# move it there again, to be reverted again.
+#
+# This reads trunk's history instead of keeping a record of its own:
+# each revert (git's "This reverts commit SHA") of a commit whose
+# Pin-moved trailer names an upstream and a release (tasks/pin_move.rb),
+# with the red run the build cop's Red-run trailer names. It holds each
+# upstream back from the newest such release still ahead of its pin, in
+# runtime/upstreams.yml's reverted list, and drops a hold once the pin
+# has reached or passed its release, as a move to a newer one does.
+#
+#   holds = PinHold.read(".")                  # what the history calls for
+#   text = PinHold.render(text, holds)         # runtime/upstreams.yml with them
+class PinHold
+  # The trailer of a move's commit that names the upstream and the
+  # release it moved to.
+  MOVED = "Pin-moved"
+
+  # The trailer of the build cop's revert that names the red run.
+  RED_RUN = "Red-run"
+
+  # What git revert writes into a revert's message.
+  REVERTS = /^This reverts commit (\h{40})\b/
+
+  # The list in runtime/upstreams.yml that holds them, which is last in
+  # the file so that it can be written whole.
+  LIST = /^reverted:.*\z/m
+
+  # One reverted move: the upstream, the release it moved to, the red
+  # run that the revert names, and the revert.
+  class Revert < Data.define(:name, :version, :run, :revert)
+    # The hold, as runtime/upstreams.yml's reverted list gives it.
+    def to_h
+      { "version" => version, "run" => run, "revert" => revert }.compact
+    end
+  end
+
+  # The holds that the history of +ref+ in the git checkout at +root+
+  # calls for, by upstream, given the checkout's pins and holds.
+  def self.read(root, ref = "HEAD")
+    watch = PinWatch.load(root)
+    current = watch.upstreams.to_h { |upstream| [upstream.name, watch.current(upstream)] }
+    held = watch.upstreams.select(&:reverted).to_h { |upstream| [upstream.name, upstream.reverted] }
+    holds(held, reverts(root, ref), current)
+  end
+
+  # Each hold of +held+, and of +reverts+, that is for a release newer
+  # than the pin +current+ names for its upstream; for an upstream with
+  # several, the newest.
+  def self.holds(held, reverts, current)
+    candidates = held.map { |name, hold| [name, hold] } + reverts.map { |revert| [revert.name, revert.to_h] }
+    candidates.each_with_object({}) do |(name, hold), holds|
+      next unless current.key?(name) && newer?(hold.fetch("version"), current.fetch(name))
+      next if holds[name] && !newer?(hold.fetch("version"), holds[name].fetch("version"))
+
+      holds[name] = hold
+    end
+  end
+
+  # The moves reverted on the history of +ref+, newest first.
+  def self.reverts(root, ref)
+    revert = git(root, "log", "--format=%H%x1f%(trailers:key=#{RED_RUN},valueonly,separator=%x2c)%x1f%B%x1e", "--grep=^This reverts commit ", ref)
+    found = revert.split("\x1e").map(&:strip).reject(&:empty?).filter_map do |record|
+      sha, run, body = record.split("\x1f", 3)
+      reverted = body[REVERTS, 1] and [reverted, sha, run.strip.empty? ? nil : run.strip]
+    end
+    return [] if found.empty?
+
+    moved = git(root, "log", "--no-walk=unsorted", "--format=%H%x1f%(trailers:key=#{MOVED},valueonly,separator=%x2c)%x1e", *found.map(&:first))
+    moves = moved.split("\x1e").map(&:strip).reject(&:empty?).to_h { |record| record.split("\x1f", 2).map(&:strip) }
+    found.filter_map do |reverted, sha, run|
+      name, version = moves[reverted].to_s.split(" ", 2)
+      Revert.new(name:, version:, run:, revert: sha) if version
+    end
+  end
+
+  # +text+, runtime/upstreams.yml, with its reverted list +holds+.
+  def self.render(text, holds)
+    raise PinWatch::Error, "runtime/upstreams.yml ends with no reverted list" unless text.match?(LIST)
+
+    list = holds.sort.map { |name, hold| "  #{name}: {#{hold.map { |key, value| "#{key}: #{JSON.generate(value.to_s)}" }.join(', ')}}\n" }
+    text.sub(LIST, list.empty? ? "reverted: {}\n" : "reverted:\n#{list.join}")
+  end
+
+  # The holds runtime/upstreams.yml's +text+ gives, by upstream.
+  def self.listed(text)
+    YAML.safe_load(text).fetch("reverted") || {}
+  end
+
+  private_class_method def self.newer?(version, than)
+    Gem::Version.new(version.to_s.tr("-", ".")) > Gem::Version.new(than.to_s.tr("-", "."))
+  rescue ArgumentError
+    false
+  end
+
+  private_class_method def self.git(root, *args)
+    out, err, status = Open3.capture3("git", *args, chdir: root)
+    raise PinWatch::Error, "git #{args.first} failed: #{err}" unless status.success?
+
+    out
+  end
+end
+
+# ruby tasks/pin_hold.rb [list]
+# rewrites runtime/upstreams.yml's reverted list from trunk's history at
+# HEAD, and prints each hold; with list, prints the holds the file gives
+# and changes nothing. Each line is NAME, VERSION, and the red run or the
+# revert, separated by tabs.
+if $PROGRAM_NAME == __FILE__
+  root = File.expand_path("..", __dir__)
+  path = File.join(root, "runtime/upstreams.yml")
+  holds = (ARGV.first == "list") ? PinHold.listed(File.read(path)) : PinHold.read(root)
+  File.write(path, PinHold.render(File.read(path), holds)) unless ARGV.first == "list"
+  holds.sort.each { |name, hold| puts [name, hold.fetch("version"), hold["run"] || hold["revert"]].join("\t") }
+end

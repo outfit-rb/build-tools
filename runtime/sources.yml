@@ -708,15 +708,15 @@ mobile:
 # Their Ruby's source is a snapshot of Ruby's master, which Ruby's
 # release tool (tool/make-snapshot) publishes each day at
 # https://cache.ruby-lang.org/pub/ruby/snapshot/snapshot-master.tar.gz,
-# with the SHA-256 its index (snapshot-master.json) gives. When the
-# nightly run against Ruby's master (.github/workflows/ruby-master.yml)
-# passes on a snapshot, it commits these pins, and the Ruby entry of
-# runtime/licenses.yml, to that snapshot, so the pins name the newest
-# snapshot that run passed on. Every snapshot since 2026-11-30 holds the
-# fixes of Ruby's security advisory of 2026-11-18, which 4.1.0-preview1
-# lacks. Ruby serves only the newest snapshot there, so the run keeps
-# that file, unchanged, as a pre-release in this repository named for
-# its source, day, and revision, and the pin holds that copy's URL.
+# with the SHA-256 its index (snapshot-master.json) gives. The pin watch
+# moves these pins, and the Ruby entry of runtime/licenses.yml, to each
+# day's snapshot, as it moves any pin (runtime/upstreams.yml,
+# ruby-master), and trunk's next full run of CI proves the move. Every
+# snapshot since 2026-11-30 holds the fixes of Ruby's security advisory
+# of 2026-11-18, which 4.1.0-preview1 lacks. Ruby serves only the newest
+# snapshot there, so the watch keeps that file, unchanged, as a
+# pre-release in this repository named for its source, day, and
+# revision, and the pin holds that copy's URL.
 # version is the Ruby's version, RUBY_VERSION and its "dev" patch level,
 # which a later snapshot keeps; the snapshot's day and revision are in
 # the URL. The phones' Ruby (mobile) and Fledge's Ruby for macOS and

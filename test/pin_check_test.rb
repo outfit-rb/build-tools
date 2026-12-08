@@ -1,0 +1,64 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+require_relative "../tasks/pin_check"
+
+# The checks the pin watch makes of a move before it commits it.
+class PinCheckTest < Minitest::Test
+  OLD = "https://example.com/libffi-3.5.2.tar.gz"
+  NEW = "https://example.com/libffi-3.8.1.tar.gz"
+
+  # A cache that serves each URL of +good+ and refuses every other, as
+  # DownloadCache refuses a file whose SHA-256 is not the pin's.
+  class Cache
+    attr_reader :asked
+
+    def initialize(*good)
+      @good = good
+      @asked = []
+    end
+
+    def fetch(url, sha256)
+      @asked << url
+      raise Fledge::Error, "the SHA-256 of #{url} is not #{sha256}" unless @good.include?(url)
+
+      "/cache/#{sha256}"
+    end
+  end
+
+  def sources(url, sha256) = "mobile:\n  libffi:\n    version: r30\n    url: #{url}\n    sha256: #{sha256}\nmusl:\n  libffi:\n    url: #{url}\n    sha256: #{sha256}\nother:\n  url: #{OLD}\n  sha256: aa\n"
+
+  def licenses(version) = "components:\n  - id: libffi-mobile\n    version: #{version}\n"
+
+  def check(cache, licensed: "3.8.1", entry: { "pins" => ["mobile.libffi"], "licenses" => ["libffi-mobile"] })
+    before = { "runtime/sources.yml" => sources(OLD, "aa"), "runtime/licenses.yml" => licenses("3.5.2") }
+    after = { "runtime/sources.yml" => sources(NEW, "bb"), "runtime/licenses.yml" => licenses(licensed) }
+    PinCheck.new(before:, after:, entry:, cache:).problems("3.8.1")
+  end
+
+  def test_a_move_whose_new_files_match_and_whose_licenses_name_it_passes
+    cache = Cache.new(NEW)
+
+    assert_empty check(cache)
+    assert_equal [NEW], cache.asked, "only the files the move put in the pins are downloaded, each once"
+  end
+
+  def test_a_new_file_that_does_not_match_its_sha256_fails
+    assert_match(/\A#{Regexp.escape(NEW)} is not the file whose SHA-256 the pin records as bb/, check(Cache.new).join)
+  end
+
+  def test_an_entry_of_the_license_map_that_does_not_name_the_new_release_fails
+    assert_equal ["runtime/licenses.yml's libffi-mobile does not name 3.8.1"], check(Cache.new(NEW), licensed: "3.5.2")
+    assert_equal ["runtime/licenses.yml has no entry libffi-musl"],
+      check(Cache.new(NEW), entry: { "pins" => ["mobile.libffi"], "licenses" => ["libffi-mobile", "libffi-musl"] })
+  end
+
+  # The NDK's entries name the release its pins carry beside the
+  # revision the watch compares.
+  # beside the revision the watch compares.
+  def test_an_entry_of_a_release_names_the_release_the_pin_now_carries
+    entry = { "pins" => ["mobile.libffi"], "release" => { "field" => "version", "licenses" => ["libffi-mobile"] } }
+
+    assert_equal ["runtime/licenses.yml's libffi-mobile does not name r30"], check(Cache.new(NEW), entry:)
+  end
+end

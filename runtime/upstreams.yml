@@ -24,6 +24,9 @@
 #   the watch dates a release newer than the pin by one HEAD request to
 #   that tarball and its Last-Modified header, and fails when the answer
 #   has none.
+# snapshot: or the URL of the index of Ruby's snapshots of a branch,
+#   whose newest snapshot's day is the release; the pins name the day in
+#   the URL of the copy this repository keeps (tasks/ruby_snapshot.rb).
 # apk: or the URL of an Alpine branch's index, with {repository} and
 #   {arch} for each of repositories and architectures; its pin is a
 #   mapping of packages, each of which is an upstream of its own, behind
@@ -121,7 +124,7 @@ watched:
   # which gives each tarball's SHA-256. Ruby's minor versions are lines:
   # a move to the next one is a planned change (releases.md, "Ruby minors
   # and runtimes"). The Rubies Fledge builds from source are a snapshot
-  # of Ruby's master until Ruby 4.1.0, and unwatched (below).
+  # of Ruby's master until Ruby 4.1.0 (ruby-master, below).
   ruby:
     pins: [ruby]
     page: https://cache.ruby-lang.org/pub/ruby/index.txt
@@ -130,6 +133,18 @@ watched:
     line: 2
     names: [Ruby]
     hold: The step from Ruby 4.1's preview to 4.1.0 is the maintainer's to take (releases.md, "The day Ruby 4.1.0 appears"); a patch of 4.1 after it waits on the code runtimes.md, "Ruby's patches, with no person", names.
+  # Ruby's master, which every Ruby Fledge builds from source pins until
+  # Ruby 4.1.0: the snapshot Ruby's index names, which is a new one each
+  # day. Ruby serves only the newest, so the move keeps it as a
+  # pre-release of this repository named for its day and revision, and
+  # pins that copy; the day's digits in that name are the pin's version.
+  ruby-master:
+    pins: [musl-ruby.ruby, mobile.ruby-ios, mobile.ruby-android, ruby-build.ruby]
+    field: url
+    current: 'inputs-ruby-master-(?<version>\d{8})-'
+    snapshot: https://cache.ruby-lang.org/pub/ruby/snapshot/snapshot-master.json
+    names: [Ruby's master]
+    licenses: [ruby]
   # PyPA's manylinux_2_28 image, which the glibc Linux runtimes build
   # in, from quay.io's listing of its tags, newest first (the first page
   # of 100 holds the newest). Each processor's image has its own
@@ -368,10 +383,6 @@ unwatched:
   replaceability.musl: CI's stand-in for libxcrypt in the replaceability proof, which no runtime carries.
   replaceability.gmp: CI's stand-in for an older GMP in the replaceability proof, which must stay older.
   mobile.xcode: Apple publishes no download to pin; CI chooses Xcode by version on the runner.
-  mobile.ruby-ios: Moves with musl-ruby.ruby, whose snapshot of Ruby's master it pins too.
-  mobile.ruby-android: Moves with musl-ruby.ruby, whose snapshot of Ruby's master it pins too.
-  ruby-build.ruby: Moves with musl-ruby.ruby, whose snapshot of Ruby's master it pins too.
-  musl-ruby.ruby: A snapshot of Ruby's master, kept as a pre-release of Fledge's, which no upstream listing orders by version; it moves to a later day's snapshot, which tasks/ruby_snapshot.rb reads, or to Ruby 4.1.0 once that is released.
   ruby-build.rust: It follows the Rust that mise.toml pins, and a person moves the two together, with rust-std-fledge in runtime/licenses.yml.
   msys2.packages: "MSYS2's packages are one rolling repository, whose package databases a person reads to choose a consistent set (each package with the dependencies its build names), and one package moved alone may no longer link with the rest; a person moves the set together when the compilers, or a DLL a runtime takes from them, need to move."
   msys2.base: Runs the build's shell and make, and ships nothing; it moves with msys2.packages, whose MSYS2 programs need its runtime.
@@ -392,3 +403,12 @@ unwatched:
   almalinux-perl.perl-Time-HiRes: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
   almalinux-perl.perl-Time-Piece: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
   almalinux-perl.perl-version: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
+
+# The moves of pins that were reverted on trunk, which the pin watch writes
+# from trunk's history (tasks/pin_hold.rb) and nobody edits: each upstream,
+# by its name above, with the release its reverted move took it to, and the
+# red run the build cop's revert names, or else the revert. The watch holds
+# the pin back from that release, and from no other, so a newer release
+# moves it and clears the hold. The list is last in this file, which the
+# watch writes whole.
+reverted: {}

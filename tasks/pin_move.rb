@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
 require "fileutils"
+require_relative "pin_hold"
 require_relative "pin_watch"
+require_relative "ruby_snapshot"
 
 # Moves the pins the watch found behind to upstream's newer release.
 #
@@ -17,7 +19,15 @@ require_relative "pin_watch"
 # and takes each new digest from the registry's listing of that tag.
 #
 # An upstream runtime/upstreams.yml marks with hold is never moved: its
-# reason says what a person has to do instead.
+# reason says what a person has to do instead. A move to a newer release
+# than the one a reverted move took the pin to clears that hold
+# (tasks/pin_hold.rb).
+#
+# Ruby's master (snapshot in runtime/upstreams.yml) moves to the day's
+# snapshot, downloaded and checked against the SHA-256 Ruby's index gives
+# it, and pinned at the copy a pre-release of this repository keeps
+# (RubySnapshot), since Ruby serves only the newest snapshot. The move
+# says which copies to keep (keeps), and the workflow makes them.
 #
 #   move = PinMove.load(".", PinWatch::Fetch.new)
 #   move.call(finding)   # => {"runtime/sources.yml" => "...", ...}
@@ -34,20 +44,34 @@ class PinMove
   # A container image pinned by tag and digest.
   IMAGE = /\A(?<repository>[^\s:@]+):(?<tag>[^\s@]+)@sha256:(?<digest>\h{64})\z/
 
-  attr_reader :texts
+  # The file that lists each upstream and its hold.
+  UPSTREAMS = "runtime/upstreams.yml"
+
+  # What a move wrote, and the pre-releases a snapshot's move needs kept:
+  # each a hash of the tag, the file, its title, and its notes.
+  attr_reader :texts, :keeps
 
   # The move of the checkout at +root+, asking +fetch+ for upstreams'
-  # records.
-  def self.load(root, fetch)
-    entries = YAML.safe_load_file(File.join(root, "runtime/upstreams.yml")).fetch("watched")
-    new(root, PinWatch.watched(entries, YAML.safe_load_file(File.join(root, "runtime/sources.yml"))), fetch)
+  # records, with each upstream's entry given its hold, if it has one,
+  # as reverted, and the keywords of PinMove.new.
+  def self.load(root, fetch, **)
+    file = YAML.safe_load_file(File.join(root, UPSTREAMS))
+    holds = file["reverted"] || {}
+    entries = PinWatch.watched(file.fetch("watched"), YAML.safe_load_file(File.join(root, "runtime/sources.yml")))
+    new(root, entries.to_h { |name, entry| [name, entry.merge({ "reverted" => holds[name] }.compact)] }, fetch, **)
   end
 
-  def initialize(root, entries, fetch)
+  # +repository+ ("owner/name") keeps the snapshots of Ruby's master the
+  # moves pin, and +cache+ (a DownloadCache, by default the computer's)
+  # downloads them.
+  def initialize(root, entries, fetch, repository: ENV.fetch("GITHUB_REPOSITORY", nil), cache: nil)
     @root = root
     @entries = entries
     @fetch = fetch
+    @repository = repository
+    @cache = cache
     @texts = {}
+    @keeps = []
   end
 
   # Why the upstream named +name+ is moved by a person, or nil.
@@ -73,8 +97,21 @@ class PinMove
     from = finding.fetch("current")
     to = finding.fetch("newer")
     raise Error, "#{name} is held: #{hold(name)}" if hold(name) && !upstream.rebuild?(to, from)
+    raise Error, "#{name}'s move to #{to} was reverted: #{entry['reverted']}" if entry.dig("reverted", "version").to_s == to
+
     before = @texts.dup
     changed = {}
+    entry["snapshot"] ? snapshot(entry, to, changed) : versions(name, entry, upstream, from, to, changed)
+    write(UPSTREAMS, PinHold.render(read(UPSTREAMS), PinHold.listed(read(UPSTREAMS)).except(name)), changed) if entry["reverted"]
+    changed
+  rescue Error, PinWatch::Error
+    @texts = before if before
+    raise
+  end
+
+  # Moves the pins of +upstream+, named +name+ with +entry+, as the
+  # release +to+ names them where +from+ named them.
+  private def versions(name, entry, upstream, from, to, changed)
     parts(entry, upstream, from, to).each do |part, named, old, new|
       swaps = move_sources(named, part, old, new, changed)
       fixtures(part, changed)
@@ -89,10 +126,45 @@ class PinMove
       archive(upstream, platform, entry.dig("platform", platform), entry.dig("compiled", platform) || {}, changed)
     end
     compiled(name, read, changed)
-    changed
-  rescue Error, PinWatch::Error
-    @texts = before if before
-    raise
+  end
+
+  # Moves the pins of Ruby's master that +entry+ names to the snapshot of
+  # the day +to+ (its digits), which the index must still name: Ruby's
+  # index names only its newest.
+  private def snapshot(entry, to, changed)
+    raise Error, "a snapshot is kept by the repository GITHUB_REPOSITORY names, and it names none" unless @repository
+
+    downloads = cache
+    day = RubySnapshot.parse(@fetch.call(entry.fetch("snapshot")))
+    raise Error, "#{entry['snapshot']} names the snapshot of #{day.date}, not of #{to}" unless day.date.delete("-") == to
+
+    path = downloads.fetch(day.url, day.sha256)
+    revision = RubySnapshot.revision(path)
+    kept = day.kept(@repository, revision)
+    write("runtime/sources.yml", kept.pin(read("runtime/sources.yml")), changed)
+    write("runtime/licenses.yml", kept.licenses(read("runtime/licenses.yml"), revision), changed)
+    @keeps << keep(day, path, revision)
+  rescue RubySnapshot::Error, Fledge::Error => e
+    raise Error, e.message
+  end
+
+  private def keep(day, path, revision)
+    notes = "Pinned input, not a Fledge release.\n\nRuby's master of #{day.date}, revision `#{revision}`, as " \
+      "cache.ruby-lang.org served it, unchanged, with the SHA-256 `#{day.sha256}`. Ruby serves only the newest " \
+      "snapshot there, so this release keeps it for the pins of `runtime/sources.yml` that name it.\n"
+    {
+"tag" => RubySnapshot.tag(day.date, revision),
+"file" => path,
+"title" => "Pinned input: Ruby's master of #{day.date}, #{revision}",
+"notes" => notes,
+}
+  end
+
+  private def cache
+    @cache ||= begin
+      require_relative "download_cache"
+      DownloadCache.new
+    end
   end
 
   # The text of +path+ as this move has it.
@@ -105,50 +177,28 @@ class PinMove
     Array(@entries.fetch(name)["names"]).first || name
   end
 
-  # The commit message of the moves of +findings+, as the workflow that
-  # proves them commits it: a subject in Conventional Commits' form, a
-  # body that says what moved and why, wrapped at 72, and the trailer
-  # every commit of Fledge's carries (CONTRIBUTING.md).
-  def message(findings)
-    moves = findings.map(&:to_h).map { |finding| "#{title(finding.fetch('name'))} #{finding.fetch('current')} to #{finding.fetch('newer')}" }
-    subject = if findings.one?
-      finding = findings.first.to_h
-      "chore: move #{title(finding.fetch('name'))} to #{finding.fetch('newer')}"
-    else
-      "chore: move #{findings.size} pins to their upstreams' newest releases"
-    end
-    list = (moves.size > 1) ? "#{moves[0..-2].join(', ')}, and #{moves.last}" : moves.first
-    body = "The pin watch found #{findings.one? ? 'this pin' : 'these pins'} behind upstream, and the " \
-      "workflow that keeps the pins current moved #{findings.one? ? 'it' : 'them'} with tasks/pin_move.rb, " \
-      "taking each SHA-256 from upstream's own record of it, and proved the move with a full run of CI " \
-      "before it reached trunk: #{list}."
-    "#{subject}\n\n#{body.gsub(/(.{1,72})(?:\s+|\z)/, "\\1\n")}\nProvenance: requested\n"
+  # The commit message of the move of +finding+, as the pin watch commits
+  # it: a subject in Conventional Commits' form; a body that says what
+  # moved and why, wrapped at 72; the Pin-moved trailer, which names the
+  # upstream and the release, for the hold a revert of the commit calls
+  # for (tasks/pin_hold.rb); and the trailer every commit of Fledge's
+  # carries (CONTRIBUTING.md).
+  def message(finding)
+    finding = finding.to_h
+    name, from, to = finding.values_at("name", "current", "newer")
+    body = "The pin watch found #{title(name)} behind upstream, at #{from}, and moved it with tasks/pin_move.rb, " \
+      "which takes each SHA-256 from upstream's own record of it, and checked each new download against its " \
+      "SHA-256. Trunk's next full run of CI proves the move, and the build cop reverts it if that run is red " \
+      "because of it, after which the watch holds the pin back from #{to}."
+    "chore: move #{title(name)} to #{to}\n\n#{body.gsub(/(.{1,72})(?:\s+|\z)/, "\\1\n")}\n" \
+      "#{PinHold::MOVED}: #{name} #{to}\nProvenance: requested\n"
   end
 
-  # Moves each of +findings+, the watch's report's hashes, with +move+,
-  # printing to +out+ what became of each, and returns those it moved and
-  # those it could not, for which a person is needed.
-  def self.move_each(move, findings, out:)
-    moved = []
-    failed = []
-    findings.each do |finding|
-      moving = "#{finding['name']} #{finding['current']} -> #{finding['newer']}"
-      changed = move.call(finding)
-      out.puts "moved    #{moving}: #{changed.keys.join(', ')}"
-      moved << finding
-    rescue Error, PinWatch::Error => e
-      out.puts "failed   #{moving}: #{e.message}"
-      failed << finding
-    end
-    [moved, failed]
-  end
-
-  # Writes every text this move changed into the checkout, or into the
-  # folder +root+ instead, at the same paths, so it can be compared.
-  def save(root = @root)
+  # Writes every text this move changed into the checkout.
+  def save
     @texts.each do |path, text|
-      FileUtils.mkdir_p(File.dirname(File.join(root, path)))
-      (text.encoding == Encoding::BINARY) ? File.binwrite(File.join(root, path), text) : File.write(File.join(root, path), text)
+      FileUtils.mkdir_p(File.dirname(File.join(@root, path)))
+      (text.encoding == Encoding::BINARY) ? File.binwrite(File.join(@root, path), text) : File.write(File.join(@root, path), text)
     end
   end
 
@@ -483,24 +533,29 @@ class PinMove
   end
 end
 
-# ruby tasks/pin_move.rb REPORT [--only NAME] [--into DIR] [--message FILE]
-# moves every pin the watch's REPORT found behind, or only the one named,
-# prints each move, and writes the files it changed into the checkout,
-# or, with --into, into DIR at the same paths, for a run that must change
-# nothing to compare them with the checkout's. With --message, it writes
-# the commit message of what it moved into FILE. It exits 1
-# when a pin behind could not be moved. A pin held for a person is not
-# in the report as behind, but as held, and is left.
+# ruby tasks/pin_move.rb REPORT NAME [--message FILE] [--keep FILE]
+# moves the pin NAME that the watch's REPORT found behind, says so, and
+# writes the files it changed into the checkout; with --message, writes
+# the move's commit message into FILE, and with --keep, the pre-releases
+# it needs kept into FILE, as JSON. It exits 1, saying why, when the pin
+# could not be moved, and changes nothing then. A pin held for a person
+# or held back by a reverted move is not in the report as behind.
 if $PROGRAM_NAME == __FILE__
   args = ARGV.dup
-  into = (index = args.index("--into")) && args.slice!(index, 2).last
-  only = (index = args.index("--only")) && args.slice!(index, 2).last
   message = (index = args.index("--message")) && args.slice!(index, 2).last
-  findings = JSON.parse(File.read(args.fetch(0))).select { |finding| finding["status"] == "newer" }
-  findings.select! { |finding| finding["name"] == only } if only
+  keep = (index = args.index("--keep")) && args.slice!(index, 2).last
+  report, name = args
+  finding = JSON.parse(File.read(report)).find { |each| each["name"] == name && each["status"] == "newer" } or
+    abort "#{report} does not find #{name} behind"
+  moving = "#{name} #{finding['current']} -> #{finding['newer']}"
   move = PinMove.load(File.expand_path("..", __dir__), PinWatch::Fetch.new(token: ENV.fetch("GITHUB_TOKEN", nil)))
-  moved, failed = PinMove.move_each(move, findings, out: $stdout)
-  into ? move.save(into) : move.save
-  File.write(message, move.message(moved)) if message && moved.any?
-  exit(failed.empty? ? 0 : 1)
+  begin
+    changed = move.call(finding)
+  rescue PinMove::Error, PinWatch::Error => e
+    abort "failed   #{moving}: #{e.message}"
+  end
+  move.save
+  puts "moved    #{moving}: #{changed.keys.join(', ')}"
+  File.write(message, move.message(finding)) if message
+  File.write(keep, JSON.generate(move.keeps)) if keep
 end

@@ -18,21 +18,15 @@ require "zlib"
 # entry for Ruby with them. The SHA-256 is the index's, so the build
 # still checks the download.
 #
-# Ruby serves only the newest snapshot at that URL, so the nightly
-# workflow moves the pins in its own checkout to that URL and builds.
-# When everything passes, it keeps the tarball as a pre-release of
-# Fledge's repository, named for its day and revision (RubySnapshot.tag),
-# and commits the pins that name that copy (+kept+).
+# Ruby serves only the newest snapshot at that URL, so the pin watch
+# keeps the tarball as a pre-release of Fledge's repository, named for
+# its day and revision (RubySnapshot.tag), and pins that copy (+kept+),
+# as tasks/pin_move.rb moves Ruby's master.
 #
-# Use it in the nightly workflow, or in a scratch clone, before
+# To build against the day's snapshot in a scratch clone, before
 # <tt>rake runtime</tt>:
 #
 #   ruby tasks/ruby_snapshot.rb   # rewrites runtime/sources.yml and runtime/licenses.yml
-#
-# The workflow's landing job names the snapshot it kept, and the
-# repository in GITHUB_REPOSITORY that keeps it:
-#
-#   ruby tasks/ruby_snapshot.rb keep DATE REVISION SHA256
 class RubySnapshot < Data.define(:date, :url, :sha256)
   # The index or the tarball is not what this expects.
   class Error < StandardError; end
@@ -124,24 +118,16 @@ class RubySnapshot < Data.define(:date, :url, :sha256)
 end
 
 if $PROGRAM_NAME == __FILE__
+  # Only the day's download needs these, which take longer to load than
+  # the rest of the file runs.
+  require_relative "download_cache"
+  require_relative "../lib/fledge/download"
   root = File.expand_path("..", __dir__)
   sources = File.join(root, "runtime", "sources.yml")
   licenses = File.join(root, "runtime", "licenses.yml")
-  verb, date, revision, sha256 = ARGV
-  if verb == "keep"
-    snapshot = RubySnapshot.new(date:, url: "#{RubySnapshot::BASE}snapshot-master.tar.gz", sha256:).kept(ENV.fetch("GITHUB_REPOSITORY"), revision)
-  else
-    # Only the night's download needs these, which take longer to load
-    # than the rest of the file runs.
-    require_relative "download_cache"
-    require_relative "../lib/fledge/download"
-    snapshot = RubySnapshot.parse(Fledge::Download.read(RubySnapshot::INDEX))
-    revision = RubySnapshot.revision(DownloadCache.new.fetch(snapshot.url, snapshot.sha256))
-  end
+  snapshot = RubySnapshot.parse(Fledge::Download.read(RubySnapshot::INDEX))
+  revision = RubySnapshot.revision(DownloadCache.new.fetch(snapshot.url, snapshot.sha256))
   File.write(sources, snapshot.pin(File.read(sources)))
   File.write(licenses, snapshot.licenses(File.read(licenses), revision))
   puts "Ruby's master of #{snapshot.date}, #{revision}: #{snapshot.url}, SHA-256 #{snapshot.sha256}"
-  if (output = ENV.fetch("GITHUB_OUTPUT", nil))
-    File.write(output, "date=#{snapshot.date}\nrevision=#{revision}\nsha256=#{snapshot.sha256}\n", mode: "a")
-  end
 end

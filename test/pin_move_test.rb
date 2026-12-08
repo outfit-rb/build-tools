@@ -322,7 +322,7 @@ class PinMoveTest < Minitest::Test
 
       assert_equal ["runtime/sources.yml"], changed.keys, "no Alpine package ships, so CHANGELOG.md stays"
       assert_equal sources.sub("glib: 2.88.4-r0", "glib: 2.88.5-r0"), move.read("runtime/sources.yml")
-      assert_equal "chore: move Alpine's glib to 2.88.5-r0", move.message([finding("alpine-packages.glib", "2.88.4-r0", "2.88.5-r0")]).lines.first.chomp
+      assert_equal "chore: move Alpine's glib to 2.88.5-r0", move.message(finding("alpine-packages.glib", "2.88.4-r0", "2.88.5-r0")).lines.first.chomp
     end
   end
 
@@ -629,21 +629,6 @@ class PinMoveTest < Minitest::Test
     end
   end
 
-  # The task moves each pin behind and reports each, and a person is
-  # needed for those it could not move.
-  def test_each_move_is_reported_and_those_not_moved_are_returned
-    rv_ruby(rv_archive) do |move, _answers|
-      moved = finding("rv-ruby", "20261023", "20261119")
-      out = StringIO.new
-
-      assert_equal [[moved], []], PinMove.move_each(move, [moved], out:)
-      assert_match(%r{\Amoved    rv-ruby 20261023 -> 20261119: runtime/sources.yml, }, out.string)
-      unlisted = finding("rv-ruby", "20261119", "20261201")
-      assert_equal [[], [unlisted]], PinMove.move_each(move, [unlisted], out:)
-      assert_match(/^failed   rv-ruby 20261119 -> 20261201: /, out.string)
-    end
-  end
-
   # A move of rv-ruby moves its own entry's version and its download,
   # which names the release's tag, and leaves the libraries it compiles
   # in where the new archive holds the same.
@@ -886,17 +871,129 @@ class PinMoveTest < Minitest::Test
     end
   end
 
-  def test_the_commit_message_names_each_move_in_its_subject_or_its_body
+  # The Pin-moved trailer names the upstream and the release, for the
+  # hold a revert of the move calls for (tasks/pin_hold.rb).
+  def test_the_commit_message_names_the_move_and_ends_with_its_trailers
     checkout do |root|
-      move = mover(root, Answers.new({}))
-      one = move.message([finding("libffi", "3.5.2", "3.8.1")])
-      two = move.message([finding("libffi", "3.5.2", "3.8.1"), finding("ca-certificates", "2026-03-19", "2026-11-05")])
+      message = mover(root, Answers.new({})).message(finding("ca-certificates", "2026-03-19", "2026-11-05"))
 
-      assert_equal "chore: move libffi to 3.8.1", one.lines.first.chomp
-      assert_equal "chore: move 2 pins to their upstreams' newest releases", two.lines.first.chomp
-      assert_includes two.tr("\n", " "), "libffi 3.5.2 to 3.8.1, and Mozilla's CA certificates 2026-03-19 to 2026-11-05."
-      assert(two.lines.all? { |line| line.chomp.size <= 72 }, two)
-      assert_match(/\n\nProvenance: requested\n\z/, two)
+      assert_equal "chore: move Mozilla's CA certificates to 2026-11-05", message.lines.first.chomp
+      assert_includes message.tr("\n", " "), "Mozilla's CA certificates behind upstream, at 2026-03-19,"
+      assert(message.lines.all? { |line| line.chomp.size <= 72 }, message)
+      assert_match(/\n\nPin-moved: ca-certificates 2026-11-05\nProvenance: requested\n\z/, message)
+    end
+  end
+
+  HELD = <<~YAML
+    watched: {}
+
+    reverted:
+      libffi: {version: "3.8.0", run: "https://github.com/setdef/Fledge/actions/runs/1"}
+      zlib: {version: "1.3.3", run: "https://github.com/setdef/Fledge/actions/runs/2"}
+  YAML
+
+  # A newer release than the one a reverted move took the pin to may
+  # hold the fix, and its move clears the hold.
+  def test_a_move_past_the_release_a_reverted_move_took_the_pin_to_clears_its_hold
+    checkout("runtime/upstreams.yml" => HELD) do |root|
+      move = mover(root, Answers.new({ LIBFFI => libffi_releases }), "libffi" => SMALL.fetch("libffi").merge("reverted" => { "version" => "3.8.0" }))
+      changed = move.call(finding("libffi", "3.5.2", "3.8.1"))
+
+      assert_includes changed.keys, "runtime/upstreams.yml"
+      assert_equal %w[zlib], PinHold.listed(move.read("runtime/upstreams.yml")).keys
+    end
+  end
+
+  def test_a_move_to_the_release_a_reverted_move_took_the_pin_to_is_refused
+    checkout("runtime/upstreams.yml" => HELD) do |root|
+      move = mover(root, Answers.new({ LIBFFI => libffi_releases }), "libffi" => SMALL.fetch("libffi").merge("reverted" => { "version" => "3.8.1" }))
+
+      error = assert_raises(PinMove::Error) { move.call(finding("libffi", "3.5.2", "3.8.1")) }
+      assert_match(/was reverted/, error.message)
+    end
+  end
+
+  def test_the_move_gives_each_upstream_its_hold_from_the_reverted_list
+    checkout("runtime/sources.yml" => File.read(File.join(ROOT, "runtime/sources.yml")), "runtime/upstreams.yml" => "#{File.read(File.join(ROOT, 'runtime/upstreams.yml')).sub(/^reverted:.*\z/m, '')}#{HELD[/^reverted:.*\z/m]}") do |root|
+      move = PinMove.load(root, Answers.new({}))
+
+      assert_match(/was reverted/, assert_raises(PinMove::Error) { move.call(finding("zlib", "1.3.2", "1.3.3")) }.message)
+    end
+  end
+
+  SNAPSHOT_SHA = "7b1d8b0094e8258360200ff6cdbd4ab3e181882fa4c5b02aba1bee2289a431f1"
+  SNAPSHOT_INDEX = %([{"date":"2026-12-07","filename":{"gz":"snapshot-master.tar.gz"},"sha256":{"gz":"#{SNAPSHOT_SHA}"}}])
+  OLD_SNAPSHOT = "https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-20261130-9edafa91ca/snapshot-master.tar.gz"
+
+  # Each download the move asks of DownloadCache, which hands back the
+  # file +path+ for any URL.
+  class Downloads
+    attr_reader :asked
+
+    def initialize(path)
+      @path = path
+      @asked = []
+    end
+
+    def fetch(url, sha256)
+      @asked << [url, sha256]
+      @path
+    end
+  end
+
+  def snapshot_checkout
+    pin = "    version: 4.1.0-dev\n    url: #{OLD_SNAPSHOT}\n    sha256: #{OLD_SHA256}\n"
+    sources = "mobile:\n  ruby-ios:\n#{pin}  ruby-android:\n#{pin}musl-ruby:\n  ruby:\n#{pin}ruby-build:\n  ruby:\n#{pin}"
+    licenses = "components:\n  - id: ruby\n    version: 4.1.0dev (master 9edafa91ca)\n    download: #{OLD_SNAPSHOT}\n" \
+      "    embedded:\n      - files: [launcher]\n        evidence: \"9edafa91ca\"\n"
+    checkout("runtime/sources.yml" => sources, "runtime/licenses.yml" => licenses) do |root|
+      tarball = File.join(root, "snapshot-master.tar.gz")
+      File.open(tarball, "wb") do |file|
+        Zlib::GzipWriter.wrap(file) do |gzip|
+          Gem::Package::TarWriter.new(gzip) do |tar|
+            body = %(#define RUBY_REVISION "21ee43fb1e"\n)
+            tar.add_file_simple("snapshot-master/revision.h", 0o644, body.bytesize) { |io| io.write(body) }
+          end
+        end
+      end
+      downloads = Downloads.new(tarball)
+      entry = {
+"ruby-master" => {
+"pins" => %w[musl-ruby.ruby],
+"field" => "url",
+"current" => "inputs-ruby-master-(?<version>\\d{8})-",
+"snapshot" => RubySnapshot::INDEX,
+"names" => ["Ruby's master"],
+"licenses" => ["ruby"],
+},
+}
+      yield PinMove.new(root, entry, Answers.new({ RubySnapshot::INDEX => SNAPSHOT_INDEX }), repository: "setdef/Fledge", cache: downloads),
+        downloads, tarball
+    end
+  end
+
+  # Ruby serves only its newest snapshot, so the pins name a copy that a
+  # pre-release of this repository keeps, which the move asks for, of
+  # the very file it downloaded and checked against the index's SHA-256.
+  def test_a_snapshot_moves_every_ruby_built_from_source_to_the_kept_copy_of_the_days_snapshot
+    snapshot_checkout do |move, downloads, tarball|
+      changed = move.call(finding("ruby-master", "20261130", "20261207"))
+      kept = "https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-20261207-21ee43fb1e/snapshot-master.tar.gz"
+
+      assert_equal [["#{RubySnapshot::BASE}snapshot-master.tar.gz", SNAPSHOT_SHA]], downloads.asked
+      assert_equal %w[runtime/sources.yml runtime/licenses.yml], changed.keys
+      assert_equal 4, move.read("runtime/sources.yml").scan("url: #{kept}\n    sha256: #{SNAPSHOT_SHA}").size
+      assert_includes move.read("runtime/licenses.yml"), "download: #{kept}"
+      assert_equal [["inputs-ruby-master-20261207-21ee43fb1e", tarball]], move.keeps.map { |keep| keep.values_at("tag", "file") }
+      assert_includes move.keeps.first.fetch("notes"), SNAPSHOT_SHA
+    end
+  end
+
+  def test_a_snapshot_the_index_no_longer_names_is_not_moved
+    snapshot_checkout do |move, downloads, _tarball|
+      assert_raises(PinMove::Error) { move.call(finding("ruby-master", "20261130", "20261206")) }
+      assert_empty downloads.asked
+      assert_empty move.keeps
     end
   end
 

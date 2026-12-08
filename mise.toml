@@ -59,8 +59,7 @@ shellcheck = "0.11.0"
 # (rake usage:lint, in the gate), and its explain command reads the spec in
 # test/integration/command_line_contract_test.rb.
 usage = "7.4.1"
-# jq runs in .github/scripts/pin-prove.sh and in the stand-in for gh that
-# test/integration/pin_prove_test.rb writes, and a stock Windows computer
+# jq runs in .github/scripts/pin-watch.sh, and a stock Windows computer
 # has none. From mise's aqua registry, where mise checks the SHA-256 in
 # the release's sha256sum.txt and the release's GitHub attestation; the
 # newest release, which has a build for every system Fledge's tests run

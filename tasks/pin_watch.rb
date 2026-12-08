@@ -58,20 +58,23 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
   # release in its line, and the newest beyond the line, or the error
   # that kept it from knowing; for a pin held for a person, why, the day
   # the oldest release newer than the pin came out, when the upstream
-  # dates its releases, and whether that was more than HELD_DAYS ago; and,
-  # for a pin whose only newer release is beyond its line, the day its
-  # line last released, when the upstream dates it, and whether the line
-  # has ended.
-  class Finding < Data.define(:name, :pins, :ships, :current, :newer, :beyond, :error, :held, :since, :overdue, :last, :ended)
+  # dates its releases, and whether that was more than HELD_DAYS ago; for
+  # a pin whose newest release is one a reverted move took it to, that
+  # move's hold (runtime/upstreams.yml's reverted); and, for a pin whose
+  # only newer release is beyond its line, the day its line last
+  # released, when the upstream dates it, and whether the line has ended.
+  class Finding < Data.define(:name, :pins, :ships, :current, :newer, :beyond, :error, :held, :since, :overdue, :reverted, :last, :ended)
     # :error when the upstream could not be read; when it has a release
     # in the pin's line newer than the pin, :overdue when the pin is held
     # and has been behind for longer than HELD_DAYS, :held when it is
-    # held, and :newer otherwise; when its only newer release is in
+    # held, :reverted when that release is the one a reverted move took
+    # it to, and :newer otherwise; when its only newer release is in
     # another line, :ended when the pin's line has ended and :beyond
     # otherwise; and :current otherwise.
     def status
       if error then :error
       elsif newer && held then overdue ? :overdue : :held
+      elsif newer && reverted then :reverted
       elsif newer then :newer
       elsif beyond then ended ? :ended : :beyond
       else :current
@@ -91,6 +94,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
 "error" => error,
 "held" => held,
 "since" => since,
+"reverted" => reverted,
 "last" => last,
 }.compact
     end
@@ -187,21 +191,29 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
   end
 
   # Where one input is released, as runtime/upstreams.yml says.
-  class Upstream < Data.define(:name, :pins, :field, :current, :url, :pattern, :line, :ships, :hold, :package, :rebuild, :modified)
+  class Upstream < Data.define(:name, :pins, :field, :current, :url, :pattern, :line, :ships, :hold, :package, :rebuild, :modified,
+    :snapshot, :reverted)
     # How many releases GitHub lists on one page at most.
     PAGE = 100
+
+    # The day an index of Ruby's snapshots (snapshot) gives its newest
+    # snapshot, as cache.ruby-lang.org writes it.
+    SNAPSHOT = '"date": ?"(?<version>\\d{4}-\\d{2}-\\d{2})"'
 
     # How many pages of releases are read at most, past which an upstream
     # lists more than the watch can know it read whole.
     PAGES = 20
 
-    # The upstream runtime/upstreams.yml names +name+ with +entry+.
-    def self.from(name, entry)
+    # The upstream runtime/upstreams.yml names +name+ with +entry+, and
+    # the hold +reverted+ that file's reverted gives it, if any.
+    def self.from(name, entry, reverted = nil)
       if (repository = entry["github"])
         url = "https://api.github.com/repos/#{repository}/releases?per_page=#{PAGE}"
         pattern = entry.fetch("tag")
       elsif (url = entry["apk"])
         pattern = "\\A\\z"
+      elsif (url = entry["snapshot"])
+        pattern = SNAPSHOT
       else
         url = entry.fetch("page")
         pattern = entry.fetch("pattern")
@@ -210,7 +222,8 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
       new(name:, pins: entry.fetch("pins"), field: entry.fetch("field", "version"), current:, url:,
         pattern: Regexp.new(pattern, Regexp::MULTILINE), line: entry["line"], ships: entry.fetch("ships", true), hold: entry["hold"],
         package: entry["package"] && AlpinePackage.new(name: entry["package"], indexes: AlpinePackage.indexes(url, entry)),
-        rebuild: entry["rebuild"] && Regexp.new(entry["rebuild"]), modified: entry.fetch("modified", false))
+        rebuild: entry["rebuild"] && Regexp.new(entry["rebuild"]), modified: entry.fetch("modified", false),
+        snapshot: entry.key?("snapshot"), reverted:)
     end
 
     # Whether the versions come from GitHub's list of releases.
@@ -249,11 +262,14 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
     end
 
     # Every version the upstream's answer +body+ lists, for a pin that
-    # holds +current+.
+    # holds +current+. A snapshot's version is its day's digits alone, as
+    # the name of the pre-release that keeps it carries them
+    # (RubySnapshot.tag).
     def versions(body, current = nil)
       found = github? ? tags(body, current) : body.scan(pattern).map { |match| match[pattern.names.index("version")] }
       raise Error, "#{url} lists no version that #{pattern.source} matches" if found.empty?
 
+      found = found.map { |version| version.delete("-") } if snapshot
       found.uniq
     end
 
@@ -437,7 +453,8 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
   def self.load(root)
     sources = YAML.safe_load_file(File.join(root, "runtime/sources.yml"))
     file = YAML.safe_load_file(File.join(root, "runtime/upstreams.yml"))
-    upstreams = watched(file.fetch("watched"), sources).map { |name, entry| Upstream.from(name, entry) }
+    holds = file["reverted"] || {}
+    upstreams = watched(file.fetch("watched"), sources).map { |name, entry| Upstream.from(name, entry, holds[name]) }
     new(sources:, upstreams:, unwatched: file.fetch("unwatched"))
   end
 
@@ -540,11 +557,15 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
     raise Error, "#{url} sent a Last-Modified that is no HTTP date: #{header}"
   end
 
+  # A reverted move's hold (Upstream#reverted) keeps the pin from the
+  # release that move took it to, and from no other: a newer release
+  # clears it, and apk's versions have no order to say which is newer.
   private def finding(upstream, current: nil, newer: nil, beyond: nil, error: nil, since: nil, overdue: false, held: upstream.hold,
     last: nil, ended: false
   )
+    reverted = upstream.reverted if newer && upstream.reverted&.fetch("version").to_s == newer
     Finding.new(name: upstream.name, pins: upstream.pins, ships: upstream.ships, current:, newer:, beyond:, error:,
-      held:, since:, overdue:, last:, ended:)
+      held:, since:, overdue:, reverted:, last:, ended:)
   end
 
   private def version_of(upstream, pin)
@@ -615,6 +636,7 @@ if $PROGRAM_NAME == __FILE__
       finding.error,
       finding.newer && finding.since && "(since #{finding.since})",
       finding.newer && finding.held && "held for a person, who has #{PinWatch::HELD_DAYS} days: #{finding.held}",
+      finding.reverted && "held back: its move to that release was reverted (#{finding.reverted['run'] || finding.reverted['revert']})",
 ].compact.join(" ")
   end
   exit PinWatch.exit_status(report)
