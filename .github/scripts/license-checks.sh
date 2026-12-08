@@ -4,8 +4,9 @@
 # release assets beside the archive in RUNTIMES are the very notices the
 # runtime carries, and its notices/sources/ the release's source bundle
 # byte for byte, but its README; that a second audit of the unpacked
-# archive agrees with the build's; and that the audit still fails when a
-# GPL library and a GPL gem are slipped in (.github/scripts/plant_gpl.rb).
+# archive agrees with the build's; that the audit still fails when a
+# GPL library and a GPL gem are slipped in (.github/scripts/plant_gpl.rb);
+# and that the SPDX project's own tool accepts the SBOM.
 # It unpacks the runtime into RUNNER_TEMP/audit-PLATFORM, and reads
 # compiled files with the LLVM tools FLEDGE_LLVM names.
 #
@@ -34,8 +35,8 @@ case "$platform" in
     ;;
 esac
 ruby tasks/license_audit.rb --platform "$platform" --tree "$tree"
-# The tampering goes into a copy, so that the SBOM check after this one
-# reads the runtime as it was built.
+# The tampering goes into a copy, so that the SBOM check reads the
+# runtime as it was built.
 cp -R "$tree" "$work/tampered"
 extension=$(ruby .github/scripts/plant_gpl.rb "$platform" "$work/tampered")
 if ruby tasks/license_audit.rb --platform "$platform" --tree "$work/tampered" > "$work/tampered.txt"; then
@@ -45,3 +46,4 @@ if ruby tasks/license_audit.rb --platform "$platform" --tree "$work/tampered" > 
 fi
 grep -F "VIOLATION: unlisted-binary: $extension:" "$work/tampered.txt"
 grep -F "gem-copyleft-1.0.0 is GPL-3.0-only, which the policy does not allow" "$work/tampered.txt"
+pipx run --spec spdx-tools==0.8.3 pyspdxtools -i "$tree/notices/sbom.spdx.json"
