@@ -5,10 +5,13 @@ require "fileutils"
 require "rubygems/package"
 
 # The gems written for Fledge's tests, in test/fixtures/gems, and the
-# .gem files of them that fixtures keep in their vendor/cache, where
-# fledge build and bundle install take them from, so no test reaches a gem
-# server. Each fixture's Gemfile.lock locks them from a host no name
-# server answers for (gems.fledge.invalid), and checks each file by its
+# .gem files of them that fixtures keep (FOLDERS), in their vendor/cache,
+# where fledge build and bundle install take them from, or in a folder a
+# server on the loopback interface serves them from, so no test reaches a
+# gem server of a third party. Each fixture's Gemfile.lock locks them from
+# a host no name server answers for (gems.fledge.invalid), which a
+# fixture served by that loopback server has Bundler's mirror setting
+# send to it, and checks each file by its
 # SHA-256, so a fixture keeps the files, not a recipe that could build
 # other bytes elsewhere; test/fixture_gems_test.rb checks that each holds
 # what its source does. rake test:fixture_gems builds them again after a
@@ -72,16 +75,30 @@ module FixtureGems
     ENV["SOURCE_DATE_EPOCH"] = before
   end
 
-  # Builds again each fixture gem in the vendor/cache of the fixtures in
-  # +fixtures+ (by default every fixture), and writes its SHA-256 into the
-  # fixture's Gemfile.lock.
-  def self.refresh(fixtures = Dir.glob(File.join(ROOT, "test", "fixtures", "*")))
-    fixtures.each do |fixture|
-      Dir.glob(File.join(fixture, "vendor", "cache", "*.gem")).each do |path|
-        spec = spec(File.basename(path)) or next
-        build(spec, path)
-        relock(File.join(fixture, "Gemfile.lock"), spec, Digest::SHA256.file(path).hexdigest)
-      end
+  # Where a fixture keeps the .gem files of its gems: vendor/cache, where
+  # fledge build and bundle install look first, and mirror, which the
+  # fixture's gem server (.github/scripts/gem-mirror.rb) serves from, so
+  # that a build must ask it.
+  FOLDERS = %w[vendor/cache mirror].freeze
+  FIXTURES = File.join(ROOT, "test", "fixtures")
+
+  # The path of each .gem file the fixtures in +fixtures+ (by default
+  # every fixture) keep.
+  def self.kept(fixtures = Dir.glob(File.join(FIXTURES, "*")))
+    fixtures.flat_map { |fixture| FOLDERS.flat_map { |folder| Dir.glob(File.join(fixture, folder, "*.gem")) } }
+  end
+
+  # The Gemfile.lock that checks the kept file at +path+.
+  def self.lockfile(path) = path.sub(%r{/(?:#{FOLDERS.join('|')})/[^/]+\z}, "/Gemfile.lock")
+
+  # Builds again each fixture gem in the fixtures in +fixtures+ (by
+  # default every fixture), and writes its SHA-256 into the fixture's
+  # Gemfile.lock.
+  def self.refresh(fixtures = Dir.glob(File.join(FIXTURES, "*")))
+    kept(fixtures).each do |path|
+      spec = spec(File.basename(path)) or next
+      build(spec, path)
+      relock(lockfile(path), spec, Digest::SHA256.file(path).hexdigest)
     end
   end
 
