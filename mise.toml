@@ -376,9 +376,8 @@ RUBY_DLL_PATH = { value = '{% if os() == "windows" and tools["http:msys2-zlib"] 
 # stdbool.h), which bindgen's parse of Ruby's headers needs, so where it
 # is installed the C compiler's folder of the same headers is searched
 # after every other, ahead of whatever the environment already gives.
-# Where LLVM is, on Windows, clang gets the arguments CI's x64 Windows
-# leg gives it (ci.yml, "Point bindgen and RubyInstaller at MSYS2"):
-# MinGW's target and the MSYS2 above as its sysroot, with forward
+# Where LLVM is, on Windows, clang gets MinGW's target and the MSYS2
+# above as its sysroot, with forward
 # slashes, since bindgen splits the variable as a shell would, and two
 # defines that keep it out of AVX-512 headers it cannot parse
 # (rust-bindgen #2500). Elsewhere the variable stays as the environment
