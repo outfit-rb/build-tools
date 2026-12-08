@@ -28,9 +28,9 @@ require_relative "parity"
 # whose path gem, rakesum, builds its C extensions from a Rakefile, with
 # mkmf, as digest-crc's does; test/fixtures/rust_phone,
 # whose gem's Rust extension, with no crates, Cargo builds for each of
-# the phone's targets; test/fixtures/ffi_phone, whose ffi gem from
-# rubygems.org builds the libffi it bundles and calls C by name, with a
-# Ruby block as a callback; test/fixtures/ffi_library_phone, whose gems from
+# the phone's targets; test/fixtures/ffi_phone, whose gem, tally,
+# builds the library it carries from its Makefile, and which calls C
+# through Fiddle, with a Ruby block as a callback; test/fixtures/ffi_library_phone, whose gems from
 # rubygems.org, llhttp-ffi and scrypt, each build a library for ffi to
 # open from a Rakefile, which the app carries as a framework of its own
 # on iOS and a native library of its own on Android; a script that requires json and csv, a bundled
@@ -140,7 +140,7 @@ class MobileParity
     App.new(path: "test/fixtures/rust_phone", name: "RustPhone", identifier: "com.setdef.fledge.RustPhone",
       prints: /\ARustPhone totals 10 in Rust built for (?:ios on aarch64, on arm64-darwin|android on (?:aarch64, on aarch64|x86_64, on x86_64)-linux-android)\z/),
     App.new(path: "test/fixtures/ffi_phone", name: "FfiPhone", identifier: "com.setdef.fledge.FfiPhone",
-      prints: /\AFfiPhone: ffi 1\.17\.4 finds strlen of hello 5 and sorts \[1, 2, 3\] with a Ruby block, on (?:arm64-darwin|aarch64-linux-android|x86_64-linux-android)\z/),
+      prints: /\AFfiPhone: tally 1\.0\.0 sums 6, and fiddle 1\.1\.8 sorts \[1, 2, 3\] with a Ruby block, on (?:arm64-darwin|aarch64-linux-android|x86_64-linux-android)\z/),
     App.new(path: "test/fixtures/ffi_library_phone", name: "FfiLibraryPhone", identifier: "com.setdef.fledge.FfiLibraryPhone",
       prints: %r{\AFfiLibraryPhone: llhttp-ffi 0\.5\.1 parses GET /hello, and scrypt 3\.1\.0's key matches RFC 7914, on (?:arm64-darwin|aarch64-linux-android|x86_64-linux-android)\z}),
     App.new(path: "test/fixtures/mobile_hello", name: "MobileHello", identifier: "com.setdef.fledge.MobileHello", prints: HELLO, https: true,
