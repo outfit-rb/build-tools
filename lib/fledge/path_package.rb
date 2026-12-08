@@ -7,6 +7,7 @@ require_relative "entry"
 require_relative "evaluation"
 require_relative "error"
 require_relative "gem_files"
+require_relative "gem_folder"
 require_relative "gem_package"
 
 module Fledge
@@ -62,6 +63,7 @@ module Fledge
       @gem = gem
       @checkout = gem.folder
       @folder = "."
+      @files = GemFolder.new(checkout)
       found = Dir.glob(gem.glob, base: gem.folder).sort.filter_map do |relative|
         spec = Evaluation.to_stderr { Bundler.load_gemspec(File.join(gem.folder, relative)) }
         [relative, spec] if spec&.name == gem.name
@@ -144,15 +146,8 @@ module Fledge
     #++
     def contents
       @contents ||= begin
-        files = {} # : Hash[String, String]
-        spec.require_paths.each do |path|
-          next unless File.directory?(File.join(checkout, path))
-
-          Entry.walk(File.join(checkout, path), skip: git_files).each do |entry|
-            files["#{path}/#{entry.path}"] = entry.content.to_s if entry.type == :file
-          end
-        end
-        files
+        folders = spec.require_paths.map { |path| (path == ".") ? "" : File.join(path, "") }
+        @files.files.select { |path| folders.any? { |folder| path.start_with?(folder) } }.to_h { |path| [path, @files.read(path)] }
       end
     end
 
@@ -192,7 +187,7 @@ module Fledge
     #++
     def gem_files
       listed = spec.files.reject { |path| File.absolute_path?(path) }.select { |path| File.file?(File.join(checkout, path)) }
-      GemFiles.of(spec, listed.to_h { |path| [path, File.binread(File.join(checkout, path))] }.merge(contents))
+      GemFiles.of(spec, listed.to_h { |path| [path, @files.read(path)] }.merge(contents))
     end
 
     # The entries that install the gem in the runtime's gem folder +gem_dir+:
@@ -239,10 +234,11 @@ module Fledge
     end
 
     # Every file of the gem's folder less git's, by its path in the folder,
-    # with its path on this computer: the files a compiled file of the gem
-    # may load from outside its gemspec's (Fledge::Linkage), such as the
-    # libraries a task of the gem's repository built under its tmp/. Of
-    # these the app ships only the libraries a file loads (#library_entries).
+    # as a proc that reads its bytes (Fledge::GemFolder#loadable): the
+    # files a compiled file of the gem may load from outside its gemspec's
+    # (Fledge::Linkage), such as the libraries a task of the gem's
+    # repository built under its tmp/. Of these the app ships only the
+    # libraries a file loads (#library_entries).
     #
     # === Example
     #
@@ -251,12 +247,12 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   package.folder_files["tmp/lib/libSDL3.so.0"] # => "/home/me/Lota/tmp/lib/libSDL3.so.0"
+    #   package.folder_files["tmp/lib/libSDL3.so.0"].call # => "\x7FELF..."
     #--
     # SPDX-SnippetEnd
     #++
     def folder_files
-      GemFiles.in_folder(checkout)
+      @files.loadable
     end
 
     # Makes +destination+ a copy of the files the gemspec lists, and the
@@ -306,8 +302,7 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def original(path)
-      file = File.join(checkout, path)
-      File.binread(file) if File.file?(file) && !File.symlink?(file)
+      @files.file(path)
     end
 
     # Where the link at +path+ in the gem's folder leads, as the link says
@@ -326,8 +321,7 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def original_link(path)
-      file = File.join(checkout, path)
-      File.readlink(file) if File.symlink?(file)
+      @files.link(path)
     end
 
     # Copies +from+ into +to+, folder by folder, keeping links as links.
@@ -369,7 +363,7 @@ module Fledge
       top = "app/#{@gem.app_path}"
       replacements = built.to_h { |entry| [entry.path, entry] }
       gemspecs = evaluated_gemspecs
-      files = Entry.at(checkout, GemFiles.shipped(spec, checkout, always: gemspecs.keys)).map do |entry|
+      files = @files.entries(GemFiles.shipped(spec, @files.paths, always: gemspecs.keys)).map do |entry|
         next entry if entry.type != :file
 
         entry = entry.with(content: gemspecs.fetch(entry.path)) if gemspecs.key?(entry.path)
@@ -396,7 +390,7 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def library_entries(paths)
-      GemFiles.library_entries(checkout, paths)
+      GemFiles.library_entries(@files, paths)
     end
 
     # The files that replace the project's own for a gem inside the
@@ -433,11 +427,6 @@ module Fledge
         specs[relative] = spec.to_ruby
       end
       specs
-    end
-
-    # Git's own files in the folder: its <tt>.git</tt> folder or file.
-    private def git_files
-      Dir.glob("**/.git", File::FNM_DOTMATCH, base: checkout).map { |relative| File.join(checkout, relative) }
     end
   end
 end

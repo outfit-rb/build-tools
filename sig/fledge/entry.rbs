@@ -22,11 +22,11 @@ module Fledge
 
     def self.walk: (String root, ?skip: Array[String], ?prune: ^(String) -> bool) -> Array[Entry]
 
-    def self.at: (String root, Array[String] paths) -> Array[Entry]
+    def self.at: (String root, Array[String] paths) ?{ (String path) -> String } -> Array[Entry]
 
     private def self.walk_into: (String root, String relative, Array[String] skipped, ^(String) -> bool prune, Array[Entry] entries) -> void
 
-    private def self.from_disk: (String full, String path) -> Entry
+    private def self.from_disk: (String full, String path) ?{ (String path) -> String } -> Entry
 
     private def safe?: (String) -> bool
 

@@ -4,12 +4,12 @@ module Fledge
 
     private def self.keeper: (Gem::Specification spec) -> (^(String) -> bool)?
 
-    def self.shipped: (Gem::Specification spec, String folder, ?always: Array[String]) -> Array[String]
+    def self.kept: (Gem::Specification spec, Array[String] paths) -> Array[String]
 
-    def self.library_entries: (String folder, Array[String] paths) -> Array[Entry]
+    def self.shipped: (Gem::Specification spec, Array[String] paths, ?always: Array[String]) -> Array[String]
+
+    def self.library_entries: (GemFolder folder, Array[String] paths) -> Array[Entry]
 
     private def self.link_chain: (String folder, String path, Array[String] seen) -> Array[String]
-
-    def self.in_folder: (String folder) -> Hash[String, String]
   end
 end

@@ -2,6 +2,7 @@ module Fledge
   class PathPackage
     @gem: PathGem
     @contents: Hash[String, String]?
+    @files: GemFolder
 
     attr_reader spec: Gem::Specification
     attr_reader checkout: String
@@ -28,7 +29,7 @@ module Fledge
 
     def copy_listed_to: (String destination) -> String
 
-    def folder_files: () -> Hash[String, String]
+    def folder_files: () -> Hash[String, ^() -> String]
 
     def library_entries: (Array[String] paths) -> Array[Entry]
 
@@ -43,7 +44,5 @@ module Fledge
     def app_files: (Array[Entry] built) -> Hash[String, String]
 
     private def evaluated_gemspecs: () -> Hash[String, String]
-
-    private def git_files: () -> Array[String]
   end
 end

@@ -365,7 +365,7 @@ module Fledge
     private def beside(package)
       base = package.is_a?(CompiledGem) ? package.package : package
       folder = {} # : Hash[String, ^() -> String]
-      folder = base.folder_files.transform_values { |path| -> { File.binread(path) } } if base.is_a?(GitPackage) || base.is_a?(PathPackage)
+      folder = base.folder_files if base.is_a?(GitPackage) || base.is_a?(PathPackage)
       built = package.is_a?(CompiledGem) ? package.built.select { |entry| entry.type == :file } : [] # : Array[Entry]
       folder.merge(built.to_h { |entry| [entry.path, -> { entry.content.to_s }] })
     end

@@ -5,6 +5,7 @@ require_relative "entry"
 require_relative "evaluation"
 require_relative "error"
 require_relative "gem_files"
+require_relative "gem_folder"
 require_relative "gem_package"
 
 module Fledge
@@ -78,6 +79,7 @@ module Fledge
       end
       @gemspec = relative.to_s
       @folder = File.dirname(@gemspec)
+      @files = GemFolder.new(File.join(checkout, @folder))
     end
 
     # The folder Bundler keeps the checkout in (Fledge::GitGem#scope).
@@ -187,8 +189,7 @@ module Fledge
     #++
     def entries(gem_dir)
       top = installed_path(gem_dir)
-      base = File.join(checkout, folder)
-      files = Entry.at(base, GemFiles.shipped(spec, base, always: [File.basename(gemspec)]))
+      files = @files.entries(GemFiles.shipped(spec, @files.paths, always: [File.basename(gemspec)]))
       [Entry.directory(top), *files.map { |entry| entry.with(path: "#{top}/#{entry.path}") }]
     end
 
@@ -210,7 +211,7 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def library_entries(paths)
-      GemFiles.library_entries(File.join(checkout, folder), paths)
+      GemFiles.library_entries(@files, paths)
     end
 
     # Every file in the gem's own folder, by its path in that folder, and
@@ -228,15 +229,12 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def contents
-      @contents ||= begin
-        base = File.join(checkout, folder)
-        Entry.walk(base, skip: git_files).select { |entry| entry.type == :file }
-          .to_h { |entry| [entry.path, entry.content.to_s] }
-      end
+      @contents ||= @files.files.to_h { |path| [path, @files.read(path)] }
     end
 
     # What the linkage check reads of #contents: the files the gemspec
-    # lists and those under the gem's require paths (Fledge::GemFiles).
+    # lists and those under the gem's require paths (Fledge::GemFiles),
+    # reading no other.
     #
     # === Example
     #
@@ -250,12 +248,13 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def gem_files
-      GemFiles.of(spec, contents)
+      GemFiles.kept(spec, @files.files).to_h { |path| [path, @files.read(path)] }
     end
 
     # Every file of the gem's folder in the checkout, by its path in the
-    # folder, with its path on this computer: the files a compiled file of
-    # the gem may load from outside its gemspec's (Fledge::Linkage).
+    # folder, as a proc that reads its bytes (Fledge::GemFolder#loadable):
+    # the files a compiled file of the gem may load from outside its
+    # gemspec's (Fledge::Linkage).
     #
     # === Example
     #
@@ -264,18 +263,12 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   package.folder_files.key?("lib/idna.rb") # => true
+    #   package.folder_files["lib/idna.rb"].call # => "require \"idna/version\"\n"
     #--
     # SPDX-SnippetEnd
     #++
     def folder_files
-      GemFiles.in_folder(File.join(checkout, folder))
-    end
-
-    # Git's own files in the checkout: its <tt>.git</tt> folder, and the
-    # <tt>.git</tt> file of each submodule.
-    private def git_files
-      Dir.glob("**/.git", File::FNM_DOTMATCH, base: checkout).map { |relative| File.join(checkout, relative) }
+      @files.loadable
     end
   end
 end

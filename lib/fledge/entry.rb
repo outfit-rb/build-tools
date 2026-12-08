@@ -146,8 +146,10 @@ module Fledge
     # The entries for +paths+ (relative to +root+, with <tt>/</tt> between
     # folders), and for the folders above them, in name order, so that
     # a folder comes before what it holds. Reads only the files +paths+
-    # names, which a walk of a large folder would read whole, and
-    # permissions are normalized as ::walk normalizes them.
+    # names, which a walk of a large folder would read whole, with the
+    # block when one is given (it gets a path of +paths+ and returns the
+    # file's bytes), and permissions are normalized as ::walk normalizes
+    # them.
     #
     # === Example
     #
@@ -160,13 +162,13 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def self.at(root, paths)
+    def self.at(root, paths, &read)
       full = File.expand_path(root)
       folders = paths.flat_map do |path|
         names = path.split("/").first(path.count("/"))
         names.each_index.map { |count| names.first(count + 1).join("/") }
       end
-      [*folders.uniq.map { |path| directory(path) }, *paths.uniq.map { |path| from_disk(File.join(full, path), path) }].sort_by(&:path)
+      [*folders.uniq.map { |path| directory(path) }, *paths.uniq.map { |path| from_disk(File.join(full, path), path, &read) }].sort_by(&:path)
     end
 
     private_class_method def self.walk_into(root, relative, skipped, prune, entries) # :nodoc:
@@ -183,13 +185,13 @@ module Fledge
       end
     end
 
-    private_class_method def self.from_disk(full, path) # :nodoc:
+    private_class_method def self.from_disk(full, path, &read) # :nodoc:
       if File.symlink?(full)
         symlink(path, File.readlink(full))
       elsif File.directory?(full)
         directory(path)
       else
-        file(path, File.binread(full), mode: File.executable?(full) ? 0o755 : 0o644)
+        file(path, read ? read.call(path) : File.binread(full), mode: File.executable?(full) ? 0o755 : 0o644)
       end
     end
 

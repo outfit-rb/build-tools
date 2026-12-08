@@ -2,6 +2,7 @@ module Fledge
   class GitPackage
     @gem: GitGem
     @contents: Hash[String, String]?
+    @files: GemFolder
 
     attr_reader spec: Gem::Specification
     attr_reader checkout: String
@@ -22,14 +23,12 @@ module Fledge
 
     def entries: (String gem_dir) -> Array[Entry]
 
-    def folder_files: () -> Hash[String, String]
+    def folder_files: () -> Hash[String, ^() -> String]
 
     def library_entries: (Array[String] paths) -> Array[Entry]
 
     def contents: () -> Hash[String, String]
 
     def gem_files: () -> Hash[String, String]
-
-    private def git_files: () -> Array[String]
   end
 end

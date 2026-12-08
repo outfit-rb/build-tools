@@ -1,0 +1,36 @@
+module Fledge
+  class GemFolder
+    type kind = :file | :directory | :symlink
+
+    GIT: String
+
+    @read: Hash[String, String]
+    @found: Hash[String, kind]?
+
+    attr_reader root: String
+
+    def initialize: (String root) -> void
+
+    def paths: () -> Array[String]
+
+    def files: () -> Array[String]
+
+    def read: (String path) -> String
+
+    def file: (String path) -> String?
+
+    def link: (String path) -> String?
+
+    def entries: (Array[String] paths) -> Array[Entry]
+
+    def loadable: () -> Hash[String, ^() -> String]
+
+    private def loads?: (String full, String inside) -> bool
+
+    private def found: () -> Hash[String, kind]
+
+    private def walk: (String relative, Hash[String, kind] kinds) -> void
+
+    private def kind: (String full) -> kind
+  end
+end

@@ -66,10 +66,8 @@ module Fledge
       -> (path) { listed.include?(path) || folders.any? { |folder| path.start_with?(folder) } }
     end
 
-    # The paths in the folder +folder+ of a git or path gem that an app
-    # ships of it, sorted: each file or link that #of keeps, and each of
-    # +always+ (paths relative to the folder, such as the gemspec Bundler
-    # finds the gem by), less git's files.
+    # Of +paths+ (relative to the gem's folder), those the gem whose
+    # Gem::Specification is +spec+ holds as a gem, as #of keeps them.
     #
     # === Example
     #
@@ -78,25 +76,40 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   Fledge::GemFiles.shipped(spec, "vendor/lota", always: ["lota.gemspec"]) # => ["lib/lota.rb", "lota.gemspec"]
+    #   Fledge::GemFiles.kept(spec, ["lib/a.rb", "test/fixture.so"]) # => ["lib/a.rb"]
     #--
     # SPDX-SnippetEnd
     #++
-    def self.shipped(spec, folder, always: [])
+    def self.kept(spec, paths)
       keeping = keeper(spec)
-      found = Dir.glob("**/*", File::FNM_DOTMATCH, base: folder).select do |relative|
-        path = File.join(folder, relative)
-        (File.symlink?(path) || File.file?(path)) && !relative.split("/").include?(".git") &&
-          (keeping.nil? || keeping.call(relative) || always.include?(relative))
-      end
-      found.sort
+      keeping ? paths.select { |path| keeping.call(path) } : paths
+    end
+
+    # Of +paths+, those of the files and links in a git or path gem's
+    # folder, the ones an app ships of it, sorted: each that #of keeps,
+    # and each of +always+ (such as the gemspec Bundler finds the gem by).
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::GemFiles.shipped(spec, ["lib/lota.rb", "lota.gemspec", "vendor/love/x.c"], always: ["lota.gemspec"])
+    #   # => ["lib/lota.rb", "lota.gemspec"]
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def self.shipped(spec, paths, always: [])
+      (kept(spec, paths) | (paths & always)).sort
     end
 
     # The entries of libraries that a git or path gem's compiled files load
-    # from its folder +folder+: the files at +paths+ (relative to it), and,
-    # for each that is a link, every link and the file it leads to, as a
-    # library found by its soname is a link to the file that holds it, with
-    # the folders above them. A path the folder does not hold, and a link
+    # from its folder +folder+ (a Fledge::GemFolder): the files at +paths+
+    # (relative to it), and, for each that is a link, every link and the
+    # file it leads to, as a library found by its soname is a link to the
+    # file that holds it, with the folders above them. A path the folder does not hold, and a link
     # that leads out of it, add nothing beyond the link itself, as the app
     # carries only the folder's files.
     #
@@ -107,13 +120,13 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   Fledge::GemFiles.library_entries("vendor/lota", ["tmp/lib/libSDL3.so.0"]).map(&:path)
+    #   Fledge::GemFiles.library_entries(Fledge::GemFolder.new("vendor/lota"), ["tmp/lib/libSDL3.so.0"]).map(&:path)
     #   # => ["tmp", "tmp/lib", "tmp/lib/libSDL3.so.0", "tmp/lib/libSDL3.so.0.2.5"]
     #--
     # SPDX-SnippetEnd
     #++
     def self.library_entries(folder, paths)
-      Entry.at(folder, paths.flat_map { |path| link_chain(folder, path, []) }.uniq)
+      folder.entries(paths.flat_map { |path| link_chain(folder.root, path, []) }.uniq)
     end
 
     # +path+, then each path that a link on the way from it leads to, as
@@ -127,35 +140,6 @@ module Fledge
       return [path] if Pathname(target).absolute? || target.split("/").first == ".."
 
       [path, *link_chain(folder, target, [*seen, path])]
-    end
-
-    # Every file in the git or path gem's folder +folder+, less git's
-    # files, by its path in the folder, with its path on this computer. A
-    # link to a file counts as that file, as a loader follows it: a Linux
-    # library is usually found through a link named for its soname. A link
-    # to a file outside the folder counts for nothing, since the app
-    # carries the link and not the file.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   Fledge::GemFiles.in_folder("vendor/lota")["tmp/lib/libSDL3.so.0"] # => "vendor/lota/tmp/lib/libSDL3.so.0"
-    #--
-    # SPDX-SnippetEnd
-    #++
-    def self.in_folder(folder)
-      found = {} # : Hash[String, String]
-      root = File.join(File.realpath(folder), "")
-      Dir.glob("**/*", File::FNM_DOTMATCH, base: folder).each_with_object(found) do |relative, files|
-        path = File.join(folder, relative)
-        next unless File.file?(path) && !relative.split("/").include?(".git")
-
-        files[relative] = path unless File.symlink?(path) && !File.realpath(path).start_with?(root)
-      end
     end
   end
 end
