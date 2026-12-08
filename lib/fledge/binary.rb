@@ -67,7 +67,9 @@ module Fledge
     # :attr_reader: rpaths
     # The run paths a Mach-O file's LC_RPATH commands name, in order,
     # where dyld looks for a library the file names as
-    # <tt>@rpath/NAME</tt>; empty for other formats.
+    # <tt>@rpath/NAME</tt>; or those an ELF file's RUNPATH (or RPATH)
+    # names, where Linux's loader looks for each library it needs, with
+    # <tt>$ORIGIN</tt> for the file's own folder; empty for PE files.
 
     ##
     # :attr_reader: assemblies

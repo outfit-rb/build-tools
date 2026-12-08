@@ -66,9 +66,17 @@ module Fledge
           Binary.new(format: :macho, needed: dylibs(commands), rpaths: rpaths(commands), assemblies: [], macos_minimum: macos(commands),
             glibc_minimum: nil, subsystem: nil, soname: install_name(commands), architectures: cpus(section))
         else
-          Binary.new(format: :elf, needed: section.scan(/^\s+NEEDED\s+(\S+)\s*$/).flatten.map(&:to_s).uniq, rpaths: [], assemblies: [],
+          Binary.new(format: :elf, needed: section.scan(/^\s+NEEDED\s+(\S+)\s*$/).flatten.map(&:to_s).uniq, rpaths: run_paths(section), assemblies: [],
             macos_minimum: nil, glibc_minimum: glibc(section), subsystem: nil, soname: section[/^\s+SONAME\s+(\S+)\s*$/, 1], architectures: [])
         end
+      end
+
+      # The folders an ELF file's RUNPATH, or else its older RPATH, names,
+      # in order, which the dynamic loader searches for a library the file
+      # needs.
+      def self.run_paths(section)
+        listed = section[/^\s+RUNPATH\s+(.+?)\s*$/, 1] || section[/^\s+RPATH\s+(.+?)\s*$/, 1]
+        listed.to_s.split(":")
       end
 
       # The processors the Mach-O headers in +section+ name, one for each

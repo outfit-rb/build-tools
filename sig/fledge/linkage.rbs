@@ -46,6 +46,8 @@ module Fledge
 
     private def loaded_beside: (Hash[String, Binary] binaries, Hash[String, ^() -> String] beside) -> Array[String]
 
+    private def found_beside: (String path, Binary binary, String library, Hash[String, ^() -> String] beside) -> Array[String]
+
     private def loaded_by_name?: (String library, Array[String] loaded) -> bool
 
     private def native?: (Binary binary) -> bool

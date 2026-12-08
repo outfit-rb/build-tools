@@ -214,9 +214,10 @@ module Fledge
     # a proc that reads its bytes: a git or path gem's compiled files may
     # load a library from there that its gemspec does not list, as Lota's
     # extension, built in a clone of Lota, loads the libraries a task of
-    # Lota's built under its tmp/. A library there that a judged file loads,
-    # by its name, or on macOS where dyld's run paths lead, provides the
-    # need, and is judged too, with what it loads in turn; #libraries names
+    # Lota's built under its tmp/. A library there that a judged file loads
+    # (on macOS where dyld's run paths lead; on Linux the one in a folder
+    # its run path names, else any of that name; on Windows any of that
+    # name) provides the need, and is judged too, with what it loads in turn; #libraries names
     # those the app then carries. The rest of +beside+ is never read.
     #
     # === Example
@@ -299,7 +300,8 @@ module Fledge
     end
 
     # The paths in +beside+ of the libraries +binaries+ need and do not
-    # provide themselves: by file name, or on macOS where dyld would look.
+    # provide themselves: on macOS where dyld would look, and elsewhere as
+    # #found_beside finds them.
     private def loaded_beside(binaries, beside)
       names = binaries.keys.map { |path| File.basename(path).downcase }
       needs = [] # : Array[[String, String]]
@@ -317,9 +319,22 @@ module Fledge
         end
         found.uniq
       else
-        wanted = needs.map { |need| File.basename(need.last).downcase }
-        beside.keys.select { |path| wanted.include?(File.basename(path).downcase) }
+        needs.flat_map { |path, library| found_beside(path, binaries.fetch(path), library, beside) }.uniq
       end
+    end
+
+    # The paths in +beside+ of the library +library+ that the file at
+    # +path+, read as +binary+, loads: on Linux, the first file of that
+    # name in a folder its run paths name, as the loader looks there
+    # first, so a copy of the library elsewhere in the gem's folder (a
+    # dependency's build tree) is not one it loads; or, with none there,
+    # every file of that name, which the gem's Ruby may load first by its
+    # path. A PE file names no run paths.
+    private def found_beside(path, binary, library, beside)
+      name = File.basename(library)
+      led = binary.rpaths.lazy.map { |folder| Pathname(folder.gsub(/\$(?:\{ORIGIN\}|ORIGIN)/, File.dirname(path))).join(name).cleanpath.to_s }
+      first = led.find { |candidate| beside.key?(candidate) }
+      first ? [first] : beside.keys.select { |other| File.basename(other).downcase == name.downcase }
     end
 
     # Why the libraries the project listed as provided where the app goes
