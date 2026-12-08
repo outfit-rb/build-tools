@@ -146,7 +146,7 @@ class MobileParity
     App.new(path: "test/fixtures/mobile_hello", name: "MobileHello", identifier: "com.setdef.fledge.MobileHello", prints: HELLO, https: true,
       also: /\ANUL: before\0after\z/),
     App.new(path: "test/fixtures/mobile_commands", name: "MobileCommands", identifier: "com.setdef.fledge.MobileCommands",
-      prints: /\AMobileCommands runs thor by name \(Thor 1\.5\.0\), from a shell \(Thor 1\.5\.0\), and with ruby -S \(Thor 1\.5\.0\), with Bundler's thor 1\.5\.0, on (?:aarch64|x86_64)-linux-android\z/,
+      prints: /\AMobileCommands runs chores by name \(1\.0\.0\), from a shell \(1\.0\.0\), and with ruby -S \(1\.0\.0\), with Bundler's chores 1\.0\.0, on (?:aarch64|x86_64)-linux-android\z/,
       phones: %w[android]),
     App.new(path: "test/fixtures/parity", name: "Parity", identifier: "com.setdef.fledge.Parity", prints: nil),
     App.new(path: "examples/basket", name: "Basket", identifier: "com.setdef.fledge.Basket",
