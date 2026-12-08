@@ -63,7 +63,14 @@ class GitHubAPI
     nil
   end
 
-  private def ask(verb, path, **query)
+  # Deletes +path+, asked again after a pause while GitHub fails on its
+  # side; true when it was there, false when GitHub answers that it is
+  # not (404), as when another run deleted it first.
+  def delete(path)
+    ask(Net::HTTP::Delete, path, absent: true).is_a?(Net::HTTPSuccess)
+  end
+
+  private def ask(verb, path, absent: false, **query)
     uri = URI("#{@api}/repos/#{@repository}/#{path}#{"?#{URI.encode_www_form(query)}" unless query.empty?}")
     response = nil
     ATTEMPTS.times do |attempt|
@@ -71,6 +78,7 @@ class GitHubAPI
       response = request(verb.new(uri))
       break unless response.is_a?(Net::HTTPServerError)
     end
+    return response if absent && response.is_a?(Net::HTTPNotFound)
     raise Error, "GitHub's API answered #{response.code} for #{verb::METHOD} #{uri}: #{response.body}" unless response.is_a?(Net::HTTPSuccess)
 
     response

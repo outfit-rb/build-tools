@@ -36,6 +36,20 @@ class GitHubAPITest < Minitest::Test
     end
   end
 
+  def test_a_delete_says_whether_it_found_what_it_deleted
+    with_server(RUN => [204, {}, ""], "/repos/setdef/Fledge/actions/runs/2" => [404, {}, '{"message":"Not Found"}']) do |_, github|
+      assert github.delete("actions/runs/1")
+      refute github.delete("actions/runs/2")
+    end
+  end
+
+  def test_a_delete_github_refuses_raises
+    with_server(RUN => [403, {}, "Resource not accessible by integration"]) do |_, github|
+      error = assert_raises(GitHubAPI::Error) { github.delete("actions/runs/1") }
+      assert_includes error.message, "403 for DELETE"
+    end
+  end
+
   def test_sends_the_token
     with_server(RUN => [200, {}, "{}"]) do |server, github|
       github.get("actions/runs/1")
