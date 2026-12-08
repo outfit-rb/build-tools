@@ -125,7 +125,7 @@ module Fledge
 }.transform_values { |value| JSON.generate(value) }
         frameworks = @ruby_frameworks || [] # : Array[String]
         frameworks += libraries.frameworks.keys if @built
-        strings.merge("EXTENSIONS" => IOS.dependencies(extensions: !@built.nil?, frameworks:))
+        strings.merge("EXTENSIONS" => IOS.dependencies(extensions: linked?, frameworks:))
       end
 
       # The block of <tt>project.yml</tt>'s dependencies that the mark
@@ -182,6 +182,8 @@ module Fledge
       private def place_extensions(project)
         built = @built or return
         libraries.call(project)
+        return unless linked?
+
         Dir.mktmpdir("fledge-extensions") do |work|
           slices = built.targets.flat_map do |name, build|
             library = File.join(work, name, "libFledgeExtensions.a")
@@ -192,6 +194,15 @@ module Fledge
           Command.run("xcodebuild", "-create-xcframework", *slices, "-output", File.join(project, EXTENSIONS), install: Fledge::MobileExtensions::INSTALL_XCODE)
         end
         File.write(File.join(project, "Host", "fledge_extensions.c"), MobileExtensions.registration_source(built.registrations, phone:, header:))
+      end
+
+      # Whether the gems built an extension to link into the app. A gem
+      # whose extconf.rb or Rakefile builds only a library for Ruby's ffi
+      # (sassc's libsass) builds none, and libtool makes no static library
+      # of no archives.
+      private def linked?
+        built = @built
+        !built.nil? && !built.registrations.empty?
       end
 
       # The name the app's build finds the embedding API's header by: in
