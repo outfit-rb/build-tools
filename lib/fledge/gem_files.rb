@@ -6,21 +6,23 @@ module Fledge
   # The files of a git or path gem's folder that the linkage check reads,
   # and that an app ships.
   #
-  # A git or path gem's build sees its whole folder, and a repository
-  # holds more than its gem: tests, vendored sources, the trees other
-  # builds left, and the compiled fixtures some tests read, which no
-  # install of the gem holds and no Ruby loads. An app ships what
-  # <tt>gem install</tt> of the gem would leave, and what its compiled
-  # files load from the rest of the folder (#library_entries); judging
-  # every compiled file in the folder refused such a gem, though it runs
-  # wherever the app goes (Fledge's own repository, whose
-  # test/fixtures/binaries link libraries on purpose, among them).
+  # Under <tt>bundle exec</tt> a git gem runs from Bundler's checkout of
+  # its repository, and a path gem from its folder, so its Ruby can read
+  # any file there, whether the gemspec lists it or not, such as data it
+  # opens through <tt>__dir__</tt>. A repository also holds what no gem
+  # loads: tests, the compiled fixtures some tests read, and the trees
+  # builds left. Judging every compiled file in the folder refused such a
+  # gem, though it runs wherever the app goes (Fledge's own repository,
+  # whose test/fixtures/binaries link libraries on purpose, among them).
   #
-  # This module takes the files the gemspec lists, which are all a
+  # This module judges the files the gemspec lists, which are all a
   # RubyGems install of the gem holds, and every file under its require
-  # paths, which Ruby loads whether the gemspec lists it or not. A gemspec
+  # paths, which Ruby loads whether the gemspec lists it or not; a gemspec
   # that lists no files, or a require path of the folder itself, leaves
-  # the whole folder to judge.
+  # the whole folder to judge. An app ships every file of the folder but
+  # what a cleaner could take away without the app noticing (#shipped,
+  # #copies): a CMake build tree, and a copy of a library that the
+  # gem's compiled files load from elsewhere in the folder.
   #
   # Use it for Fledge::GitPackage#gem_files and Fledge::PathPackage#gem_files.
   #
@@ -85,9 +87,12 @@ module Fledge
       keeping ? paths.select { |path| keeping.call(path) } : paths
     end
 
-    # Of +paths+, those of the files and links in a git or path gem's
-    # folder, the ones an app ships of it, sorted: each that #of keeps,
-    # and each of +always+ (such as the gemspec Bundler finds the gem by).
+    # The paths of the files and links of a git or path gem's folder
+    # +folder+ (a Fledge::GemFolder) that an app ships, sorted: every one
+    # but those in a CMake build tree (Fledge::GemFolder#build_tree?) that
+    # the gem whose Gem::Specification is +spec+ does not hold (#kept),
+    # with each of +always+ the folder has (such as the gemspec Bundler
+    # finds the gem by).
     #
     # === Example
     #
@@ -96,13 +101,56 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   Fledge::GemFiles.shipped(spec, ["lib/lota.rb", "lota.gemspec", "vendor/love/x.c"], always: ["lota.gemspec"])
-    #   # => ["lib/lota.rb", "lota.gemspec"]
+    #   Fledge::GemFiles.shipped(spec, Fledge::GemFolder.new("vendor/lota"), always: ["lota.gemspec"])
+    #   # => ["data/shader.glsl", "lib/lota.rb", "lota.gemspec", "vendor/love/src/love.cpp"]
     #--
     # SPDX-SnippetEnd
     #++
-    def self.shipped(spec, paths, always: [])
-      (kept(spec, paths) | (paths & always)).sort
+    def self.shipped(spec, folder, always: [])
+      paths = folder.paths
+      held = kept(spec, paths) | (paths & always)
+      paths.reject { |path| folder.build_tree?(path) && !held.include?(path) }.sort
+    end
+
+    # The paths in the git or path gem's folder +folder+ (a
+    # Fledge::GemFolder) of the copies of the libraries at +libraries+
+    # (those its compiled files load, Fledge::Linkage#libraries), which an
+    # app leaves out: each file or link of the same name as a library, or
+    # as a link on the way to it, elsewhere in the folder, as in a
+    # dependency's build tree beside the library it installed, and each
+    # link that leads to such a copy. A file the gem whose
+    # Gem::Specification is +spec+ holds (#kept) is never a copy.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::GemFiles.copies(spec, Fledge::GemFolder.new("vendor/lota"), ["tmp/dependencies/installdir/lib/libSDL3.so.0"])
+    #   # => ["tmp/dependencies/SDL3-3.2.10/build/libSDL3.so.0", "tmp/dependencies/SDL3-3.2.10/build/libSDL3.so.0.2.10"]
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def self.copies(spec, folder, libraries)
+      loaded = libraries.flat_map { |path| link_chain(folder.root, path, []) }
+      names = loaded.map { |path| File.basename(path) }
+      others = folder.paths - loaded - kept(spec, folder.paths)
+      found = others.select { |path| names.include?(File.basename(path)) }
+      loop do
+        leading = others.select { |path| !found.include?(path) && found.include?(lead(folder.root, path)) }
+        return found.sort if leading.empty?
+
+        found += leading
+      end
+    end
+
+    # Where the link at +path+ in the folder +root+ leads, relative to it,
+    # or +nil+ for a file.
+    private_class_method def self.lead(root, path)
+      full = File.join(root, path)
+      Pathname(File.dirname(path)).join(File.readlink(full)).cleanpath.to_s if File.symlink?(full)
     end
 
     # The entries of libraries that a git or path gem's compiled files load

@@ -89,8 +89,10 @@ module Fledge
       found.select { |_, kind| kind == :file }.keys
     end
 
-    # Whether +path+ is a folder of a CMake build tree in the folder, or in
-    # one: a folder below the top that holds BUILD_TREE.
+    # Whether +path+ is a build's output in the folder, or in one: a
+    # folder below the top that holds BUILD_TREE, a CMake build tree, or
+    # a tag that marks it as made by a tool that can make it again
+    # (Fledge::CacheTag), as Cargo tags its +target+.
     #
     # === Example
     #
@@ -108,9 +110,13 @@ module Fledge
       build_trees.any? { |tree| "#{path}/".start_with?(tree) }
     end
 
-    # Each CMake build tree's folder, with a separator after it.
+    # Each build output's folder (#build_tree?), with a separator after it.
     private def build_trees
-      @build_trees ||= files.filter_map { |file| File.join(File.dirname(file), "") if File.basename(file) == BUILD_TREE && file.include?("/") }
+      @build_trees ||= files.filter_map do |file|
+        folder = File.dirname(file)
+        name = File.basename(file)
+        File.join(folder, "") if folder != "." && (name == BUILD_TREE || (name == CacheTag::FILE && CacheTag.tagged?(File.join(root, folder))))
+      end
     end
 
     # The bytes of the file at +path+ in the folder, or of the file a link
@@ -194,11 +200,11 @@ module Fledge
       Entry.at(root, paths) { |path| read(path) }
     end
 
-    # Makes +destination+ a copy of the folder, without git's files, a
-    # folder tagged as a build's output (Fledge::CacheTag), or a CMake
-    # build tree (#build_tree?), which CMake refuses to configure again
-    # anywhere but where it was made, keeping links as links and each
-    # file's modification time, and returns it.
+    # Makes +destination+ a copy of the folder, without git's files or a
+    # build's output (#build_tree?): a CMake build tree, which CMake
+    # refuses to configure again anywhere but where it was made, or a
+    # folder tagged as one. It keeps links as links and each file's
+    # modification time, and returns it.
     #
     # === Example
     #
@@ -213,14 +219,7 @@ module Fledge
     #++
     def copy_to(destination)
       FileUtils.mkdir_p(destination)
-      tagged = [] # : Array[String]
-      found.each do |path, kind|
-        source = File.join(root, path)
-        next if tagged.any? { |folder| path.start_with?(folder) } || build_tree?(path)
-        next tagged << File.join(path, "") if kind == :directory && CacheTag.tagged?(source)
-
-        copy(source, File.join(destination, path), kind)
-      end
+      found.each { |path, kind| copy(File.join(root, path), File.join(destination, path), kind) unless build_tree?(path) }
       destination
     end
 

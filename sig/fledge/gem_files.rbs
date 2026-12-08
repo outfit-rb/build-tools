@@ -6,7 +6,11 @@ module Fledge
 
     def self.kept: (Gem::Specification spec, Array[String] paths) -> Array[String]
 
-    def self.shipped: (Gem::Specification spec, Array[String] paths, ?always: Array[String]) -> Array[String]
+    def self.shipped: (Gem::Specification spec, GemFolder folder, ?always: Array[String]) -> Array[String]
+
+    def self.copies: (Gem::Specification spec, GemFolder folder, Array[String] libraries) -> Array[String]
+
+    private def self.lead: (String root, String path) -> String?
 
     def self.library_entries: (GemFolder folder, Array[String] paths) -> Array[Entry]
 

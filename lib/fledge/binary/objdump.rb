@@ -6,7 +6,9 @@ module Fledge
     # print ELF's dynamic section and version references in one form (LLVM
     # matches GNU's): a header line per file, "FILE: file format
     # elf64-x86-64", then for ELF a <tt>NEEDED</tt> line per library, a
-    # <tt>SONAME</tt> line for a library that names itself, and, under
+    # <tt>SONAME</tt> line for a library that names itself, a
+    # <tt>RUNPATH</tt> or <tt>RPATH</tt> line for a file that lists where
+    # to look for the libraries it needs, and, under
     # "Version References:", a line per symbol version, and for
     # Mach-O the header, with its processor, and each load command, as
     # <tt>otool -h -l</tt> prints them (LLVM's objdump is otool's own
@@ -71,7 +73,7 @@ module Fledge
         end
       end
 
-      # The folders an ELF file's RUNPATH, or else its older RPATH, names,
+      # The folders an ELF file's RUNPATH, or else its older RPATH, lists,
       # in order, which the dynamic loader searches for a library the file
       # needs.
       def self.run_paths(section)

@@ -31,6 +31,8 @@ module Fledge
 
     def folder_files: () -> Hash[String, ^() -> String]
 
+    def copies: (Array[String] libraries) -> Array[String]
+
     def library_entries: (Array[String] paths) -> Array[Entry]
 
     def holds?: (String path, GemFolder copy) -> bool

@@ -28,9 +28,9 @@ module Fledge
   # the checkout. Only the gem's folder ships, not the rest of the
   # repository: a repository holds more than its gems (Ferro's holds its
   # own tooling, and symbolic links a Windows .zip cannot hold), and
-  # Bundler finds a gem by its gemspec, in its folder, alone. The files
-  # that ship are the files Fledge::Linkage reads, and the libraries it
-  # finds in the folder that those load (#library_entries). It answers the
+  # Bundler finds a gem by its gemspec, in its folder, alone. Of the
+  # folder, every file the gem's Ruby could read under
+  # <tt>bundle exec</tt> ships (Fledge::GemFiles). It answers the
   # questions Fledge::GemPackage answers for a gem from a gem server.
   #
   # Use it for each git gem an app ships.
@@ -172,10 +172,9 @@ module Fledge
     end
 
     # The entries that put the files of the gem's folder of the checkout
-    # where Bundler keeps them, in the gem folder +gem_dir+: those a
-    # RubyGems install of the gem would leave (Fledge::GemFiles.shipped)
-    # and its gemspec, which Bundler finds it by, without git's own files
-    # and the rest of the folder.
+    # where Bundler keeps them, in the gem folder +gem_dir+: those an app
+    # ships (Fledge::GemFiles.shipped), its gemspec, which Bundler finds it
+    # by, among them, without git's own files.
     #
     # === Example
     #
@@ -190,7 +189,7 @@ module Fledge
     #++
     def entries(gem_dir)
       top = installed_path(gem_dir)
-      files = @files.entries(GemFiles.shipped(spec, @files.paths, always: [File.basename(gemspec)]))
+      files = @files.entries(GemFiles.shipped(spec, @files, always: [File.basename(gemspec)]))
       [Entry.directory(top), *files.map { |entry| entry.with(path: "#{top}/#{entry.path}") }]
     end
 
@@ -233,6 +232,25 @@ module Fledge
     #++
     def holds?(path, copy)
       @files.same?(path, copy)
+    end
+
+    # The paths in the gem's folder of the copies of the libraries at
+    # +libraries+ that its compiled files load (Fledge::GemFiles.copies),
+    # which the app leaves out.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   package.copies(["tmp/installdir/lib/libSDL3.so.0"]) # => ["tmp/SDL3/build/libSDL3.so.0"]
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def copies(libraries)
+      GemFiles.copies(spec, @files, libraries)
     end
 
     # The entries, with paths relative to the gem's folder, of the libraries

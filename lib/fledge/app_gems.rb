@@ -300,21 +300,33 @@ module Fledge
     # compiled for it noted as files that replace the project's own.
     private def entries_for(gem, package, gem_dir)
       path = package.is_a?(CompiledGem) ? package.package : package
-      return [*package.entries(gem_dir), *library_entries(gem, path, package.installed_path(gem_dir))] unless gem.is_a?(PathGem) && path.is_a?(PathPackage)
+      unless gem.is_a?(PathGem) && path.is_a?(PathPackage)
+        return without_copies(gem, path, package.installed_path(gem_dir), package.entries(gem_dir))
+      end
 
       built = package.is_a?(CompiledGem) ? package.built : [] # : Array[Entry]
-      return [*path.app_entries(built), *library_entries(gem, path, path.installed_path(gem_dir))] unless gem.inside
+      return without_copies(gem, path, path.installed_path(gem_dir), path.app_entries(built)) unless gem.inside
 
       @path_files.merge!(path.app_files(built))
       []
+    end
+
+    # +entries+, the entries that install +gem+ (as +package+) at
+    # +installed+, with the libraries from a git or path gem's folder that
+    # its compiled files load (#library_entries), and without the copies
+    # of them elsewhere in the folder (GitPackage#copies,
+    # PathPackage#copies), which nothing loads.
+    private def without_copies(gem, package, installed, entries)
+      return entries unless package.is_a?(GitPackage) || package.is_a?(PathPackage)
+
+      copies = package.copies(@libraries.fetch(gem, [])).to_set { |path| "#{installed}/#{path}" }
+      [*entries.reject { |entry| copies.include?(entry.path) }, *library_entries(gem, package, installed)]
     end
 
     # The libraries in a git or path gem's folder that its compiled files
     # load (Linkage#libraries), which its gemspec does not list, as
     # entries in the app's copy of the folder, which is at +installed+.
     private def library_entries(gem, package, installed)
-      return [] unless package.is_a?(GitPackage) || package.is_a?(PathPackage)
-
       package.library_entries(@libraries.fetch(gem, [])).map { |entry| entry.with(path: "#{installed}/#{entry.path}") }
     end
 

@@ -49,7 +49,9 @@ module Fledge
 
     private def entries_for: (locked_gem gem, package package, String gem_dir) -> Array[Entry]
 
-    private def library_entries: (locked_gem gem, package package, String installed) -> Array[Entry]
+    private def library_entries: (locked_gem gem, GitPackage | PathPackage package, String installed) -> Array[Entry]
+
+    private def without_copies: (locked_gem gem, package package, String installed, Array[Entry] entries) -> Array[Entry]
 
     private def warnings_for: (locked_gem gem, package package, Platform platform) -> Array[String]
 

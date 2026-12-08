@@ -16,17 +16,17 @@ module Fledge
   # Bundler's own place for one, <tt>vendor/cache/NAME</tt> beside the
   # app's Gemfile, with its gemspecs evaluated, as
   # <tt>bundle cache --all</tt> copies it (Bundler::Source::Path#cache)
-  # and as a git gem's are, but with the files a RubyGems install of the
-  # gem would leave, not its whole folder
-  # (Fledge::GemFiles.shipped). A gem with an
-  # extension is compiled by Fledge::NativeBuild in a copy of its whole
-  # folder, as a git gem is compiled in its checkout, which a build that
-  # needs the repository's other files requires. What the build wrote
-  # that ships (Fledge::NativeBuild::BuiltFiles) goes over the developer's own (usually compiled for their Ruby, in the same
-  # place, by rake-compiler), inside the
-  # project as a replacement for the file the project holds, and outside
-  # in the copy; and so do the libraries from the folder that the gem's
-  # compiled files load (#library_entries).
+  # and as a git gem's are, with every file of the folder that its Ruby
+  # could read under <tt>bundle exec</tt> (Fledge::GemFiles.shipped). A
+  # gem with an extension is compiled by Fledge::NativeBuild in a copy of
+  # its folder, as a git gem is compiled in its checkout, which a build
+  # that needs the repository's other files requires. What the build
+  # wrote that ships (Fledge::NativeBuild::BuiltFiles) goes over the
+  # developer's own (usually compiled for their Ruby, in the same place,
+  # by rake-compiler), inside the project as a replacement for the file
+  # the project holds, and outside in the copy; and so do the libraries
+  # from the folder that the gem's compiled files load, wherever they are
+  # (#library_entries).
   #
   # Use it as the package of a Fledge::PathGem.
   #
@@ -309,12 +309,10 @@ module Fledge
 
     # The entries that put a gem from a folder outside the project in
     # Bundler's place for it, in the built app, with paths relative to the
-    # folder that holds +app+: the files of the gem's folder that a
-    # RubyGems install of the gem would leave (Fledge::GemFiles.shipped),
-    # its gemspecs evaluated, and +built+ (the Entry of each file a
-    # compile wrote, with paths relative to the gem's folder) over them.
-    # The rest of the folder stays out, a build tree and vendored sources
-    # among it.
+    # folder that holds +app+: the files of the gem's folder that an app
+    # ships (Fledge::GemFiles.shipped), its gemspecs evaluated, and
+    # +built+ (the Entry of each file a compile wrote, with paths relative
+    # to the gem's folder) over them.
     #
     # === Example
     #
@@ -331,13 +329,32 @@ module Fledge
       top = "app/#{@gem.app_path}"
       replacements = built.to_h { |entry| [entry.path, entry] }
       gemspecs = evaluated_gemspecs
-      files = @files.entries(GemFiles.shipped(spec, @files.paths, always: gemspecs.keys)).map do |entry|
+      files = @files.entries(GemFiles.shipped(spec, @files, always: gemspecs.keys)).map do |entry|
         next entry if entry.type != :file
 
         entry = entry.with(content: gemspecs.fetch(entry.path)) if gemspecs.key?(entry.path)
         replacements.delete(entry.path) || entry
       end
       [Entry.directory(top), *[*files, *replacements.values].map { |entry| entry.with(path: "#{top}/#{entry.path}") }]
+    end
+
+    # The paths in the gem's folder of the copies of the libraries at
+    # +libraries+ that its compiled files load (Fledge::GemFiles.copies),
+    # which the app leaves out.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   package.copies(["tmp/installdir/lib/libSDL3.so.0"]) # => ["tmp/SDL3/build/libSDL3.so.0"]
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def copies(libraries)
+      GemFiles.copies(spec, @files, libraries)
     end
 
     # The entries, with paths relative to the gem's folder, of the libraries

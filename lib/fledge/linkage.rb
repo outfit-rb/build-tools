@@ -216,7 +216,7 @@ module Fledge
     # extension, built in a clone of Lota, loads the libraries a task of
     # Lota's built under its tmp/. A library there that a judged file loads
     # (on macOS where dyld's run paths lead; on Linux the one in a folder
-    # its run path names, else any of that name; on Windows any of that
+    # its run path lists, else any of that name; on Windows any of that
     # name) provides the need, and is judged too, with what it loads in turn; #libraries names
     # those the app then carries. The rest of +beside+ is never read.
     #
@@ -325,7 +325,7 @@ module Fledge
 
     # The paths in +beside+ of the library +library+ that the file at
     # +path+, read as +binary+, loads: on Linux, the first file of that
-    # name in a folder its run paths name, as the loader looks there
+    # name in a folder its run paths list, as the loader looks there
     # first, so a copy of the library elsewhere in the gem's folder (a
     # dependency's build tree) is not one it loads; or, with none there,
     # every file of that name, which the gem's Ruby may load first by its
