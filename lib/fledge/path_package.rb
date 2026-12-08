@@ -2,7 +2,6 @@
 
 require "fileutils"
 require "rubygems"
-require_relative "cache_tag"
 require_relative "entry"
 require_relative "evaluation"
 require_relative "error"
@@ -228,7 +227,7 @@ module Fledge
     #++
     def copy_to(destination)
       FileUtils.rm_rf(destination)
-      copy_folder(checkout, destination)
+      @files.copy_to(destination)
       File.binwrite(File.join(destination, gemspec), spec.to_ruby)
       destination
     end
@@ -322,21 +321,6 @@ module Fledge
     #++
     def original_link(path)
       @files.link(path)
-    end
-
-    # Copies +from+ into +to+, folder by folder, keeping links as links.
-    private def copy_folder(from, to)
-      FileUtils.mkdir_p(to)
-      Dir.each_child(from) do |name|
-        source = File.join(from, name)
-        next if name == ".git" || (File.directory?(source) && !File.symlink?(source) && CacheTag.tagged?(source))
-
-        if File.directory?(source) && !File.symlink?(source)
-          copy_folder(source, File.join(to, name))
-        else
-          FileUtils.copy_entry(source, File.join(to, name), true)
-        end
-      end
     end
 
     # The entries that put a gem from a folder outside the project in

@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "fileutils"
+require_relative "cache_tag"
 require_relative "entry"
 
 module Fledge
@@ -153,6 +155,43 @@ module Fledge
     #++
     def entries(paths)
       Entry.at(root, paths) { |path| read(path) }
+    end
+
+    # Makes +destination+ a copy of the folder, without git's files or a
+    # folder tagged as a build's output (Fledge::CacheTag), keeping links
+    # as links and each file's modification time, and returns it.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   folder.copy_to("tmp/copy") # => "tmp/copy"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def copy_to(destination)
+      FileUtils.mkdir_p(destination)
+      tagged = [] # : Array[String]
+      found.each do |path, kind|
+        source = File.join(root, path)
+        next if tagged.any? { |folder| path.start_with?(folder) }
+        next tagged << File.join(path, "") if kind == :directory && CacheTag.tagged?(source)
+
+        copy(source, File.join(destination, path), kind)
+      end
+      destination
+    end
+
+    # Copies the +kind+ at +source+ to +target+.
+    private def copy(source, target, kind)
+      case kind
+      when :directory then FileUtils.mkdir_p(target)
+      when :symlink then File.symlink(File.readlink(source), target)
+      else FileUtils.copy_file(source, target, true)
+      end
     end
 
     # Each file of the folder that a loader can open, by its path in the

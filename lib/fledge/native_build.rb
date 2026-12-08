@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "fileutils"
 require_relative "binary"
 require_relative "compiled_gem"
 require_relative "error"
@@ -303,11 +302,7 @@ module Fledge
       when GemPackage then [gem, package, { "gem" => package.path, "build_args" => args }, args]
       when GitPackage
         checkout = File.join(home, "bundler", "gems", package.scope)
-        unless File.directory?(checkout)
-          FileUtils.mkdir_p(File.dirname(checkout))
-          FileUtils.cp_r(package.checkout, checkout)
-          FileUtils.rm_rf(File.join(checkout, ".git"))
-        end
+        package.copy_to(checkout) unless File.directory?(checkout)
         [gem, package, { "gemspec" => File.join(checkout, package.gemspec), "scope" => package.scope, "build_args" => args }, args]
       when PathPackage
         checkout = package.copy_to(File.join(home, "bundler", "gems", package.scope))

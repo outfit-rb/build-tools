@@ -39,8 +39,7 @@ module Fledge
           package.copy_to(dir)
           File.dirname(File.join(dir, package.gemspec))
         when GitPackage
-          FileUtils.cp_r(package.checkout, dir)
-          FileUtils.rm_rf(File.join(dir, ".git"))
+          package.copy_to(dir)
           File.dirname(File.join(dir, package.gemspec))
         else raise Error, "#{package.spec.full_name} is not a gem from a gem server, from git, or from a folder"
         end

@@ -23,6 +23,10 @@ module Fledge
 
     def entries: (Array[String] paths) -> Array[Entry]
 
+    def copy_to: (String destination) -> String
+
+    private def copy: (String source, String target, kind kind) -> void
+
     def loadable: () -> Hash[String, ^() -> String]
 
     private def loads?: (String full, String inside) -> bool

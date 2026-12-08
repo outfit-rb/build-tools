@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "fileutils"
 require "rubygems"
 require_relative "entry"
 require_relative "evaluation"
@@ -191,6 +192,27 @@ module Fledge
       top = installed_path(gem_dir)
       files = @files.entries(GemFiles.shipped(spec, @files.paths, always: [File.basename(gemspec)]))
       [Entry.directory(top), *files.map { |entry| entry.with(path: "#{top}/#{entry.path}") }]
+    end
+
+    # Makes +destination+ a copy of the checkout, the whole repository's
+    # files without git's (Fledge::GemFolder#copy_to), as Bundler keeps a
+    # git gem's checkout: a gem's build may need files from outside its own
+    # folder. Returns +destination+.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   package.copy_to("tmp/bundler/gems/Ferro-21a106d0c0d6") # => "tmp/bundler/gems/Ferro-21a106d0c0d6"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def copy_to(destination)
+      FileUtils.rm_rf(destination)
+      ((folder == ".") ? @files : GemFolder.new(checkout)).copy_to(destination)
     end
 
     # The entries, with paths relative to the gem's folder, of the libraries

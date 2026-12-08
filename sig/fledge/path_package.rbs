@@ -37,8 +37,6 @@ module Fledge
 
     def original_link: (String path) -> String?
 
-    private def copy_folder: (String from, String to) -> void
-
     def app_entries: (Array[Entry] built) -> Array[Entry]
 
     def app_files: (Array[Entry] built) -> Hash[String, String]
