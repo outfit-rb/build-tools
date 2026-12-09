@@ -314,6 +314,7 @@ class Parity
   # main.rb, in +env+, whose GEM_HOME is the person's. The mobile check
   # compares a phone's report with it too.
   def bundle_exec_report(reference, env)
+    reference_ruby
     bundle = install_bundle(env, reference)
     run([@ruby, bundle, "exec", @ruby, "main.rb"], reference, developer(env))
   end
@@ -510,6 +511,10 @@ class Parity
 
     rubies.first.to_s
   end
+
+  # The reference Ruby's program: the one #unpack_reference found, or
+  # that, unpacked now, for a Parity that no check has run.
+  def reference_ruby = @ruby ||= unpack_reference
 end
 
 if $PROGRAM_NAME == __FILE__

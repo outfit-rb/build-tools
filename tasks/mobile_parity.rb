@@ -42,7 +42,9 @@ require_relative "parity"
 # of a gem its lockfile locks, and no runtime has, by its name
 # (test/fixtures/mobile_commands); test/fixtures/sdl_phone, a game whose
 # host is SDL3's, as a Lota game's is, which the check builds SDL3 for and
-# touches; and the parity probe (test/fixtures/parity), whose report is compared
+# touches; test/fixtures/time_zones, whose report of what Time and a gem's
+# zone data answer in named zones is compared with the same app's under
+# bundle exec ruby main.rb on this computer; and the parity probe (test/fixtures/parity), whose report is compared
 # with the same main.rb under the desktop Ruby of the computer that runs the
 # simulator (the runtime's own, as the desktop parity check runs it). The report is one
 # long line, which the log holds as several entries in a row
@@ -88,9 +90,15 @@ class MobileParity
   # before the app's window takes input); on iOS the app's own UI test,
   # host/ios/UITests/TapTest.m, launches the app and taps it, so there
   # the lines only say the app takes a touch.
-  class App < Data.define(:path, :name, :identifier, :prints, :phones, :https, :also, :stays_open, :adds, :sdl3, :touches, :touched, :prepare, :build_options, :fullscreen)
+  # An app whose +facts+ is true prints no line to match (its +prints+ is
+  # nil, as the probe's is) but a report of facts with no path in it,
+  # which the check compares as it is with the report of the same app
+  # under bundle exec ruby main.rb on this computer, with its gems
+  # installed (MobileParity#compare_facts), as it compares the
+  # probe's, but with no environment of the phone's to compare.
+  class App < Data.define(:path, :name, :identifier, :prints, :phones, :https, :also, :stays_open, :adds, :sdl3, :touches, :touched, :prepare, :build_options, :fullscreen, :facts)
     def initialize(path:, name:, identifier:, prints:, phones: %w[ios android], https: false, also: nil, stays_open: false, adds: nil,
-      sdl3: false, touches: nil, touched: nil, prepare: nil, build_options: {}, fullscreen: false
+      sdl3: false, touches: nil, touched: nil, prepare: nil, build_options: {}, fullscreen: false, facts: false
     )
       super
     end
@@ -150,6 +158,7 @@ class MobileParity
       prints: /\AMobileCommands runs chores by name \(1\.0\.0\), from a shell \(1\.0\.0\), and with ruby -S \(1\.0\.0\), with Bundler's chores 1\.0\.0, on (?:aarch64|x86_64)-linux-android\z/,
       phones: %w[android]),
     App.new(path: "test/fixtures/parity", name: "Parity", identifier: "com.setdef.fledge.Parity", prints: nil),
+    App.new(path: "test/fixtures/time_zones", name: "TimeZones", identifier: "com.setdef.fledge.TimeZones", prints: nil, facts: true),
     App.new(path: "examples/basket", name: "Basket", identifier: "com.setdef.fledge.Basket",
       prints: /\ABasket shows \d+ items?\z/, stays_open: true, adds: "Milk",
       also: [/\ABasket added Milk\z/, /\ABasket removed Milk\z/]),
@@ -211,7 +220,7 @@ class MobileParity
 
       project = File.expand_path(printed.strip, ROOT)
       HTTPS.trust(phone, project) if app.https
-      Environment.record(phone, project) unless app.prints
+      Environment.record(phone, project) unless app.prints || app.facts
       [app, project]
     end
   end
@@ -433,6 +442,24 @@ class MobileParity
     differences.all?(&:justified?)
   end
 
+  # The differences between a phone's +report+ of +app+'s facts, which
+  # hold no path, and the same app's under bundle exec ruby main.rb on
+  # this computer, printed and recorded as compare does, and whether
+  # every one is justified.
+  def compare_facts(app, report, device)
+    differences = Parity::Reports.compare(reference_facts(app), report, platform: @target, check: :facts)
+    lines = [
+      "#{app.name} on #{@target} (#{device}) with bundle exec ruby main.rb on #{desktop}: " \
+        "#{differences.count(&:justified?)} justified, " \
+        "#{differences.count { |difference| !difference.justified? }} unjustified differences",
+      *differences.map(&:to_s),
+    ]
+    @out.puts lines
+    summary = ENV.fetch("GITHUB_STEP_SUMMARY", nil)
+    File.write(summary, "```\n#{lines.join("\n")}\n```\n", mode: "a") if summary
+    differences.all?(&:justified?)
+  end
+
   # Checks what +app+ logged on the device named +device+, a Logged:
   # that it exited with status 0 and printed its line, or that an app
   # that stays open printed its line and has not ended, or, for the parity
@@ -448,6 +475,7 @@ class MobileParity
     elsif !status&.zero?
       raise "#{app.name} on #{device} exited with status #{status}:\n#{entries.last(40).join("\n")}"
     end
+    return compare_facts(app, MobileParity.report(logged.output), device) if app.facts
     return compare(MobileParity.report(logged.output), device, environment: Environment.read(entries)) unless app.prints
 
     line = entries.find { |entry| entry.match?(app.prints) }
@@ -467,6 +495,24 @@ class MobileParity
   # computer runs.
   private def desktop
     Fledge::Platform.local
+  end
+
+  # +app+'s report under the desktop Ruby of this computer, run as a
+  # developer runs a project with gems (Parity#bundle_exec_report), from
+  # a copy of its folder, with the reference's environment and a
+  # GEM_HOME of the person's.
+  private def reference_facts(app)
+    (@reference_facts ||= {})[app.path] ||= begin
+      folder = File.join(@work, "reference-#{File.basename(app.path)}")
+      FileUtils.rm_rf(folder)
+      FileUtils.mkdir_p([File.join(@work, "reference"), File.join(@work, "home"), File.join(@work, "person-gems")])
+      FileUtils.cp_r(File.join(ROOT, app.path), folder)
+      FileUtils.rm_rf(File.join(folder, ".bundle"))
+      parity = Parity.new(platform: desktop, work: @work, **{ runtimes: @runtimes }.compact)
+      ruby = parity.reference_ruby
+      env = MobileParity.reference_environment(@work, MobileParity.reference_locale(ruby), ruby)
+      parity.bundle_exec_report(folder, env.merge("GEM_HOME" => File.join(@work, "person-gems")))
+    end
   end
 
   # The probe's report under the desktop Ruby of this computer that its
