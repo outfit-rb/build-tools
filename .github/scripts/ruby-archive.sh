@@ -2,8 +2,10 @@
 
 # Builds Fledge's own Ruby for glibc Linux, tasks/ruby_archive.rb's
 # archive, in Ubuntu 22.04, whose glibc 2.35 is the archive's floor.
-# Every input is pinned here: the image by digest, each package apt
-# installs by version, and the Ruby that runs the task by SHA-256.
+# Every input is pinned: the image by digest, in runtime/sources.yml
+# (images.ubuntu-jammy, which the pin watch moves), and, here, each
+# package apt installs by version and the Ruby that runs the task by
+# SHA-256.
 #
 #   .github/scripts/ruby-archive.sh PLATFORM
 #
@@ -29,10 +31,6 @@
 # in it), change it here, and run the build on both architectures.
 
 set -euo pipefail
-
-# ubuntu:22.04, the index of every architecture's image, from Docker Hub,
-# named with its registry so that podman needs no list of them.
-IMAGE=docker.io/library/ubuntu:22.04@sha256:f64b2ffc2f10ab8f8505aa56b2664bd846cbb9df87c7e2532e30f7667021c0e6
 
 # What the task builds Ruby with: a C toolchain, Perl for OpenSSL's
 # build, patchelf and binutils' readelf for bin/ruby's RPATH, xz and
@@ -89,6 +87,19 @@ architecture() {
   esac
 }
 
+# Prints the image the build runs in, which runtime/sources.yml pins
+# (the index of every architecture's image, from Docker Hub), named with
+# its registry so that podman needs no list of them.
+image() {
+  local pinned
+  pinned=$("$1/.github/scripts/pinned-images.sh" env "$1/runtime/sources.yml" | sed -n 's/^UBUNTU_JAMMY=//p')
+  [ -n "$pinned" ] || { echo "ruby-archive.sh: runtime/sources.yml pins no images.ubuntu-jammy" >&2; exit 1; }
+  case $pinned in
+    */*) echo "$pinned" ;;
+    *) echo "docker.io/library/$pinned" ;;
+  esac
+}
+
 # Fledge builds each platform on a computer of that platform, so a
 # machine of another architecture is refused rather than emulated.
 same_machine() {
@@ -128,8 +139,9 @@ in_image() {
 
 on_host() {
   same_machine
-  local root cache container owner=()
+  local root cache container image owner=()
   root=$(cd "$(dirname "$0")/../.." && pwd)
+  image=$(image "$root")
   cache=${XDG_CACHE_HOME:-$HOME/.cache}/fledge/downloads
   container=${FLEDGE_CONTAINER:-docker}
   mkdir -p "$cache"
@@ -141,7 +153,7 @@ on_host() {
   # The archive's notices name the commit that built it, which git in the
   # image may not read from a checkout another user owns.
   "$container" run --rm -v "$root:/fledge" -v "$cache:/cache/fledge/downloads" -w /fledge \
-    -e XDG_CACHE_HOME=/cache -e "FLEDGE_COMMIT=$(git -C "$root" rev-parse HEAD)" ${owner[@]+"${owner[@]}"} "$IMAGE" \
+    -e XDG_CACHE_HOME=/cache -e "FLEDGE_COMMIT=$(git -C "$root" rev-parse HEAD)" ${owner[@]+"${owner[@]}"} "$image" \
     .github/scripts/ruby-archive.sh --in-image "$platform"
 }
 
