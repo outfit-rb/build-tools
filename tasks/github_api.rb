@@ -29,13 +29,20 @@ class GitHubAPI
   # How many times a request is made when GitHub fails on its side (5xx).
   ATTEMPTS = 4
 
+  # The seconds a request may wait, to connect and to be answered.
+  TIMEOUT = 15
+
   # +pause+ is the seconds to wait before the first repeat of a request
-  # GitHub failed on its side, doubled for each repeat after it.
-  def initialize(repository:, token:, api: "https://api.github.com", pause: 5)
+  # GitHub failed on its side, doubled for each repeat after it. +timeout+
+  # is the seconds a request may wait to connect, and to be answered,
+  # before it raises. A +token+ of nil asks without a login, which GitHub
+  # answers for a public repository, at a lower rate limit.
+  def initialize(repository:, token:, api: "https://api.github.com", pause: 5, timeout: TIMEOUT)
     @repository = repository
     @token = token
     @api = api.delete_suffix("/")
     @pause = pause
+    @timeout = timeout
   end
 
   # Every item under +key+ on every page of the API's answer at +path+.
@@ -89,6 +96,18 @@ class GitHubAPI
     ask(Net::HTTP::Delete, path, absent: true).is_a?(Net::HTTPSuccess)
   end
 
+  # The SHA of the commit the tag +name+ points to. An annotated tag
+  # points to a tag object, whose own SHA has a commit's form but names
+  # no commit, so this follows each tag object to what it tags. Raises
+  # Error for a tag that ends at anything but a commit.
+  def tag_commit(name)
+    object = get("git/ref/tags/#{name}").fetch("object")
+    object = get("git/tags/#{object.fetch('sha')}").fetch("object") while object.fetch("type") == "tag"
+    raise Error, "tag #{name} of #{@repository} ends at a #{object.fetch('type')}, not a commit" unless object.fetch("type") == "commit"
+
+    object.fetch("sha")
+  end
+
   private def ask(verb, path, absent: false, fields: {}, **query)
     uri = URI("#{@api}/repos/#{@repository}/#{path}#{"?#{URI.encode_www_form(query)}" unless query.empty?}")
     response = nil
@@ -107,9 +126,9 @@ class GitHubAPI
 
   private def request(request)
     request["Accept"] = "application/vnd.github+json"
-    request["Authorization"] = "Bearer #{@token}"
+    request["Authorization"] = "Bearer #{@token}" if @token
     request["X-GitHub-Api-Version"] = "2022-11-28"
     uri = request.uri
-    Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https") { |http| http.request(request) }
+    Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https", open_timeout: @timeout, read_timeout: @timeout) { |http| http.request(request) }
   end
 end
