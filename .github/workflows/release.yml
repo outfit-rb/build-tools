@@ -128,11 +128,31 @@ jobs:
           persist-credentials: false
           ref: refs/tags/${{ env.TAG }}
 
+      # The script that installs mise.toml's tools, from this workflow's
+      # commit, since a tag from before it has none.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: checks
+          sparse-checkout: .github/scripts/mise-install.sh
+          sparse-checkout-cone-mode: false
+
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
           cache: false
           version: 2026.10.11
-          install_args: ruby
+          install: false
+          env: false
+
+      - name: Install the tools mise.toml pins
+        run: checks/.github/scripts/mise-install.sh ruby
+
+      - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
+        name: Take the environment of the tools mise installed
+        with:
+          cache: false
+          version: 2026.10.11
+          install: false
 
       # A runtime's file name carries Fledge::VERSION, and fledge build
       # looks for its runtimes under the tag v#{Fledge::VERSION}, so a tag
@@ -274,11 +294,31 @@ jobs:
           sparse-checkout: mise*.toml
           sparse-checkout-cone-mode: false
 
+      # The script that installs mise.toml's tools, from this workflow's
+      # commit, since a tag from before it has none.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: checks
+          sparse-checkout: .github/scripts/mise-install.sh
+          sparse-checkout-cone-mode: false
+
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
           cache: false
           version: 2026.10.11
-          install_args: ruby
+          install: false
+          env: false
+
+      - name: Install the tools mise.toml pins
+        run: checks/.github/scripts/mise-install.sh ruby
+
+      - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
+        name: Take the environment of the tools mise installed
+        with:
+          cache: false
+          version: 2026.10.11
+          install: false
 
       - name: Check the gem is this version and may go to RubyGems.org
         env:
