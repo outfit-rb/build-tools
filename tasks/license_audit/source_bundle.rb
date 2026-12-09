@@ -29,14 +29,12 @@ class LicenseAudit
     # Where in a runtime, and so in an app, the sources are.
     FOLDER = "notices/sources"
 
-    # +version+ names the bundle's file, a release asset, and nothing in
-    # it: what a runtime carries names no version of Fledge's, so that
-    # every release whose runtime is built from the same files publishes
-    # it unchanged.
-    def initialize(platform:, version:, map: MAP, sources: SOURCES, downloads: DownloadCache.folder, archive: false)
+    # What a runtime carries names no version of Fledge's, so that every
+    # release whose runtime is built from the same files publishes it
+    # unchanged: the bundle takes none until #write names its file.
+    def initialize(platform:, map: MAP, sources: SOURCES, downloads: DownloadCache.folder, archive: false)
       @platform = platform
       @archive = archive
-      @version = version
       @map = YAML.safe_load_file(map)
       @sources = YAML.safe_load_file(sources)
       @downloads = downloads
@@ -59,12 +57,14 @@ class LicenseAudit
       folder
     end
 
-    # Writes the bundle into +directory+ and returns its path, or nil
-    # when the platform ships nothing whose source Fledge publishes.
-    def write(directory)
+    # Writes the bundle into +directory+, in the file the release of
+    # +version+ publishes it as, and returns its path, or nil when the
+    # platform ships nothing whose source Fledge publishes. +version+
+    # names the file, a release asset, and nothing in it.
+    def write(directory, version:)
       return nil if components.empty?
 
-      name = Notices.source_bundle(@version, @platform)
+      name = Notices.source_bundle(version, @platform)
       top = "fledge-runtime-#{@platform}-lgpl-sources"
       path = File.join(directory, name)
       FileUtils.mkdir_p(directory)

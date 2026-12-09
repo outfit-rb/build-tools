@@ -168,7 +168,7 @@ class RubyArchiveTest < Minitest::Test
 "sha256" => Digest::SHA256.hexdigest(pretend),
 },
 }.to_yaml)
-      bundle = LicenseAudit::SourceBundle.new(platform: "x86_64-linux", version: Fledge::VERSION, sources:, downloads:, archive: true)
+      bundle = LicenseAudit::SourceBundle.new(platform: "x86_64-linux", sources:, downloads:, archive: true)
 
       ruby.license(prefix, bundle:, readers: TestReaders.all)
 

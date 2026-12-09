@@ -125,7 +125,7 @@ class RuntimeBuilder
     recipe.build(stage)
     recipe.verify_hardening(stage)
     RubyDescription.write(stage)
-    LicenseAudit::SourceBundle.new(platform: platform.name, version: Fledge::VERSION, downloads: @downloads).copy_into(stage)
+    LicenseAudit::SourceBundle.new(platform: platform.name, downloads: @downloads).copy_into(stage)
     license(stage, readers: recipe.readers)
     path = archive
     publish(stage)
@@ -203,7 +203,7 @@ class RuntimeBuilder
   # release.yml checks the release against it.
   def self.release_assets(version: Fledge::VERSION)
     [*Fledge::Platform.names, *Mobile::PLATFORMS.keys].flat_map do |name|
-      lgpl = !LicenseAudit::SourceBundle.new(platform: name, version:).components.empty?
+      lgpl = !LicenseAudit::SourceBundle.new(platform: name).components.empty?
       new(platform: platform(name)).assets(version:).filter_map { |kind, file| file if kind != :sources || lgpl }
     end.sort
   end
@@ -254,7 +254,7 @@ class RuntimeBuilder
   private def publish(stage)
     FileUtils.cp(File.join(stage, "notices", "sbom.spdx.json"), File.join(@work, assets.fetch(:sbom)))
     FileUtils.cp(File.join(stage, "notices", "NOTICES.txt"), File.join(@work, assets.fetch(:notices)))
-    bundle = LicenseAudit::SourceBundle.new(platform: platform.name, version: Fledge::VERSION, downloads: @downloads).write(@work)
+    bundle = LicenseAudit::SourceBundle.new(platform: platform.name, downloads: @downloads).write(@work, version: Fledge::VERSION)
     puts "Wrote #{bundle}" if bundle
   end
 

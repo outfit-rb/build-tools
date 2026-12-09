@@ -50,7 +50,7 @@ class LicenseAudit
     end
 
     private def sources
-      path = SourceBundle.new(platform: @options.fetch(:platform), version:).write(@options.fetch(:sources))
+      path = SourceBundle.new(platform: @options.fetch(:platform)).write(@options.fetch(:sources), version:)
       @out.puts(path ? "Wrote #{path}" : "#{@options.fetch(:platform)} ships no LGPL library")
       0
     end

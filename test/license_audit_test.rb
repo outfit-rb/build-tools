@@ -746,7 +746,7 @@ class LicenseAuditTest < Minitest::Test
       "musl-ruby" => { "zlib" => { "version" => "9.9", "url" => "https://example.com/zlib-9.9.tar.gz", "sha256" => "2" * 64 } },
       "alpine-packages" => %w[gcc musl-dev zstd-static mimalloc2-dev meson samurai].to_h { |name| [name, "1.0-r0"] },
     }.to_yaml)
-    LicenseAudit::SourceBundle.new(platform: "x86_64-linux", version: "0.0.0", sources:, downloads:, archive:)
+    LicenseAudit::SourceBundle.new(platform: "x86_64-linux", sources:, downloads:, archive:)
   end
 
   # The app carries the source of each component whose license asks for
@@ -829,7 +829,7 @@ class LicenseAuditTest < Minitest::Test
   def test_the_source_bundle_holds_the_pinned_sources_their_licenses_and_how_they_were_built
     Dir.mktmpdir do |directory|
       bundle = linux_bundle(directory)
-      path = bundle.write(directory)
+      path = bundle.write(directory, version: "0.0.0")
       top = File.join(Fledge::Archive.unpack(path, into: File.join(directory, "unpacked")), "fledge-runtime-x86_64-linux-lgpl-sources")
       runtime = File.join(directory, "runtime")
       bundle.copy_into(runtime)
@@ -854,7 +854,7 @@ class LicenseAuditTest < Minitest::Test
   # /usr/bin.
   def test_the_source_bundle_builds_libfuse_as_its_authors_released_it
     Dir.mktmpdir do |directory|
-      top = File.join(Fledge::Archive.unpack(linux_bundle(directory).write(directory), into: File.join(directory, "unpacked")),
+      top = File.join(Fledge::Archive.unpack(linux_bundle(directory).write(directory, version: "0.0.0"), into: File.join(directory, "unpacked")),
         "fledge-runtime-x86_64-linux-lgpl-sources")
       runtime = File.read(File.join(top, "appimage-runtime/BUILD.txt"))
       libfuse = File.read(File.join(top, "libfuse/BUILD.txt"))

@@ -127,7 +127,7 @@ class RubyArchive
   # The source bundle of the archive's LGPL library, from the build's pins
   # and download cache.
   def source_bundle
-    LicenseAudit::SourceBundle.new(platform: @platform.name, version: Fledge::VERSION, downloads: @builder.downloads, archive: true)
+    LicenseAudit::SourceBundle.new(platform: @platform.name, downloads: @builder.downloads, archive: true)
   end
 
   def version
