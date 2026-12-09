@@ -265,10 +265,7 @@ class Parity
     env = environment
     project = Parity.gem_probe(File.join(@work, "#{program}-app"), source:, program:)
     reference = Parity.gem_probe(File.join(@work, "reference-#{program}-app"), source:, program:)
-    bundle = File.join(File.dirname(@ruby), "bundle")
-    install_bundler(env)
-    install = [@ruby, bundle, "install", "--quiet"]
-    system(developer(env).merge("BUNDLE_FROZEN" => "true"), *install, chdir: reference, unsetenv_others: true, exception: true)
+    bundle = install_bundle(env, reference)
     launcher = build_app(File.join(project, "exe", program), name)
     expected = run([@ruby, bundle, "exec", @ruby, "exe/#{program}", *ARGUMENTS], reference, developer(env))
     actual = run([launcher, *ARGUMENTS], File.join(File.dirname(launcher), "app"), env)
@@ -278,6 +275,16 @@ class Parity
     return differences.all?(&:justified?) unless platform.windows? && program == "my_cool_app"
 
     [differences.all?(&:justified?), check_spelled_otherwise(env, [@ruby, bundle, "exec", @ruby, "exe/#{program}"], reference, launcher)].all?
+  end
+
+  # Runs bundle install in +reference+ as a developer does, into the
+  # person's GEM_HOME, with the lockfile frozen and the Bundler the
+  # lockfile names, and returns the bundle program.
+  private def install_bundle(env, reference)
+    bundle = File.join(File.dirname(@ruby), "bundle")
+    install_bundler(env)
+    system(developer(env).merge("BUNDLE_FROZEN" => "true"), @ruby, bundle, "install", "--quiet", chdir: reference, unsetenv_others: true, exception: true)
+    bundle
   end
 
   # Installs into the person's GEM_HOME the Bundler every fixture locks,
