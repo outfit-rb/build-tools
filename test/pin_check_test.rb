@@ -85,4 +85,21 @@ class PinCheckTest < Minitest::Test
 
     assert_equal ["runtime/licenses.yml's libffi-mobile does not name r30"], check(Cache.new(NEW), entry:)
   end
+
+  # Gradle refuses any artifact its verification metadata has no entry
+  # for, and only a run on each system can seed that metadata.
+  def test_a_release_the_verification_metadata_has_no_entry_for_fails
+    metadata = -> (version) { %(<component group="com.android.tools.build" name="gradle" version="#{version}">\n) }
+    entry = { "pins" => ["mobile.libffi"], "verified" => { "gradle/verification-metadata.xml" => ["com.android.tools.build:gradle", "com.android:signflinger"] } }
+    before = { "runtime/sources.yml" => sources(OLD, "aa"), "runtime/licenses.yml" => licenses("3.5.2") }
+    after = -> (version) { { "runtime/sources.yml" => sources(OLD, "aa"), "runtime/licenses.yml" => licenses("3.5.2"), "gradle/verification-metadata.xml" => metadata.call(version) } }
+
+    problems = PinCheck.new(before:, after: after.call("3.8.0"), entry:, cache: Cache.new).problems("3.8.1")
+    assert_equal 2, problems.size
+    assert_match(%r{\Agradle/verification-metadata.xml has no entry for com.android.tools.build:gradle 3.8.1: seed it on Linux, macOS, and Windows}, problems.first)
+    assert_match(/com.android:signflinger 3.8.1/, problems.last)
+
+    problems = PinCheck.new(before:, after: after.call("3.8.1"), entry:, cache: Cache.new).problems("3.8.1")
+    assert_equal ["gradle/verification-metadata.xml has no entry for com.android:signflinger 3.8.1: seed it on Linux, macOS, and Windows with `ruby tasks/gradle_dependencies.rb seed STORE --write`, and land that before the move"], problems
+  end
 end

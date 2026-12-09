@@ -97,6 +97,12 @@
 #   audit holds to the SHA-256 its entry pins. The move replaces each
 #   with the file the pin's new URL serves, once its SHA-256 is the one
 #   the pin records.
+# verified: for a pin whose release Gradle checks against verification
+#   metadata kept in the checkout, each metadata file's path with the
+#   components ("group:name") that file must hold at the new version.
+#   Seeding it is a change of its own, made before the move, so the
+#   move's check (tasks/pin_check.rb) refuses a move to a release the
+#   file lacks.
 # linked: for an input whose build links libraries whose versions only
 #   its upstream's own build script names, that script's url, with
 #   {version} for the new version, and the ids of runtime/licenses.yml's
@@ -459,6 +465,9 @@ watched:
     page: https://dl.google.com/android/maven2/com/android/tools/build/gradle/maven-metadata.xml
     pattern: '<version>(?<version>[^<]+)</version>'
     names: [Android Gradle plugin, AGP]
+    verified:
+      runtime/mobile/android/gradle/verification-metadata.xml: [com.android.tools.build:gradle, com.android.library:com.android.library.gradle.plugin]
+      runtime/mobile/android-app-verification-metadata.xml: [com.android.tools.build:gradle, com.android.application:com.android.application.gradle.plugin]
     advisories:
       ecosystem: Maven
       package: com.android.tools.build:gradle
