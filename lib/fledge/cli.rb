@@ -154,7 +154,7 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def help
-      lines = File.readlines(@help_path)
+      lines = File.readlines(@help_path, encoding: Encoding::UTF_8)
       start = lines.index { |line| line.chomp == "####" } or raise missing_header
       header = lines.drop(start + 1)
       length = header.index { |line| line.chomp == "###" } or raise missing_header
