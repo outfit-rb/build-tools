@@ -556,7 +556,7 @@ mobile:
     # carries (lib/fledge/templates/android/gradle/wrapper), as Gradle
     # publishes its SHA-256 at the distribution's URL with -wrapper.jar.sha256.
     wrapper_sha256: 3b8a25775a69158b5ad2b1d17a80a88dc7b40a352a73eb27d06c612a7ce68e98
-  agp: 9.4.1
+  agp: 9.5.3
   xcodegen:
     version: 2.46.0
     url: https://github.com/yonaskolb/XcodeGen/releases/download/2.46.0/xcodegen.zip
