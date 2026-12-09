@@ -865,18 +865,18 @@ components:
   # evidence for another day's snapshot.
   - id: ruby
     name: Ruby, with the third-party code its LEGAL lists (Onigmo, and others)
-    version: 4.1.0dev (master 9edafa91ca)
+    version: 4.1.0dev (master fa7fcd4952)
     license: Ruby OR BSD-2-Clause
     kind: program
     supplier: "Organization: Ruby core team"
-    download: https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-20261130-9edafa91ca/snapshot-master.tar.gz
+    download: https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-20261208-fa7fcd4952/snapshot-master.tar.gz
     notice: ruby
     ships: "compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, on Android, libfledgeruby, and on Windows, Ruby's DLL in ruby/bin/ and, as main.c, ruby.exe and rubyw.exe beside it), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries"
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, aarch64-mingw-ucrt, ios, android]
     fallback: true
     embedded:
       - files: [launcher, "{prefix}bin/ruby", "{prefix}bin/{x64,aarch64}-ucrt-ruby*.dll", FledgeRuby.xcframework/*/FledgeRuby.framework/FledgeRuby, FledgeRuby.aar!jni/*/libfledgeruby.so]
-        evidence: "9edafa91ca"
+        evidence: "fa7fcd4952"
     files:
       - "{prefix}lib/ruby/{abi}/**"
       - "{prefix}lib/ruby/gems/{abi}/**/"
@@ -920,10 +920,10 @@ components:
   # tasks/ruby_snapshot.rb moves with ruby's.
   - id: ruby-win32-fledge
     name: Ruby's win32/win32.c, compiled into Ruby's DLL (Ruby's LEGAL)
-    version: 4.1.0dev (master 9edafa91ca)
+    version: 4.1.0dev (master fa7fcd4952)
     license: GPL-1.0-or-later OR Artistic-1.0-Perl
     kind: program
-    download: https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-20261130-9edafa91ca/snapshot-master.tar.gz
+    download: https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-20261208-fa7fcd4952/snapshot-master.tar.gz
     notice: ruby
     ships: compiled into Ruby's DLL in ruby/bin/
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
