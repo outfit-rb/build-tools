@@ -251,6 +251,7 @@ jobs:
     needs: release
     permissions:
       contents: read
+      actions: read
     uses: ./.github/workflows/installed.yml
     with:
       tag: ${{ inputs.tag || github.ref_name }}
