@@ -589,6 +589,43 @@ ubuntu-noble-desktop-tools:
       pool/main/libx/libxml2/libxml2_2.9.14+dfsg-1.3ubuntu3.10_arm64.deb: a80d5bb7f41abae8cf3bd822672f732bd91eef8f2fabdadec3beab02acd1ca01
       pool/main/s/shared-mime-info/shared-mime-info_2.4-4_arm64.deb: 8acca1a3c161f14b46ab61acdebb88c2497b342b9fd843d203a9dc1636af5166
 
+# The Debian 13 packages the .deb install check (ci.yml; checks
+# .github/scripts/deliver-deb.sh) installs into images.debian-trixie-slim
+# before it installs the app's .deb: desktop-file-utils and
+# shared-mime-info, each with the packages the image lacks that they need
+# (libglib2.0-0t64, libxml2, libatomic1, libffi8), as apt resolved them in
+# that image for amd64 on 2026-12-09, as for ubuntu-noble-desktop-tools
+# above; the arm64 files are the same packages' builds, which no arm64
+# apt resolved. They come from trixie alone, so the pins follow its point
+# releases: trixie-updates and trixie-security publish only .xz indexes,
+# the latter from a second archive, and a security build can be older than
+# trixie's. Each file comes from the pool of its platform's archive or
+# else from snapshot.debian.org's copy at a day (kept-pool), which keeps
+# every build under a dated path, so the fallback takes the file's pool
+# path. These tools ship in no app. The pin watch moves the set as one
+# (runtime/upstreams.yml, debian-trixie-desktop-tools).
+debian-trixie-desktop-tools:
+  version: "2026-12-09"
+  archives:
+    x86_64-linux: https://deb.debian.org/debian
+    aarch64-linux: https://deb.debian.org/debian
+  kept-pool: https://snapshot.debian.org/archive/debian/20261201T000000Z
+  packages:
+    x86_64-linux:
+      pool/main/d/desktop-file-utils/desktop-file-utils_0.28-1_amd64.deb: a5c6e009dd7ad323c41b9e3fd15168877288b0a8c9e87469e51682321f4241ac
+      pool/main/g/gcc-14/libatomic1_14.2.0-19_amd64.deb: 212b399aae2f7299203d261a57e49372e09565a9a5ea971905f94a3960366c05
+      pool/main/g/glib2.0/libglib2.0-0t64_2.84.4-3~deb13u5_amd64.deb: e2baf92c57d1db1753e5781a61450d9a01e7833c7bd2dfe87776a6811c11ecc2
+      pool/main/libf/libffi/libffi8_3.4.8-2_amd64.deb: 0ebdc340de33333639c3c63874cd4b15ac2e83dfa1ef3053b7eefaf4919f4f68
+      pool/main/libx/libxml2/libxml2_2.12.7+dfsg+really2.9.14-2.1+deb13u3_amd64.deb: e0c6b63ce4602a036a526f60fe5e6c1586710688058d98fc1001b9b3147b7efd
+      pool/main/s/shared-mime-info/shared-mime-info_2.4-5+b2_amd64.deb: d7d061df29326b0ca6b273ac9332168659ff1562659f0a33609657a143dd7881
+    aarch64-linux:
+      pool/main/d/desktop-file-utils/desktop-file-utils_0.28-1_arm64.deb: 3d78d8418c90dfd1b07ef7941f032e398dacfd3766bbf7d99a79589610b4c5ab
+      pool/main/g/gcc-14/libatomic1_14.2.0-19_arm64.deb: 7ccff90234484bf21ae5ecb79d25b6a84b2f4038f65dd139085b2e3a937cd8dc
+      pool/main/g/glib2.0/libglib2.0-0t64_2.84.4-3~deb13u5_arm64.deb: d446f0ea85fb9dc411219ce861e59e5eabe1981c796918771a7d2aa97cc72481
+      pool/main/libf/libffi/libffi8_3.4.8-2_arm64.deb: d84a783b818f2386627604e64b793eb4ac5bb9ea1ba321a194a1c9c82fe09a01
+      pool/main/libx/libxml2/libxml2_2.12.7+dfsg+really2.9.14-2.1+deb13u3_arm64.deb: a66b9c960acef8ed9653223cbd00b155a92ebb758ea13a788c41609246c23bc7
+      pool/main/s/shared-mime-info/shared-mime-info_2.4-5+b2_arm64.deb: a68086d0fdffc32fa05b1768f67b83d06344b026a855e29daa7ff02d64deec59
+
 # Inputs that no runtime ships, used only by CI's proof that whoever
 # receives an app can replace its LGPL libraries (ci.yml: Replace
 # libcrypt): musl, whose crypt (MIT, BSD-3-Clause, and public domain)

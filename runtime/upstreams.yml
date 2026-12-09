@@ -255,6 +255,15 @@ watched:
     components: [main]
     names: [Ubuntu 24.04's desktop tools]
     ships: false
+  # The Debian 13 packages the .deb install check installs, read from
+  # trixie's Packages index below each platform's archive in
+  # runtime/sources.yml.
+  debian-trixie-desktop-tools:
+    pins: [debian-trixie-desktop-tools]
+    suites: [trixie]
+    components: [main]
+    names: [Debian 13's desktop tools]
+    ships: false
   debian-bookworm-slim:
     pins: [images.debian-bookworm-slim]
     page: https://hub.docker.com/v2/namespaces/library/repositories/debian/tags/bookworm-slim

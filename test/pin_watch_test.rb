@@ -291,6 +291,14 @@ class PinWatchTest < Minitest::Test
     assert_equal [:current, nil, nil], [found.status, found.error, found.newer]
   end
 
+  # Debian trixie's set comes from trixie's index alone (its -updates and
+  # -security publish no .gz index, and the second is another archive).
+  def test_the_pinned_desktop_tools_of_debian_trixie_are_the_builds_the_index_names
+    found = PinWatch.load(ROOT).run(Answers.new).find { |finding| finding.name == "debian-trixie-desktop-tools" }
+
+    assert_equal [:current, nil, nil], [found.status, found.error, found.newer]
+  end
+
   def test_todays_pins_and_todays_answers_leave_no_upstream_unread
     report = PinWatch.load(ROOT).run(Answers.new)
 
