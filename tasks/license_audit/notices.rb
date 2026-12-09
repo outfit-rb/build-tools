@@ -7,9 +7,15 @@ class LicenseAudit
   # Report: every component, its license, how it ships and where its
   # source is; where the source of Fledge's own files is; for each LGPL
   # library, what its recipient may do and where its exact source is,
-  # first in the app's own notices/sources/ and then in the release;
+  # first in the app's own notices/sources/ and then in the releases;
   # then the full text of every license, so the file stands alone when
   # it is copied out of the app, as the release copies it.
+  #
+  # It names no version of Fledge's, so that every release whose runtime
+  # is built from the same files publishes it unchanged: Fledge's own
+  # files are named by the +commit+ that built the runtime, and a
+  # release's source bundle by its file name with VERSION in it, which the
+  # header says how to read.
   #
   # A license text comes from the component's folder in runtime/notices/
   # (copied in below), from the license files a bundled gem ships in its
@@ -32,10 +38,10 @@ class LicenseAudit
     # among its binaries, the launcher too; a phone runtime has none.
     LAUNCHER = "fledge"
 
-    def initialize(report, version:, map:, archive: false)
+    def initialize(report, commit:, map:, archive: false)
       @archive = archive
       @report = report
-      @version = version
+      @commit = commit
       @map = map
       @legal = File.read(File.join(NOTICES, "ruby", "LEGAL"), encoding: "UTF-8")
     end
@@ -48,7 +54,7 @@ class LicenseAudit
     def text
       present = @report.present.sort_by { |component| [component.first_party ? 0 : 1, component.gem_dir ? 1 : 0, component.name.downcase] }
       [
-        header,
+        header(present),
         "COMPONENTS",
         "",
         *present.map { |component| entry(component) },
@@ -67,13 +73,13 @@ class LicenseAudit
       "fledge-runtime-#{version}-#{platform}-lgpl-sources.tar.gz"
     end
 
-    private def header
+    private def header(present)
       return archive_header if @archive
 
-      <<~HEADER
+      intro = <<~HEADER
         The Fledge runtime in this app
 
-        This app was built with Fledge #{@version} (https://github.com/setdef/Fledge),
+        This app was built with Fledge (https://github.com/setdef/Fledge),
         which copied a Ruby runtime into it. The runtime is the work of the
         people below, under the licenses named. The full text of each license
         is at the end of this file. notices/sbom.spdx.json, an SPDX 2.3
@@ -84,15 +90,25 @@ class LicenseAudit
         here: their licenses are for the app's developer to give.
 
       HEADER
+      return intro unless present.any? { |component| component.source && component.kind != "source" }
+
+      intro + <<~VERSION
+        Where a file's name below says VERSION, read it as the version of a
+        Fledge release that publishes this runtime. The release of the
+        Fledge that built this app is one: the first line of the app's
+        fledge.cfg names its version.
+
+      VERSION
     end
 
     private def archive_header
       <<~HEADER
         Fledge's own build of Ruby in this archive
 
-        This archive holds a Ruby that Fledge #{@version} (https://github.com/setdef/Fledge)
-        built. Ruby, and the libraries compiled into it or shipped beside it,
-        are the work of the people below, under the licenses named. The full
+        This archive holds a Ruby that Fledge (https://github.com/setdef/Fledge)
+        built at its commit #{@commit}. Ruby, and the libraries compiled into
+        it or shipped beside it, are the work of the people below, under the
+        licenses named. The full
         text of each license is at the end of this file. notices/sbom.spdx.json,
         an SPDX 2.3 software bill of materials, lists every file of the archive
         with its checksums, and what each compiled file links.
@@ -116,7 +132,7 @@ class LicenseAudit
     end
 
     private def license_text(component)
-      return "#{component.notice}/, below" if component.notice
+      return "#{Array(component.notice).join('/, ')}/, below" if component.notice
       return gem_text(component) if component.gem_dir
       return "none required (#{component.license})" if component.license.include?(" WITH ")
 
@@ -161,10 +177,9 @@ class LicenseAudit
 
           #{files}
 
-          Their source is Fledge's, at the tag of the version that built this
-          app:
+          Their source is Fledge's, at the commit that built this runtime:
 
-            https://github.com/setdef/Fledge/tree/v#{@version}
+            https://github.com/setdef/Fledge/tree/#{@commit}
 
         OURS
       ]
@@ -194,9 +209,11 @@ class LicenseAudit
       ]
     end
 
-    # The release's source bundle, which an archive has none of.
+    # Where each release that publishes the runtime keeps its source
+    # bundle, with VERSION for the release's version, which the header
+    # says how to read; an archive has none.
     private def release_bundle
-      "#{RELEASES}/v#{@version}/#{Notices.source_bundle(@version, @report.platform)}" unless @archive
+      "#{RELEASES}/vVERSION/#{Notices.source_bundle('VERSION', @report.platform)}" unless @archive
     end
 
     private def lgpl_entry(library, bundle)
@@ -219,12 +236,12 @@ class LicenseAudit
 
     # Where +component+'s complete source is, and how this copy was built
     # from it: in the app's own notices/sources/, when the runtime
-    # carries it there (SourceBundle), and in the release's +bundle+.
+    # carries it there (SourceBundle), and in each release's +bundle+.
     private def where_source(component, bundle)
       folder = in_app(component)
       return in_archive(folder) if @archive
 
-      return "Its complete source code, and how this copy was built from it,\nare at\n\n  #{bundle}\n" unless folder
+      return "Its complete source code, and how this copy was built from it,\nare in each Fledge release that publishes this runtime, at\n\n  #{bundle}\n" unless folder
 
       <<~WHERE
         Its complete source code, and how this copy was built from it,
@@ -233,7 +250,8 @@ class LicenseAudit
           #{folder}
 
         which whoever passes this app on passes on with it, as long as they
-        keep this app's notices/ folder whole; and in Fledge's release, at
+        keep this app's notices/ folder whole; and in each Fledge release
+        that publishes this runtime, at
 
           #{bundle}
       WHERE
@@ -289,7 +307,7 @@ class LicenseAudit
     end
 
     private def texts(present)
-      folders = present.filter_map(&:notice).uniq.sort
+      folders = present.flat_map { |component| Array(component.notice) }.uniq.sort
       gem_folders = present.filter_map { |component| component.gem_dir && @map.fetch("gems", {}).dig(component.name[/\A\S+/], "notice") }
       (folders + gem_folders).uniq.flat_map do |folder|
         notice_files(folder).map { |path| "=== #{folder}/#{File.basename(path)}\n\n#{File.read(path, encoding: 'UTF-8').strip}\n" }

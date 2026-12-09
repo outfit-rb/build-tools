@@ -149,7 +149,7 @@ module Fledge
     # SPDX-License-Identifier: MIT-0
     #++
     #   Fledge::CLI.new(help_path: "exe/fledge").help.lines[1]
-    #   # => "fledge - Ship a Ruby app to people who don't have Ruby\n"
+    #   # => "fledge - Ship a Ruby app to people who don't use Ruby\n"
     #--
     # SPDX-SnippetEnd
     #++

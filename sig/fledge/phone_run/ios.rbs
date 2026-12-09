@@ -17,6 +17,7 @@ module Fledge
       @simctl: ^(*String) -> String
       @pid: Integer
       @since: String
+      @launched: Time
 
       def self.build: (String project, String name) -> String
 
@@ -24,9 +25,11 @@ module Fledge
 
       def self.read: (String ndjson, Integer pid, String name) -> Logged
 
-      def self.process: (String ndjson) -> Integer?
+      def self.process: (String ndjson, Time launched) -> Integer?
 
-      private def self.entry: (String row) -> [Integer, String, String, String]?
+      private def self.before?: (String stamp, Time time) -> bool
+
+      private def self.entry: (String row) -> [Integer, String, String, String, String]?
 
       attr_reader name: String
 

@@ -47,7 +47,7 @@ module Fledge
 
     # The oldest macOS an arm64-darwin app runs on: the launcher and
     # bin/ruby are built for it, a Mac app's Info.plist names it, and no
-    # file in the runtime may need a newer one (jdx/ruby's need macOS 26).
+    # file in the runtime may need a newer one (the build of Ruby sets it).
     MACOS_MINIMUM = "26.0"
 
     # The oldest glibc a Linux runtime runs on: manylinux_2_28's, the

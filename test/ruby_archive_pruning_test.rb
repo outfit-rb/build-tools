@@ -41,7 +41,6 @@ class RubyArchivePruningTest < Minitest::Test
       lib/pkgconfig/ruby-4.1.pc
       #{RUBY}/#{arch}/zlib.so
       #{RUBY}/#{arch}/stray.a
-      #{RUBY}/#{arch}/portable_ruby_gems.rb
       #{RUBY}/#{arch}/zlib.so.dSYM/Contents/Resources/DWARF/zlib.so
       #{GEMS}/gems/csv-3.3.5/lib/csv.rb
       #{GEMS}/gems/newer-1.0.0/lib/newer.rb

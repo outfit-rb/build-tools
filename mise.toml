@@ -9,24 +9,6 @@
 # trust, or at a key it does not know.
 min_version = "2026.10.11"
 
-# mise finds a precompiled Ruby among jdx/ruby's releases, but not among
-# the ones GitHub marks as prereleases, as jdx/ruby marks 4.1.0-preview1.
-# precompiled_url names jdx/ruby's own asset for each version and
-# platform, so mise downloads the build it would download for a release.
-# ruby.compile = false makes an install fail when that download does,
-# where mise would otherwise compile Ruby from source, for ten minutes,
-# against whatever libraries the computer has: a Mac's Homebrew gmp and
-# OpenSSL, which jdx/ruby's build (configured --without-gmp, with its
-# own OpenSSL) does not use, and which a program the tests link against
-# that Ruby then needs too. CI sets the same with MISE_RUBY_COMPILE.
-# For a URL it is given, mise checks no artifact attestation, as it does
-# for jdx/ruby's releases, and mise.toml gives jdx/ruby's ruby no
-# checksum option. Only a mise.lock could pin these downloads by
-# SHA-256, and Fledge keeps none: mise updates a lockfile it finds on
-# every install of any tool, on every contributor's computer, and CI's
-# setup would have to install from it too. precompiled_url goes when
-# Fledge moves to Ruby 4.1.0.
-#
 # fetch_remote_versions_timeout is how long mise waits to list a tool's
 # versions, 20 seconds unless set, and it ends an install of Ruby with
 # "timed out after 20.00s" when the list is slow: mise-versions.jdx.dev
@@ -36,16 +18,42 @@ min_version = "2026.10.11"
 # job's timeout-minutes bounds the whole.
 [settings]
 fetch_remote_versions_timeout = "5m"
-ruby.precompiled_url = "https://github.com/jdx/ruby/releases/download/{version}/ruby-{version}.{platform}.tar.gz"
-ruby.compile = false
 
 [tools]
-# Fledge runs on the Ruby its runtimes come from (runtime/sources.yml's
-# ruby). On macOS and Linux that is the release, from jdx/ruby. On
-# Windows mise's ruby installs RubyInstaller's build of a version, which
-# does not exist for a preview, so there the table at the end installs
-# the Windows runtimes' own Ruby instead.
-ruby = { version = "4.1.0-preview1", os = ["linux", "macos"] }
+# Fledge runs on Ruby's master until Ruby 4.1.0 is out, as its runtimes'
+# Ruby is built from it (runtime/sources.yml's ruby-master). On macOS and
+# Linux, mise's ruby-dev compiles it, once, and keeps that build until
+# mise uninstall ruby@ruby-dev. Once Ruby 4.1.0 is out, ruby-dev becomes
+# "latest", Ruby's newest release, along with the Ruby that README.md and
+# docs/tutorial.md name. mise has no ruby-dev on Windows, so the
+# rubyinstaller-head table below installs RubyInstaller's head build
+# there; the table goes once RubyInstaller publishes Ruby 4.1.0, and
+# mise's own ruby installs that release on Windows too.
+#
+# Linux has what building Ruby's master takes: GitHub's runner images list
+# autoconf, automake, libyaml-dev, and a Ruby 3.2 to bootstrap with. A
+# stock Mac has none of those, so on macOS mise installs them from conda,
+# without root, before it builds Ruby, and the depends option puts their
+# folders on the build's PATH (mise 2026.4.4 added depends, and 2026.10.3
+# gave it to ruby-build):
+#
+# - autoconf and automake, since Ruby's checkout needs autoreconf;
+# - a Ruby 3.1 or later, since configure refuses the Mac's own 2.6 as the
+#   BASERUBY that generates Ruby's headers;
+# - libyaml (conda's yaml), since Psych does not build without yaml.h, and
+#   RDoc, which make install runs, needs Psych. install_env hands
+#   configure its folder, and an rpath to it, since mise renders no
+#   tools[] in install_env: the folder is where mise installs conda:yaml,
+#   and the rpath keeps psych.bundle loading libyaml.
+#
+# The conda Ruby does not shadow the one that builds: mise x puts
+# ruby-dev's bin first. Those tools install on macOS only; elsewhere
+# install_env renders empty.
+ruby = { version = "ruby-dev", os = ["linux", "macos"], depends = ["conda:autoconf", "conda:automake", "conda:yaml", "conda:ruby"], install_env = { RUBY_CONFIGURE_OPTS = "{% if os() == 'macos' %}--with-libyaml-dir={{ env.MISE_DATA_DIR | default(value=xdg_data_home ~ '/mise') }}/installs/conda-yaml/0.2.5{% endif %}", LDFLAGS = "{% if os() == 'macos' %}-Wl,-rpath,{{ env.MISE_DATA_DIR | default(value=xdg_data_home ~ '/mise') }}/installs/conda-yaml/0.2.5/lib{% endif %}" } }
+"conda:autoconf" = { version = "2.72", os = ["macos"] }
+"conda:automake" = { version = "1.17", os = ["macos"] }
+"conda:yaml" = { version = "0.2.5", os = ["macos"] }
+"conda:ruby" = { version = "4.0.10", os = ["macos"] }
 python = "3.12"
 uv = "0.13.4"
 # The REUSE tool checks licensing (rake reuse:lint). charset-normalizer, pure
@@ -72,16 +80,17 @@ jq = "1.8.2"
 # for each phone's targets, whose standard libraries rustup adds (the
 # iOS device and Simulator, and Android's arm64-v8a and x86_64), and
 # rust_lengths' for the desktop. The release CI's
-# RUST_TOOLCHAIN names, which Ferro's gems are tested with. mise
+# RUST_TOOLCHAIN names, which the pin watch moves with ruby-build's
+# Rust (runtime/upstreams.yml, rust). mise
 # installs it with rustup, which checks every component it downloads
 # against the SHA-256 that release's manifest lists
-# (channel-rust-1.99.1.toml). x64 Windows's Rust is in mise.rust.toml,
+# (channel-rust-1.100.1.toml). x64 Windows's Rust is in mise.rust.toml,
 # with the LLVM that compiling a Rust gem needs there, and not here as
 # a second entry for Windows: mise 2026.10.11, the release CI pins,
 # installs every entry of a tool named on its command line whatever
 # its os, so CI's mise install ruby rust on Linux and macOS would try
 # Windows's toolchain and fail. Each tool here has one entry.
-rust = { version = "1.99.1", profile = "minimal", targets = "aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-linux-android,x86_64-linux-android", os = ["linux", "macos"] }
+rust = { version = "1.100.1", profile = "minimal", targets = "aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-linux-android,x86_64-linux-android", os = ["linux", "macos"] }
 
 # Alibi fails the gate on a banned way of switching a check off, such as a
 # steep:ignore comment, that has no alibi (rake lint:alibi, .config/alibi/).
@@ -106,9 +115,10 @@ linux-arm64 = { asset_pattern = "alibi-aarch64-linux.tar.gz" }
 windows-x64 = { asset_pattern = "alibi-x64-mingw-ucrt.zip" }
 windows-arm64 = { asset_pattern = "alibi-aarch64-mingw-ucrt.zip" }
 
-# patchelf removes the RUNPATHs rv-ruby's build left in its extensions
-# when rake runtime builds a Linux runtime (tasks/runtime_builder/
-# linux.rb). The same release as CI's Ubuntu package, 0.18.0, from
+# patchelf removes the RUNPATH of the build's deps folder from openssl.so,
+# zlib.so, and fiddle.so when rake runtime builds a Linux runtime
+# (tasks/runtime_builder/linux.rb), and sets bin/ruby's RUNPATH
+# (tasks/ruby_archive.rb). The same release as CI's Ubuntu package, 0.18.0, from
 # NixOS/patchelf's own static builds, by the SHA-256 of each asset as
 # downloaded when it was pinned; the release publishes no checksums. It
 # runs at build time only, and no runtime carries it.
@@ -130,11 +140,11 @@ os = ["linux"]
 platforms.linux-x64 = { url = "https://github.com/google/go-containerregistry/releases/download/v0.22.1/go-containerregistry_Linux_x86_64.tar.gz", checksum = "sha256:0ab7a1d6932a213aed964ce97666c3077fe691c8606413674a8b3e0b9ec4cda0" }
 platforms.linux-arm64 = { url = "https://github.com/google/go-containerregistry/releases/download/v0.22.1/go-containerregistry_Linux_arm64.tar.gz", checksum = "sha256:898c0cff975f898a33e8c4580bdafb0e7c02c7faa33374e946762f97c4ab7110" }
 
-# 7-Zip unpacks RubyInstaller's .7z archive when rake runtime builds a
-# Windows runtime on Linux (tasks/runtime_builder/windows.rb,
-# extract_7z), which finds its 7zz, and when rake parity unpacks the
-# same archive on Windows as its reference Ruby (tasks/parity.rb,
-# unpack_reference), which finds the 7za of 7-Zip's extra package.
+# 7-Zip unpacks the zip files of NSIS and llvm-mingw when rake runtime
+# builds a Windows runtime (tasks/runtime_builder/windows.rb, extract_7z),
+# which finds the 7za of 7-Zip's extra package, and Zstandard tarballs
+# where no zstd is (tasks/runtime_builder.rb, extract_tar_zst, and
+# tasks/pin_watch.rb), which find its 7zz on Linux.
 # GitHub's runners have 7-Zip already, a stock computer does not. 26.05,
 # from ip7z/7zip's own builds, by the SHA-256 GitHub records for each
 # asset. It runs at build and check time only, and no runtime carries it.
@@ -146,40 +156,21 @@ platforms.linux-arm64 = { url = "https://github.com/ip7z/7zip/releases/download/
 platforms.windows-x64 = { url = "https://github.com/ip7z/7zip/releases/download/26.05/7z2605-extra.7z", checksum = "sha256:f27a8f103c84785026edcba1f67faf1357225df9d19ddb0b7760d55947141bc7", bin_path = "x64" }
 platforms.windows-arm64 = { url = "https://github.com/ip7z/7zip/releases/download/26.05/7z2605-extra.7z", checksum = "sha256:f27a8f103c84785026edcba1f67faf1357225df9d19ddb0b7760d55947141bc7", bin_path = "arm64" }
 
-# On Windows, the very archive of RubyInstaller's head build the Windows
-# runtimes are built from: the URL and SHA-256 of runtime/sources.yml's
-# x64-mingw-ucrt and aarch64-mingw-ucrt pins, which
-# test/contributor_tools_test.rb keeps equal to these. mise's http backend
-# refuses a download whose SHA-256 differs, unpacks the 7-Zip archive,
-# and puts its bin/ on PATH. It does not check the archive's PGP
-# signature, as a runtime build does; the SHA-256 is that of the archive
-# whose signature was checked when it was pinned. The version is the day
-# the build was taken. The table goes when RubyInstaller builds the Ruby
-# Fledge carries, and mise's own ruby then installs it on Windows too.
+# On Windows, RubyInstaller's head build, its own rolling build of Ruby's
+# master, which Fledge runs on there; no runtime is built from it, since
+# every runtime's Ruby is Fledge's own build. mise's http backend unpacks
+# the 7-Zip archive and puts its bin/ on PATH. The URL serves each day's
+# build in place of the last, so no SHA-256 can name it, and mise checks
+# neither the archive's PGP signature nor an attestation; mise installs
+# it once, as version "head", and keeps that copy until it is uninstalled
+# (mise uninstall http:rubyinstaller-head). The table goes once
+# RubyInstaller publishes Ruby 4.1.0, and mise's own ruby then installs it
+# on Windows too.
 [tools."http:rubyinstaller-head"]
-version = "20261110"
+version = "head"
 os = ["windows"]
-platforms.windows-x64 = { url = "https://github.com/setdef/Fledge/releases/download/inputs-rubyinstaller-head-20261110/rubyinstaller-head-x64.7z", checksum = "sha256:901473edafd6b174d79978fc109d3df3ab73b1436719233f35c1a31b5b18bf58" }
-platforms.windows-arm64 = { url = "https://github.com/setdef/Fledge/releases/download/inputs-rubyinstaller-head-20261110/rubyinstaller-head-arm.7z", checksum = "sha256:7d1ae764cc530ded0ae7f0c6e610eea17c7ef4ce574e529963072674dc234b34" }
-
-# The head build's zlib.so imports libz-1.dll and, on x64, its
-# digest/blake3.so imports libgcc_s_seh-1.dll, neither of which the build
-# ships (runtime/sources.yml, windows-dlls), so Ruby's zlib, and with it
-# Bundler, does not load. A Windows runtime adds both DLLs; here mise
-# installs the MSYS2 packages they come from, by the URLs and SHA-256s
-# runtime/sources.yml pins, and RUBY_DLL_PATH, which RubyInstaller reads
-# at boot (RubyInstaller::Runtime.enable_dll_search_paths), names their
-# folders. Ruby searches no other folder on PATH for a DLL.
-[tools."http:msys2-zlib"]
-version = "1.4-2"
-os = ["windows"]
-platforms.windows-x64 = { url = "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-zlib-1.4-2-any.pkg.tar.zst", checksum = "sha256:172541cf5e2391a402f092104988699b0163129d22be1d6b4b201bfb84af6fcf", bin_path = "ucrt64/bin" }
-platforms.windows-arm64 = { url = "https://repo.msys2.org/mingw/clangarm64/mingw-w64-clang-aarch64-zlib-1.4-2-any.pkg.tar.zst", checksum = "sha256:ff28742649461c300f8817cc106252ad817aab9611f391c8112ba73f30dafa70", bin_path = "clangarm64/bin" }
-
-[tools."http:msys2-libgcc"]
-version = "16.2.0-6"
-os = ["windows/x64"]
-platforms.windows-x64 = { url = "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libgcc-16.2.0-6-any.pkg.tar.zst", checksum = "sha256:80b2497f019977dd9528b1abc8621b1328a0115ab1f724047ccbb56bf323f11d", bin_path = "ucrt64/bin" }
+platforms.windows-x64 = { url = "https://github.com/oneclick/rubyinstaller2/releases/download/rubyinstaller-head/rubyinstaller-head-x64.7z" }
+platforms.windows-arm64 = { url = "https://github.com/oneclick/rubyinstaller2/releases/download/rubyinstaller-head/rubyinstaller-head-arm.7z" }
 
 # MSYS2 with its UCRT64 compiler (CLANGARM64 on ARM64), which compiles a
 # gem's C for RubyInstaller's Ruby: the build ruby/setup-msys2-gcc made
@@ -359,7 +350,7 @@ FLEDGE_RUST_HOMES = { value = '{% if os() == "windows" %}{{ env.MISE_DATA_DIR | 
 # another system, and mise reads none). PATH gets the compiler's folder
 # from the msys2 tool above; MSYS2's own usr/bin, which ridk puts on PATH
 # too, RubyInstaller adds itself whenever it installs a gem, as Fledge's
-# builds do (Fledge::NativeBuild). Elsewhere mise sets the three
+# builds do (Fledge::NativeBuild). Elsewhere mise sets the two
 # variables below empty, and only RubyInstaller reads them. A leg that
 # installs only some of this file's tools (install_args in ci.yml's
 # matrix) has no path for the others, and mise cannot render a path
@@ -371,7 +362,6 @@ _.file = [
 ]
 MSYS2_PATH = { value = '{% if os() == "windows" and tools["http:msys2"] is defined %}{{ tools["http:msys2"].path }}{% endif %}', tools = true }
 RI_DEVKIT = { value = '{% if os() == "windows" and tools["http:msys2"] is defined %}{{ tools["http:msys2"].path }}{% endif %}', tools = true }
-RUBY_DLL_PATH = { value = '{% if os() == "windows" and tools["http:msys2-zlib"] is defined %}{{ tools["http:msys2-zlib"].path }}/{{ arch(x64="ucrt64", arm64="clangarm64") }}/bin{% if arch() == "x64" and tools["http:msys2-libgcc"] is defined %};{{ tools["http:msys2-libgcc"].path }}/ucrt64/bin{% endif %}{% endif %}', tools = true }
 # The wheel carries libclang without clang's own headers (stddef.h,
 # stdbool.h), which bindgen's parse of Ruby's headers needs, so where it
 # is installed the C compiler's folder of the same headers is searched

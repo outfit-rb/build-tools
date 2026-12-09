@@ -11,9 +11,11 @@ class RuntimeBuilder
   #   bundle_certificates), which jdx/ruby's commit 7cb40f27cb added, as
   #   they stand at ad498b278b97f1c631e3e6db5aafee01ab326901, the commit
   #   of its release 4.1.0-preview1-1. The C and Ruby they write are
-  #   unchanged; the port keeps the lists of certificate files and
-  #   folders as constants, and raises where jdx/ruby's inreplace would
-  #   when the text an edit replaces is gone.
+  #   unchanged, except that the port leaves out their reads of
+  #   JDX_RUBY_SSL_CERT_FILE and JDX_RUBY_SSL_CERT_DIR; it keeps the
+  #   lists of certificate files and folders as constants, and raises
+  #   where jdx/ruby's inreplace would when the text an edit replaces
+  #   is gone.
   #++
   # How the Ruby Fledge builds for macOS and glibc Linux finds CA
   # certificates: the computer's own first, as a native program does,
@@ -24,8 +26,8 @@ class RuntimeBuilder
   # certificate folders, each at the moment a program asks; and
   # openssl.rb points SSL_CERT_FILE at libexec/cert.pem beside the Ruby
   # only where none of those files exists and neither SSL_CERT_FILE nor
-  # SSL_CERT_DIR is set. JDX_RUBY_SSL_CERT_FILE and JDX_RUBY_SSL_CERT_DIR
-  # name others, as under jdx/ruby's Ruby.
+  # SSL_CERT_DIR is set. The Ruby reads no variable named for another
+  # project's Ruby.
   module SystemCertificates
     FILES = %w[/etc/ssl/certs/ca-certificates.crt /etc/pki/tls/certs/ca-bundle.crt /etc/ssl/ca-bundle.pem /etc/ssl/cert.pem].freeze
     FOLDERS = %w[/etc/ssl/certs /etc/pki/tls/certs].freeze
@@ -51,9 +53,6 @@ class RuntimeBuilder
             RUN_ONCE(&openssldir_setup_init, do_openssldir_setup);
             return x509_cert_dirptr;
         #else
-            const char *jdx_cert_dir = ossl_safe_getenv("JDX_RUBY_SSL_CERT_DIR");
-            if (jdx_cert_dir != NULL && jdx_cert_dir[0] != '\\0' && access(jdx_cert_dir, R_OK) == 0)
-                return jdx_cert_dir;
             static const char *system_cert_dirs[] = {
                 #{FOLDERS.map { |folder| "\"#{folder}\"," }.join("\n        ")}
                 NULL
@@ -83,9 +82,6 @@ class RuntimeBuilder
             RUN_ONCE(&openssldir_setup_init, do_openssldir_setup);
             return x509_cert_fileptr;
         #else
-            const char *jdx_cert_file = ossl_safe_getenv("JDX_RUBY_SSL_CERT_FILE");
-            if (jdx_cert_file != NULL && jdx_cert_file[0] != '\\0' && access(jdx_cert_file, R_OK) == 0)
-                return jdx_cert_file;
             static const char *system_cert_files[] = {
                 #{FILES.map { |file| "\"#{file}\"," }.join("\n        ")}
                 NULL
@@ -102,15 +98,6 @@ class RuntimeBuilder
 
     # What openssl.rb runs before it loads openssl.so.
     OPENSSL_RB = <<~RUBY.chomp
-      if ENV["SSL_CERT_FILE"].to_s.empty? && ENV["SSL_CERT_DIR"].to_s.empty?
-        jdx_cert_file = ENV["JDX_RUBY_SSL_CERT_FILE"].to_s
-        if !jdx_cert_file.empty? && File.exist?(jdx_cert_file)
-          ENV["SSL_CERT_FILE"] = jdx_cert_file
-        else
-          jdx_cert_dir = ENV["JDX_RUBY_SSL_CERT_DIR"].to_s
-          ENV["SSL_CERT_DIR"] = jdx_cert_dir if !jdx_cert_dir.empty? && Dir.exist?(jdx_cert_dir)
-        end
-      end
       if ENV["SSL_CERT_FILE"].to_s.empty? && ENV["SSL_CERT_DIR"].to_s.empty?
         system_certs = %w[
           #{FILES.join("\n    ")}

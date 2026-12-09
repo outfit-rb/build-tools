@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "fileutils"
+require_relative "app"
 require_relative "cache_tag"
 require_relative "entry"
 
@@ -17,7 +18,9 @@ module Fledge
   #
   # This class walks the folder once, the first time it is asked, without
   # entering a <tt>.git</tt> folder or taking a submodule's <tt>.git</tt>
-  # file, and notes each file and link without reading it. It reads a
+  # file, and without what App::NEVER_SHIPPED lists at its top, which no
+  # gem's Ruby reads under <tt>bundle exec</tt> and an app leaves out of a
+  # project too. It notes each file and link without reading it, and reads a
   # file's bytes when they are first asked for, and keeps them.
   #
   # Use it for the folder of a Fledge::GitPackage or Fledge::PathPackage.
@@ -55,7 +58,7 @@ module Fledge
     end
 
     # The path, relative to the folder, of each file and link in it, less
-    # git's, sorted.
+    # git's and what App::NEVER_SHIPPED lists at the top, sorted.
     #
     # === Example
     #
@@ -275,9 +278,9 @@ module Fledge
     # +kinds+, and what each folder in it holds.
     private def walk(relative, kinds)
       Dir.children(File.join(root, relative)).sort.each do |name|
-        next if name == GIT
-
         path = relative.empty? ? name : "#{relative}/#{name}"
+        next if name == GIT || App::NEVER_SHIPPED.include?(path)
+
         kinds[path] = kind(File.join(root, path))
         walk(path, kinds) if kinds[path] == :directory
       end

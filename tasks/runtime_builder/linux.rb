@@ -58,11 +58,12 @@ class RuntimeBuilder
       check_dynamic_section(output, rpath)
     end
 
-    # Strips debug sections from extensions, and removes the RUNPATHs
-    # the pinned Ruby's build machine left in some (rv-ruby's zlib.so
-    # named a Linuxbrew folder), so no extension looks for libraries
+    # Strips debug sections from extensions, and removes the RUNPATH
+    # that Ruby's build leaves in openssl.so, zlib.so, and fiddle.so: the
+    # build's deps folder, which --with-openssl-dir, --with-zlib-dir, and
+    # --with-libffi-dir name. No extension then looks for libraries
     # outside the runtime.
-    # Then puts AppImage's released runtime into tools/.
+    # Then puts AppImage's runtime into tools/.
     def finish(stage)
       Pruning.strip_extensions(@builder, File.join(stage, "lib", "ruby"))
       Dir.glob(File.join(stage, "lib", "ruby", "**", "*.so")).each do |extension|
@@ -87,14 +88,18 @@ class RuntimeBuilder
     end
 
     # AppImage's type 2 runtime, the program at the front of every
-    # AppImage, as AppImage releases it for this
-    # platform's architecture, pinned by SHA-256: built statically
-    # against musl, with libfuse (LGPL-2.1), squashfuse, zstd, zlib, and
-    # mimalloc linked in, whose sources the release's source bundle holds.
-    private def copy_appimage_runtime(to)
-      pin = @builder.sources.fetch("appimage-runtime").fetch("platforms").fetch(@builder.platform.name)
+    # AppImage, as AppImageRuntime builds it in Alpine, since it links
+    # musl statically: the glibc image has no musl, so
+    # .github/scripts/glibc-runtime.sh builds it in Alpine first and names
+    # the file in FLEDGE_APPIMAGE_RUNTIME.
+    private def copy_appimage_runtime(to, built = ENV.fetch("FLEDGE_APPIMAGE_RUNTIME", nil))
+      unless built && File.file?(built)
+        raise "a glibc Linux runtime takes AppImage's runtime that .github/scripts/glibc-runtime.sh builds in Alpine " \
+          "and names in FLEDGE_APPIMAGE_RUNTIME; build the runtime with that script"
+      end
+
       FileUtils.mkdir_p(File.dirname(to))
-      FileUtils.cp(@builder.fetch(pin.fetch("url"), pin.fetch("sha256")), to)
+      FileUtils.cp(built, to)
       FileUtils.chmod(0o755, to)
     end
 

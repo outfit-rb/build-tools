@@ -120,7 +120,7 @@ class RuntimeBuilder
       Dir.mktmpdir("fledge-indexes") do |work|
         extensions.frameworks.each do |name, files|
           Fledge::MobileProject::IOSLibraries.xcframework(work, name, files, identifier: "org.setdef.fledge",
-            version: Fledge::VERSION[/\A\d+(?:\.\d+)*/].to_s, manifests: extensions.manifests(name))
+            version: bundle_version, manifests: extensions.manifests(name))
           made = File.join(work, Fledge::MobileProject::IOSLibraries::FOLDER, "#{name}.xcframework")
           FileUtils.cp(File.join(made, "Info.plist"), File.join(folder, "#{name}.plist"))
           FileUtils.rm_rf(made)
@@ -173,14 +173,23 @@ class RuntimeBuilder
 
     # The framework's Info.plist, with the keys an extension's framework
     # carries (Fledge::MobileProject::IOSLibraries.info), Fledge's own
-    # identifier, and Fledge's version.
+    # identifier, and Ruby's version (#bundle_version).
     private def info(target, framework)
       Dir.mktmpdir("fledge-info") do |work|
         json = File.join(work, "Info.json")
         File.write(json, JSON.generate(Fledge::MobileProject::IOSLibraries.info(FRAMEWORK, identifier: "org.setdef.fledge",
-          version: Fledge::VERSION[/\A\d+(?:\.\d+)*/], platform: Fledge::MobileProject::IOSLibraries::PLATFORMS.fetch(target.slice))))
+          version: bundle_version, platform: Fledge::MobileProject::IOSLibraries::PLATFORMS.fetch(target.slice))))
         @builder.run("plutil", "-convert", "xml1", "-o", File.join(framework, "Info.plist"), json)
       end
+    end
+
+    # The bundle version of Ruby's framework: the version of the Ruby it
+    # is, by its pin's numbers, such as 4.1.0 for 4.1.0-dev, as
+    # CFBundleVersion takes them. Never Fledge's version, which nothing a
+    # runtime holds names, so that every release whose runtime is built
+    # from the same files publishes it unchanged (issue 300).
+    private def bundle_version
+      pin("ruby-ios").fetch("version")[/\A\d+(?:\.\d+)*/].to_s
     end
 
     # Each dynamic library under +slice+'s lib/ruby: made to find Ruby at

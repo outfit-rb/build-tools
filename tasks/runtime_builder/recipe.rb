@@ -16,10 +16,8 @@ class RuntimeBuilder
     # What a gem fledge build compiles finds of OpenSSL and libyaml, the
     # libraries the runtime's Ruby linked into its openssl and psych
     # extensions, which no computer an app goes to can be counted on to
-    # have: their headers, static libraries, and pkg-config files, as
-    # jdx/ruby keeps them in its tree for compiling gems
-    # (libexec/package.rb, copy_native_gem_dependencies, at 09c4b6b).
-    # No app holds them (Fledge::Assembly::RuntimeFolder).
+    # have: their headers, static libraries, and pkg-config files. No app
+    # holds them (Fledge::Assembly::RuntimeFolder).
     GEM_LIBRARIES = %w[
       include/openssl
       include/yaml.h

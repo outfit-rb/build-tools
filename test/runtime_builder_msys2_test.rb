@@ -148,21 +148,13 @@ class RuntimeBuilderMsys2Test < Minitest::Test
     end
   end
 
-  # Such a runtime builds on Windows of its own architecture, where
-  # MSYS2's compilers run; one whose Ruby RubyInstaller built still
-  # cross-compiles where llvm-mingw is pinned for a Unix computer.
-  def test_a_windows_runtime_whose_ruby_is_built_here_builds_on_windows_itself
-    Dir.mktmpdir do |dir|
-      sources = File.join(dir, "sources.yml")
-      pins = SOURCES.dig("ruby", "platforms")
-      File.write(sources, YAML.dump(SOURCES.merge("ruby" => SOURCES.fetch("ruby").merge(
-        "platforms" => pins.merge("x64-mingw-ucrt" => { "build" => "fledge" }, "aarch64-mingw-ucrt" => pins.fetch("aarch64-mingw-ucrt")),
-      ))))
-      built = RuntimeBuilder.new(platform: Fledge::Platform.find("x64-mingw-ucrt"), sources:)
-      rubyinstallers = RuntimeBuilder.new(platform: Fledge::Platform.find("aarch64-mingw-ucrt"), sources:)
+  # A Windows runtime builds on Windows of its own architecture, where
+  # MSYS2's compilers run.
+  def test_a_windows_runtime_builds_on_windows_itself
+    %w[x64-mingw-ucrt aarch64-mingw-ucrt].each do |name|
+      builder = RuntimeBuilder.new(platform: Fledge::Platform.find(name))
 
-      assert_equal ["x64-mingw-ucrt"], RuntimeBuilder::Windows.new(builder: built, build_dir: dir).hosts
-      assert_equal %w[x86_64-linux aarch64-linux arm64-darwin], RuntimeBuilder::Windows.new(builder: rubyinstallers, build_dir: dir).hosts
+      assert_equal [name], RuntimeBuilder::Windows.new(builder:, build_dir: "/work").hosts
     end
   end
 

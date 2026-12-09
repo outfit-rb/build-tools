@@ -56,10 +56,29 @@ class GitHubAPI
     JSON.parse(ask(Net::HTTP::Get, path, **query).body)
   end
 
-  # Posts to +path+ with no body, asked again after a pause while GitHub
-  # fails on its side.
-  def post(path)
-    ask(Net::HTTP::Post, path)
+  # Every item of every page of the API's answer at +path+, a list,
+  # as GitHub lists a repository's issues.
+  def list(path, **query)
+    items = []
+    (1..).each do |page|
+      batch = get(path, **query, per_page: PER_PAGE, page:)
+      items.concat(batch)
+      return items if batch.size < PER_PAGE
+    end
+    items
+  end
+
+  # Posts +fields+ to +path+ as JSON, or no body when there are none,
+  # asked again after a pause while GitHub fails on its side.
+  def post(path, **fields)
+    ask(Net::HTTP::Post, path, fields:)
+    nil
+  end
+
+  # Changes +fields+ of what is at +path+, asked again after a pause
+  # while GitHub fails on its side.
+  def patch(path, **fields)
+    ask(Net::HTTP::Patch, path, fields:)
     nil
   end
 
@@ -70,12 +89,14 @@ class GitHubAPI
     ask(Net::HTTP::Delete, path, absent: true).is_a?(Net::HTTPSuccess)
   end
 
-  private def ask(verb, path, absent: false, **query)
+  private def ask(verb, path, absent: false, fields: {}, **query)
     uri = URI("#{@api}/repos/#{@repository}/#{path}#{"?#{URI.encode_www_form(query)}" unless query.empty?}")
     response = nil
     ATTEMPTS.times do |attempt|
       sleep(@pause * (2 ** (attempt - 1))) if attempt.positive?
-      response = request(verb.new(uri))
+      request = verb.new(uri)
+      request.body = JSON.generate(fields) unless fields.empty?
+      response = request(request)
       break unless response.is_a?(Net::HTTPServerError)
     end
     return response if absent && response.is_a?(Net::HTTPNotFound)

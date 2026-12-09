@@ -8,10 +8,13 @@
 # it as tmp/pin-watch.json; and moves each pin that is behind in a commit
 # of its own (tasks/pin_move.rb), once the move passes the checks that
 # need no run of CI (tasks/pin_check.rb). A move of Ruby's master first
-# keeps the day's snapshot as the pre-release its pins name. It then
-# pushes the commits to trunk and waits for nothing: trunk's next full
-# run of CI proves them, and the build cop reverts a move that turned it
-# red. A push that another push beat starts over on trunk's new tip.
+# keeps the day's snapshot as the pre-release its pins name. Each commit
+# then passes the gate a person's push passes, bin/check and bundle exec
+# rake, as it is made, so that a move that fails it is left out alone.
+# It then pushes the commits to trunk and waits for nothing: trunk's next
+# full run of CI proves them, and the build cop reverts a move that
+# turned it red. A push that another push beat starts over on trunk's new
+# tip.
 #
 # Last, it keeps one issue for each pin held back, titled "Pin held
 # back: NAME VERSION", with the red run's failed log, and closes the
@@ -19,8 +22,8 @@
 #
 # It exits 1, after doing all it can, when a person is needed: an
 # upstream could not be read, a pin held for a person is overdue, a
-# pin's line has ended, a pin could not be moved or failed its checks, or
-# trunk moved under every try to push.
+# pin's line has ended, a pin could not be moved or failed its checks, a
+# commit failed the gate, or trunk moved under every try to push.
 #
 # PIN_WATCH_PUSH=false keeps no snapshot and pushes nothing, so a
 # snapshot's move fails its checks then. GH_TOKEN is the token gh uses,
@@ -79,6 +82,26 @@ keep() {
   done < <(jq -r '.[].tag' tmp/pin-keep.json)
 }
 
+# Passes the commit just made, $1, through the gate a person's push
+# passes (CONTRIBUTING.md): bin/check of that commit, then bundle exec
+# rake, which may change no file, both without the step's tokens, which
+# no check needs. Or else says why not, takes the commit back, and
+# returns 1.
+gate() {
+  if env -u GH_TOKEN -u GITHUB_TOKEN ruby bin/check HEAD~1 >tmp/pin-gate.txt 2>&1 &&
+    env -u GH_TOKEN -u GITHUB_TOKEN bundle exec rake >>tmp/pin-gate.txt 2>&1 &&
+    changed=$(git status --porcelain) && echo "$changed" >>tmp/pin-gate.txt && [ -z "$changed" ]; then
+    say "$1 passed bin/check and bundle exec rake."
+    return 0
+  fi
+  tail -n 80 tmp/pin-gate.txt >tmp/pin-gate-end.txt
+  shown tmp/pin-gate-end.txt
+  echo "::error::$1 failed the gate before a push, or bundle exec rake changed a file; the end of its output is above"
+  git reset --quiet --hard HEAD~1
+  git clean --quiet -fd
+  return 1
+}
+
 # Moves the pin $1, checks the move, and commits it; or else says why
 # not, puts the checkout back, and returns 1.
 move() {
@@ -90,7 +113,8 @@ move() {
     shown tmp/pin-move.txt
     git add --all
     git "${bot[@]}" commit --quiet --file tmp/pin-move-message.txt
-    return 0
+    gate "The move of $1"
+    return
   fi
   shown tmp/pin-move.txt
   echo "::error::$1 was not moved; tmp/pin-move.txt above says why"
@@ -114,6 +138,12 @@ $(sed 's/^/- /' tmp/pin-holds.txt)
 Provenance: requested
 EOF
     say "Holds: $(tr '\t\n' ' ;' <tmp/pin-holds.txt)"
+    # A move without its hold could take a pin back to the release a
+    # revert took it from.
+    if ! gate "The hold"; then
+      status=1
+      return 0
+    fi
   fi
   rm -f tmp/pin-watch.json
   local watched=0 name

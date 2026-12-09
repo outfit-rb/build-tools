@@ -17,7 +17,7 @@
 #   whose version capture is a release's version, which a tag that does
 #   not match is not. Drafts and releases GitHub marks as prereleases
 #   are left out, but a prerelease counts when the pin is a prerelease
-#   too, and one that rebuilds the pin (rebuild) always does.
+#   too.
 # page: or the URL of a listing with no API, with pattern, which finds
 #   every version on it. A page that dates no release has modified:
 #   true, and a url capture in its pattern for each release's tarball;
@@ -30,15 +30,46 @@
 # apk: or the URL of an Alpine branch's index, with {repository} and
 #   {arch} for each of repositories and architectures; its pin is a
 #   mapping of packages, each of which is an upstream of its own, behind
-#   when its indexes serve another build than the pin.
+#   when its indexes serve another build than the pin. packages gives
+#   what differs for one package of the mapping, such as its ships and
+#   licenses, by its name.
+# databases: or the URL of each MSYS2 repository's package database, by
+#   the repository's path; its pin is msys2.packages' mapping of each
+#   platform's package files, which moves as one set to the builds the
+#   databases name (PinWatch::Msys2Set), and whose version is the day it
+#   was read. mirror is where each file is, below the same path.
 # line: when set, how many leading numbers of the version make a line
 #   the pin stays in: a newer release in the line is the pin's next
 #   version, and one beyond it is reported but not taken. When the
 #   upstream dates its releases, the watch fails once the line has ended
 #   (PinWatch::Quiet), to call a person, who moves the pin to a newer line.
-# ships: false for an input no runtime or app carries, which CI alone
-#   uses; true by default. A move of one that ships adds a line to
-#   CHANGELOG.md.
+# toolset: for a GitHub-hosted runner image's Xcodes, the url of the
+#   image's toolset file and the arch of its list, which says for each
+#   Xcode whether the image's build downloads an iOS Simulator runtime
+#   (PinWatch::ImageToolset). The watch takes no release the file gives
+#   none, or does not list, and reports each it passed over newer than
+#   the one it takes, with why, as withheld; a hold is for a person,
+#   and a withheld release needs none.
+# ships: false for an input no runtime or app carries and that compiles
+#   nothing they carry, which CI alone uses; true by default. A move of
+#   one that ships adds a line to CHANGELOG.md.
+#
+# Where tasks/vulnerability_watch.rb asks about an input that ships;
+# test/vulnerability_watch_test.rb fails when such an input has neither
+# a place to ask nor a reason why none covers it:
+#
+# advisories: nothing, for an input whose releases GitHub lists: OSV's
+#   records of its repository, by the pinned release's tag, and the
+#   security advisories the project publishes there. An Alpine package
+#   needs nothing either: OSV's records of its Alpine branch. Otherwise
+#   git, the URL of the repository OSV knows the input by, with tag, the
+#   pinned release's tag, {version} for the version (the default) or
+#   {digits} for its digits alone, or with commit, for an input pinned
+#   at a commit, a pattern whose commit capture finds the commit in the
+#   pin's field; or ecosystem and package, the package OSV knows it by;
+#   or packages, for MSYS2's set, each package's base with the upstream
+#   whose release of the package's version the watch asks about; and
+#   none, why no source covers the input, or the rest of it.
 #
 # What tasks/pin_move.rb needs to move the pin when the watch finds it
 # behind:
@@ -47,14 +78,6 @@
 #   not. The watch reports it behind as held, with this, and fails only
 #   once it has been behind for longer than PinWatch::HELD_DAYS; the move
 #   refuses it.
-# rebuild: for an upstream that publishes each build of a release under
-#   a version of its own, as jdx/ruby publishes 4.0.10-1 and then
-#   4.0.10-2, a pattern whose of capture takes the release out
-#   of a version. A newer build of the pin's own release is its next
-#   version even when the upstream is held, and the move takes it, since
-#   a hold is for a new release; GitHub's prerelease mark does not leave
-#   it out; and every page of the upstream's releases is read, since a
-#   rebuild of every release can list more than a page above the pin's.
 # checksum: where each new SHA-256 comes from: github, the digest
 #   GitHub's API lists beside each release asset (the default for a
 #   repository); beside, the .sha256 file the upstream publishes beside
@@ -80,23 +103,20 @@
 #   entries for those libraries, each with a pattern whose version
 #   capture finds its version in the script. The move rewrites each
 #   entry whose version the script no longer names.
-# platform: for an input that is a Ruby, each platform of its pin with a
-#   pattern whose arch capture finds the Ruby's own name for its platform
-#   in a path of the new archive. The move lists the archive and moves
-#   runtime/licenses.yml's platform to that name when it gives another.
-# compiled: for an input that compiles libraries into its own files,
-#   each platform of its pin with the ids of runtime/licenses.yml's
-#   entries for those libraries, each with file, a pattern for the path
-#   of the file in the new archive that holds the library, version, a
-#   pattern whose version capture finds the library's version in that
-#   file's bytes, as the license audit's evidence does, and title, what
-#   CHANGELOG.md calls it. The move reads them from each platform's new
-#   archive, in the download that names its platform, and rewrites each
-#   entry whose version the files no longer hold; an entry named under
-#   several platforms moves only when they all hold one version.
 # licenses: the ids of runtime/licenses.yml's entries that name the
 #   pin's version, which the move rewrites: their version, their
-#   download, and the evidence their files hold.
+#   download, and the evidence their files hold. For an Alpine package,
+#   the version they name is its upstream version, without apk's -rN,
+#   so a rebuild rewrites none of them.
+# evidence: for entries of licenses whose evidence names something
+#   other than the version, as Rust's standard library names the commit
+#   it was built from, the url of a record of each release, with
+#   {version}, and a pattern whose evidence capture finds it there; the
+#   move replaces the old release's with the new one's.
+# licensed: for an MSYS2 set, the ids of runtime/licenses.yml's entries
+#   that describe one package, each with the package's base (%BASE% in
+#   its database), whose version the move rewrites in the entry: the
+#   package's own (1.4-2), and the version its upstream released (1.4).
 # also: other files that name the pin, each with patterns whose version
 #   capture the move rewrites; each URL and SHA-256 the move replaces is
 #   replaced in them too.
@@ -122,9 +142,9 @@
 watched:
   # Ruby itself, from Ruby's own index of every release it has published,
   # which gives each tarball's SHA-256. Ruby's minor versions are lines:
-  # a move to the next one is a planned change (releases.md, "Ruby minors
-  # and runtimes"). The Rubies Fledge builds from source are a snapshot
-  # of Ruby's master until Ruby 4.1.0 (ruby-master, below).
+  # a move to the next one is a planned change. The Rubies Fledge builds
+  # from source are a snapshot of Ruby's master until Ruby 4.1.0
+  # (ruby-master, below), so no runtime carries this pin's release.
   ruby:
     pins: [ruby]
     page: https://cache.ruby-lang.org/pub/ruby/index.txt
@@ -132,7 +152,8 @@ watched:
     modified: true
     line: 2
     names: [Ruby]
-    hold: The step from Ruby 4.1's preview to 4.1.0 is the maintainer's to take (releases.md, "The day Ruby 4.1.0 appears"); a patch of 4.1 after it waits on the code runtimes.md, "Ruby's patches, with no person", names.
+    ships: false
+    hold: The step from Ruby 4.1's preview to 4.1.0 is the maintainer's to take, since it moves every runtime from the snapshot of Ruby's master (ruby-master) to the release, and mise.toml's Ruby with it; no code moves a runtime from this pin, so a patch of 4.1 after it is a person's move too.
   # Ruby's master, which every Ruby Fledge builds from source pins until
   # Ruby 4.1.0: the snapshot Ruby's index names, which is a new one each
   # day. Ruby serves only the newest, so the move keeps it as a
@@ -145,6 +166,10 @@ watched:
     snapshot: https://cache.ruby-lang.org/pub/ruby/snapshot/snapshot-master.json
     names: [Ruby's master]
     licenses: [ruby]
+    advisories:
+      git: https://github.com/ruby/ruby
+      commit: 'inputs-ruby-master-\d{8}-(?<commit>\h+)/'
+      none: The gems the snapshot carries, whose versions are written only in the snapshot's files; and Ruby's advisories that OSV holds no range of commits for.
   # PyPA's manylinux_2_28 image, which the glibc Linux runtimes build
   # in, from quay.io's listing of its tags, newest first (the first page
   # of 100 holds the newest). Each processor's image has its own
@@ -155,6 +180,8 @@ watched:
     page: https://quay.io/api/v1/repository/pypa/manylinux_2_28_x86_64/tag/?onlyActiveTags=true&limit=100
     pattern: '"name": ?"(?<version>\d{4}\.\d{2}\.\d{2}-\d+)"'
     names: [manylinux_2_28]
+    advisories:
+      none: An image, whose packages only the image itself lists; and OSV matches a pinned build of AlmaLinux 8 to the records of every module stream, not only its own.
   # The Docker Hub images CI runs in. A tag that names a release moves in
   # its line, from Docker Hub's list of the repository's tags, newest
   # first; a tag that names none is the same tag pushed again, so its
@@ -217,25 +244,50 @@ watched:
   # package's newest build, so the one it serves is the next version,
   # older or newer.
   # The branch is the image's: 3.25 moves with images.alpine, by a person.
-  # None ships: what the musl runtimes compile in from GCC and Rust is
-  # recorded in runtime/licenses.yml by its upstream version, which the
-  # license audit checks in every runtime the proof builds.
+  # Most only build or check; the packages below ship. The musl runtimes
+  # compile in GCC's libgcc and Rust's standard library, and AppImage's
+  # runtime links libgcc, musl-dev's musl, zstd-static's zstd, and
+  # mimalloc2-dev's mimalloc. runtime/licenses.yml records each by its
+  # upstream version, which the move rewrites, with the commit Rust's
+  # paths name, from Rust's manifest of the release.
   alpine-packages:
     pins: [alpine-packages]
     apk: https://dl-cdn.alpinelinux.org/alpine/v3.24/{repository}/{arch}/APKINDEX.tar.gz
     repositories: [main, community]
     architectures: [x86_64, aarch64]
     ships: false
-  # RubyInstaller's numbered release of the pinned Ruby, which replaces
-  # the head build Windows runs while Ruby 4.1 is a preview (runtimes.md,
-  # "Windows' Ruby until Ruby 4.1.0").
-  rubyinstaller:
-    pins: [ruby]
-    github: oneclick/rubyinstaller2
-    tag: '\ARubyInstaller-(?<version>\d+\.\d+\.\d+)-\d+\z'
-    line: 2
-    names: [RubyInstaller]
-    hold: RubyInstaller's numbered release replaces the head build with the step to Ruby 4.1.0, which is the maintainer's to take (releases.md, "The day Ruby 4.1.0 appears"); a patch after it waits on the code runtimes.md, "Ruby's patches, with no person", names.
+    packages:
+      gcc: {ships: true, licenses: [gcc-runtime-musl, gcc-runtime-alpine]}
+      musl-dev: {ships: true, licenses: [musl]}
+      zstd-static: {ships: true, licenses: [zstd]}
+      mimalloc2-dev: {ships: true, licenses: [mimalloc]}
+      rust:
+        ships: true
+        licenses: [rust-std-musl]
+        evidence:
+          url: https://static.rust-lang.org/dist/channel-rust-{version}.toml
+          pattern: '\[pkg\.rustc\]\nversion = "[^"]*"\ngit_commit_hash = "(?<evidence>\h{40})"'
+  # MSYS2's packages, which compile a Windows runtime's Ruby and give it
+  # the two DLLs every Windows app ships, libz-1.dll and libffi-8.dll,
+  # read from the database of each repository they come from. Each
+  # file's SHA-256 is the one its database records; the move downloads
+  # and hashes each new signature.
+  msys2:
+    pins: [msys2.packages]
+    databases:
+      mingw/ucrt64: https://repo.msys2.org/mingw/ucrt64/ucrt64.db
+      mingw/clangarm64: https://repo.msys2.org/mingw/clangarm64/clangarm64.db
+      msys/x86_64: https://repo.msys2.org/msys/x86_64/msys.db
+    mirror: https://repo.msys2.org
+    names: [MSYS2's packages]
+    licensed:
+      zlib-msys2-dll: mingw-w64-zlib
+      libffi-msys2-dll: mingw-w64-libffi
+    advisories:
+      packages:
+        mingw-w64-zlib: zlib
+        mingw-w64-libffi: libffi
+      none: "The compilers and tools that build the Windows runtime's Ruby: OSV has no ecosystem for MSYS2's packages."
   llvm-mingw:
     pins: [llvm-mingw]
     github: mstorsjo/llvm-mingw
@@ -266,13 +318,53 @@ watched:
       url: https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-{version}/llvm/utils/release/build_llvm_release.bat
       zlib-llvm-readobj: '^set zlib_version=(?<version>\S+)'
       zstd-llvm-readobj: '^set zstd_version=(?<version>\S+)'
+  # Rust, whose standard library YJIT and ZJIT compile into the Ruby of
+  # the macOS, glibc Linux, and Android runtimes: ruby-build's Rust, and
+  # the one mise.toml installs, which builds the Android runtime and
+  # contributors' Rust gems, from the manifest of Rust's stable channel,
+  # which names only its newest release. Each tarball's SHA-256 is the
+  # .sha256 file beside it; the commit its paths name is in the
+  # release's own manifest.
+  rust:
+    pins: [ruby-build.rust]
+    page: https://static.rust-lang.org/dist/channel-rust-stable.toml
+    pattern: '\[pkg\.rustc\]\nversion = "(?<version>\d+\.\d+\.\d+) \('
+    names: [Rust]
+    checksum: beside
+    advisories:
+      git: https://github.com/rust-lang/rust
+    licenses: [rust-std-fledge, rust-std-android]
+    evidence:
+      url: https://static.rust-lang.org/dist/channel-rust-{version}.toml
+      pattern: '\[pkg\.rustc\]\nversion = "[^"]*"\ngit_commit_hash = "(?<evidence>\h{40})"'
+    also:
+      mise.toml: ['^rust = \{ version = "(?<version>[\d.]+)"', 'channel-rust-(?<version>[\d.]+)\.toml']
+      mise.rust.toml: ['^  \{ version = "(?<version>[\d.]+)", profile', '^  \{ version = "(?<version>[\d.]+)-x86_64-pc-windows-gnu"']
+      .github/workflows/ci.yml: ['RUST_TOOLCHAIN: "(?<version>[\d.]+)"']
   # continuous is its rolling tag, and old its archive.
   appimage-runtime:
     pins: [appimage-runtime]
     github: AppImage/type2-runtime
     tag: '\A(?<version>\d{8})\z'
     names: [AppImage's runtime, appimage-runtime]
-    hold: Its release lists neither its commit nor its source archive's SHA-256, and the versions of libfuse, squashfuse, zstd, zlib, musl, mimalloc, and GCC it links come from Alpine's packages on the day it was built, which no file names; only the new runtimes' own bytes say them, and libfuse's own source pin moves with them (runtimes.md, "Held pins").
+    hold: Fledge builds the runtime from a release's source (RuntimeBuilder::AppImageRuntime), and a release lists neither its commit nor its source archive's SHA-256, so a person pins both; libfuse, squashfuse, zlib, and the Alpine packages it links move by their own pins.
+  # squashfuse's releases, whose source archive the AppImage runtime's
+  # build compiles and links.
+  squashfuse:
+    pins: [squashfuse]
+    github: vasi/squashfuse
+    tag: '\A(?<version>\d+\.\d+\.\d+)\z'
+    names: [squashfuse]
+    licenses: [squashfuse]
+  # libfuse's releases, whose source archive the AppImage runtime's build
+  # compiles and links as libfuse releases it, and each Linux runtime's
+  # source bundle holds.
+  libfuse:
+    pins: [libfuse]
+    github: libfuse/libfuse
+    tag: '\Afuse-(?<version>\d+\.\d+\.\d+)\z'
+    names: [libfuse]
+    licenses: [libfuse, libfuse-source]
   # The files SourceForge lists in the NSIS 3 folder, as an RSS feed.
   nsis:
     pins: [nsis]
@@ -280,11 +372,13 @@ watched:
     pattern: '/NSIS%203/(?<version>3\.\d+(?:\.\d+)?)/'
     names: [NSIS]
     licenses: [nsis, nsis-source]
+    advisories:
+      git: https://github.com/nsis-dev/nsis
+      tag: v{digits}
   # OpenSSL's 3.5 line, its long-term support release, which it supports
 # until 2030-04-08 (https://openssl-library.org/policies/releasestrat/),
 # where a release after 3.5 is supported for 13 months. The pin stays in
-# the line, so a person moves it to a newer line, whether or not
-# RubyInstaller's Windows Ruby has.
+# the line, so a person moves it to a newer line.
   openssl:
     pins: [mobile.openssl, musl-ruby.openssl]
     github: openssl/openssl
@@ -308,7 +402,7 @@ watched:
     github: madler/zlib
     tag: '\Av(?<version>\d+\.\d+(?:\.\d+)*)\z'
     line: 1
-    licenses: [zlib-musl, zlib-fledge, zlib-windows]
+    licenses: [zlib-musl, zlib-fledge, zlib-windows, zlib-appimage]
     named: [mise.toml]
   # curl's page of Mozilla's CA certificates, which links every dated
   # extract it has published.
@@ -318,6 +412,8 @@ watched:
     page: https://curl.se/docs/caextract.html
     pattern: 'cacert-(?<version>\d{4}-\d{2}-\d{2})\.pem'
     names: [Mozilla's CA certificates, cacert, ca-certificates]
+    advisories:
+      none: A list of certificates, not code, for which OSV has no ecosystem.
     checksum: beside
     fixtures: [test/fixtures/cacert-curl.pem]
     licenses: [ca-certificates, ca-certificates-windows]
@@ -333,6 +429,8 @@ watched:
     pattern: 'path="ndk;(?<version>[\d.]+)">(?:(?!</remotePackage>|<preview>).)*?<channelRef ref="channel-0"/>'
     names: [NDK]
     named: [lib/fledge/mobile_extensions/cmake.rb]
+    advisories:
+      none: OSV has no ecosystem for the NDK.
     also:
       lib/fledge/mobile_extensions/ndk.rb: ['RECOMMENDED = "(?<version>[^"]+)"']
     release:
@@ -350,6 +448,9 @@ watched:
     names: [Gradle]
     checksum: beside
     keep: [wrapper_sha256]
+    advisories:
+      git: https://github.com/gradle/gradle
+      tag: v{version}
     also:
       lib/fledge/templates/android/gradle/wrapper/gradle-wrapper.properties: ['distributions/gradle-(?<version>[\d.]+)-bin\.zip']
       docs/reference/platforms.md: ['downloads Gradle (?<version>[\d.]+)\.']
@@ -358,6 +459,9 @@ watched:
     page: https://dl.google.com/android/maven2/com/android/tools/build/gradle/maven-metadata.xml
     pattern: '<version>(?<version>[^<]+)</version>'
     names: [Android Gradle plugin, AGP]
+    advisories:
+      ecosystem: Maven
+      package: com.android.tools.build:gradle
     also:
       lib/fledge/mobile_project/android.rb: ['AGP = "(?<version>[^"]+)"']
   xcodegen:
@@ -368,6 +472,24 @@ watched:
     names: [XcodeGen]
     also:
       mise.toml: ['\[tools\."http:xcodegen"\]\nversion = "(?<version>[^"]+)"']
+  # The Xcode whose compilers build the macOS and iOS runtimes, which CI
+  # selects by version on its macos-26 runners, since Apple publishes no
+  # download to pin: the versions the readme of that image, in GitHub's
+  # runner-images repository, lists as installed, except those for which
+  # the image's toolset has the build download no iOS Simulator runtime:
+  # CI's iOS checks boot a device of one, and an Xcode the runner image
+  # installs without a runtime would turn them red.
+  xcode:
+    pins: [mobile.xcode]
+    page: https://raw.githubusercontent.com/actions/runner-images/main/images/macos/macos-26-arm64-Readme.md
+    pattern: '^\| (?<version>\d+\.\d+(?:\.\d+)?)(?: \(default\))? +\| \w+ +\| /Applications/Xcode_'
+    toolset:
+      url: https://raw.githubusercontent.com/actions/runner-images/main/images/macos/toolsets/toolset-26.json
+      arch: arm64
+    names: [Xcode]
+    named: [test/runtime_builder_ios_rubies_test.rb, test/stale_caches_test.rb]
+    advisories:
+      none: OSV has no ecosystem for Xcode.
   bundletool:
     pins: [mobile.bundletool]
     github: google/bundletool
@@ -376,19 +498,11 @@ watched:
 
 # Components that are not watched on their own, each with the reason.
 unwatched:
-  gmp: Moves with the Windows Ruby, whose DLL a runtime ships byte for byte from RubyInstaller.
-  windows-dlls.libz-1.dll: Moves with the Windows Ruby, whose zlib1.dll comes from the same MSYS2 build.
-  windows-dlls.libgcc_s_seh-1.dll: Moves with the Windows Ruby, the MSYS2 build its blake3.so was linked against.
-  libfuse: Moves with appimage-runtime, as the libfuse its install-dependencies.sh builds in.
   replaceability.musl: CI's stand-in for libxcrypt in the replaceability proof, which no runtime carries.
-  replaceability.gmp: CI's stand-in for an older GMP in the replaceability proof, which must stay older.
-  mobile.xcode: Apple publishes no download to pin; CI chooses Xcode by version on the runner.
-  ruby-build.rust: It follows the Rust that mise.toml pins, and a person moves the two together, with rust-std-fledge in runtime/licenses.yml.
-  msys2.packages: "MSYS2's packages are one rolling repository, whose package databases a person reads to choose a consistent set (each package with the dependencies its build names), and one package moved alone may no longer link with the rest; a person moves the set together when the compilers, or a DLL a runtime takes from them, need to move."
-  msys2.base: Runs the build's shell and make, and ships nothing; it moves with msys2.packages, whose MSYS2 programs need its runtime.
+  msys2.base: Runs the build's shell and make, and ships nothing; the move cannot rewrite the mirrors and signature beside its URL, so a person moves it when the MSYS programs of msys2.packages (make, Perl) need a newer MSYS2 runtime than it holds.
   msys2.keyring: Checks the packages' signatures, and ships nothing; it moves when MSYS2 signs a package with a key it lacks.
-  manylinux-ruby: Runs the glibc runtimes' builder and fledge build in the manylinux image, and ships nothing; it moves with the Ruby mise.toml pins.
-  almalinux-perl.perl-open: AlmaLinux's repository keeps every build it has published, of this Perl's stream and of module streams for other Perls, so the pinned build keeps resolving and a newer one is a choice of stream, which the move cannot make; and its version-release (1.11-423.el8_10.1) is no version Ruby's Gem::Version can order. A person moves the AlmaLinux Perl packages together when the image's Perl needs it (runtimes.md, "Alpine's packages").
+  manylinux-ruby: Runs the glibc runtimes' builder and fledge build in the manylinux image, and ships nothing; a person moves it with the ruby pin.
+  almalinux-perl.perl-open: AlmaLinux's repository keeps every build it has published, of this Perl's stream and of module streams for other Perls, so the pinned build keeps resolving and a newer one is a choice of stream, which the move cannot make; and its version-release (1.11-423.el8_10.1) is no version Ruby's Gem::Version can order. A person moves the AlmaLinux Perl packages together when the image's Perl needs it.
   almalinux-perl.perl-encoding: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
   almalinux-perl.perl-Filter: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
   almalinux-perl.perl-IPC-Cmd: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
@@ -407,8 +521,8 @@ unwatched:
 # The moves of pins that were reverted on trunk, which the pin watch writes
 # from trunk's history (tasks/pin_hold.rb) and nobody edits: each upstream,
 # by its name above, with the release its reverted move took it to, and the
-# red run the build cop's revert names, or else the revert. The watch holds
-# the pin back from that release, and from no other, so a newer release
-# moves it and clears the hold. The list is last in this file, which the
-# watch writes whole.
+# red run that Cutter's build cop links in its revert, or else the
+# revert. The watch holds the pin back from that release, and from no
+# other, so a newer release moves it and clears the hold. The list is last
+# in this file, which the watch writes whole.
 reverted: {}

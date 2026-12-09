@@ -116,7 +116,8 @@ class RubyArchiveTest < Minitest::Test
       installs = commands.ran.select { |command| command.first == "sh" }
       assert_equal [["sh", "install.sh", "--prefix=#{rust}", "--disable-ldconfig"]] * 2, installs
       unpacked = commands.ran.select { |command| command.first == "tar" }.map { |command| command[2] }
-      assert_equal %w[rustc-1.99.1-aarch64-apple-darwin.tar.xz rust-std-1.99.1-aarch64-apple-darwin.tar.xz], unpacked
+      pinned = SOURCES.dig("ruby-build", "rust", "platforms", "arm64-darwin")
+      assert_equal %w[rustc rust-std].map { |part| File.basename(pinned.dig(part, "url")) }, unpacked
       refute build.configure_options("/prefix", "/deps").any? { |option| option.start_with?("CPPFLAGS") }
     end
   end
@@ -142,12 +143,12 @@ class RubyArchiveTest < Minitest::Test
       prefix = File.join(dir, "ruby", "4.1.0-preview1")
       work = File.join(dir, "work")
       ruby = archive("x86_64-linux", work, RuntimeBuilder.new(platform: Fledge::Platform.find("x86_64-linux"), work:))
-      rust = "/rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/"
+      rust = LicenseEvidence.of("rust-std-fledge")
       openssl = SOURCES.dig("musl-ruby", "openssl", "version")
       files = {
         "bin/ruby" => Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "ruby (revision #{RubySourcePin.revision}) #{rust} GCC: (Ubuntu 11.4.0)"),
         "lib/libcrypt.so.2" => Binaries.elf(needed: %w[libc.so.6], payload: "XCRYPT_4.4\0yescrypt-ROMhash"),
-        "lib/ruby/4.1.0+5/x86_64-linux/openssl.so" => Binaries.elf(needed: %w[libc.so.6], payload: "OpenSSL #{openssl} JDX_RUBY_SSL_CERT_FILE"),
+        "lib/ruby/4.1.0+5/x86_64-linux/openssl.so" => Binaries.elf(needed: %w[libc.so.6], payload: "OpenSSL #{openssl} /etc/pki/tls/certs/ca-bundle.crt"),
         "lib/ruby/4.1.0+5/set.rb" => "class Set; end\n",
         "libexec/cert.pem" => CaBundles.curl,
       }

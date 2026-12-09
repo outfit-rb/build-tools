@@ -3,6 +3,7 @@
 require "tmpdir"
 require_relative "test_helper"
 require_relative "support/loopback_server"
+require_relative "support/msys2_databases"
 require_relative "../tasks/pin_move"
 
 # The move of a pin the watch found behind, on small checkouts written
@@ -82,6 +83,9 @@ class PinMoveTest < Minitest::Test
     end
 
     def call(url) = @bodies.fetch(url)
+
+    # An MSYS2 database is given as the tar it unpacks to.
+    def zstd(url) = call(url)
 
     def sha256(url)
       @downloaded << url
@@ -326,6 +330,194 @@ class PinMoveTest < Minitest::Test
     end
   end
 
+  ALPINE_LICENSES = <<~YAML
+    components:
+      - id: gcc-runtime-musl
+        version: 15.2.0
+        evidence: "GCC: (Alpine 15.2.0) 15.2.0"
+
+      - id: gcc-runtime-alpine
+        version: 15.2.0
+        evidence: "GCC: (Alpine 15.2.0) 15.2.0"
+
+      - id: rust-std-musl
+        version: 1.96.1
+        download: https://github.com/rust-lang/rust/tree/1.96.1
+        evidence: /rustc/31fca3adb283cc9dfd56b49cdee9a96eb9c96ffd/
+  YAML
+
+  def alpine_checkout(&)
+    sources = "#{SOURCES}alpine-packages:\n  gcc: 15.2.0-r5\n  rust: 1.96.1-r0\n"
+    checkout("runtime/sources.yml" => sources, "runtime/licenses.yml" => ALPINE_LICENSES,
+      "runtime/upstreams.yml" => File.read(File.join(ROOT, "runtime/upstreams.yml")), &)
+  end
+
+  # GCC's libgcc is compiled into the musl runtimes and AppImage's
+  # runtime, so its move rewrites what the license map says of both, by
+  # GCC's own version, and is a change an app's developer reads of.
+  def test_an_alpine_package_that_ships_moves_its_licenses_and_the_changelog
+    alpine_checkout do |root|
+      move = PinMove.load(root, Answers.new({}))
+      changed = move.call(finding("alpine-packages.gcc", "15.2.0-r5", "15.3.0-r0"))
+
+      assert_equal %w[CHANGELOG.md runtime/licenses.yml runtime/sources.yml], changed.keys.sort
+      assert_equal ALPINE_LICENSES.gsub("15.2.0", "15.3.0"), move.read("runtime/licenses.yml")
+      assert_includes move.read("CHANGELOG.md"), "- Alpine's gcc 15.3.0-r0, from 15.2.0-r5.\n"
+    end
+  end
+
+  # Rust's standard library carries the paths of the commit it was built
+  # from, which the license audit finds, and Rust's manifest of each
+  # release names.
+  def test_a_move_takes_the_evidence_each_release_s_record_gives
+    manifest = -> (version, commit) { "[pkg.rustc]\nversion = \"#{version} (#{commit[0, 9]} 2026-06-30)\"\ngit_commit_hash = \"#{commit}\"\n" }
+    old = "31fca3adb283cc9dfd56b49cdee9a96eb9c96ffd"
+    new = "20ddd01716a87c0fcf06ae4752d85a4abc15bcdf"
+    answers = Answers.new(
+      "https://static.rust-lang.org/dist/channel-rust-1.96.1.toml" => manifest.call("1.96.1", old),
+      "https://static.rust-lang.org/dist/channel-rust-1.100.1.toml" => manifest.call("1.100.1", new)
+    )
+    alpine_checkout do |root|
+      move = PinMove.load(root, answers)
+      move.call(finding("alpine-packages.rust", "1.96.1-r0", "1.100.1-r0"))
+
+      assert_equal ALPINE_LICENSES.gsub("1.96.1", "1.100.1").sub(old, new), move.read("runtime/licenses.yml")
+    end
+  end
+
+  RUST_SOURCES = <<~YAML
+    ruby-build:
+      rust:
+        version: 1.99.1
+        platforms:
+          arm64-darwin:
+            rustc:
+              url: https://static.rust-lang.org/dist/rustc-1.99.1-aarch64-apple-darwin.tar.xz
+              sha256: #{'a1' * 32}
+            rust-std:
+              url: https://static.rust-lang.org/dist/rust-std-1.99.1-aarch64-apple-darwin.tar.xz
+              sha256: #{'a2' * 32}
+  YAML
+
+  RUST_LICENSES = <<~YAML
+    components:
+      - id: rust-std-fledge
+        version: 1.99.1
+        download: https://github.com/rust-lang/rust/tree/1.99.1
+        evidence: /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/
+
+      - id: rust-std-android
+        version: 1.99.1
+        download: https://github.com/rust-lang/rust/tree/1.99.1
+        evidence: /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/panicking.rs
+  YAML
+
+  RUST_FILES = {
+    "mise.toml" => "# (channel-rust-1.99.1.toml).\nrust = { version = \"1.99.1\", profile = \"minimal\", os = [\"linux\", \"macos\"] }\n",
+    "mise.rust.toml" => "rust = [\n  { version = \"1.99.1\", profile = \"minimal\", os = [\"linux\", \"macos\"] },\n" \
+      "  { version = \"1.99.1-x86_64-pc-windows-gnu\", profile = \"minimal\", os = [\"windows/x64\"] },\n]\n",
+    ".github/workflows/ci.yml" => "env:\n  RUST_TOOLCHAIN: \"1.99.1\"\n",
+  }.freeze
+
+  # Rust compiles YJIT and ZJIT into the runtimes' Ruby with its standard
+  # library, and mise.toml's Rust builds the Android runtime's, so the
+  # two move together, with the commit the license audit finds in the
+  # standard library's paths and the SHA-256 Rust publishes beside each
+  # tarball.
+  def test_rust_moves_with_mise_toml_s_rust_and_the_commit_its_paths_name
+    manifest = -> (version, commit) { "[pkg.rustc]\nversion = \"#{version} (#{commit[0, 9]} 2026-11-25)\"\ngit_commit_hash = \"#{commit}\"\n" }
+    dist = "https://static.rust-lang.org/dist"
+    answers = Answers.new(
+      "#{dist}/channel-rust-1.99.1.toml" => manifest.call("1.99.1", "58cf8f9c35b355199727627d07ae34a4e2846d67"),
+      "#{dist}/channel-rust-1.100.1.toml" => manifest.call("1.100.1", "20ddd01716a87c0fcf06ae4752d85a4abc15bcdf"),
+      "#{dist}/rustc-1.100.1-aarch64-apple-darwin.tar.xz.sha256" => "#{'a3' * 32}  rustc-1.100.1-aarch64-apple-darwin.tar.xz\n",
+      "#{dist}/rust-std-1.100.1-aarch64-apple-darwin.tar.xz.sha256" => "#{'a4' * 32}  rust-std-1.100.1-aarch64-apple-darwin.tar.xz\n"
+    )
+    checkout(RUST_FILES.merge("runtime/sources.yml" => RUST_SOURCES, "runtime/licenses.yml" => RUST_LICENSES)) do |root|
+      move = PinMove.new(root, entries, answers)
+      changed = move.call(finding("rust", "1.99.1", "1.100.1"))
+
+      assert_equal RUST_SOURCES.gsub("1.99.1", "1.100.1").sub("a1" * 32, "a3" * 32).sub("a2" * 32, "a4" * 32), move.read("runtime/sources.yml")
+      assert_equal RUST_LICENSES.gsub("1.99.1", "1.100.1").gsub("58cf8f9c35b355199727627d07ae34a4e2846d67", "20ddd01716a87c0fcf06ae4752d85a4abc15bcdf"),
+        move.read("runtime/licenses.yml")
+      RUST_FILES.each { |path, text| assert_equal text.gsub("1.99.1", "1.100.1"), move.read(path), path }
+      assert_includes changed.fetch("CHANGELOG.md"), "- Rust 1.100.1, from 1.99.1.\n"
+      assert_empty answers.downloaded, "each SHA-256 is the one Rust publishes beside its tarball"
+    end
+  end
+
+  MSYS2_SOURCES = <<~YAML
+    msys2:
+      packages:
+        # The day the package databases were read.
+        version: "2026-12-05"
+        x64-mingw-ucrt:
+          msys/x86_64/make-4.4.1-3-x86_64.pkg.tar.zst: {sha256: #{'a1' * 32}, signature: #{'b1' * 32}}
+          mingw/ucrt64/mingw-w64-ucrt-x86_64-zlib-1.4-2-any.pkg.tar.zst: {sha256: #{'a2' * 32}, signature: #{'b2' * 32}}
+        aarch64-mingw-ucrt:
+          msys/x86_64/make-4.4.1-3-x86_64.pkg.tar.zst: {sha256: #{'a1' * 32}, signature: #{'b1' * 32}}
+          mingw/clangarm64/mingw-w64-clang-aarch64-zlib-1.4-2-any.pkg.tar.zst: {sha256: #{'a3' * 32}, signature: #{'b3' * 32}}
+  YAML
+
+  MSYS2_LICENSES = <<~YAML
+    components:
+      - id: zlib-msys2-dll
+        name: zlib (libz-1.dll), from MSYS2's zlib 1.4-2
+        version: "1.4"
+        download: https://repo.msys2.org/mingw/sources/mingw-w64-zlib-1.4-2.src.tar.zst
+        evidence: "deflate 1.4 "
+  YAML
+
+  # The small checkout's license map describes MSYS2's zlib alone.
+  MSYS2_ZLIB = { "msys2" => { "licensed" => { "zlib-msys2-dll" => "mingw-w64-zlib" } } }.freeze
+
+  def msys2_answers(arm_zlib: "1.5-1")
+    zlib = -> (prefix, version) { { name: "mingw-w64-#{prefix}-zlib", base: "mingw-w64-zlib", version:, sha256: "c#{version[0]}" * 32 } }
+    bodies = {
+      "https://repo.msys2.org/mingw/ucrt64/ucrt64.db" => Msys2Databases.tar(zlib.call("ucrt-x86_64", "1.5-1")),
+      "https://repo.msys2.org/mingw/clangarm64/clangarm64.db" => Msys2Databases.tar(zlib.call("clang-aarch64", arm_zlib)),
+      "https://repo.msys2.org/msys/x86_64/msys.db" => Msys2Databases.tar({ name: "make", version: "4.4.1-3", arch: "x86_64" }),
+    }
+    sums = { "ucrt64/mingw-w64-ucrt-x86_64" => "d1", "clangarm64/mingw-w64-clang-aarch64" => "d2" }.to_h do |path, sum|
+      ["https://repo.msys2.org/mingw/#{path}-zlib-1.5-1-any.pkg.tar.zst.sig", sum * 32]
+    end
+    Answers.new(bodies, sums)
+  end
+
+  # MSYS2's packages move as one set, to the builds its databases name,
+  # each file by the SHA-256 its database records and its signature's,
+  # downloaded and hashed; a package's license entry moves with it, by
+  # its own version and its upstream's.
+  def test_msys2_s_set_moves_as_one_with_the_license_entries_of_its_packages
+    answers = msys2_answers
+    checkout("runtime/sources.yml" => MSYS2_SOURCES, "runtime/licenses.yml" => MSYS2_LICENSES) do |root|
+      move = mover(root, answers, MSYS2_ZLIB)
+      changed = move.call(finding("msys2", "2026-12-05", "2026-12-08"))
+
+      expected = MSYS2_SOURCES.sub("2026-12-05", "2026-12-08")
+        .sub("ucrt64/mingw-w64-ucrt-x86_64-zlib-1.4-2-any.pkg.tar.zst: {sha256: #{'a2' * 32}, signature: #{'b2' * 32}}",
+          "ucrt64/mingw-w64-ucrt-x86_64-zlib-1.5-1-any.pkg.tar.zst: {sha256: #{'c1' * 32}, signature: #{'d1' * 32}}")
+        .sub("clangarm64/mingw-w64-clang-aarch64-zlib-1.4-2-any.pkg.tar.zst: {sha256: #{'a3' * 32}, signature: #{'b3' * 32}}",
+          "clangarm64/mingw-w64-clang-aarch64-zlib-1.5-1-any.pkg.tar.zst: {sha256: #{'c1' * 32}, signature: #{'d2' * 32}}")
+      assert_equal expected, move.read("runtime/sources.yml")
+      assert_equal MSYS2_LICENSES.gsub("1.4-2", "1.5-1").gsub("1.4", "1.5"), move.read("runtime/licenses.yml")
+      assert_includes changed.fetch("CHANGELOG.md"), "- MSYS2's packages 2026-12-08, from 2026-12-05.\n"
+      assert_equal 2, answers.downloaded.size, "only the new packages' signatures are downloaded"
+    end
+  end
+
+  # One license entry describes MSYS2's zlib on both platforms, so a set
+  # whose two zlibs would differ moves nothing.
+  def test_msys2_s_set_whose_platforms_would_differ_in_a_licensed_package_moves_nothing
+    checkout("runtime/sources.yml" => MSYS2_SOURCES, "runtime/licenses.yml" => MSYS2_LICENSES) do |root|
+      move = mover(root, msys2_answers(arm_zlib: "1.4-3"), MSYS2_ZLIB)
+
+      error = assert_raises(PinMove::Error) { move.call(finding("msys2", "2026-12-05", "2026-12-08")) }
+      assert_equal "MSYS2's mingw-w64-zlib would differ between platforms (1.5-1, 1.4-3), and zlib-msys2-dll describes it on all", error.message
+      assert_equal MSYS2_SOURCES, move.read("runtime/sources.yml")
+    end
+  end
+
   IMAGES = <<~YAML
     manylinux:
       version: 2026.11.21-1
@@ -515,340 +707,6 @@ class PinMoveTest < Minitest::Test
     end
   end
 
-  RV = "https://api.github.com/repos/spinel-coop/rv-ruby/releases?per_page=100"
-
-  # An upstream that compiles libraries into a Ruby and names its
-  # platform for the macOS it was built on, as rv-ruby's did while it was
-  # the Mac's Ruby (runtime/upstreams.yml until 2026-11-22): the move's
-  # platform and compiled steps, which jdx/ruby's Mac Ruby needs once its
-  # pin moves with no person, are tested on it.
-  RV_UPSTREAM = YAML.safe_load(<<~'YAML').freeze
-    pins: [ruby]
-    field: release
-    github: spinel-coop/rv-ruby
-    tag: '\A(?<version>\d{8})\z'
-    licenses: [rv-ruby]
-    platform:
-      arm64-darwin: '/lib/ruby/[^/]+/(?<arch>arm64-darwin\d*)/rbconfig\.rb\z'
-    compiled:
-      arm64-darwin:
-        openssl:
-          file: '/lib/ruby/[^/]+/[^/]+/openssl\.bundle\z'
-          version: 'OpenSSL (?<version>\d+\.\d+\.\d+) '
-          title: OpenSSL in the macOS Ruby
-        libyaml:
-          file: '/lib/ruby/[^/]+/[^/]+/psych\.bundle\z'
-          version: '(?<=\0)(?<version>\d+\.\d+\.\d+)(?=\0)'
-          title: libyaml in the macOS Ruby
-    also:
-      lib/fledge/download.rb: []
-  YAML
-  RV_NEW = "https://github.com/spinel-coop/rv-ruby/releases/download/20261119/ruby-4.1.0-preview1.arm64_sonoma.tar.gz"
-
-  # Answers as Answers does, and lists the files of each archive it is
-  # given, with the bytes of those +read+ matches, as Fetch#members does.
-  class Archives < Answers
-    def initialize(bodies, listings)
-      super(bodies)
-      @listings = listings
-    end
-
-    def members(url, read = nil)
-      @downloaded << url
-      @listings.fetch(url).to_h { |path, bytes| [path, (read && path.match?(read)) ? bytes : nil] }
-    end
-  end
-
-  RV_LICENSES = <<~YAML
-    platforms:
-      arm64-darwin: {os: darwin, arch: arm64-darwin23, gem_arch: arm64-darwin-23, so: bundle}
-    components:
-      - id: openssl
-        version: 3.6.2
-        download: https://github.com/openssl/openssl/releases/download/openssl-3.6.2/openssl-3.6.2.tar.gz
-        platforms: [arm64-darwin]
-        embedded:
-          - files: ["{prefix}lib/ruby/{abi}/{arch}/openssl.{so}"]
-            evidence: "OpenSSL 3.6.2 "
-
-      - id: libyaml
-        version: 0.2.5
-        download: https://github.com/yaml/libyaml/releases/download/0.2.5/yaml-0.2.5.tar.gz
-        platforms: [arm64-darwin]
-        embedded:
-          - files: ["{prefix}lib/ruby/{abi}/{arch}/psych.{so}"]
-            evidence: "0.2.5\\0"
-
-      - id: rv-ruby
-        version: "20261023"
-        download: https://github.com/spinel-coop/rv-ruby/tree/20261023
-  YAML
-
-  # The files of an rv-ruby archive for macOS the move looks in, as
-  # rv-ruby lays them out, with the strings the license audit reads:
-  # OpenSSL's version text in openssl.bundle, and libyaml's version
-  # between NULs in psych.bundle (both as 20261023's and 20261119's
-  # hold them). The debug symbols beside each name an older OpenSSL, so
-  # a move that read them would be seen.
-  def rv_archive(arch: "arm64-darwin23", openssl: "3.6.2", libyaml: "\0000.2.5\000")
-    top = "rv-ruby@4.1.0-preview1/4.1.0-preview1/lib/ruby/4.1.0+5/#{arch}"
-    {
-      "rv-ruby@4.1.0-preview1/4.1.0-preview1/bin/ruby" => "\xCF\xFA\xED\xFE".b,
-      "#{top}/rbconfig.rb" => "{}",
-      "#{top}/openssl.bundle" => "\xCF\xFA\xED\xFE\0OpenSSL #{openssl} 7 Apr 2026\0".b,
-      "#{top}/openssl.bundle.dSYM/Contents/Resources/DWARF/openssl.bundle" => "\0OpenSSL 1.0.0 \0".b,
-      "#{top}/psych.bundle" => "\xCF\xFA\xED\xFE\0%YAML 1.1\0#{libyaml}".b,
-    }
-  end
-
-  def rv_ruby(listing)
-    sources = "ruby:\n  version: 4.1.0-preview1\n  release: \"20261023\"\n  platforms:\n    arm64-darwin:\n" \
-      "      url: #{RV_NEW.sub('20261119', '20261023')}\n      sha256: #{OLD_SHA256}\n"
-    releases = JSON.generate([{ "tag_name" => "20261119", "assets" => [{ "browser_download_url" => RV_NEW, "digest" => "sha256:#{'ab' * 32}" }] }])
-    answers = Archives.new({ RV => releases }, RV_NEW => listing)
-    checkout("runtime/sources.yml" => sources, "runtime/licenses.yml" => RV_LICENSES, "lib/fledge/download.rb" => "") do |root|
-      yield PinMove.new(root, entries.merge("rv-ruby" => RV_UPSTREAM), answers), answers
-    end
-  end
-
-  # rv-ruby's Ruby names its platform for the macOS it was built on
-  # (rv-ruby 20261119's, built on macOS 15, calls itself arm64-darwin24
-  # where 20261023's said arm64-darwin23). The move reads the name in
-  # the new archive and moves runtime/licenses.yml's platform to it,
-  # which the license audit and parity read, with a line in
-  # CHANGELOG.md, since RUBY_PLATFORM is what an app's code sees.
-  def test_an_rv_ruby_release_that_renames_its_platform_moves_the_platform
-    rv_ruby(rv_archive(arch: "arm64-darwin24")) do |move, answers|
-      move.call(finding("rv-ruby", "20261023", "20261119"))
-
-      assert_includes move.read("runtime/sources.yml"), "release: \"20261119\""
-      assert_equal RV_LICENSES.gsub("20261023", "20261119").sub("arch: arm64-darwin23, gem_arch: arm64-darwin-23",
-        "arch: arm64-darwin24, gem_arch: arm64-darwin-24"), move.read("runtime/licenses.yml")
-      assert_includes move.read("CHANGELOG.md"), "- The arm64-darwin app's RUBY_PLATFORM arm64-darwin24, from arm64-darwin23.\n"
-      assert_equal [RV_NEW], answers.downloaded
-    end
-  end
-
-  # A move of rv-ruby moves its own entry's version and its download,
-  # which names the release's tag, and leaves the libraries it compiles
-  # in where the new archive holds the same.
-  def test_an_rv_ruby_release_with_the_same_platform_moves
-    rv_ruby(rv_archive) do |move, answers|
-      move.call(finding("rv-ruby", "20261023", "20261119"))
-
-      assert_includes move.read("runtime/sources.yml"), "release: \"20261119\"\n  platforms:\n    arm64-darwin:\n      url: #{RV_NEW}\n"
-      assert_equal RV_LICENSES.gsub("20261023", "20261119"), move.read("runtime/licenses.yml")
-      assert_includes move.read("CHANGELOG.md"), "- rv-ruby 20261119, from 20261023.\n"
-      assert_equal [RV_NEW], answers.downloaded
-    end
-  end
-
-  # rv-ruby compiles OpenSSL and libyaml into the macOS Ruby's
-  # extensions, so a release that updates one (a security fix in
-  # OpenSSL, say) moves that library's entry as the license audit will
-  # read it from the runtime, from the archive the move downloads once,
-  # and says so to app developers.
-  def test_an_rv_ruby_release_moves_the_libraries_it_compiles_in
-    rv_ruby(rv_archive(openssl: "3.6.3")) do |move, answers|
-      move.call(finding("rv-ruby", "20261023", "20261119"))
-
-      licenses = move.read("runtime/licenses.yml")
-      assert_includes licenses, "  - id: openssl\n    version: 3.6.3\n    download: https://github.com/openssl/openssl/releases/" \
-        "download/openssl-3.6.3/openssl-3.6.3.tar.gz\n"
-      assert_includes licenses, "evidence: \"OpenSSL 3.6.3 \""
-      assert_includes licenses, "  - id: libyaml\n    version: 0.2.5\n"
-      changelog = move.read("CHANGELOG.md")
-      assert_includes changelog, "- rv-ruby 20261119, from 20261023.\n"
-      assert_includes changelog, "- OpenSSL in the macOS Ruby 3.6.3, from 3.6.2.\n"
-      assert_equal [RV_NEW], answers.downloaded
-    end
-  end
-
-  # A compiled file that names no version, or two, is not guessed at.
-  def test_a_compiled_file_whose_version_is_unclear_stops_the_move
-    rv_ruby(rv_archive(libyaml: "\0000.2.5\0000.2.6\000")) do |move, _|
-      error = assert_raises(PinMove::Error) { move.call(finding("rv-ruby", "20261023", "20261119")) }
-
-      assert_equal "#{RV_NEW}'s psych.bundle names libyaml as 0.2.5 and 0.2.6, not one version", error.message
-      assert_equal RV_LICENSES, move.read("runtime/licenses.yml")
-    end
-    rv_ruby(rv_archive.reject { |path, _| path.end_with?("/psych.bundle") }) do |move, _|
-      error = assert_raises(PinMove::Error) { move.call(finding("rv-ruby", "20261023", "20261119")) }
-
-      assert_equal "#{RV_NEW} holds no file in which to read libyaml's version", error.message
-    end
-  end
-
-  JDX = "https://api.github.com/repos/jdx/ruby/releases?per_page=100"
-  JDX_MAC = "https://github.com/jdx/ruby/releases/download/4.0.10-2/ruby-4.0.10.macos.tar.gz"
-  JDX_LINUX = "https://github.com/jdx/ruby/releases/download/4.0.10-2/ruby-4.0.10.x86_64_linux.tar.gz"
-
-  # An upstream that builds one Ruby for macOS and Linux from one list of
-  # the libraries it compiles in, as jdx/ruby builds every target from
-  # its recipes/dependencies.yml: one entry of runtime/licenses.yml then
-  # describes the library on every platform, and the move reads its
-  # version out of each platform's archive.
-  JDX_UPSTREAM = YAML.safe_load(<<~'YAML').freeze
-    pins: [ruby]
-    field: jdx_release
-    github: jdx/ruby
-    tag: '\A(?<version>\d+\.\d+\.\d+-\d+)\z'
-    keep: [build]
-    platform:
-      arm64-darwin: '/lib/ruby/[^/]+/(?<arch>arm64-darwin\d*)/rbconfig\.rb\z'
-    compiled:
-      arm64-darwin:
-        openssl-jdx:
-          file: '/lib/ruby/[^/]+/[^/]+/openssl\.bundle\z'
-          version: 'OpenSSL (?<version>\d+\.\d+\.\d+) '
-          title: OpenSSL in the macOS and glibc Linux Ruby
-      x86_64-linux:
-        openssl-jdx:
-          file: '/lib/ruby/[^/]+/[^/]+/openssl\.so\z'
-          version: 'OpenSSL (?<version>\d+\.\d+\.\d+) '
-          title: OpenSSL in the macOS and glibc Linux Ruby
-  YAML
-
-  JDX_LICENSES = <<~YAML
-    platforms:
-      arm64-darwin: {os: darwin, arch: arm64-darwin25, gem_arch: arm64-darwin-25, so: bundle}
-      x86_64-linux: {os: linux, arch: x86_64-linux, gem_arch: x86_64-linux, so: so}
-    components:
-      - id: openssl-jdx
-        version: 3.5.5
-        download: https://github.com/openssl/openssl/releases/download/openssl-3.5.5/openssl-3.5.5.tar.gz
-        platforms: [arm64-darwin, x86_64-linux]
-        embedded:
-          - files: ["{prefix}lib/ruby/{abi}/{arch}/openssl.{so}"]
-            evidence: "OpenSSL 3.5.5 "
-  YAML
-
-  # A checkout pinned to jdx/ruby's first build of Ruby 4.0.10, whose
-  # second build's archives hold the OpenSSL +mac+ and +linux+ name,
-  # listed after the releases +ahead+, a page of them or none.
-  def jdx_ruby(mac:, linux:, upstream: JDX_UPSTREAM, ahead: [])
-    old = { JDX_MAC => "ab" * 32, JDX_LINUX => "cd" * 32 }
-    pins = old.map do |url, sha256|
-      platform = url.include?("macos") ? "arm64-darwin" : "x86_64-linux"
-      "    #{platform}:\n      url: #{url.sub('4.0.10-2', '4.0.10-1')}\n      sha256: #{sha256}\n      build: jdx\n"
-    end
-    sources = "ruby:\n  version: 4.0.10\n  jdx_release: 4.0.10-1\n  platforms:\n#{pins.join}"
-    assets = old.keys.map.with_index { |url, index| { "browser_download_url" => url, "digest" => "sha256:#{index.to_s * 64}" } }
-    top = "ruby-4.0.10/lib/ruby/4.0.0"
-    listings = {
-      JDX_MAC => { "#{top}/arm64-darwin25/rbconfig.rb" => "{}", "#{top}/arm64-darwin25/openssl.bundle" => "\0OpenSSL #{mac} 1 Jan 2027\0".b },
-      JDX_LINUX => { "#{top}/x86_64-linux/rbconfig.rb" => "{}", "#{top}/x86_64-linux/openssl.so" => "\0OpenSSL #{linux} 1 Jan 2027\0".b },
-    }
-    rebuild = JSON.generate([{ "tag_name" => "4.0.10-2", "assets" => assets }])
-    bodies = ahead.empty? ? { JDX => rebuild } : { JDX => JSON.generate(ahead), "#{JDX}&page=2" => rebuild }
-    answers = Archives.new(bodies, listings)
-    checkout("runtime/sources.yml" => sources, "runtime/licenses.yml" => JDX_LICENSES) do |root|
-      yield PinMove.new(root, entries.merge("jdx-ruby" => upstream), answers), answers
-    end
-  end
-
-  # A new build that compiles in a newer OpenSSL on every platform moves
-  # the one entry they share, once, with one line in CHANGELOG.md.
-  def test_a_library_every_platform_compiles_in_moves_once_each_archive_names_the_same_version
-    jdx_ruby(mac: "3.5.6", linux: "3.5.6") do |move, answers|
-      move.call(finding("jdx-ruby", "4.0.10-1", "4.0.10-2"))
-
-      assert_equal JDX_LICENSES.gsub("3.5.5", "3.5.6"), move.read("runtime/licenses.yml")
-      assert_includes move.read("runtime/sources.yml"), "jdx_release: 4.0.10-2\n"
-      assert_includes move.read("runtime/sources.yml"), "url: #{JDX_LINUX}\n      sha256: #{'1' * 64}\n      build: jdx\n"
-      assert_equal 1, move.read("CHANGELOG.md").scan("OpenSSL").size
-      assert_includes move.read("CHANGELOG.md"), "- OpenSSL in the macOS and glibc Linux Ruby 3.5.6, from 3.5.5.\n"
-      assert_equal [JDX_MAC, JDX_LINUX], answers.downloaded
-    end
-  end
-
-  # One entry cannot say two versions: when the archives disagree, a
-  # person reads them.
-  def test_a_library_the_platforms_archives_name_differently_stops_the_move
-    jdx_ruby(mac: "3.5.6", linux: "3.5.5") do |move, _|
-      error = assert_raises(PinMove::Error) { move.call(finding("jdx-ruby", "4.0.10-1", "4.0.10-2")) }
-
-      assert_equal "jdx-ruby's archives name openssl-jdx as 3.5.6 in #{JDX_MAC} and 3.5.5 in #{JDX_LINUX}, not one version", error.message
-      assert_equal JDX_LICENSES, move.read("runtime/licenses.yml")
-    end
-  end
-
-  # A hold is for a new release: another build of the pinned one, as
-  # jdx/ruby's 4.0.10-2 of 4.0.10-1, moves with no person.
-  def test_a_held_upstream_moves_another_build_of_the_pinned_release_and_no_new_release
-    held = JDX_UPSTREAM.merge("hold" => "A new Ruby is planned work.", "rebuild" => '\A(?<of>.+)-\d+\z')
-    jdx_ruby(mac: "3.5.5", linux: "3.5.5", upstream: held) do |move, _|
-      error = assert_raises(PinMove::Error) { move.call(finding("jdx-ruby", "4.0.10-1", "4.0.11-1")) }
-      assert_equal "jdx-ruby is held: A new Ruby is planned work.", error.message
-
-      move.call(finding("jdx-ruby", "4.0.10-1", "4.0.10-2"))
-      assert_includes move.read("runtime/sources.yml"), "jdx_release: 4.0.10-2\n"
-      assert_includes move.movable, "jdx-ruby"
-    end
-  end
-
-  # GitHub lists a page of releases at a time, so the move finds the
-  # digest of a rebuild a hundred newer releases follow on a later page,
-  # as the watch found the rebuild there.
-  def test_a_digest_listed_on_a_later_page_is_found
-    others = (1..100).map { |n| { "tag_name" => "3.#{n}.0-1", "assets" => [] } }
-    upstream = JDX_UPSTREAM.merge("rebuild" => '\A(?<of>.+)-\d+\z')
-    jdx_ruby(mac: "3.5.5", linux: "3.5.5", upstream:, ahead: others) do |move, _|
-      move.call(finding("jdx-ruby", "4.0.10-1", "4.0.10-2"))
-
-      assert_includes move.read("runtime/sources.yml"), "url: #{JDX_LINUX}\n      sha256: #{'1' * 64}\n"
-    end
-  end
-
-  def test_an_archive_that_names_no_platform_is_not_moved
-    rv_ruby({ "x/bin/ruby" => "" }) do |move, _|
-      error = assert_raises(PinMove::Error) { move.call(finding("rv-ruby", "20261023", "20261119")) }
-
-      assert_equal "#{RV_NEW} holds no file that names its platform", error.message
-    end
-  end
-
-  def test_the_fetch_lists_a_gzipped_tarballs_files_and_reads_those_asked_for
-    tarball = StringIO.new
-    Zlib::GzipWriter.wrap(tarball) do |gzip|
-      Gem::Package::TarWriter.new(gzip) do |tar|
-        tar.add_file_simple("ruby/lib/rbconfig.rb", 0o644, 2) { |file| file.write("{}") }
-        tar.add_file_simple("ruby/lib/psych.bundle", 0o644, 3) { |file| file.write("\0\xFF\0".b) }
-        tar.mkdir("ruby/bin", 0o755)
-      end
-    end
-    server = LoopbackServer.new("/ruby.tar.gz" => [200, {}, tarball.string])
-    fetch = PinWatch::Fetch.new(timeout: 5)
-
-    assert_equal({ "ruby/lib/rbconfig.rb" => nil, "ruby/lib/psych.bundle" => nil, "ruby/bin" => nil }, fetch.members(server.url("/ruby.tar.gz")))
-    read = fetch.members(server.url("/ruby.tar.gz"), /psych/)
-    assert_equal [nil, "\0\xFF\0".b, nil], read.values
-    assert_equal Encoding::BINARY, read.fetch("ruby/lib/psych.bundle").encoding
-  ensure
-    server&.stop
-  end
-
-  # GNU tar writes a path longer than a header's hundred bytes as an
-  # entry of its own, ././@LongLink, of type L, before the entry it
-  # names, which holds the first hundred bytes; jdx/ruby's Linux archives
-  # name fiddle's extension so. RubyGems' reader yields the two apart.
-  def test_the_fetch_lists_a_path_gnu_tar_wrote_as_a_long_name
-    path = "ruby-4.1.0-preview1/lib/ruby/gems/4.1.0+5/extensions/x86_64-linux/4.1.0+5-static/fiddle-1.1.8/fiddle.so"
-    tarball = StringIO.new
-    Zlib::GzipWriter.wrap(tarball) do |gzip|
-      name = "#{path}\0"
-      gzip.write(Gem::Package::TarHeader.new(name: "././@LongLink", size: name.bytesize, prefix: "", mode: 0, typeflag: "L").to_s)
-      gzip.write(name.ljust(512, "\0"))
-      Gem::Package::TarWriter.new(gzip) { |tar| tar.add_file_simple(path[0, 100], 0o755, 5) { |file| file.write("\x003.5.1\0".b[0, 5]) } }
-    end
-    server = LoopbackServer.new("/ruby.tar.gz" => [200, {}, tarball.string])
-
-    assert_operator path.bytesize, :>, 100
-    assert_equal({ path => "\x003.5.".b }, PinWatch::Fetch.new(timeout: 5).members(server.url("/ruby.tar.gz"), %r{/fiddle\.so\z}))
-  ensure
-    server&.stop
-  end
-
   def test_a_held_upstream_is_refused_with_its_reason
     checkout do |root|
       move = mover(root, Answers.new({}))
@@ -999,22 +857,24 @@ class PinMoveTest < Minitest::Test
   end
 
   # Whether the move never moves the upstream +entry+: one held for a
-  # person, unless its hold is for a new release alone and another build
-  # of its pinned release moves (rebuild).
-  def held?(entry) = entry["hold"] && !entry["rebuild"]
+  # person.
+  def held?(entry) = entry["hold"]
 
   # Each part of the move of each upstream the move may move, as its
-  # name, its entry, and the version its pin holds today: the version the
-  # watch compares, and the release name of an upstream with release,
-  # with that release's licenses and also.
+  # name, its entry, the version its pin holds today, and that version as
+  # the license map names it: the version the watch compares, and the
+  # release name of an upstream with release, with that release's
+  # licenses and also.
   def movable_parts
     watch = PinWatch.load(ROOT)
     PinWatch.watched(entries, watch.sources).reject { |_, entry| held?(entry) }.flat_map do |name, entry|
       upstream = watch.upstreams.find { |candidate| candidate.name == name }
-      parts = [[name, entry, watch.current(upstream)]]
+      current = watch.current(upstream)
+      parts = [[name, entry, current, upstream.released(current)]]
       if (release = entry["release"])
         named = upstream.with(field: release.fetch("field"), current: nil)
-        parts << [name, entry.except("licenses", "also").merge(release.slice("licenses", "also")), watch.current(named)]
+        name_of_release = watch.current(named)
+        parts << [name, entry.except("licenses", "also").merge(release.slice("licenses", "also")), name_of_release, name_of_release]
       end
       parts
     end
@@ -1025,9 +885,9 @@ class PinMoveTest < Minitest::Test
   # of each other file captures it.
   def test_every_movable_pin_is_named_where_the_move_will_look
     licenses = File.read(File.join(ROOT, "runtime/licenses.yml")).split(/(?=^  - id: )/)
-    movable_parts.each do |_, entry, version|
+    movable_parts.each do |_, entry, version, licensed|
       entry.fetch("licenses", []).each do |id|
-        assert licenses.any? { |text| text.start_with?("  - id: #{id}\n") && text.include?(version) }, "runtime/licenses.yml's #{id} names no #{version}"
+        assert licenses.any? { |text| text.start_with?("  - id: #{id}\n") && text.include?(licensed) }, "runtime/licenses.yml's #{id} names no #{licensed}"
       end
       entry.fetch("also", {}).each do |path, patterns|
         text = File.read(File.join(ROOT, path))

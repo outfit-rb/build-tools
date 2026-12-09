@@ -79,11 +79,9 @@ class PinMove
     @entries.fetch(name)["hold"]
   end
 
-  # The names of the upstreams a move may change: those not held, and
-  # those whose hold is for a new release alone, whose other builds of
-  # the pinned release move (rebuild in runtime/upstreams.yml).
+  # The names of the upstreams a move may change: those not held.
   def movable
-    @entries.keys.reject { |name| hold(name) && !@entries.fetch(name)["rebuild"] }
+    @entries.keys.reject { |name| hold(name) }
   end
 
   # Moves the pins of +finding+, a PinWatch::Finding or its report's
@@ -96,12 +94,15 @@ class PinMove
     upstream = PinWatch::Upstream.from(name, entry)
     from = finding.fetch("current")
     to = finding.fetch("newer")
-    raise Error, "#{name} is held: #{hold(name)}" if hold(name) && !upstream.rebuild?(to, from)
+    raise Error, "#{name} is held: #{hold(name)}" if hold(name)
     raise Error, "#{name}'s move to #{to} was reverted: #{entry['reverted']}" if entry.dig("reverted", "version").to_s == to
 
     before = @texts.dup
     changed = {}
-    entry["snapshot"] ? snapshot(entry, to, changed) : versions(name, entry, upstream, from, to, changed)
+    if entry["snapshot"] then snapshot(entry, to, changed)
+    elsif upstream.msys2 then msys2(name, entry, upstream, from, to, changed)
+    else versions(name, entry, upstream, from, to, changed)
+    end
     write(UPSTREAMS, PinHold.render(read(UPSTREAMS), PinHold.listed(read(UPSTREAMS)).except(name)), changed) if entry["reverted"]
     changed
   rescue Error, PinWatch::Error
@@ -115,17 +116,54 @@ class PinMove
     parts(entry, upstream, from, to).each do |part, named, old, new|
       swaps = move_sources(named, part, old, new, changed)
       fixtures(part, changed)
-      part.fetch("licenses", []).each { |id| write("runtime/licenses.yml", license(read("runtime/licenses.yml"), id, old, new, swaps), changed) }
+      licenses(part, named, old, new, swaps, changed)
       part.fetch("also", {}).each { |path, patterns| write(path, also(read(path), path, patterns, swaps, old, new), changed) }
       from, to = old, new
     end
     write("runtime/licenses.yml", linked(read("runtime/licenses.yml"), entry["linked"], to), changed) if entry["linked"]
     write("CHANGELOG.md", changelog(read("CHANGELOG.md"), title(name), from, to), changed) if entry.fetch("ships", true)
-    platforms = entry.fetch("platform", {}).keys | entry.fetch("compiled", {}).keys
-    read = platforms.flat_map do |platform|
-      archive(upstream, platform, entry.dig("platform", platform), entry.dig("compiled", platform) || {}, changed)
+  end
+
+  # Moves MSYS2's set, +upstream+'s one pin, from the day +from+ to the
+  # day +to+, as one: every package file to the build MSYS2's databases
+  # name now (PinWatch::Msys2Set), with the SHA-256 its database records
+  # and its signature's, downloaded and hashed; and each entry of the
+  # license map that +entry+ says describes one package (licensed) to
+  # that package's new version.
+  private def msys2(name, entry, upstream, from, to, changed)
+    pins = YAML.safe_load(read("runtime/sources.yml")).dig(*upstream.pins.first.split("."))
+    newest = upstream.msys2.newest(pins) { |url| @fetch.zstd(url) }.values.reduce(:merge)
+    entry.fetch("licensed", {}).each { |id, base| licensed(id, base, newest, changed) }
+    moved = newest.reject { |path, package| path == package.path }
+    text = rename(read("runtime/sources.yml"), upstream.pins.first.split("."), upstream, from, to)
+    text = moved.reduce(text) do |result, (path, package)|
+      signature = @fetch.sha256("#{upstream.msys2.mirror}/#{package.path}.sig")
+      result.gsub(/^(\s+)#{Regexp.escape(path)}: \{sha256: \h{64}, signature: \h{64}\}$/) do
+        "#{Regexp.last_match(1)}#{package.path}: {sha256: #{package.sha256}, signature: #{signature}}"
+      end
     end
-    compiled(name, read, changed)
+    write("runtime/sources.yml", text, changed)
+    write("CHANGELOG.md", changelog(read("CHANGELOG.md"), title(name), from, to), changed) if entry.fetch("ships", true)
+  end
+
+  # Moves the entry +id+ of the license map, which describes the MSYS2
+  # package whose base is +base+, from the build the pins hold to the one
+  # +newest+ takes it to, by the path each pin holds; each the same on
+  # every platform, or else the move stops: one entry describes it on all.
+  private def licensed(id, base, newest, changed)
+    builds = newest.select { |_, package| package.base == base }
+    raise Error, "MSYS2's set holds no package of #{base}, which #{id} describes" if builds.empty?
+
+    old = builds.keys.map { |path| PinWatch::Msys2Set.file(path)[:version] }.uniq
+    new = builds.values.map(&:version).uniq
+    raise Error, "MSYS2's #{base} would differ between platforms (#{new.join(', ')}), and #{id} describes it on all" unless old.one? && new.one?
+
+    return if old == new
+
+    text = license(read("runtime/licenses.yml"), id, old.first, new.first)
+    released = [old.first, new.first].map { |version| PinWatch::Msys2Set.released(version) }
+    text = license(text, id, *released) unless released.uniq.one?
+    write("runtime/licenses.yml", text, changed)
   end
 
   # Moves the pins of Ruby's master that +entry+ names to the snapshot of
@@ -339,7 +377,7 @@ class PinMove
   # GitHub's listing escapes an asset's URL (LLVM's clang+llvm as
   # clang%2Bllvm), so URLs are compared as they read unescaped.
   private def digest(url, upstream)
-    asset = JSON.parse(upstream.listing { |url| @fetch.call(url) }).flat_map { |release| release.fetch("assets") }
+    asset = JSON.parse(@fetch.call(upstream.url)).flat_map { |release| release.fetch("assets") }
       .find { |candidate| URI.decode_uri_component(candidate.fetch("browser_download_url")) == URI.decode_uri_component(url) }
     raise Error, "#{upstream.url} lists no asset #{url}" unless asset
 
@@ -383,85 +421,6 @@ class PinMove
     from...to
   end
 
-  # Reads the new archive of each pin of +upstream+ for +platform+, once,
-  # and returns, for each library of +compiled+, its id, its entry there,
-  # the archive's URL, and the version its file holds. With a +pattern+,
-  # it raises unless the archive holds a file whose path the pattern's
-  # arch capture takes a platform name from, and moves
-  # runtime/licenses.yml's platform to that name where it differs. A Ruby
-  # names its platform (RbConfig's arch, so RUBY_PLATFORM and the RubyGems
-  # platform Bundler runs as) for the macOS it was built on, and the
-  # license audit and parity read the name there (runtimes.md,
-  # "The move").
-  private def archive(upstream, platform, pattern, compiled, changed)
-    sources = YAML.safe_load(read("runtime/sources.yml"))
-    wanted = compiled.empty? ? nil : Regexp.union(compiled.values.map { |library| Regexp.new(library.fetch("file")) })
-    upstream.pins.flat_map do |pin|
-      url = sources.dig(*pin.split("."), "platforms", platform, "url")
-      files = @fetch.members(url, wanted)
-      if pattern
-        arch = files.each_key.lazy.filter_map { |path| path[Regexp.new(pattern), "arch"] }.first
-        raise Error, "#{url} holds no file that names its platform" unless arch
-
-        rename_platform(platform, arch, changed)
-      end
-      compiled.map { |id, library| [id, library, url, compiled_version(url, files, id, library)] }
-    end
-  end
-
-  # Moves each entry of runtime/licenses.yml that +read+, from the
-  # archives of the upstream +name+, names to the version its files hold,
-  # with a line in CHANGELOG.md. An entry read from several platforms'
-  # archives describes them all, as jdx/ruby builds each target from one
-  # list of libraries, so it moves only when they all hold one version.
-  private def compiled(name, read, changed)
-    read.group_by(&:first).each do |id, found|
-      versions = found.map(&:last).uniq
-      unless versions.one?
-        each = found.map { |_, _, url, version| "#{version} in #{url}" }
-        raise Error, "#{name}'s archives name #{id} as #{each.join(' and ')}, not one version"
-      end
-
-      old = YAML.safe_load(read("runtime/licenses.yml")).fetch("components").find { |entry| entry.fetch("id") == id }&.fetch("version")&.to_s
-      raise Error, "runtime/licenses.yml has no entry #{id}" unless old
-      next if old == versions.first
-
-      write("runtime/licenses.yml", license(read("runtime/licenses.yml"), id, old, versions.first), changed)
-      write("CHANGELOG.md", changelog(read("CHANGELOG.md"), found.first[1].fetch("title"), old, versions.first), changed)
-    end
-  end
-
-  # Moves runtime/licenses.yml's +platform+ to the arch +arch+, and its
-  # gem_arch to the name RubyGems gives that arch, with a line in
-  # CHANGELOG.md, when they name another.
-  private def rename_platform(platform, arch, changed)
-    text = read("runtime/licenses.yml")
-    named = YAML.safe_load(text).dig("platforms", platform, "arch") or raise Error, "runtime/licenses.yml gives #{platform} no arch"
-    return if named == arch
-
-    moved = text.sub(/^  #{Regexp.escape(platform)}: \{.*\}$/) do |line|
-      line.sub("arch: #{named},", "arch: #{arch},").sub("gem_arch: #{Gem::Platform.new(named)},", "gem_arch: #{Gem::Platform.new(arch)},")
-    end
-    raise Error, "runtime/licenses.yml's line for #{platform} gives its arch in no form the move can rewrite" unless YAML.safe_load(moved).dig("platforms", platform, "arch") == arch
-
-    write("runtime/licenses.yml", moved, changed)
-    write("CHANGELOG.md", changelog(read("CHANGELOG.md"), "The #{platform} app's RUBY_PLATFORM", named, arch), changed)
-  end
-
-  # The version of the library of runtime/licenses.yml's entry +id+ that
-  # +library+'s version pattern finds in the bytes of its file among
-  # +files+, the new archive at +url+'s.
-  private def compiled_version(url, files, id, library)
-    path, bytes = files.find { |name, content| content && name.match?(Regexp.new(library.fetch("file"))) }
-    raise Error, "#{url} holds no file in which to read #{id}'s version" unless path
-
-    found = bytes.scan(Regexp.new(library.fetch("version").b)).flatten.uniq
-    raise Error, "#{url}'s #{File.basename(path)} names no version of #{id}" if found.empty?
-    raise Error, "#{url}'s #{File.basename(path)} names #{id} as #{found.join(' and ')}, not one version" unless found.one?
-
-    found.first
-  end
-
   # Raises unless the pins of +upstream+ in +text+ hold +to+.
   private def check(text, upstream, to)
     watch = PinWatch.new(sources: YAML.safe_load(text), upstreams: [upstream], unwatched: {})
@@ -469,6 +428,34 @@ class PinMove
     raise Error, "the move left #{upstream.pins.join(', ')} at #{moved}, not #{to}" unless moved == to
   rescue PinWatch::Error => e
     raise Error, e.message
+  end
+
+  # Moves the entries of runtime/licenses.yml that +entry+ names
+  # (licenses) from the release +upstream+'s pin held at +from+ to the
+  # one at +to+, with each URL and SHA-256 of +swaps+, and the evidence
+  # its entry's evidence finds for each release. An Alpine package's
+  # rebuild moves no entry, since the code is the same.
+  private def licenses(entry, upstream, from, to, swaps, changed)
+    old = upstream.released(from)
+    new = upstream.released(to)
+    return if old == new || !entry["licenses"]
+
+    swaps = swaps.merge(evidence(entry.fetch("evidence"), old, new)) if entry["evidence"]
+    entry.fetch("licenses").each { |id| write("runtime/licenses.yml", license(read("runtime/licenses.yml"), id, old, new, swaps), changed) }
+  end
+
+  # The evidence of the release +from+ and of +to+, each found by the
+  # pattern of +spec+ in the record its url names for that release: a
+  # string the license audit finds in what the release compiles, which
+  # names no version, as the commit in the paths Rust's standard library
+  # carries.
+  private def evidence(spec, from, to)
+    pattern = Regexp.new(spec.fetch("pattern"))
+    old, new = [from, to].map do |version|
+      url = spec.fetch("url").gsub("{version}", version)
+      @fetch.call(url)[pattern, "evidence"] or raise Error, "#{url} holds nothing #{pattern.source} finds"
+    end
+    { old => new }
   end
 
   # +text+, runtime/licenses.yml, with the version moved in the entry

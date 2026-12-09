@@ -44,7 +44,7 @@ require_relative "parity"
 # host is SDL3's, as a Lota game's is, which the check builds SDL3 for and
 # touches; and the parity probe (test/fixtures/parity), whose report is compared
 # with the same main.rb under the desktop Ruby of the computer that runs the
-# simulator (rv-ruby's, as the desktop parity check runs it). The report is one
+# simulator (the runtime's own, as the desktop parity check runs it). The report is one
 # long line, which the log holds as several entries in a row
 # (MobileParity.report). Every difference from the desktop Ruby is justified in
 # Parity::JUSTIFIED for the mobile targets, or fails.

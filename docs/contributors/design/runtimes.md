@@ -30,11 +30,17 @@ A Fledge that has no SHA-256 for a runtime refuses to download it. `Runtimes#at_
 
 `runtime/sources.yml` pins every input by version and SHA-256, and says which build of Ruby each platform starts from.
 
-`tasks/ruby_archive.rb` builds a Ruby archive from source, with `ruby-build`'s pins in `sources.yml`, in place of another project's build, as an archive a platform's `build` can name.
+`tasks/ruby_archive.rb` builds a Ruby from source, with `ruby-build`'s pins in `sources.yml`. Each macOS and glibc Linux runtime's build runs it, and a Windows runtime's build does the same in MSYS2 (`RuntimeBuilder::WindowsRuby`), so every desktop platform's Ruby is Fledge's. Each platform's `build: fledge` in `sources.yml` tells the license audit which build's components to expect.
 
 The rest of a runtime build is the same on every platform: compile the launchers with hardening flags and check the result has the protections its platform allows (`RuntimeBuilder::Hardening`); prune what no Ruby code reads, and gems' build leftovers, while keeping every default and bundled gem (`::Pruning`); install `runtime/rubygems/operating_system.rb` as RubyGems' defaults, so the runtime looks for gems only in its gem folder; write `RUBY_DESCRIPTION`; run the license audit; and pack the archive.
 
 `RuntimeBuilder::Key` records everything a build depends on (the pins, the launcher's sources, the build tasks, the toolchain's versions), and a build whose key matches the last one reuses its runtime, saying so; a mismatch names what changed.
+
+## Where AppImage's runtime comes from
+
+Every Linux runtime's `tools/appimage-runtime` is AppImage's type 2 runtime, which `RuntimeBuilder::AppImageRuntime` builds from the source of the release `sources.yml` pins, as AppImage's scripts build it but for their patch to libfuse (`RuntimeBuilder::AppImageRuntime` says why), with each library it links taken from a pin. Each of AppImage's builds links the versions its scripts list and the packages Alpine served on the day it ran, so a fix to one of those libraries reached an app only after AppImage built again. Fledge's build links the fix once the library's pin moves, and a move of zlib's pin changes Ruby's zlib extension and this program together.
+
+It links musl statically, so it builds in Alpine. A musl runtime's build, already in Alpine, builds it in place. The glibc image has no musl, so `.github/scripts/glibc-runtime.sh` builds it in the Alpine image the musl runtimes build in before it enters the glibc image, and names the file in `FLEDGE_APPIMAGE_RUNTIME`; the glibc build stops when no such file exists.
 
 ## The tasks
 
@@ -47,6 +53,7 @@ The rest of a runtime build is the same on every platform: compile the launchers
 
 - **A runtime builds only on the platform it is for,** except Android's.
 - **A runtime's glibc floor is 2.28.** The Linux build names any of the runtime's files that needs a newer glibc, since every app built on that runtime would inherit the need.
+- **A runtime holds no version of Fledge's.** Its file names hold the version of the release that publishes it, and nothing in it does: its notices and SBOM list the commit that built it, its top folder and its source bundle's folder are named for the platform alone, and the iOS framework's bundle version is Ruby's. So one runtime ships unchanged in every release whose runtime files are the ones it was built from: a run that takes it from an earlier run names its files for its own version (`RuntimeBuilder#name_assets`), and a version commit's run takes every runtime from its parent's run (`tasks/ci_plan.rb`). A build in a container is given the commit as `FLEDGE_COMMIT` (`LicenseAudit.commit`).
 - **Pins move together.** A Ruby pin appears in several places; `runtime/upstreams.yml` says which pins each upstream moves, and [Project tools](project-tools.md) moves them.
 ## What this part doesn't do
 

@@ -79,8 +79,8 @@ module Fledge
     # The file name of every shared library the runtime holds where a
     # compiled file that needs it by name finds it, sorted, such as
     # <tt>x64-ucrt-ruby410.dll</tt>: on Windows, Ruby's DLL and the DLLs
-    # in <tt>ruby_builtin_dlls</tt> and Ruby's architecture folder, and
-    # elsewhere every one, since the runtime places its own.
+    # in <tt>ruby_builtin_dlls</tt>, and elsewhere every one, since the
+    # runtime places its own.
 
     ##
     # :attr_reader: path
@@ -178,7 +178,6 @@ module Fledge
       arch = nil # : String?
       patchlevel = ""
       libraries = [] # : Array[String]
-      rbconfig_inside = "" # : String
       plugins = [] # : Array[String]
       inside_all = [] # : Array[String]
       rbconfig = nil # : String?
@@ -197,7 +196,6 @@ module Fledge
           gem_dirs << found[:gem_dir].to_s
           gems << found[:full_name].to_s
         elsif RBCONFIG.match?(inside)
-          rbconfig_inside = inside unless rbconfig
           rbconfig ||= name
         end
       end
@@ -213,8 +211,7 @@ module Fledge
       contents = build(path, gem_dirs.uniq, gems, version)
       prefix = "#{contents.bin_dir}/"
       binaries = inside_all.select { |inside| inside.start_with?(prefix) && !inside.end_with?("/") }
-      archdir = File.dirname(rbconfig_inside)
-      found = arch.to_s.include?("mingw") ? libraries.select { |library| searched?(library, contents.bin_dir, archdir) } : libraries
+      found = arch.to_s.include?("mingw") ? libraries.select { |library| searched?(library, contents.bin_dir) } : libraries
       contents.with(patchlevel:, libraries: found.map { |library| File.basename(library) }.uniq.sort.freeze, arch: arch.to_s,
         plugins: plugins.sort.freeze, binaries: binaries.sort.freeze, extension_api: "#{File.basename(contents.gem_dir)}#{'-static' unless shared}")
     end
@@ -223,13 +220,14 @@ module Fledge
     # extension imports it by name: Windows looks among the modules
     # loaded, Ruby's DLL in +bin_dir+ first, which the launcher loads by
     # its path, then in the folders the process's DLL search names, never
-    # beside the extension. Those are <tt>ruby_builtin_dlls</tt> in
-    # +bin_dir+, which the launcher and the runtime's ruby.exe add, and
-    # Ruby's architecture folder, +archdir+, which Fledge's RubyGems
-    # defaults add, as RubyInstaller's start-up does.
-    private_class_method def self.searched?(path, bin_dir, archdir)
+    # beside the extension and never in Ruby's architecture folder. The
+    # folders it names are <tt>ruby_builtin_dlls</tt> in +bin_dir+, which
+    # the launcher and the runtime's ruby.exe add. (A RubyInstaller Ruby
+    # adds the architecture folder too, when its start-up runs; a Ruby
+    # Fledge builds has no such start-up and keeps no DLL there.)
+    private_class_method def self.searched?(path, bin_dir)
       folder = File.dirname(path)
-      folder == "#{bin_dir}/ruby_builtin_dlls" || folder == archdir || (folder == bin_dir && File.basename(path).match?(Linkage::RUBY_DLL))
+      folder == "#{bin_dir}/ruby_builtin_dlls" || (folder == bin_dir && File.basename(path).match?(Linkage::RUBY_DLL))
     end
 
     # The tool +name+ the runtime keeps in its <tt>tools</tt> folder

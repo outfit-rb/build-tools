@@ -6,9 +6,10 @@ require_relative "../tasks/licensing_page"
 # docs/reference/licensing.md from what runtime/audited.yml records of the
 # runtimes, and the repository, with no runtime: so a change that would leave
 # the page stale (Fledge's version, a word of runtime/licenses.yml, the
-# generator's prose) fails here, before a push, and not an hour later in
-# CI's "Licensing page is current" job, which audits the real runtimes.
-# test/integration/licensing_page_test.rb audits runtime archives.
+# generator's prose) fails here, before a push. Only a change to what a
+# runtime holds leaves runtime/audited.yml behind, which CI's runs write
+# from the real runtimes. test/integration/licensing_page_test.rb audits
+# runtime archives.
 class LicensingPageTest < Minitest::Test
   def findings
     @findings ||= LicensingPage.load

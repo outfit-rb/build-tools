@@ -10,8 +10,8 @@ require_relative "error"
 module Fledge
   # Downloads a file and proves it is the file you expected.
   #
-  # Everything a built app carries came from somewhere else: Ruby from
-  # rv-ruby, runtimes from Fledge's releases. A download that changed on
+  # Everything a built app carries came from somewhere else: its runtime
+  # from Fledge's releases. A download that changed on
   # the way, or a release replaced after the fact, would ship to everyone
   # who builds with it. A size or a status code cannot tell.
   #
@@ -35,7 +35,7 @@ module Fledge
   # SPDX-License-Identifier: MIT-0
   #++
   #   Fledge::Download.save(
-  #     "https://github.com/spinel-coop/rv-ruby/releases/download/20261023/ruby-4.1.0-preview1.arm64_sonoma.tar.gz",
+  #     "https://example.com/ruby-4.1.0.tar.gz",
   #     to: "tmp/ruby.tar.gz",
   #     sha256: "9e3944ade8e237835a7eca5cae1ce1140c32ca6b6854c25a4d56c26512df7033"
   #   )

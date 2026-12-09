@@ -5,10 +5,8 @@ require "open3"
 require_relative "runtime_builder"
 
 # Builds the relocatable CRuby Fledge publishes for glibc Linux and
-# macOS, in the shape of rv-ruby's archives, so that a runtime's pin in
-# runtime/sources.yml can name either and the Unix recipe copies a
-# runtime from either alike, and so that a developer can install it as
-# their Ruby. The archive holds one folder, ruby/VERSION/, a prefix of
+# macOS, which a runtime's build runs and the Unix recipe copies a
+# runtime from, and which a developer can install as their Ruby. The archive holds one folder, ruby/VERSION/, a prefix of
 # Ruby's own layout: bin/, include/, lib/ with the static libruby and
 # lib/ruby, and libexec/cert.pem.
 #

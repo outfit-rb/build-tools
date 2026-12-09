@@ -1,26 +1,15 @@
-# The build cop.
-# A full run of ci.yml on trunk covers a batch of pushes, and when one
-# goes red after a green one, any commit of the batch may be at fault.
-# This bisects the batch with full runs of single commits, started on
-# branches bisect/SHA, which only it writes; runs the failed jobs of the
-# first bad commit's run again, so that a flaky job blames nobody; and
-# when they fail again and its parent passed, reverts that commit on
-# trunk and starts a full run there to judge the revert
-# (.github/scripts/build-cop.sh, tasks/build_cop.rb). When every red run
-# since the last green one failed the licensing page alone, it reverts
-# nothing, and pushes the files that run calls for to trunk instead
-# (.github/scripts/build-cop-licensing.sh). It pushes with a token of
-# the release's GitHub App, which may push workflow files.
+# The build cop: setdef/Cutter's reusable workflow, at the commit ci.yml
+# pins Cutter at (Cutter's docs/reference/build-cop.md). Its revert is
+# off until issue 96's proof, so each run only writes in its summary what
+# it would run again, bisect, or revert, and changes nothing. Turning it
+# on means raising contents and actions to write, granting issues:
+# write, and giving it the App's ID, key, and environment, in the same
+# change (Cutter's "Permissions" and "GitHub App"), since GitHub fixes a
+# called workflow's permissions in its caller.
 #
-# It keeps no state of its own: each run reads the runs as they are and
-# takes one step. It runs when a run of CI on trunk or on a bisect branch
-# ends, and every half hour, since GitHub does not say whether the end
-# of a run this workflow's token started, or ran again, starts a
-# workflow_run. Runs wait for one another, and a waiting one is replaced
-# by the next, which reads the same runs.
-#
-# Run it by hand to see what it would do: by default a dry run, which
-# changes nothing.
+# It runs when a run of CI on trunk ends, and every half hour, since
+# GitHub sends no workflow_run when a run this workflow's token started
+# ends.
 
 name: Build cop
 
@@ -28,87 +17,24 @@ on:
   workflow_run:
     workflows: [CI]
     types: [completed]
-    branches: [trunk, "bisect/**"]
+    branches: [trunk]
   schedule:
     - cron: "11,41 * * * *"
   workflow_dispatch:
-    inputs:
-      dry-run:
-        description: Say what it would do, and do nothing
-        type: boolean
-        default: true
 
 permissions: {}
 
-concurrency:
-  group: build-cop
-  cancel-in-progress: false
-
-defaults:
-  run:
-    shell: bash
-
 jobs:
-  cop:
-    name: Find and revert the commit that turned trunk red
+  build-cop:
+    name: Build cop
     if: github.event_name != 'workflow_run' || github.event.workflow_run.event != 'pull_request'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    # It holds the App's private key, which the release uses to push
-    # workflow files (releases.md, "The push token").
-    environment: release
+    uses: setdef/Cutter/.github/workflows/build-cop.yml@d18468e4de9540fa0c3c67c99206486e75879760 # v0.10.4
+    # Reading runs, jobs, commits, and a clone: all that a build cop whose
+    # revert is off asks of GitHub.
     permissions:
       contents: read
-      # Reading runs and jobs, starting ci.yml, and running jobs again.
-      actions: write
-    steps:
-      # Every commit, for the revert. No credentials kept: the pushes
-      # name their own token, and the repository is public to fetch from.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: trunk
-          fetch-depth: 0
-          persist-credentials: false
-
-      # This run's own token may not push a commit whose tree holds a
-      # workflow file no branch holds, and GitHub refused the push of
-      # every bisect branch for it (issue 96). A dry run pushes nothing.
-      # The App's ID is a number, which this release of the action still
-      # takes as app-id and calls deprecated in favor of client-id.
-      - name: Mint a token for the pushes
-        if: github.event_name != 'workflow_dispatch' || !inputs.dry-run
-        id: push-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          app-id: ${{ vars.RELEASE_APP_ID }}
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-          permission-contents: write
-          permission-workflows: write
-
-      # The runner's own Ruby, which every GitHub-hosted Ubuntu image has:
-      # the task needs only Ruby's standard library.
-      - name: Take the next step
-        id: next
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BUILD_COP_PUSH_TOKEN: ${{ steps.push-token.outputs.token }}
-          BUILD_COP_REVERT: ${{ vars.BUILD_COP_REVERT }}
-          BUILD_COP_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run }}
-        run: .github/scripts/build-cop.sh
-
-      # Only a step that writes the licensing page needs the project's
-      # Ruby (tasks/licensing_page.rb), so only it waits for mise.
-      - if: steps.next.outputs.action == 'licensing' && (github.event_name != 'workflow_dispatch' || !inputs.dry-run)
-        uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
-        with:
-          cache: false
-          version: 2026.10.11
-          install_args: ruby
-
-      - if: steps.next.outputs.action == 'licensing' && (github.event_name != 'workflow_dispatch' || !inputs.dry-run)
-        name: Bring the licensing page in line with the red run's runtimes
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BUILD_COP_PUSH_TOKEN: ${{ steps.push-token.outputs.token }}
-          RUN: ${{ steps.next.outputs.run }}
-        run: .github/scripts/build-cop-licensing.sh "$RUN"
+      actions: read
+    with:
+      revert: false
+      # ci.yml runs on pushes to trunk alone.
+      branches: trunk

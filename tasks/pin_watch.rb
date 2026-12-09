@@ -62,21 +62,24 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
   # a pin whose newest release is one a reverted move took it to, that
   # move's hold (runtime/upstreams.yml's reverted); and, for a pin whose
   # only newer release is beyond its line, the day its line last
-  # released, when the upstream dates it, and whether the line has ended.
-  class Finding < Data.define(:name, :pins, :ships, :current, :newer, :beyond, :error, :held, :since, :overdue, :reverted, :last, :ended)
+  # released, when the upstream dates it, and whether the line has ended;
+  # and, for each newer release the watch does not take, the reason.
+  class Finding < Data.define(:name, :pins, :ships, :current, :newer, :beyond, :error, :held, :since, :overdue, :reverted, :last, :ended, :withheld)
     # :error when the upstream could not be read; when it has a release
     # in the pin's line newer than the pin, :overdue when the pin is held
     # and has been behind for longer than HELD_DAYS, :held when it is
     # held, :reverted when that release is the one a reverted move took
     # it to, and :newer otherwise; when its only newer release is in
     # another line, :ended when the pin's line has ended and :beyond
-    # otherwise; and :current otherwise.
+    # otherwise; and, when it has taken none and a newer release is
+    # withheld, :withheld, and :current otherwise.
     def status
       if error then :error
       elsif newer && held then overdue ? :overdue : :held
       elsif newer && reverted then :reverted
       elsif newer then :newer
       elsif beyond then ended ? :ended : :beyond
+      elsif withheld.any? then :withheld
       else :current
       end
     end
@@ -96,6 +99,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
 "since" => since,
 "reverted" => reverted,
 "last" => last,
+"withheld" => (withheld unless withheld.empty?),
 }.compact
     end
   end
@@ -190,19 +194,59 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
     end
   end
 
+  # The toolset file of a GitHub-hosted runner image (actions/runner-images,
+  # images/macos/toolsets), which the image's build reads to install each
+  # Xcode, and so tells which Xcodes the build gives the Simulator runtimes
+  # CI's iOS checks boot a device of (tasks/mobile_parity/ios.rb takes the
+  # newest iOS runtime, and an iPhone and an iPad of it). The readme beside
+  # the image lists what is installed, but its Simulators table lists each
+  # runtime by its iOS version, and none by the Xcode whose installation
+  # downloaded it, which only the toolset says.
+  class ImageToolset < Data.define(:url, :arch)
+    # The versions of +versions+ for which the image build downloads no
+    # iOS runtime, each with the reason, reading the file +body+. The
+    # build (images/macos/scripts/helpers/Xcode.Installer.psm1,
+    # Install-XcodeAdditionalSimulatorRuntimes) reads an Xcode's
+    # install_runtimes as "default" for every platform's runtimes,
+    # "none" for none, and a list of platforms for each one's, where an
+    # iOS entry of "skip" downloads none of iOS's.
+    def withheld(versions, body)
+      installs = installs(body)
+      versions.to_h do |version|
+        reason = if !installs.key?(version) then "#{file} lists no Xcode #{version}"
+        elsif !ios?(installs[version]) then "#{file} has the image download no iOS Simulator runtime for Xcode #{version} (install_runtimes: #{JSON.generate(installs[version])})"
+        end
+        [version, reason]
+      end.compact
+    end
+
+    # The install_runtimes of each Xcode the file's +arch+ lists, by its
+    # link, the version the readme gives it.
+    private def installs(body)
+      listed = JSON.parse(body).dig("xcode", arch, "versions")
+      raise Error, "#{url} lists no #{arch} Xcodes" unless listed.is_a?(Array)
+
+      listed.to_h { |xcode| [xcode.fetch("link"), xcode["install_runtimes"]] }
+    rescue JSON::ParserError => e
+      raise Error, "#{url} answered with no JSON: #{e.message}"
+    end
+
+    private def ios?(runtimes)
+      runtimes == "default" || (runtimes.is_a?(Array) && runtimes.any? { |each| each.is_a?(Hash) && Array(each["iOS"]).any? { |version| version != "skip" } })
+    end
+
+    private def file = File.basename(URI(url).path)
+  end
+
   # Where one input is released, as runtime/upstreams.yml says.
-  class Upstream < Data.define(:name, :pins, :field, :current, :url, :pattern, :line, :ships, :hold, :package, :rebuild, :modified,
-    :snapshot, :reverted)
+  class Upstream < Data.define(:name, :pins, :field, :current, :url, :pattern, :line, :ships, :hold, :package, :modified,
+    :snapshot, :msys2, :reverted, :toolset)
     # How many releases GitHub lists on one page at most.
     PAGE = 100
 
     # The day an index of Ruby's snapshots (snapshot) gives its newest
     # snapshot, as cache.ruby-lang.org writes it.
     SNAPSHOT = '"date": ?"(?<version>\\d{4}-\\d{2}-\\d{2})"'
-
-    # How many pages of releases are read at most, past which an upstream
-    # lists more than the watch can know it read whole.
-    PAGES = 20
 
     # The upstream runtime/upstreams.yml names +name+ with +entry+, and
     # the hold +reverted+ that file's reverted gives it, if any.
@@ -214,6 +258,9 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
         pattern = "\\A\\z"
       elsif (url = entry["snapshot"])
         pattern = SNAPSHOT
+      elsif entry["databases"]
+        url = entry.fetch("databases").values.first
+        pattern = "\A\z"
       else
         url = entry.fetch("page")
         pattern = entry.fetch("pattern")
@@ -222,43 +269,21 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
       new(name:, pins: entry.fetch("pins"), field: entry.fetch("field", "version"), current:, url:,
         pattern: Regexp.new(pattern, Regexp::MULTILINE), line: entry["line"], ships: entry.fetch("ships", true), hold: entry["hold"],
         package: entry["package"] && AlpinePackage.new(name: entry["package"], indexes: AlpinePackage.indexes(url, entry)),
-        rebuild: entry["rebuild"] && Regexp.new(entry["rebuild"]), modified: entry.fetch("modified", false),
-        snapshot: entry.key?("snapshot"), reverted:)
+        modified: entry.fetch("modified", false),
+        snapshot: entry.key?("snapshot"), msys2: entry["databases"] && Msys2Set.from(entry), reverted:,
+        toolset: entry["toolset"] && ImageToolset.new(**entry["toolset"].transform_keys(&:to_sym)))
+    end
+
+    # The version runtime/licenses.yml names for the pin at +version+:
+    # an Alpine package's upstream version, since the license map
+    # describes the code and a rebuild changes none of it.
+    def released(version)
+      package ? AlpinePackage.upstream(version) : version
     end
 
     # Whether the versions come from GitHub's list of releases.
     def github?
       url.start_with?("https://api.github.com/")
-    end
-
-    # Whether +version+ is another build of the release the pin's version
-    # +current+ is a build of: the rebuild pattern's +of+ capture takes
-    # the same release from both, as 4.0.10 from jdx/ruby's
-    # 4.0.10-1 and 4.0.10-2.
-    def rebuild?(version, current)
-      return false unless rebuild
-
-      of = current[rebuild, "of"]
-      !of.nil? && version[rebuild, "of"] == of
-    end
-
-    # What the upstream answers, asking +answer+ for each URL. GitHub lists
-    # releases newest first, a page at a time, and one rebuild of every
-    # release an upstream has can list more than a page above the pin's,
-    # so for an upstream with rebuild every page is read and joined, until
-    # one lists fewer than a page holds.
-    def listing(&answer)
-      return answer.call(url) unless rebuild && github?
-
-      listed = []
-      (1..PAGES).each do |page|
-        releases = JSON.parse(answer.call((page == 1) ? url : "#{url}&page=#{page}"))
-        listed.concat(releases)
-        return JSON.generate(listed) if releases.size < PAGE
-      end
-      raise Error, "#{url} lists more than #{PAGES} pages of releases"
-    rescue JSON::ParserError => e
-      raise Error, "#{url} answered with no JSON: #{e.message}"
     end
 
     # Every version the upstream's answer +body+ lists, for a pin that
@@ -294,13 +319,11 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
 
     # The releases of +body+ the watch takes, each with its version: no
     # draft, and no release GitHub marks as a prerelease unless the pin is
-    # a prerelease too, or it is another build of the pin's own release,
-    # which an upstream marks as it marked the pin's, as jdx/ruby marks
-    # every build of a preview.
+    # a prerelease too.
     private def releases(body, current)
       JSON.parse(body).reject { |release| release["draft"] }.filter_map do |release|
         version = release.fetch("tag_name")[pattern, "version"] or next
-        next if release["prerelease"] && !(current && (rebuild?(version, current) || prerelease?(current)))
+        next if release["prerelease"] && !(current && prerelease?(current))
 
         [version, release]
       end
@@ -322,6 +345,11 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
     # How many redirects one request follows.
     REDIRECTS = 5
 
+    # How many pages of one list pages reads at most, which no list the
+    # watches read comes near: libffi's security advisories, the most
+    # numerous, filled two pages of 100 on 2026-12-08.
+    PAGES = 20
+
     def initialize(token: nil, timeout: 30)
       @token = token
       @timeout = timeout
@@ -330,6 +358,28 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
     # The body +url+ answers with.
     def call(url)
       get(url, &:body)
+    end
+
+    # The body +url+ answers with to a POST of the JSON +json+, as OSV's
+    # API is asked.
+    def post(url, json)
+      get(url, verb: Net::HTTP::Post, body: json, &:body)
+    end
+
+    # The body of each page of +url+'s answer, in order, following each
+    # page's link to the next, as GitHub's API pages a list by a cursor
+    # it gives only in the Link header ("Using pagination in the REST
+    # API", docs.github.com); at most PAGES of them.
+    def pages(url)
+      bodies = []
+      while url
+        raise Error, "#{bodies.size} pages of #{url} and still more" if bodies.size == PAGES
+
+        body, link = get(url) { |response| [response.body, response["link"]] }
+        bodies << body
+        url = link.to_s[/<([^>]+)>;\s*rel="next"/, 1]
+      end
+      bodies
     end
 
     # The Last-Modified header of the file at +url+, from one HEAD
@@ -356,8 +406,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
     # unpacks it; where no zstd is, 7-Zip's 7zz, which mise.toml pins.
     def member_sha256(url, member)
       Dir.mktmpdir("pin-move") do |folder|
-        archive = File.join(folder, "archive")
-        get(url) { |response| File.open(archive, "wb") { |file| response.read_body { |chunk| file.write(chunk) } } }
+        archive = download(url, folder)
         digest = Digest::SHA256.new
         Open3.pipeline_r(decompress(archive), ["tar", "-xOf", "-", member]) do |out, threads|
           while (chunk = out.read(1 << 16))
@@ -369,38 +418,30 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
       end
     end
 
-    # The path of every entry in the gzipped tarball at +url+, in the
-    # order it holds them, each with its bytes when +read+, a pattern,
-    # matches its path, and nil otherwise; read with RubyGems' tar reader
-    # from a copy kept in a folder of its own and removed. GNU tar writes
-    # a path longer than a header holds as an entry of type L before the
-    # entry it names, which RubyGems' reader yields as an entry of its
-    # own, ././@LongLink; its bytes are the next entry's path.
-    def members(url, read = nil)
-      Dir.mktmpdir("pin-move") do |folder|
-        archive = File.join(folder, "archive")
-        get(url) { |response| File.open(archive, "wb") { |file| response.read_body { |chunk| file.write(chunk) } } }
-        Zlib::GzipReader.open(archive) do |gzip|
-          long = nil
-          Gem::Package::TarReader.new(gzip).each_with_object({}) do |entry, files|
-            next long = entry.read.to_s.sub(/\0+\z/, "") if entry.header.typeflag == "L"
+    # The bytes the Zstandard-compressed file at +url+ holds, as MSYS2
+    # serves its package databases, unpacked by the zstd or 7-Zip that
+    # member_sha256 unpacks with.
+    def zstd(url)
+      Dir.mktmpdir("pin-watch") do |folder|
+        bytes, status = Open3.capture2(*decompress(download(url, folder)), binmode: true)
+        raise Error, "#{url} is no Zstandard file" unless status.success?
 
-            path = long || entry.full_name
-            long = nil
-            files[path] = (read && entry.file? && path.match?(read)) ? entry.read.to_s.b : nil
-          end
-        end
+        bytes
       end
-    rescue Zlib::Error, Gem::Package::Error => e
-      raise Error, "#{url} is no gzipped tarball: #{e.message}"
     end
 
-    private def get(url, redirects = REDIRECTS, verb: Net::HTTP::Get, &read)
+    private def download(url, folder)
+      path = File.join(folder, "download")
+      get(url) { |response| File.open(path, "wb") { |file| response.read_body { |chunk| file.write(chunk) } } }
+      path
+    end
+
+    private def get(url, redirects = REDIRECTS, verb: Net::HTTP::Get, body: nil, &read)
       uri = URI(url)
       Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https", open_timeout: @timeout, read_timeout: @timeout) do |http|
-        http.request(request(uri, verb)) do |response|
+        http.request(request(uri, verb, body)) do |response|
           return read.call(response) if response.is_a?(Net::HTTPSuccess)
-          return get(URI.join(url, response["location"]).to_s, redirects - 1, verb:, &read) if response.is_a?(Net::HTTPRedirection) && redirects.positive?
+          return get(URI.join(url, response["location"]).to_s, redirects - 1, verb:, body:, &read) if response.is_a?(Net::HTTPRedirection) && redirects.positive?
 
           raise Error, "#{url} answered #{response.code}#{spent(response)}"
         end
@@ -438,9 +479,13 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
         .any? { |path| File.file?(path) && File.executable?(path) }
     end
 
-    private def request(uri, verb)
+    private def request(uri, verb, body = nil)
       request = verb.new(uri)
       request["User-Agent"] = "Fledge pin watch (https://github.com/setdef/Fledge)"
+      if body
+        request["Content-Type"] = "application/json"
+        request.body = body
+      end
       if uri.host == "api.github.com"
         request["Accept"] = "application/vnd.github+json"
         request["Authorization"] = "Bearer #{@token}" if @token && !@token.empty?
@@ -448,6 +493,11 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
       request
     end
   end
+
+  # What the watch asked upstreams, each URL once: their answers' bodies,
+  # the days their files were last modified, and the bytes a
+  # Zstandard-compressed file unpacks to.
+  Asked = Data.define(:bodies, :days, :unpacked)
 
   # The watch of the checkout at +root+.
   def self.load(root)
@@ -460,14 +510,17 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
 
   # The watched upstreams of runtime/upstreams.yml's +entries+, by name,
   # each entry with apk made one upstream for each package of the mapping
-  # +sources+ holds at its pin, named for that package's path there.
+  # +sources+ holds at its pin, named for that package's path there, with
+  # what the entry's packages say of that package.
   def self.watched(entries, sources)
     entries.flat_map do |name, entry|
       next [[name, entry]] unless entry["apk"]
 
       path = entry.fetch("pins").first
+      packages = entry.fetch("packages", {})
       sources.dig(*path.split(".")).keys.map do |package|
-        ["#{path}.#{package}", entry.merge("pins" => ["#{path}.#{package}"], "package" => package, "names" => ["Alpine's #{package}", package])]
+        each = entry.except("packages").merge("pins" => ["#{path}.#{package}"], "package" => package, "names" => ["Alpine's #{package}", package])
+        ["#{path}.#{package}", each.merge(packages.fetch(package, {}))]
       end
     end.to_h
   end
@@ -512,9 +565,10 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
   # What each upstream has released, asking +fetch+ once for each URL, as
   # it stands on +today+.
   def run(fetch, today: Date.today)
-    answers = Hash.new { |cache, url| cache[url] = fetch.call(url) }
-    days = Hash.new { |cache, url| cache[url] = day(fetch.last_modified(url), url) }
-    upstreams.map { |upstream| find(upstream, answers, days, today) }
+    asked = Asked.new(bodies: Hash.new { |cache, url| cache[url] = fetch.call(url) },
+      days: Hash.new { |cache, url| cache[url] = day(fetch.last_modified(url), url) },
+      unpacked: Hash.new { |cache, url| cache[url] = fetch.zstd(url) })
+    upstreams.map { |upstream| find(upstream, asked, today) }
   end
 
   # The version the pins of +upstream+ hold.
@@ -525,29 +579,42 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
     values.first
   end
 
-  private def find(upstream, answers, days, today)
+  private def find(upstream, asked, today)
     current = current(upstream)
-    return finding(upstream, current:, newer: upstream.package.newer(current) { |url| answers[url] }) if upstream.package
+    return finding(upstream, current:, newer: upstream.package.newer(current) { |url| asked.bodies[url] }) if upstream.package
+    return finding(upstream, current:, newer: upstream.msys2.newer(pinned(upstream), today) { |url| asked.unpacked[url] }) if upstream.msys2
 
-    body = upstream.listing { |url| answers[url] }
+    body = asked.bodies[upstream.url]
     newer = upstream.versions(body, current).select { |version| newer?(version, current) }
+    withheld = toolset_withheld(upstream, newer, asked)
+    newer -= withheld.keys
     in_line, beyond = newer.partition { |version| same_line?(upstream, version, current) }
-    # A hold is for a new release; another build of the pinned one moves
-    # as any pin does, and a held new release is reported once it has.
-    rebuilds = in_line.select { |version| upstream.rebuild?(version, current) }
-    return finding(upstream, current:, newer: newest(rebuilds), beyond: newest(beyond), held: nil) if upstream.hold && rebuilds.any?
-
     dates = upstream.dates(body, current)
     # An upstream that dates no release in its listing is dated by its
     # files: each newer release in the line by its tarball's Last-Modified.
-    dates = upstream.tarballs(body).slice(*in_line).transform_values { |tarball| days[tarball] } if upstream.modified
+    dates = upstream.tarballs(body).slice(*in_line).transform_values { |tarball| asked.days[tarball] } if upstream.modified
     since = dates.values_at(*in_line).compact.min
     quiet = Quiet.from(dates) { |version| place(upstream, version, current) } if upstream.line && in_line.empty? && beyond.any?
     finding(upstream, current:, newer: newest(in_line), beyond: newest(beyond), since:, overdue: PinWatch.overdue?(since, today),
-      last: quiet&.last&.iso8601, ended: quiet&.ended?(today) || false)
+      last: quiet&.last&.iso8601, ended: quiet&.ended?(today) || false, withheld: above(withheld, newest(newer)))
   rescue Error => e
     finding(upstream, current:, error: e.message)
   end
+
+  # The versions of +newer+ that the upstream's toolset gives no iOS
+  # runtime, each with why, asking +asked+ for the toolset.
+  private def toolset_withheld(upstream, newer, asked)
+    upstream.toolset ? upstream.toolset.withheld(newer, asked.bodies[upstream.toolset.url]) : {}
+  end
+
+  # The withheld versions newer than +taken+, the version the watch takes;
+  # one older is no news, since the watch would not take it anyway.
+  private def above(withheld, taken)
+    taken ? withheld.select { |version, _| gem_version(version) > gem_version(taken) } : withheld
+  end
+
+  # The mapping runtime/sources.yml holds at the one pin of +upstream+.
+  private def pinned(upstream) = sources.dig(*upstream.pins.first.split("."))
 
   # The day, as an ISO 8601 date, of +header+, a Last-Modified header of
   # the file at +url+ (an HTTP date, always GMT).
@@ -561,11 +628,11 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
   # release that move took it to, and from no other: a newer release
   # clears it, and apk's versions have no order to say which is newer.
   private def finding(upstream, current: nil, newer: nil, beyond: nil, error: nil, since: nil, overdue: false, held: upstream.hold,
-    last: nil, ended: false
+    last: nil, ended: false, withheld: {}
   )
     reverted = upstream.reverted if newer && upstream.reverted&.fetch("version").to_s == newer
     Finding.new(name: upstream.name, pins: upstream.pins, ships: upstream.ships, current:, newer:, beyond:, error:,
-      held:, since:, overdue:, reverted:, last:, ended:)
+      held:, since:, overdue:, reverted:, last:, ended:, withheld:)
   end
 
   private def version_of(upstream, pin)
@@ -614,6 +681,8 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
   end
 end
 
+require_relative "pin_watch/msys2_set"
+
 # ruby tasks/pin_watch.rb [REPORT]
 # asks every upstream, prints what it found, writes it to REPORT as
 # JSON, and exits as PinWatch.exit_status says: 0 when no pin is behind
@@ -637,6 +706,7 @@ if $PROGRAM_NAME == __FILE__
       finding.newer && finding.since && "(since #{finding.since})",
       finding.newer && finding.held && "held for a person, who has #{PinWatch::HELD_DAYS} days: #{finding.held}",
       finding.reverted && "held back: its move to that release was reverted (#{finding.reverted['run'] || finding.reverted['revert']})",
+      *finding.withheld.map { |version, reason| "held back from #{version}: #{reason}" },
 ].compact.join(" ")
   end
   exit PinWatch.exit_status(report)

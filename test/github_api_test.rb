@@ -50,6 +50,25 @@ class GitHubAPITest < Minitest::Test
     end
   end
 
+  def test_a_list_follows_its_pages_until_one_is_short
+    issues = "/repos/setdef/Fledge/issues?state=all&per_page=#{GitHubAPI::PER_PAGE}"
+    full = JSON.generate(Array.new(GitHubAPI::PER_PAGE) { |index| { "number" => index } })
+    with_server("#{issues}&page=1" => [200, {}, full], "#{issues}&page=2" => [200, {}, '[{"number":50}]']) do |server, github|
+      assert_equal (0..50).to_a, github.list("issues", state: "all").map { |issue| issue.fetch("number") }
+      assert_equal 2, server.requests.size
+    end
+  end
+
+  def test_a_post_or_a_patch_sends_its_fields_as_json
+    with_server("/repos/setdef/Fledge/issues" => [201, {}, "{}"], "/repos/setdef/Fledge/issues/7" => [200, {}, "{}"]) do |server, github|
+      assert_nil github.post("issues", title: "A", body: "B")
+      assert_nil github.patch("issues/7", state: "closed")
+      assert_nil github.post("issues")
+      assert_equal ["POST /repos/setdef/Fledge/issues", "PATCH /repos/setdef/Fledge/issues/7", "POST /repos/setdef/Fledge/issues"], server.calls
+      assert_equal ['{"title":"A","body":"B"}', '{"state":"closed"}', ""], server.bodies
+    end
+  end
+
   def test_sends_the_token
     with_server(RUN => [200, {}, "{}"]) do |server, github|
       github.get("actions/runs/1")

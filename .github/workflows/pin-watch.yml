@@ -4,19 +4,20 @@
 # released a newer version than the pin (tasks/pin_watch.rb reads where
 # from runtime/upstreams.yml), moves each pin that is behind in a commit
 # of its own, checks what needs no run of CI (each new download against
-# its SHA-256, and runtime/licenses.yml's entries for it), and pushes the
-# commits to trunk. It waits on no other run: trunk's next full run of
-# ci.yml proves the moves, the build cop reverts one that turned it red,
-# and the next day's watch holds that pin back from that release, with
-# an issue that gives the red run's log, until its upstream releases a
-# newer one.
+# its SHA-256, and runtime/licenses.yml's entries for it), passes each
+# commit through the gate a person's push passes (bin/check, then
+# bundle exec rake), and pushes the commits to trunk. It waits on no
+# other run: trunk's next full run of ci.yml proves the moves, the build
+# cop reverts one that turned it red, and the next day's watch holds
+# that pin back from that release, with an issue that gives the red
+# run's log, until its upstream releases a newer one.
 #
 # The run fails, and GitHub tells the account that owns its schedule,
 # only when a person is needed: an upstream could not be read or listed
 # no version its pattern takes, a pin held for a person has been behind
 # for longer than PinWatch::HELD_DAYS, a pin's line has ended, a pin
-# could not be moved or failed its checks, or trunk moved under every try
-# to push. The other pins move all the same.
+# could not be moved or failed its checks, a commit failed the gate, or
+# trunk moved under every try to push. The other pins move all the same.
 
 name: Pin watch
 
@@ -42,7 +43,10 @@ jobs:
   watch:
     name: Watch and move the pins
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # Room for the gate, about four minutes on a runner, after each of a
+    # day's moves, three times if trunk moves under the push; no run of
+    # this job with the gate has been timed yet.
+    timeout-minutes: 120
     permissions:
       # Pushing the moves, and keeping a snapshot of Ruby's master as a
       # pre-release.
@@ -65,10 +69,12 @@ jobs:
           version: 2026.10.11
           install_args: ruby
 
-      - name: Install the bundle
+      # The checkout as a contributor's, every tool mise.toml pins and the
+      # bundle, which the gate before each push runs with.
+      - name: Set the checkout up
         env:
           BUNDLE_FROZEN: "true"
-        run: bundle install
+        run: ruby tasks/setup.rb
 
       # The token raises GitHub's limit for reading public releases from
       # 60 requests an hour, which runners share, to the token's own.

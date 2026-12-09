@@ -23,8 +23,8 @@ class RuntimeProofTest < Minitest::Test
     assert_equal [RbConfig.ruby, "tasks/runtime_builder.rb", "android"], build_command("android")
   end
 
-  # Windows runtimes are built on Linux, and musl ones in CI's Alpine
-  # image, so the proof there takes a runtime already built.
+  # Windows runtimes are built on Windows, and musl ones in CI's Alpine
+  # image, so the proof on a Mac takes a runtime already built.
   def test_a_runtime_built_elsewhere_is_named_by_its_folder
     %w[x64-mingw-ucrt aarch64-mingw-ucrt x86_64-linux-musl].each do |name|
       error = assert_raises(RuntimeProof::Failed) { build_command(name) }
@@ -33,20 +33,15 @@ class RuntimeProofTest < Minitest::Test
     end
   end
 
-  # A Windows runtime whose Ruby is built from source builds on a Windows
-  # computer of its own platform, where the proof runs its apps, and
-  # nowhere else.
-  def test_a_windows_runtime_whose_ruby_is_built_from_source_builds_on_its_own_windows
-    Dir.mktmpdir do |dir|
-      sources = YAML.safe_load_file(File.join(ROOT, "runtime", "sources.yml"))
-      sources.fetch("ruby").fetch("platforms")["x64-mingw-ucrt"] = { "build" => "fledge" }
-      path = File.join(dir, "sources.yml")
-      File.write(path, YAML.dump(sources))
-      x64 = Fledge::Platform.find("x64-mingw-ucrt")
+  # A Windows runtime builds on a Windows computer of its own platform,
+  # where the proof runs its apps, and nowhere else.
+  def test_a_windows_runtime_builds_on_its_own_windows
+    %w[x64-mingw-ucrt aarch64-mingw-ucrt].each do |name|
+      windows = Fledge::Platform.find(name)
 
-      assert_equal [RbConfig.ruby, "tasks/runtime_builder.rb", "x64-mingw-ucrt"], RuntimeProof.build_command(x64, host: x64, sources: path)
-      error = assert_raises(RuntimeProof::Failed) { RuntimeProof.build_command(x64, host: MAC, sources: path) }
-      assert_includes error.message, "builds on x64-mingw-ucrt"
+      assert_equal [RbConfig.ruby, "tasks/runtime_builder.rb", name], RuntimeProof.build_command(windows, host: windows)
+      error = assert_raises(RuntimeProof::Failed) { RuntimeProof.build_command(windows, host: MAC) }
+      assert_includes error.message, "builds on #{name}"
     end
   end
 
@@ -142,7 +137,6 @@ class RuntimeProofTest < Minitest::Test
     "Rakefile" => %i[licensing_page],
     "tasks/test_tiers.rb" => %i[licensing_page],
     "test/test_helper.rb" => %i[licensing_page],
-    "test/fixtures/cacert-jdx.pem" => %i[licensing_page],
     "tasks/runtime_builder/windows.rb" => %i[parity licensing_page],
     "tasks/runtime_builder/recipe.rb" => %i[parity licensing_page],
     "mise.toml" => %i[parity],
@@ -170,10 +164,10 @@ class RuntimeProofTest < Minitest::Test
     loaded.uniq.each { |file| assert_includes proof([file]).checks, :licensing_page, file }
   end
 
-  def test_every_ca_bundle_the_licensing_pages_test_reads_selects_the_licensing_page
+  def test_the_ca_bundle_the_licensing_pages_test_reads_selects_the_licensing_page
     bundles = File.read(File.join(ROOT, "test", "support", "ca_bundles.rb")).scan(/"(cacert-[\w-]+\.pem)"/).flatten
 
-    assert_equal 2, bundles.size
+    assert_equal 1, bundles.size
     bundles.each { |bundle| assert_includes proof(["test/fixtures/#{bundle}"]).checks, :licensing_page, bundle }
   end
 

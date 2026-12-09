@@ -43,14 +43,17 @@ class RuntimeBuilder
       check_dynamic_section(output)
     end
 
+    # Strips the extensions, and builds AppImage's runtime into tools/,
+    # since a musl runtime builds in Alpine, where it builds.
     def finish(stage)
       Pruning.strip_extensions(@builder, File.join(stage, "lib", "ruby"))
-      copy_appimage_runtime(File.join(stage, "tools", "appimage-runtime"))
+      AppImageRuntime.new(builder: @builder, build_dir: File.join(@build_dir, "appimage-runtime"))
+        .call(File.join(stage, "tools", "appimage-runtime"))
     end
 
     # Builds Ruby, and the libraries its extensions link statically, from
     # their musl-ruby pins (RubyBuild), and returns the prefix, which the
-    # Unix recipe copies a runtime from as it copies rv-ruby's.
+    # Unix recipe copies a runtime from.
     private def unpack_ruby
       RubyBuild.new(builder: @builder, build_dir: @build_dir, pins: @builder.sources.fetch("musl-ruby"), edits: [],
         openssl_target: "linux-#{ARCHES.fetch(@builder.platform.name)}").call
@@ -74,13 +77,6 @@ class RuntimeBuilder
     # (RbConfig's LIBS), which on musl are all in its C library.
     private def libruby_libraries
       %w[-lm -lpthread]
-    end
-
-    private def copy_appimage_runtime(to)
-      pin = @builder.sources.fetch("appimage-runtime").fetch("platforms").fetch(@builder.platform.name)
-      FileUtils.mkdir_p(File.dirname(to))
-      FileUtils.cp(@builder.fetch(pin.fetch("url"), pin.fetch("sha256")), to)
-      FileUtils.chmod(0o755, to)
     end
 
     def hardening_kind

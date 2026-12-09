@@ -72,7 +72,7 @@ namespace :lint do
 
   # The compiler checks the warnings of the launcher, and of the AppImage
   # runtime's fuse.c, and runs its static analyzer when rake runtime
-  # builds them, which needs rv-ruby's headers and libfuse's; formatting
+  # builds them, which needs Ruby's headers and libfuse's; formatting
   # needs nothing, so it runs in the gate.
   desc "Check the launcher's and the mobile embedding API's C formatting with clang-format"
   task :c do

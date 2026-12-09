@@ -11,14 +11,16 @@ require_relative "recipe"
 require_relative "../../lib/fledge/binary"
 
 class RuntimeBuilder
-  # Windows: RubyInstaller's Ruby, checked against its signature, whose
-  # tree goes into ruby\ with its shape unchanged and Fledge's RubyGems
-  # defaults in place of RubyInstaller's, and the launcher cross-compiled
-  # beside it with llvm-mingw. The launcher loads Ruby's DLL when it runs
-  # (runtime/launcher/windows.c), so it needs Ruby's headers to build,
-  # and nothing to link. Ruby's own ruby.exe and rubyw.exe are Fledge's,
-  # compiled with the same llvm-mingw against the tree's DLL in place of
-  # RubyInstaller's (#compile_ruby), as bin/ruby is on macOS and Linux.
+  # Windows: Fledge's own build of Ruby (WindowsRuby), which builds on
+  # Windows of the runtime's own architecture, where MSYS2's compilers
+  # run, and whose tree goes into ruby\ with its shape unchanged and
+  # Fledge's RubyGems defaults added, and the launcher compiled beside it
+  # with llvm-mingw. The
+  # launcher loads Ruby's DLL when it runs (runtime/launcher/windows.c),
+  # so it needs Ruby's headers to build, and nothing to link. Ruby's own
+  # ruby.exe and rubyw.exe are Fledge's, compiled with the same llvm-mingw
+  # against the tree's DLL (#compile_ruby), as bin/ruby is on macOS and
+  # Linux.
   class Windows < Recipe
     # The triple llvm-mingw compiles each Windows target's launcher for.
     TARGETS = { "x64-mingw-ucrt" => "x86_64-w64-mingw32", "aarch64-mingw-ucrt" => "aarch64-w64-mingw32" }.freeze
@@ -34,26 +36,17 @@ class RuntimeBuilder
     IMPORTS = /\A(?:KERNEL32\.dll|api-ms-win-crt-[a-z0-9-]+\.dll)\z/i
     WINDOWED_IMPORTS = /\AUSER32\.dll\z/i
 
-    # A runtime whose Ruby RubyInstaller built cross-compiles on any
-    # computer llvm-mingw is pinned for; one whose Ruby is built here
-    # builds on Windows of its own architecture, where MSYS2's compilers
-    # run.
-    def hosts
-      return [@builder.platform.name] if @builder.ruby_built_here?
-
-      @builder.sources.fetch("llvm-mingw").fetch("hosts").keys.reject { |name| Fledge::Platform.find(name).windows? }
-    end
-
     def build(stage)
       @toolchain = unpack_toolchain
-      tree = ruby_tree
+      @built = WindowsRuby.new(builder: @builder, build_dir: @build_dir, readers:)
+      tree = @built.tree
       compile(tree, File.join(stage, "launcher.exe"))
       ruby = File.join(stage, "ruby")
       FileUtils.cp_r(tree, ruby)
       FileUtils.chmod_R("u+w", ruby)
-      Pruning.prune_windows(ruby, bundled_gems)
-      add_dlls(ruby)
-      @built&.add_gem_libraries(ruby)
+      Pruning.prune_windows(ruby, @built.bundled_gems)
+      @built.add_dlls(ruby)
+      @built.add_gem_libraries(ruby)
       compile_ruby(tree, File.join(ruby, "bin"))
       @builder.install_rubygems_defaults(File.join(ruby, "lib", "ruby"))
       copy_nsis(File.join(stage, "tools", "nsis"))
@@ -80,82 +73,6 @@ class RuntimeBuilder
     # the license audit (Fledge::Binary::Readers.llvm): llvm-mingw's.
     def readers
       Fledge::Binary::Readers.llvm(File.join(@toolchain, "bin"))
-    end
-
-    # Where each DLL RubyInstaller's Ruby needs and does not ship goes in
-    # ruby\ (runtime/sources.yml, windows-dlls): libz-1.dll beside the
-    # zlib.so that imports it, in Ruby's architecture folder, and
-    # libgcc_s_seh-1.dll among the DLLs RubyInstaller keeps for Ruby's
-    # own, which the launcher adds to the folders Windows looks in for an
-    # extension's DLLs (windows.c, add_builtin_dlls).
-    DLL_FOLDERS = { "libz-1.dll" => :arch, "libgcc_s_seh-1.dll" => :builtin }.freeze
-
-    # Adds to the Ruby tree +ruby+ each DLL its Ruby needs and does not
-    # ship, from its pinned MSYS2 package, and names libz-1.dll in
-    # zlib.so's assembly manifest, beside the zlib1.dll it names, so that
-    # Windows finds it there as it finds zlib1.dll. Raises when the tree
-    # ships one already, whose pin should then go.
-    private def add_missing_dlls(ruby)
-      lib = File.join(ruby, "lib", "ruby")
-      folders = {
-        arch: File.join(lib, RuntimeBuilder.ruby_abi(lib), @builder.platform.name),
-        builtin: File.join(ruby, "bin", "ruby_builtin_dlls"),
-      }
-      @builder.sources.fetch("windows-dlls").each do |name, dll|
-        pin = dll.fetch("platforms")[@builder.platform.name] or next
-        target = File.join(folders.fetch(DLL_FOLDERS.fetch(name)), name)
-        raise "#{target} is in RubyInstaller's Ruby already: drop its pin from runtime/sources.yml" if File.exist?(target)
-
-        FileUtils.cp(unpack_dll(name, pin), target)
-      end
-      manifest = File.join(folders.fetch(:arch), "zlib.so-assembly.manifest")
-      File.write(manifest, Windows.name_in_manifest(File.read(manifest), after: "zlib1.dll", name: "libz-1.dll"))
-    end
-
-    # Copies into the Ruby tree +ruby+'s <tt>bin\ruby_builtin_dlls</tt>
-    # each DLL RubyInstaller keeps beside a bundled gem's extension, where
-    # only that extension's own assembly manifest reaches it: libffi-8.dll
-    # beside fiddle.so. A gem compiled from source against MSYS2's library
-    # of the same name imports it by name, as ffi's ffi_c.so imports
-    # libffi-8.dll, and under bundle exec finds it in MSYS2's bin folder,
-    # which RubyInstaller adds to the DLL search and an app never has; in
-    # ruby_builtin_dlls, which the launcher and the runtime's ruby.exe add
-    # to that search (windows.c, add_builtin_dlls), it finds the runtime's.
-    # The original stays for its manifest. Raises when the folder already
-    # holds another file of the same name.
-    def self.reach_gem_dlls(ruby)
-      builtin = File.join(ruby, "bin", "ruby_builtin_dlls")
-      Dir.glob(File.join(ruby, "lib", "ruby", "gems", "*", "extensions", "*", "*", "*", "*.dll")).each do |dll|
-        target = File.join(builtin, File.basename(dll))
-        raise "#{target} is another file than #{dll}" if File.exist?(target) && !FileUtils.identical?(target, dll)
-
-        FileUtils.cp(dll, target)
-      end
-    end
-
-    # The assembly manifest +text+ with a file element for the DLL +name+
-    # after the one for +after+, as RubyInstaller writes them.
-    def self.name_in_manifest(text, after:, name:)
-      element = %(<file name="#{after}"/>)
-      raise "the manifest names no #{after}: #{text}" unless text.include?(element)
-
-      text.sub(element, %(#{element}<file name="#{name}"/>))
-    end
-
-    # The DLL +name+ from the MSYS2 package +pin+ names, unpacked with
-    # 7-Zip and checked against its own SHA-256.
-    private def unpack_dll(name, pin)
-      package = @builder.fetch_pin(pin.fetch("package"))
-      unpacked = File.join(@build_dir, "msys2", name)
-      FileUtils.rm_rf(unpacked)
-      FileUtils.mkdir_p(unpacked)
-      @builder.extract_tar_zst(package, unpacked, pin.fetch("path"))
-
-      file = File.join(unpacked, pin.fetch("path"))
-      actual = Digest::SHA256.file(file).hexdigest
-      raise "#{file} has SHA-256 #{actual}, not #{pin.fetch('dll_sha256')}" unless actual == pin.fetch("dll_sha256")
-
-      file
     end
 
     # llvm-readobj, which fledge build runs on Windows to read what an
@@ -234,7 +151,7 @@ class RuntimeBuilder
 
     # Compiles the console launcher to +output+, and the windowed one, a
     # GUI program for windowed apps, beside it as launcherw.exe, as
-    # RubyInstaller ships rubyw.exe beside ruby.exe. Both build
+    # Ruby installs rubyw.exe beside ruby.exe. Both build
     # with warnings as errors, under clang's static analyzer, and may
     # import only what IMPORTS allows.
     private def compile(tree, output)
@@ -256,13 +173,12 @@ class RuntimeBuilder
     end
 
     # Compiles Ruby's own programs, ruby.exe and its GUI twin rubyw.exe,
-    # into +bin+, in place of RubyInstaller's: Ruby's main.c
-    # (runtime/launcher/ruby_main.c) with Fledge's hand-off to the app's
-    # launcher (windows_relaunch.c), linked against Ruby's DLL
-    # through the tree's import library, as RubyInstaller links its own,
-    # with the launcher's manifest, so a Ruby the app starts has the
-    # app's code page. Each may import Ruby's DLL besides what
-    # the launcher may.
+    # into +bin+, in place of the ones the Ruby's build installed: Ruby's
+    # main.c (runtime/launcher/ruby_main.c) with Fledge's hand-off to the
+    # app's launcher (windows_relaunch.c), linked against Ruby's DLL
+    # through the tree's import library, with the launcher's manifest, so
+    # a Ruby the app starts has the app's code page. Each may import
+    # Ruby's DLL besides what the launcher may.
     RUBY_SOURCES = %w[ruby_main.c windows_relaunch.c config.c].freeze
 
     private def compile_ruby(tree, bin)
@@ -313,65 +229,9 @@ class RuntimeBuilder
       File.basename(dlls.first.to_s)
     end
 
-    # The Ruby tree the runtime is made from: Fledge's own, built here
-    # from source when the platform's Ruby pin names no archive
-    # (WindowsRuby), or else RubyInstaller's.
-    private def ruby_tree
-      return unpack_rubyinstaller unless @builder.ruby_built_here?
-
-      @built = WindowsRuby.new(builder: @builder, build_dir: @build_dir, readers:)
-      @built.tree
-    end
-
-    # The bundled gems the runtime keeps: those of the source a Ruby built
-    # here came from, or else those runtime/sources.yml lists.
-    private def bundled_gems
-      @built ? @built.bundled_gems : @builder.bundled_gems
-    end
-
-    # Puts into the Ruby tree +ruby+ the DLLs an app's gems may import
-    # that its Ruby does not ship: from the MSYS2 that built a Ruby built
-    # here (WindowsRuby::GEM_DLLS), or else from the pins of those
-    # RubyInstaller's Ruby lacks (#add_missing_dlls, .reach_gem_dlls).
-    private def add_dlls(ruby)
-      return @built.add_dlls(ruby) if @built
-
-      add_missing_dlls(ruby)
-      Windows.reach_gem_dlls(ruby)
-    end
-
-    private def unpack_rubyinstaller
-      pin = @builder.sources.fetch("ruby").fetch("platforms").fetch(@builder.platform.name)
-      archive = @builder.fetch_pin(pin)
-      verify(archive, pin.fetch("signature"))
-      unpacked = File.join(@build_dir, "rubyinstaller")
-      FileUtils.mkdir_p(unpacked)
-      extract_7z(archive, unpacked)
-      trees = Dir.glob(File.join(unpacked, "*")).select { |path| File.directory?(path) }
-      raise "#{archive} does not hold one RubyInstaller tree: #{trees}" unless trees.size == 1
-
-      trees.first.to_s
-    end
-
-    # Checks +archive+ against its detached signature with gpgv, which
-    # trusts only the keyring it is given: here, the one key the pin
-    # names, and the signature must be that key's, by fingerprint.
-    private def verify(archive, pin)
-      signature = @builder.fetch_pin(pin)
-      key = pin.fetch("key")
-      keyring = File.join(@build_dir, "rubyinstaller-signing-key.gpg")
-      File.binwrite(keyring, Armor.dearmor(File.read(@builder.fetch(key.fetch("url"), key.fetch("sha256")))))
-      gpgv = @builder.which("gpgv") or raise "checking RubyInstaller's signature needs gpgv (GnuPG) on PATH"
-      status = @builder.capture(gpgv, "--keyring", keyring, "--status-fd", "1", signature, archive)
-      fingerprint = key.fetch("fingerprint")
-      raise "#{archive} is not signed by #{fingerprint}" unless status.match?(/^\[GNUPG:\] VALIDSIG #{fingerprint} /)
-
-      puts "#{File.basename(archive)}: good signature from #{fingerprint}"
-    end
-
-    # 7-Zip where it is installed (Ubuntu's and Windows' runners, and the
-    # 7za mise.toml pins on Windows), and libarchive's bsdtar otherwise
-    # (macOS's own tar). Each reads 7-Zip archives and zip files alike.
+    # 7-Zip where it is installed (Windows' runners, and the 7za mise.toml
+    # pins on Windows), and libarchive's bsdtar otherwise. Each reads 7-Zip
+    # archives and zip files alike.
     private def extract_7z(archive, into)
       if (seven_zip = @builder.which("7zz", "7z", "7za"))
         @builder.run(seven_zip, "x", "-y", "-bd", "-o#{into}", archive, out: File::NULL)

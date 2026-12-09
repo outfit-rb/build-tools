@@ -88,10 +88,10 @@ class RuntimeProof
   #
   # +:parity+ builds the probe and the gem-shaped apps from the runtime
   # and compares each with the Ruby the runtime came from, in the mise
-  # environment that puts 7-Zip on its PATH, loading the license audit
-  # with the runtime builder. +:licensing_page+ runs the licensing page's
+  # environment, loading the license audit with the runtime builder.
+  # +:licensing_page+ runs the licensing page's
   # integration test through rake, which reads the audit, its map of
-  # licenses, and the page and the audited findings it writes, the CA bundles the test
+  # licenses, and the page and the audited findings it writes, the CA bundle the test
   # writes into its runtimes, the library the test helper loads, and the
   # runtime builder's code that unpacks LLVM's readers.
   #
@@ -113,7 +113,6 @@ class RuntimeProof
       "tasks/runtime_builder/windows.rb",
       "tasks/runtime_proof.rb",
       "test/fixtures/cacert-curl.pem",
-      "test/fixtures/cacert-jdx.pem",
       "test/integration/licensing_page_test.rb",
       "test/support/**/*",
       "test/test_helper.rb",
@@ -151,13 +150,12 @@ class RuntimeProof
   # The command that builds the runtime for +platform+ (a
   # Fledge::Platform or Mobile::Platform) as CI's legs do on
   # the computer +host+ (a Fledge::Platform), or raises Failed with what
-  # to do instead where no command here can. +sources+ is the path of
-  # runtime/sources.yml, which says where a Windows runtime builds.
-  def self.build_command(platform, host: Fledge::Platform.local, sources: File.join(ROOT, "runtime", "sources.yml"))
+  # to do instead where no command here can.
+  def self.build_command(platform, host: Fledge::Platform.local)
     name = platform.name
     if name == "android" then [RbConfig.ruby, "tasks/runtime_builder.rb", name]
     elsif platform.is_a?(Fledge::Platform) && platform.windows?
-      hosts = RuntimeBuilder.new(platform:, host:, sources:).hosts
+      hosts = RuntimeBuilder.new(platform:, host:).hosts
       return [RbConfig.ruby, "tasks/runtime_builder.rb", name] if host.name == name && hosts.include?(name)
 
       raise Failed, "the runtime proof needs a runtime for #{name}, which does not build here: " \

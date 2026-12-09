@@ -95,20 +95,34 @@ module Fledge
       end
 
       # The process that logged the last entry in +ndjson+, what <tt>log
-      # show --style ndjson</tt> printed, or +nil+ when it holds none.
-      def self.process(ndjson)
-        ndjson.each_line.filter_map { |row| entry(row)&.first }.last
+      # show --style ndjson</tt> printed, among those that logged nothing
+      # before +launched+, or +nil+ when there is none. A process with an
+      # entry before the launch is an earlier run's, however its entries
+      # and the launched process's reach the log.
+      def self.process(ndjson, launched)
+        entries = ndjson.each_line.filter_map { |row| entry(row) }
+        earlier = entries.select { |_, _, _, _, stamp| before?(stamp, launched) }.map(&:first)
+        (entries.map(&:first) - earlier).last
       end
 
-      # The process, category, type, and message of the entry +row+
-      # holds, or +nil+ for a row that holds none, as the lines log show
-      # prints before and after its entries.
+      # Whether +stamp+, an entry's timestamp as log show prints it, is
+      # before +time+. An entry with no timestamp log show can be read
+      # by is taken as not before.
+      private_class_method def self.before?(stamp, time)
+        Time.new(stamp) < time
+      rescue ArgumentError
+        false
+      end
+
+      # The process, category, type, message, and timestamp of the entry
+      # +row+ holds, or +nil+ for a row that holds none, as the lines log
+      # show prints before and after its entries.
       private_class_method def self.entry(row)
         parsed = JSON.parse(row)
         return unless parsed.is_a?(Hash)
 
-        process, category, type, text = parsed.values_at("processID", "category", "messageType", "eventMessage")
-        [process, category.to_s, type.to_s, text] if process.is_a?(Integer) && text.is_a?(String)
+        process, category, type, text, stamp = parsed.values_at("processID", "category", "messageType", "eventMessage", "timestamp")
+        [process, category.to_s, type.to_s, text, stamp.to_s] if process.is_a?(Integer) && text.is_a?(String)
       rescue JSON::ParserError
         nil
       end
@@ -131,6 +145,7 @@ module Fledge
         @simctl = simctl
         @pid = 0
         @since = ""
+        @launched = Time.at(0)
       end
 
       # Installs the app at +bundle+ and launches it, ending a copy that
@@ -138,7 +153,8 @@ module Fledge
       # denied follows the process the log shows instead (#denied).
       def launch(bundle)
         simctl("install", @udid, bundle)
-        @since = (@clock.call - 2).strftime("%Y-%m-%d %H:%M:%S")
+        @launched = @clock.call
+        @since = (@launched - 2).strftime("%Y-%m-%d %H:%M:%S")
         begin
           launched = simctl("launch", "--terminate-running-process", @udid, @identifier)
         rescue Error => e
@@ -165,7 +181,9 @@ module Fledge
       end
 
       # The process of a launch SpringBoard denied with +refusal+, from the
-      # log. The app's process may have run to its end before SpringBoard
+      # log: the one that began after the launch was issued, since the log
+      # is read from two seconds before it, and an earlier run's process
+      # may have logged in that time. The app's process may have run to its end before SpringBoard
       # answered simctl, as a program that ends at once ends it
       # (Host/main.m), and SpringBoard then denies the request though the
       # app ran; the log shows that process. Raises Fledge::Error with
@@ -173,7 +191,7 @@ module Fledge
       private def denied(refusal)
         deadline = @clock.call + DENIED_WAIT
         loop do
-          pid = IOS.process(log)
+          pid = IOS.process(log, @launched)
           return pid if pid
           raise Error, "The Simulator denied the launch of #{@name}, and it logged nothing in #{DENIED_WAIT} seconds:\n#{refusal}" if @clock.call > deadline
 

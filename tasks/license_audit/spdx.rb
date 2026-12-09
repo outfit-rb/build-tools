@@ -15,23 +15,31 @@ class LicenseAudit
   # links the audit read become relationships between files and
   # packages: a file STATIC_LINKs each component compiled into it, and
   # DYNAMIC_LINKs each file in the runtime it loads.
+  #
+  # It names the runtime by its platform, and Fledge by the +commit+ that
+  # built it, never by a version of Fledge's, as Notices does, so that
+  # every release whose runtime is built from the same files publishes it
+  # unchanged.
   class Spdx
-    def initialize(report, version:, created: Time.at(Integer(ENV.fetch("SOURCE_DATE_EPOCH", Time.now.to_i.to_s))).utc)
+    # Where Fledge's releases are, any of which may publish the runtime.
+    RELEASES = "https://github.com/setdef/Fledge/releases"
+
+    def initialize(report, commit:, created: Time.at(Integer(ENV.fetch("SOURCE_DATE_EPOCH", Time.now.to_i.to_s))).utc)
       @report = report
-      @version = version
+      @commit = commit
       @created = created
     end
 
     def to_h
-      name = "fledge-runtime-#{@version}-#{@report.platform}"
+      name = "fledge-runtime-#{@report.platform}"
       present = @report.present
       {
         "spdxVersion" => "SPDX-2.3",
         "dataLicense" => "CC0-1.0",
         "SPDXID" => "SPDXRef-DOCUMENT",
         "name" => name,
-        "documentNamespace" => "https://github.com/setdef/Fledge/spdx/#{name}-#{digest}",
-        "creationInfo" => { "created" => @created.iso8601, "creators" => ["Tool: fledge-license-audit-#{@version}"] },
+        "documentNamespace" => "https://github.com/setdef/Fledge/spdx/#{name}-#{@commit}-#{digest}",
+        "creationInfo" => { "created" => @created.iso8601, "creators" => ["Tool: fledge-license-audit-#{@commit}"] },
         "packages" => [runtime_package(name), *present.map { |component| package(component) }],
         "files" => @report.owners.keys.sort.map { |path| file(path) },
         "hasExtractedLicensingInfos" => extracted(present),
@@ -43,9 +51,9 @@ class LicenseAudit
       {
         "SPDXID" => "SPDXRef-Package-runtime",
         "name" => name,
-        "versionInfo" => @version,
+        "versionInfo" => @commit,
         "supplier" => "Organization: setdef",
-        "downloadLocation" => "https://github.com/setdef/Fledge/releases/tag/v#{@version}",
+        "downloadLocation" => RELEASES,
         "filesAnalyzed" => false,
         "licenseConcluded" => "NOASSERTION",
         "licenseDeclared" => "NOASSERTION",

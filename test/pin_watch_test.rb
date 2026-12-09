@@ -2,6 +2,7 @@
 
 require_relative "test_helper"
 require_relative "support/loopback_server"
+require_relative "support/msys2_databases"
 require_relative "../tasks/pin_watch"
 require "stringio"
 
@@ -42,6 +43,10 @@ class PinWatchTest < Minitest::Test
 
       body
     end
+
+    # A Zstandard file's bytes, unpacked: the answers kept for MSYS2's
+    # databases are their tars.
+    def zstd(url) = call(url)
   end
 
   def watch(sources, upstreams)
@@ -61,9 +66,154 @@ class PinWatchTest < Minitest::Test
     named = watch.upstreams.flat_map(&:pins) + watch.unwatched.keys
 
     assert_includes watch.components, "mobile.xcode", "a plain value is a component"
-    assert_includes watch.components, "windows-dlls.libz-1.dll", "a mapping of components is not one"
+    assert_includes watch.components, "mobile.xcodegen", "a mapping of components is not one"
     assert_empty watch.unaccounted, "runtime/upstreams.yml names neither where these are released nor why they are not watched"
     assert_empty named - watch.components, "runtime/upstreams.yml names what runtime/sources.yml does not pin"
+  end
+
+  # A reason why a pin is held or not watched that cites a document's
+  # section sends a person to that section, which has to exist.
+  def test_every_section_a_reason_cites_is_in_its_document
+    file = YAML.safe_load_file(File.join(ROOT, "runtime/upstreams.yml"))
+    reasons = file.fetch("unwatched").values + file.fetch("watched").values.filter_map { |entry| entry["hold"] }
+    cited = reasons.flat_map { |reason| reason.scan(/([\w-]+\.md), "([^"]+)"/) }
+
+    refute_empty reasons
+    cited.each do |document, section|
+      headings = Dir.glob(File.join(ROOT, "docs", "**", document)).flat_map { |path| File.readlines(path).grep(/\A#+ /).map { |line| line.sub(/\A#+ /, "").chomp } }
+
+      assert_includes headings, section, "runtime/upstreams.yml cites #{document}, \"#{section}\""
+    end
+  end
+
+  # Rust's stable channel names its newest release, which the watch
+  # compares with ruby-build's Rust.
+  def test_rust_is_watched_by_its_stable_channel
+    rust = PinWatch.load(ROOT).run(Answers.new).find { |finding| finding.name == "rust" }
+
+    assert_equal [["ruby-build.rust"], "1.100.1"], [rust&.pins, rust&.newer || rust&.current]
+  end
+
+  # Xcode is chosen by version on GitHub's macos-26 runners, so the
+  # watch reads the versions GitHub lists as installed on that image, and
+  # takes only one for which the image build downloads an iOS Simulator
+  # runtime, which CI's iOS checks boot a device of. The image's toolset
+  # has Xcode 26.6 download none.
+  def test_xcode_is_watched_by_the_versions_the_runner_image_installs_an_ios_runtime_for
+    xcode = PinWatch.load(ROOT).run(Answers.new).find { |finding| finding.name == "xcode" }
+
+    assert_equal [["mobile.xcode"], :withheld, "26.5", nil], [xcode&.pins, xcode&.status, xcode&.current, xcode&.newer]
+    assert_equal ["26.6"], xcode.withheld.keys
+    assert_equal "toolset-26.json has the image download no iOS Simulator runtime for Xcode 26.6 (install_runtimes: \"none\")", xcode.withheld["26.6"]
+    assert_equal({ "26.6" => xcode.withheld["26.6"] }, xcode.to_h["withheld"])
+  end
+
+  XCODE_READMES = "https://raw.githubusercontent.com/actions/runner-images/main/images/macos/macos-26-arm64-Readme.md"
+  XCODE_TOOLSET = "https://raw.githubusercontent.com/actions/runner-images/main/images/macos/toolsets/toolset-26.json"
+
+  # The watch's Xcode entry, with the Xcode table of the image's readme
+  # listing +installed+ (the versions in that table's order) and the
+  # toolset's arm64 Xcodes as +toolset+ says, a link for each and its
+  # install_runtimes.
+  def xcode(current, installed, toolset)
+    table = installed.map { |version| "| #{version}  | 17A1 | /Applications/Xcode_#{version}.app | /Applications/Xcode.app |\n" }.join
+    body = toolset.is_a?(String) ? toolset : JSON.generate("xcode" => { "arm64" => { "versions" => toolset.map { |link, runtimes| { "link" => link, "install_runtimes" => runtimes } } } })
+    finding({ "mobile" => { "xcode" => current } }, "xcode", entry("xcode"), Answers.new(XCODE_READMES => table, XCODE_TOOLSET => body))
+  end
+
+  def test_xcode_moves_to_the_newest_version_the_image_installs_an_ios_runtime_for
+    found = xcode("26.4.1", %w[26.6 26.5 26.4.1], "26.6" => "default", "26.5" => "default", "26.4.1" => "default")
+
+    assert_equal [:newer, "26.6", {}], [found.status, found.newer, found.withheld]
+  end
+
+  def test_xcode_waits_for_the_runtime_of_a_newer_version_and_says_why_it_holds_it_back
+    found = xcode("26.4.1", %w[26.6 26.5 26.4.1], "26.6" => "none", "26.5" => "default", "26.4.1" => "default")
+
+    assert_equal [:newer, "26.5", ["26.6"]], [found.status, found.newer, found.withheld.keys]
+    assert_match(/\Atoolset-26\.json has the image download no iOS Simulator runtime for Xcode 26\.6 /, found.withheld["26.6"])
+  end
+
+  # A version below one the watch takes is no news, as the watch would
+  # not take it anyway.
+  def test_xcode_names_no_held_back_version_below_one_it_takes
+    found = xcode("26.2", %w[26.6 26.5 26.4.1 26.3 26.2], "26.6" => "none", "26.5" => "default", "26.4.1" => "default", "26.3" => "none", "26.2" => "none")
+
+    assert_equal [:newer, "26.5", ["26.6"]], [found.status, found.newer, found.withheld.keys]
+  end
+
+  # The image build reads install_runtimes as Install-XcodeAdditionalSimulatorRuntimes
+  # does: "default" downloads every platform's runtimes, "none" none, and
+  # a list those it names, an iOS entry of "skip" downloading none of iOS's.
+  def test_xcode_takes_a_version_only_when_its_install_runtimes_download_ios
+    ios = [{ "iOS" => ["26.7"] }, { "watchOS" => ["default"] }]
+    watch_only = [{ "watchOS" => ["default"] }, { "tvOS" => ["default"] }]
+    skipped = [{ "iOS" => ["skip"] }, { "watchOS" => ["default"] }]
+    found = -> (runtimes) { xcode("26.5", %w[26.7 26.5], "26.7" => runtimes, "26.5" => "default") }
+
+    assert_equal [:newer, "26.7"], [found.call(ios).status, found.call(ios).newer]
+    assert_equal %i[withheld withheld withheld], [found.call(watch_only).status, found.call(skipped).status, found.call("skip").status]
+    assert_equal "install_runtimes: [{\"watchOS\":[\"default\"]},{\"tvOS\":[\"default\"]}]", found.call(watch_only).withheld["26.7"][/install_runtimes.*(?=\))/]
+  end
+
+  # An image whose readme lists an Xcode its toolset does not is built
+  # from another toolset than the one the watch reads, so nothing says
+  # it has a runtime.
+  def test_xcode_holds_back_a_version_the_toolset_does_not_list
+    found = xcode("26.5", %w[26.7 26.5], "26.5" => "default")
+
+    assert_equal [:withheld, "toolset-26.json lists no Xcode 26.7"], [found.status, found.withheld["26.7"]]
+  end
+
+  def test_xcode_fails_when_the_toolset_is_no_json_or_has_no_xcodes
+    assert_match(/toolset-26\.json answered with no JSON/, xcode("26.5", %w[26.6 26.5], "<html>").error)
+    assert_equal "#{XCODE_TOOLSET} lists no arm64 Xcodes", xcode("26.5", %w[26.6 26.5], "{}").error
+  end
+
+  UCRT64_DB = "https://repo.msys2.org/mingw/ucrt64/ucrt64.db"
+  MSYS_DB = "https://repo.msys2.org/msys/x86_64/msys.db"
+
+  # MSYS2's set as runtime/sources.yml pins it, of GCC, its runtime
+  # library, and zlib, and MSYS2's make, whose desc names what MSYS2's
+  # base system supplies.
+  def msys2(gcc: "16.2.0-7", libgcc: { name: "mingw-w64-ucrt-x86_64-libgcc", version: "16.2.0-7" }, today: Date.new(2026, 12, 8))
+    pins = {
+"version" => "2026-12-05",
+"x64-mingw-ucrt" => %w[
+  mingw/ucrt64/mingw-w64-ucrt-x86_64-gcc-16.2.0-7-any.pkg.tar.zst
+  mingw/ucrt64/mingw-w64-ucrt-x86_64-libgcc-16.2.0-7-any.pkg.tar.zst
+  mingw/ucrt64/mingw-w64-ucrt-x86_64-zlib-1.4-2-any.pkg.tar.zst
+  msys/x86_64/make-4.4.1-3-x86_64.pkg.tar.zst
+].to_h { |path| [path, { "sha256" => "a" * 64, "signature" => "b" * 64 }] },
+}
+    ucrt64 = Msys2Databases.tar({ name: "mingw-w64-ucrt-x86_64-gcc", version: gcc, depends: %w[mingw-w64-ucrt-x86_64-cc-libs>=16 mingw-w64-ucrt-x86_64-zlib] },
+      libgcc, { name: "mingw-w64-ucrt-x86_64-zlib", version: "1.4-2" })
+    msys = Msys2Databases.tar({ name: "make", version: "4.4.1-3", arch: "x86_64", depends: %w[libintl sh] })
+    entry = entry("msys2").slice("pins", "databases", "mirror")
+    watch({ "msys2" => { "packages" => pins } }, "msys2" => entry).run(Answers.new(UCRT64_DB => ucrt64, MSYS_DB => msys,
+      "https://repo.msys2.org/mingw/clangarm64/clangarm64.db" => Msys2Databases.tar({ name: "x", version: "1-1" })), today:).first
+  end
+
+  # MSYS2 replaces a package with each new build, so the set is behind
+  # when its databases name another build of any of its packages, and
+  # its new version is the day they were read.
+  def test_an_msys2_set_is_behind_when_any_package_has_another_build
+    current = msys2(libgcc: { name: "mingw-w64-ucrt-x86_64-libgcc", version: "16.2.0-7", provides: ["mingw-w64-ucrt-x86_64-cc-libs=16.2.0"] })
+    rebuilt = msys2(gcc: "16.2.0-8", libgcc: { name: "mingw-w64-ucrt-x86_64-libgcc", version: "16.2.0-7", provides: ["mingw-w64-ucrt-x86_64-cc-libs"] })
+
+    assert_equal [:current, "2026-12-05", nil], [current.status, current.current, current.newer]
+    assert_equal [:newer, "2026-12-08"], [rebuilt.status, rebuilt.newer]
+  end
+
+  # A build that needs a package the set lacks would not link with the
+  # set, so the set does not move: a person chooses what joins it. MSYS2's
+  # own packages depend on its base system, which the set does not hold.
+  def test_an_msys2_set_whose_packages_would_lack_a_dependency_is_an_error
+    lacking = msys2(gcc: "16.2.0-8")
+    gone = msys2(libgcc: { name: "mingw-w64-ucrt-x86_64-libstdc++", version: "16.2.0-7" })
+
+    assert_equal "MSYS2's x64-mingw-ucrt set would lack what its packages depend on: mingw-w64-ucrt-x86_64-gcc needs mingw-w64-ucrt-x86_64-cc-libs>=16", lacking.error
+    assert_equal "MSYS2's mingw/ucrt64 database no longer has mingw-w64-ucrt-x86_64-libgcc", gone.error
   end
 
   def test_todays_pins_and_todays_answers_leave_no_upstream_unread
@@ -175,6 +325,36 @@ class PinWatchTest < Minitest::Test
     server&.stop
   end
 
+  def test_the_fetch_posts_json_and_refuses_a_failure
+    server = LoopbackServer.new("/query" => [200, {}, '{"vulns":[]}'], "/wrong" => [400, {}, "no"])
+    fetch = PinWatch::Fetch.new(timeout: 5)
+
+    assert_equal '{"vulns":[]}', fetch.post(server.url("/query"), '{"version":"1.4"}')
+    assert_equal ["POST /query"], server.calls
+    assert_equal ['{"version":"1.4"}'], server.bodies
+    assert_equal "#{server.url('/wrong')} answered 400", assert_raises(PinWatch::Error) { fetch.post(server.url("/wrong"), "{}") }.message
+  ensure
+    server&.stop
+  end
+
+  # GitHub's API pages a repository's security advisories by a cursor,
+  # which only the Link header of each page names.
+  def test_the_fetch_follows_each_page_to_the_next_until_one_names_none
+    server = nil
+    page = -> (body, *links) { -> { [200, { "Link" => links.map { |path, rel| "<#{server.url(path)}>; rel=\"#{rel}\"" }.join(", ") }, body] } }
+    server = LoopbackServer.new("/list" => page.("[1]", ["/list?after=a", "next"]),
+      "/list?after=a" => page.("[2]", ["/list?after=b", "next"], ["/list", "prev"]),
+      "/list?after=b" => page.("[3]", ["/list?after=a", "prev"]),
+      "/loop" => page.("[]", ["/loop", "next"]))
+    fetch = PinWatch::Fetch.new(timeout: 5)
+
+    assert_equal ["[1]", "[2]", "[3]"], fetch.pages(server.url("/list"))
+    error = assert_raises(PinWatch::Error) { fetch.pages(server.url("/loop")) }
+    assert_equal "#{PinWatch::Fetch::PAGES} pages of #{server.url('/loop')} and still more", error.message
+  ensure
+    server&.stop
+  end
+
   # GitHub's API answers 403 or 429 with x-ratelimit-remaining 0 when a
   # caller's allowance is spent ("Rate limits for the REST API",
   # docs.github.com), which the run's reader must not take for a
@@ -218,8 +398,7 @@ class PinWatchTest < Minitest::Test
   RUBY_PREVIEW2 = "https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview2.tar.gz"
 
   # Ruby's index dates nothing, so a release of Ruby is dated by the
-  # Last-Modified header of its tarball on cache.ruby-lang.org, as
-  # releases.md, "The day Ruby 4.1.0 appears", dates other projects.
+  # Last-Modified header of its tarball on cache.ruby-lang.org.
   def held_ruby(today, stamp = "Mon, 02 Nov 2026 10:00:00 GMT")
     index = "ruby-4.1.0-preview2\t#{RUBY_PREVIEW2}\tsha1\nruby-4.1.0-preview1\t#{RUBY_PREVIEW2.sub('2', '1')}\tsha1\n"
     answers = Answers.new({ entry("ruby")["page"] => index }, RUBY_PREVIEW2 => stamp)
@@ -260,8 +439,16 @@ class PinWatchTest < Minitest::Test
   # What the watch finds for +name+'s pin at +pin+ on +today+, from the
   # first page of its releases as GitHub listed it on 2026-11-22, with the
   # day each was published, saved as dated_OWNER_REPOSITORY_releases.
-  def dated(name, pin, today)
-    upstream = entry(name).merge("pins" => ["tool"])
+  # RubyInstaller's releases, a history of a line that went quiet for 269
+  # days, which the fixture dated_oneclick_rubyinstaller2_releases holds.
+  RUBYINSTALLER = {
+    "github" => "oneclick/rubyinstaller2",
+    "tag" => '\ARubyInstaller-(?<version>\d+\.\d+\.\d+)-\d+\z',
+    "line" => 2,
+  }.freeze
+
+  def dated(name, pin, today, upstream = entry(name))
+    upstream = upstream.merge("pins" => ["tool"])
     url = PinWatch::Upstream.from(name, upstream).url
     body = File.read(File.join(ANSWERS, "dated_#{url[%r{repos/([^/]+/[^/]+)/}, 1].tr('/', '_')}_releases"))
     watch({ "tool" => { "version" => pin } }, name => upstream).run(Answers.new(url => body), today:).first
@@ -279,8 +466,8 @@ class PinWatchTest < Minitest::Test
 
     assert_equal [:beyond, "2026-04-07"], [before.status, before.last], "180 days after its last release, and not more"
     assert_equal :ended, dated("openssl", "3.3.7", Date.new(2026, 10, 5)).status
-    assert_equal :beyond, dated("rubyinstaller", "3.1.7", Date.new(2026, 5, 3)).status, "3.1.7 came out on 2025-03-26"
-    assert_equal :ended, dated("rubyinstaller", "3.1.7", Date.new(2026, 5, 4)).status
+    assert_equal :beyond, dated("rubyinstaller", "3.1.7", Date.new(2026, 5, 3), RUBYINSTALLER).status, "3.1.7 came out on 2025-03-26"
+    assert_equal :ended, dated("rubyinstaller", "3.1.7", Date.new(2026, 5, 4), RUBYINSTALLER).status
     lined = HELD.except("hold").merge("line" => 1)
     three = releases(["v2.0.2", "2026-03-01T00:00:00Z"], ["v2.0.1", "2026-02-01T00:00:00Z"], ["v2.0.0", "2026-01-15T00:00:00Z"],
       ["v1.0.0", "2026-01-01T00:00:00Z"])
@@ -323,36 +510,6 @@ class PinWatchTest < Minitest::Test
     assert_empty undated.map(&:name), "the end of a line nothing dates would pass unheard"
   end
 
-  # An upstream that publishes each build of a release as RELEASE-N, as
-  # jdx/ruby publishes each build of a Ruby, and marks a preview's builds
-  # as prereleases, as jdx/ruby does: a new release is held for a person,
-  # and a newer build of the pinned release is not.
-  REBUILT = {
-    "pins" => ["tool"],
-    "github" => "example/tool",
-    "tag" => '\A(?<version>\d+\.\d+\.\d+(?:-preview\d+)?-\d+)\z',
-    "rebuild" => '\A(?<of>.+)-\d+\z',
-    "hold" => "A new release is planned work.",
-  }.freeze
-
-  def rebuilt(pin, *tags, pages: nil)
-    listed = tags.map { |tag, published = nil| { "tag_name" => tag, "draft" => false, "prerelease" => tag.include?("preview"), "published_at" => published } }
-    url = PinWatch::Upstream.from("tool", REBUILT).url
-    bodies = pages ? pages.call(url, listed) : { url => JSON.generate(listed) }
-    answers = Answers.new(bodies)
-    [watch({ "tool" => { "version" => pin } }, "tool" => REBUILT).run(answers, today: Date.new(2026, 12, 31)).first, answers]
-  end
-
-  def test_a_newer_build_of_the_pinned_release_is_the_next_version_and_a_new_release_stays_held
-    both, = rebuilt("4.1.0-preview1-1", ["4.1.0-preview2-1"], ["4.1.0-preview1-2"], ["4.1.0-preview1-1"])
-    release, = rebuilt("4.1.0-1", ["4.1.1-1", "2026-11-03T00:00:00Z"], ["4.1.0-1"])
-    preview, = rebuilt("4.1.0-preview1-1", ["4.1.0-preview2-1", "2026-11-03T00:00:00Z"], ["4.1.0-preview1-1"])
-
-    assert_equal [:newer, "4.1.0-preview1-2", nil], [both.status, both.newer, both.held], "a build of the pinned release moves with no person"
-    assert_equal [:overdue, "4.1.1-1"], [release.status, release.newer], "a new release is held, and calls a person once overdue"
-    assert_equal [:overdue, "4.1.0-preview2-1"], [preview.status, preview.newer], "a prerelease GitHub marks counts for a pin that is one"
-  end
-
   # runtimes.md, "The watch": releases GitHub marks as prereleases are
   # left out unless the pin is a prerelease too.
   def test_a_github_prerelease_counts_when_the_pin_is_a_prerelease_and_not_when_it_is_a_release
@@ -365,48 +522,6 @@ class PinWatchTest < Minitest::Test
 
     assert_equal [:newer, "1.1.0-rc1"], [found.("1.0.0-rc1").status, found.("1.0.0-rc1").newer], "a prerelease pin takes the newest prerelease"
     assert_equal [:current, nil], [found.("1.0.0").status, found.("1.0.0").newer], "a release pin takes no prerelease"
-  end
-
-  # jdx/ruby's releases, as runtime/upstreams.yml watched them while the
-  # glibc runtimes took its Ruby: a later build of the pinned preview,
-  # marked a prerelease as jdx/ruby marks it, is newer; the release
-  # VERSION it publishes again with every build is not a version; a new
-  # Ruby is held.
-  JDX_RUBY = {
-    "pins" => ["ruby"],
-    "field" => "jdx_release",
-    "github" => "jdx/ruby",
-    "tag" => "\\A(?<version>\\d+\\.\\d+\\.\\d+(?:-(?:preview|rc)\\d+)?-\\d+)\\z",
-    "rebuild" => "\\A(?<of>.+)-\\d+\\z",
-    "line" => 2,
-    "hold" => "A new Ruby from jdx/ruby is a move of Ruby.",
-  }.freeze
-
-  def test_jdx_rubys_later_build_of_the_pinned_ruby_is_newer_and_its_next_ruby_is_held
-    url = PinWatch::Upstream.from("jdx-ruby", JDX_RUBY).url
-    listing = lambda do |*tags|
-      Answers.new(url => JSON.generate(tags.map { |tag| { "tag_name" => tag, "draft" => false, "prerelease" => tag.include?("preview") } }))
-    end
-    sources = { "ruby" => { "jdx_release" => "4.1.0-preview1-1" } }
-    later = finding(sources, "jdx-ruby", JDX_RUBY, listing.("4.1.0-preview1", "4.1.0-preview1-2", "4.1.0-preview1-1", "4.0.10-1"))
-    release = finding({ "ruby" => { "jdx_release" => "4.1.0-1" } }, "jdx-ruby", JDX_RUBY, listing.("4.1.1", "4.1.1-1", "4.1.0-1"))
-
-    assert_equal [:newer, "4.1.0-preview1-2", nil], [later.status, later.newer, later.held]
-    assert_equal [:held, "4.1.1-1"], [release.status, release.newer]
-  end
-
-  # A rebuild of many releases at once can list a hundred builds of other
-  # releases above the pin's, so every page of such an upstream's
-  # releases is read, until one lists fewer than a page holds.
-  def test_every_page_of_an_upstream_with_rebuilds_is_read
-    pages = lambda do |url, listed|
-      others = (1..100).map { |n| { "tag_name" => "3.#{n}.0-1", "draft" => false, "prerelease" => false } }
-      { url => JSON.generate(others), "#{url}&page=2" => JSON.generate(listed) }
-    end
-    found, answers = rebuilt("4.0.10-1", ["4.0.10-2"], ["4.0.10-1"], pages:)
-
-    assert_equal "4.0.10-2", found.newer
-    assert_equal ["https://api.github.com/repos/example/tool/releases?per_page=100", "https://api.github.com/repos/example/tool/releases?per_page=100&page=2"], answers.asked
   end
 
   # A move the build cop reverted turned trunk red at that release, and
@@ -525,6 +640,21 @@ class PinWatchTest < Minitest::Test
     assert_equal "Alpine's indexes serve glib 2.88.5-r0 on x86_64 and 2.88.5-r1 on aarch64, and no one build of it on every architecture", differ.error
     assert_equal "Alpine's indexes serve no glib on x86_64 or on aarch64", missing.error
     assert_equal :current, alpine("2.88.4-r0", x86_64: nil, community: { "glib" => "2.88.4-r0" }).status, "a package may be in either repository"
+  end
+
+  # An Alpine package whose code a runtime carries has entries in the
+  # license map, which its move rewrites, and its move is news for an
+  # app's developer; one that only builds or checks has neither. musl,
+  # zstd, mimalloc, and libgcc are linked into AppImage's runtime, and
+  # libgcc and Rust's standard library into the musl runtimes.
+  def test_an_alpine_package_ships_when_the_license_map_records_what_it_compiles_in
+    sources = YAML.safe_load_file(File.join(ROOT, "runtime/sources.yml"))
+    packages = PinWatch.watched({ "alpine-packages" => entry("alpine-packages") }, sources)
+
+    assert_equal(%w[gcc mimalloc2-dev musl-dev rust zstd-static], packages.select { |_, upstream| upstream.fetch("ships", true) }.map { |_, upstream| upstream.fetch("package") }.sort)
+    packages.each_value do |upstream|
+      assert_equal upstream.fetch("ships", true), upstream.key?("licenses"), "alpine-packages.#{upstream.fetch('package')} ships only with entries in the license map"
+    end
   end
 
   def test_every_package_alpine_packages_sh_installs_is_pinned_and_every_pin_is_installed

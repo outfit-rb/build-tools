@@ -16,10 +16,11 @@ require_relative "pin_watch"
 # This reads trunk's history instead of keeping a record of its own:
 # each revert (git's "This reverts commit SHA") of a commit whose
 # Pin-moved trailer names an upstream and a release (tasks/pin_move.rb),
-# with the red run the build cop's Red-run trailer names. It holds each
-# upstream back from the newest such release still ahead of its pin, in
-# runtime/upstreams.yml's reverted list, and drops a hold once the pin
-# has reached or passed its release, as a move to a newer one does.
+# with the red run that Cutter's build cop links in its revert. It
+# holds each upstream back from the newest such release still ahead of
+# its pin, in runtime/upstreams.yml's reverted list, and drops a hold
+# once the pin has reached or passed its release, as a move to a newer
+# one does.
 #
 #   holds = PinHold.read(".")                  # what the history calls for
 #   text = PinHold.render(text, holds)         # runtime/upstreams.yml with them
@@ -28,8 +29,10 @@ class PinHold
   # release it moved to.
   MOVED = "Pin-moved"
 
-  # The trailer of the build cop's revert that names the red run.
-  RED_RUN = "Red-run"
+  # The line of Cutter's build cop's revert that links the red run, after
+  # its failed jobs, or when CI never started there (Cutter's
+  # lib/cutter/build_cop/revert_message.rb, at the commit ci.yml pins).
+  RED_RUN = %r{^(?:Failed jobs|CI never started), in (\S+/actions/runs/\d+)[:.]$}
 
   # What git revert writes into a revert's message.
   REVERTS = /^This reverts commit (\h{40})\b/
@@ -71,10 +74,10 @@ class PinHold
 
   # The moves reverted on the history of +ref+, newest first.
   def self.reverts(root, ref)
-    revert = git(root, "log", "--format=%H%x1f%(trailers:key=#{RED_RUN},valueonly,separator=%x2c)%x1f%B%x1e", "--grep=^This reverts commit ", ref)
+    revert = git(root, "log", "--format=%H%x1f%B%x1e", "--grep=^This reverts commit ", ref)
     found = revert.split("\x1e").map(&:strip).reject(&:empty?).filter_map do |record|
-      sha, run, body = record.split("\x1f", 3)
-      reverted = body[REVERTS, 1] and [reverted, sha, run.strip.empty? ? nil : run.strip]
+      sha, body = record.split("\x1f", 2)
+      reverted = body[REVERTS, 1] and [reverted, sha, body[RED_RUN, 1]]
     end
     return [] if found.empty?
 

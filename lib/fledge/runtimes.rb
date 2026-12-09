@@ -35,9 +35,10 @@ module Fledge
   #
   # Wherever it comes from, a runtime must have the SHA-256 that the
   # +SHA256SUMS+ of this version's release lists for it. The release
-  # publishes the runtimes the CI run of its commit built and tested, and
-  # its +SHA256SUMS+ is the checksum of each, so a runtime that matches is
-  # one that run tested. This class reads that file from GitHub, never
+  # publishes the runtimes a CI run tested for its commit, or for the
+  # commit before it when its own only writes the version it releases,
+  # and its +SHA256SUMS+ is the checksum of each, so a runtime that
+  # matches is one that run tested. This class reads that file from GitHub, never
   # from a mirror, the first time it needs it, and keeps it in the cache
   # beside the runtimes, so that a later build with the runtime cached
   # needs no network. Only in +FLEDGE_RUNTIME_DIR+ may a runtime go

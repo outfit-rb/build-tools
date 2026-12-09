@@ -44,7 +44,7 @@ class DownloadCacheTest < Minitest::Test
   end
 
   # Each file is kept under its SHA-256, so two pins of one name, such
-  # as two nights' rubyinstaller-head-x64.7z, never take each other's
+  # as two builds of one file name, never take each other's
   # place while a build reads one.
   def test_two_pins_of_one_file_name_are_kept_apart
     other = "#{BODY}, changed"

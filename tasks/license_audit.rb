@@ -35,8 +35,7 @@ require_relative "../lib/fledge/platform"
 #
 # Run it as
 #   ruby tasks/license_audit.rb --platform x86_64-linux --tree DIR
-# against an unpacked runtime, or rv-ruby's or RubyInstaller's whole
-# tree. It exits 1 when the tree breaks the policy. With FLEDGE_LLVM
+# against an unpacked runtime. It exits 1 when the tree breaks the policy. With FLEDGE_LLVM
 # naming the bin folder of an LLVM, such as the llvm-mingw
 # runtime/sources.yml pins, it reads every platform's compiled files with
 # LLVM's llvm-objdump and llvm-readobj; without, with this computer's
@@ -60,14 +59,18 @@ class LicenseAudit
   # (tasks/ruby_archive.rb), which the audit reads as that build of Ruby
   # whatever the platform's Ruby pin names, and without the files only a
   # runtime holds (LicenseAudit.entries).
-  def initialize(platform:, tree:, map: MAP, sources: SOURCES, fledge_version: nil, readers: LicenseAudit.readers, archive: false)
+  #
+  # +fledge+ names the Fledge that built +tree+, for the entries of
+  # runtime/licenses.yml whose version is {fledge}: by default the commit
+  # that builds (LicenseAudit.commit).
+  def initialize(platform:, tree:, map: MAP, sources: SOURCES, fledge: nil, readers: LicenseAudit.readers, archive: false)
     @platform = platform
     @archive = archive
     @readers = readers
     @tree = File.expand_path(tree)
     @map = YAML.safe_load_file(map)
     @sources = YAML.safe_load_file(sources)
-    @fledge_version = fledge_version || fledge_version_from_source
+    @fledge = fledge || LicenseAudit.commit
     @facts = @map.fetch("platforms").fetch(platform) { raise ArgumentError, "no platform #{platform} in #{map}" }
     @facts = tree_facts(@facts)
     @violations = []
@@ -190,20 +193,19 @@ class LicenseAudit
   end
 
   def expand(pattern)
-    LicenseAudit.expand(pattern, @facts, prefix: -> { prefix }, abi: -> { abi }, fledge_version: @fledge_version)
+    LicenseAudit.expand(pattern, @facts, prefix: -> { prefix }, abi: -> { abi }, fledge: @fledge)
   end
 
   # The entries of +map+'s components that describe +platform+'s
   # runtime, given +sources+, the pins of runtime/sources.yml: those whose
   # platforms name it and whose ruby_build, if any, is or lists the
   # build of Ruby the platform's Ruby pin names (upstream, unless the pin
-  # says build: jdx or build: fledge), or, with +archive+, Fledge's own,
+  # says build: fledge), or, with +archive+, Fledge's own,
   # without the entries marked archive: false, which describe what only
-  # a runtime holds (the launcher, AppImage). So a runtime made from rv-ruby's
-  # Ruby must hold what that build compiled in, one made from jdx/ruby's
-  # what jdx's compiled in, and one made from Fledge's own build what
-  # Fledge's compiled in, each by its own evidence, and a pin that moves
-  # from one to another moves the audit with it. Each entry has an id of
+  # a runtime holds (the launcher, AppImage). So a runtime must hold
+  # what its build of Ruby compiled in, by that build's own evidence, and
+  # a pin that moves from one build to another moves the audit with it.
+  # Each entry has an id of
   # its own, since a pin's move finds the entries it rewrites by id
   # (tasks/pin_move.rb): a map that gives two entries one id is refused.
   def self.entries(map, sources, platform, archive: false)
@@ -221,11 +223,11 @@ class LicenseAudit
   # replaced: {arch}, {gem_arch}, and {so} from +facts+, the platform's
   # entry in the map's platforms; {prefix} and {abi}, which a tree
   # decides, from +prefix+ and +abi+, each called only when the pattern
-  # holds it; and {fledge_version}. A pattern that ends in /** matches
-  # the files under that folder.
-  def self.expand(pattern, facts, prefix:, abi:, fledge_version:)
-    tokens = { "prefix" => prefix, "abi" => abi, "fledge_version" => -> { fledge_version } }
-    expanded = pattern.gsub(/\{(prefix|arch|gem_arch|so|fledge_version|abi)\}/) do
+  # holds it; and {fledge}, from +fledge+. A pattern that ends in /**
+  # matches the files under that folder.
+  def self.expand(pattern, facts, prefix:, abi:, fledge:)
+    tokens = { "prefix" => prefix, "abi" => abi, "fledge" => -> { fledge } }
+    expanded = pattern.gsub(/\{(prefix|arch|gem_arch|so|fledge|abi)\}/) do
       name = Regexp.last_match(1).to_s
       tokens.key?(name) ? tokens.fetch(name).call : facts.fetch(name)
     end
@@ -236,8 +238,24 @@ class LicenseAudit
     File.fnmatch(expand(pattern), path, File::FNM_PATHNAME | File::FNM_EXTGLOB | File::FNM_DOTMATCH)
   end
 
-  private def fledge_version_from_source
-    File.read(File.join(ROOT, "lib", "fledge", "version.rb"))[/VERSION = "([^"]+)"/, 1].to_s
+  # The commit of Fledge that builds: FLEDGE_COMMIT in +env+, which the
+  # scripts that build in a container pass in, since the build there runs
+  # as another user than the checkout's owner, and git from 2.35.2
+  # refuses such a checkout (its safe.directory); or else the HEAD of the
+  # checkout at +root+. A runtime names it, and no version of Fledge's,
+  # so that the release of any version whose runtime is built from the
+  # same files publishes the same runtime (issue 300). Raises when
+  # neither tells.
+  def self.commit(env: ENV, root: ROOT)
+    given = env["FLEDGE_COMMIT"].to_s
+    return given unless given.empty?
+
+    out, status = Open3.capture2("git", "-C", root, "rev-parse", "HEAD", err: File::NULL)
+    raise "can't tell which commit of Fledge builds: git rev-parse HEAD failed in #{root}, and FLEDGE_COMMIT is not set" unless status.success?
+
+    out.strip
+  rescue SystemCallError => e
+    raise "can't tell which commit of Fledge builds: #{e.message}, and FLEDGE_COMMIT is not set"
   end
 
   # The files this audit writes into a runtime's notices/, which it does
@@ -429,10 +447,9 @@ class LicenseAudit
         content = bytes(path)
         next unless signature.fetch("bytes").any? { |needle| content.include?(needle.b) }
 
-        # A signature names its library by id, or by the source pin its
-        # builds for several platforms share (gmp and gmp-arm64).
+        # A signature names its library by id.
         owner = owners[path]
-        next if owner && [owner.id, owner.source].include?(signature.fetch("component")) && owner.kind == "shared_library"
+        next if owner && owner.id == signature.fetch("component") && owner.kind == "shared_library"
         next if embeds.fetch(path, []).include?(signature.fetch("component"))
 
         violate("static-copyleft", path, "holds #{signature.fetch('component')}'s code, which may ship only as its own shared library")

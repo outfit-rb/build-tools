@@ -3,7 +3,6 @@
 # SPDX-FileComment: Adapted from tasks/license_audit/source_bundle.rb on Fledge's
 #   spike/permissive branch (58edf27d27912d062ccfa5c4960533a220c9eb24).
 require "fileutils"
-require "open3"
 require "tmpdir"
 require_relative "../../lib/fledge/archive"
 require_relative "../../lib/fledge/download"
@@ -30,6 +29,10 @@ class LicenseAudit
     # Where in a runtime, and so in an app, the sources are.
     FOLDER = "notices/sources"
 
+    # +version+ names the bundle's file, a release asset, and nothing in
+    # it: what a runtime carries names no version of Fledge's, so that
+    # every release whose runtime is built from the same files publishes
+    # it unchanged.
     def initialize(platform:, version:, map: MAP, sources: SOURCES, downloads: DownloadCache.folder, archive: false)
       @platform = platform
       @archive = archive
@@ -62,7 +65,7 @@ class LicenseAudit
       return nil if components.empty?
 
       name = Notices.source_bundle(@version, @platform)
-      top = File.basename(name, ".tar.gz")
+      top = "fledge-runtime-#{@platform}-lgpl-sources"
       path = File.join(directory, name)
       FileUtils.mkdir_p(directory)
       Dir.mktmpdir("source-bundle") do |stage|
@@ -91,7 +94,7 @@ class LicenseAudit
 
     private def readme
       <<~README
-        The complete corresponding source code of what Fledge #{@version}'s
+        The complete corresponding source code of what Fledge's
         #{@platform} runtime ships, and so every app or installer built with it,
         under a license that asks for its source: its libraries under the GNU
         Lesser General Public License, any program it ships that such a
@@ -108,15 +111,13 @@ class LicenseAudit
       README
     end
 
-    # The folder and BUILD.txt are the source pin's, which the entries of
-    # one component on several platforms share (gmp and gmp-arm64).
+    # The folder and BUILD.txt are the source pin's.
     private def build_text(entry, pin)
       case entry.fetch("source")
       when "libxcrypt" then libxcrypt_text(pin)
       when "appimage-runtime" then appimage_runtime_text(pin)
       when "libfuse" then libfuse_text(pin)
       when "nsis" then nsis_text(pin)
-      when "gmp" then gmp_text(pin)
       else raise "no build instructions for #{entry.fetch('source')}"
       end
     end
@@ -125,7 +126,7 @@ class LicenseAudit
       require_relative "../runtime_builder"
       tarball = File.basename(pin.fetch("url"))
       <<~BUILD
-        lib/libcrypt.so.2 in Fledge #{@version}'s #{@platform} runtime is libxcrypt
+        lib/libcrypt.so.2 in Fledge's #{@platform} runtime is libxcrypt
         #{pin.fetch('version')}, built from #{tarball} (SHA-256 #{pin.fetch('sha256')},
         from #{pin.fetch('url')}) by tasks/runtime_builder.rb
         (RuntimeBuilder::Linux#build_libxcrypt) at Fledge commit #{commit}, on
@@ -147,32 +148,57 @@ class LicenseAudit
     end
 
     private def appimage_runtime_text(pin)
+      require_relative "../runtime_builder/appimage_runtime"
       source = pin.fetch("source")
-      binary = pin.fetch("platforms").fetch(@platform)
-      archive = File.basename(source.fetch("url"))
+      squashfuse = @sources.fetch("squashfuse")
+      zlib = @sources.fetch("musl-ruby").fetch("zlib")
+      packages = @sources.fetch("alpine-packages")
+      small = RuntimeBuilder::AppImageRuntime::SMALL.join(" ")
       <<~BUILD
-        tools/appimage-runtime in Fledge #{@version}'s #{@platform} runtime is AppImage's
-        type 2 runtime exactly as AppImage released it, release #{pin.fetch('version')}: the
-        file #{File.basename(binary.fetch('url'))} (SHA-256 #{binary.fetch('sha256')},
-        from #{binary.fetch('url')}). fledge build puts it, unchanged, at the front
-        of every AppImage it writes.
+        tools/appimage-runtime in Fledge's #{@platform} runtime is AppImage's
+        type 2 runtime, release #{pin.fetch('version')}, as Fledge's tasks/runtime_builder.rb
+        (RuntimeBuilder::AppImageRuntime) built it at Fledge commit #{commit}
+        from the commit #{pin.fetch('commit')} of
+        https://github.com/AppImage/type2-runtime, whose source is
+        #{File.basename(source.fetch('url'))} in this folder (SHA-256 #{source.fetch('sha256')},
+        from #{source.fetch('url')}). fledge build puts it, unchanged, at the
+        front of every AppImage it writes.
 
-        AppImage built it from the commit #{pin.fetch('commit')} of
-        https://github.com/AppImage/type2-runtime, whose source is #{archive}
-        in this folder (SHA-256 #{source.fetch('sha256')}, from
-        #{source.fetch('url')}). Its scripts/docker/Dockerfile builds it in Alpine
-        Linux 3.21 with scripts/common/install-dependencies.sh, which builds libfuse
-        #{@sources.fetch('libfuse').fetch('version')} (with patches/libfuse/mount.c.diff, in this folder's
-        archive) and squashfuse statically, and scripts/build-runtime.sh, which
-        links them, Alpine's zstd, zlib, and mimalloc, and musl into one static
-        program, and writes AppImage's magic bytes at offset 8.
+        It was built in Alpine Linux 3.24 with its packages gcc #{packages.fetch('gcc')},
+        musl-dev #{packages.fetch('musl-dev')}, zstd-static #{packages.fetch('zstd-static')}, mimalloc2-dev #{packages.fetch('mimalloc2-dev')},
+        meson #{packages.fetch('meson')}, and samurai #{packages.fetch('samurai')}, as AppImage's own
+        scripts/common/install-dependencies.sh and scripts/build-runtime.sh
+        build it, from these, each checked by its SHA-256:
+
+          zlib #{zlib.fetch('version')}, #{zlib.fetch('url')} (#{zlib.fetch('sha256')})
+          libfuse #{@sources.fetch('libfuse').fetch('version')}, ../libfuse/
+          squashfuse #{squashfuse.fetch('version')}, #{squashfuse.fetch('url')} (#{squashfuse.fetch('sha256')})
+
+        with PREFIX a folder of the build's own, and TYPE2 the folder this
+        folder's archive unpacks into:
+
+          (zlib)        ./configure --static --prefix=PREFIX && make && make install
+          (libfuse)     meson setup build --prefix=PREFIX --libdir=lib #{RuntimeBuilder::AppImageRuntime::LIBFUSE_OPTIONS.join(' ')}
+                        ninja -C build install
+          (squashfuse)  PKG_CONFIG_PATH=PREFIX/lib/pkgconfig ./configure --prefix=PREFIX
+                          --with-zlib=PREFIX #{RuntimeBuilder::AppImageRuntime::SQUASHFUSE_OPTIONS.join(' ')}
+                          CFLAGS="#{small}" LDFLAGS=-static
+                        make && make install && cp *.h PREFIX/include/squashfuse/
+          (runtime)     in TYPE2/src/runtime, with its version file naming the commit:
+                        make runtime CC="cc -IPREFIX/include -IPREFIX/include/squashfuse -IPREFIX/include/fuse3 -LPREFIX/lib"
+                        strip --strip-debug --strip-unneeded runtime
+                        and the bytes AI\\x02 written at offset #{RuntimeBuilder::AppImageRuntime::MAGIC_OFFSET}, as build-runtime.sh writes them
+
+        libfuse is built as its authors released it, without
+        TYPE2/patches/libfuse/mount.c.diff, which AppImage's scripts apply to
+        the libfuse they build, and which does not apply to libfuse #{@sources.fetch('libfuse').fetch('version')}.
 
         libfuse is under the GNU Lesser General Public License, version 2.1, and
         is linked into this program, so this folder and ../libfuse/ are what its
         section 6(a) asks for: to replace libfuse, build libfuse (modified or not)
-        as install-dependencies.sh does, run build-runtime.sh against it, and
-        put the program it writes at the front of the app's AppImage in place
-        of this one (or into tools/appimage-runtime, before fledge build runs).
+        as above, link the runtime against it the same way, and put the program
+        at the front of the app's AppImage in place of this one (or into
+        tools/appimage-runtime, before fledge build runs).
       BUILD
     end
 
@@ -181,11 +207,9 @@ class LicenseAudit
         libfuse #{pin.fetch('version')}, #{File.basename(pin.fetch('url'))} in this folder (SHA-256
         #{pin.fetch('sha256')}, from #{pin.fetch('url')}), is the
         libfuse that AppImage's type 2 runtime links statically into
-        tools/appimage-runtime, with AppImage's patch to its lib/mount.c
-        (patches/libfuse/mount.c.diff in ../appimage-runtime/'s archive). Its
-        scripts/common/install-dependencies.sh builds it with meson, as a static
-        library; ../appimage-runtime/BUILD.txt says how to rebuild the runtime
-        with it, or with another libfuse.
+        tools/appimage-runtime, unchanged, built with meson as a static
+        library; ../appimage-runtime/BUILD.txt says how, and how to rebuild
+        the runtime with it, or with another libfuse.
       BUILD
     end
 
@@ -193,7 +217,7 @@ class LicenseAudit
       source = pin.fetch("source")
       binary = pin.fetch("binary")
       <<~BUILD
-        tools/nsis/ in Fledge #{@version}'s #{@platform} runtime holds files of NSIS
+        tools/nsis/ in Fledge's #{@platform} runtime holds files of NSIS
         #{pin.fetch('version')}'s release for Windows, #{File.basename(binary.fetch('url'))} (SHA-256
         #{binary.fetch('sha256')}, from #{binary.fetch('url')}),
         unchanged: makensis, which fledge build runs to compile an app's setup
@@ -209,45 +233,8 @@ class LicenseAudit
       BUILD
     end
 
-    # What MSYS2 calls each Windows target's environment, its folder, and
-    # its compiler's triple.
-    GMP_BUILDS = {
-      "x64-mingw-ucrt" => { "environment" => "UCRT64", "folder" => "ucrt64", "triple" => "x86_64-w64-mingw32" },
-      "aarch64-mingw-ucrt" => { "environment" => "CLANGARM64", "folder" => "clangarm64", "triple" => "aarch64-w64-mingw32" },
-    }.freeze
-
-    private def gmp_text(pin)
-      build = GMP_BUILDS.fetch(@platform)
-      binary = (@platform == "aarch64-mingw-ucrt") ? pin.fetch("arm64") : pin
-      package = binary.fetch("package")
-      source = File.basename(pin.fetch("url"))
-      <<~BUILD
-        ruby/bin/ruby_builtin_dlls/libgmp-10.dll in Fledge #{@version}'s #{@platform}
-        runtime is GNU MP #{pin.fetch('version')} exactly as RubyInstaller ships it. It is byte
-        for byte (SHA-256 #{binary.fetch('dll_sha256')})
-        the file #{build.fetch('folder')}/bin/libgmp-10.dll of MSYS2's package
-        #{File.basename(package.fetch('url'))} (SHA-256 #{package.fetch('sha256')},
-        from #{package.fetch('url')}).
-
-        MSYS2 built that package from #{source} (SHA-256 #{pin.fetch('sha256')},
-        from #{pin.fetch('url')}), which is in this folder: GMP's release
-        tarball, MSYS2's patches, and the PKGBUILD that builds them, with
-        makepkg-mingw in MSYS2's #{build.fetch('environment')} environment. Unpack it with
-        tar --zstd -xf #{source}.
-
-        To replace it, build GMP (modified or not) as a DLL for #{build.fetch('triple')}
-        that uses the UCRT, name it libgmp-10.dll, and copy it over the app's
-        ruby\\bin\\ruby_builtin_dlls\\libgmp-10.dll. Ruby's DLL finds it there
-        through the side-by-side assembly ruby_builtin_dlls, whose manifest names
-        the file but no hash, and imports GMP's mpz functions by name.
-      BUILD
-    end
-
     private def commit
-      out, status = Open3.capture2("git", "-C", ROOT, "rev-parse", "HEAD")
-      status.success? ? out.strip : "unknown"
-    rescue SystemCallError
-      "unknown"
+      @commit ||= LicenseAudit.commit
     end
   end
 end

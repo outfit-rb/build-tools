@@ -61,8 +61,8 @@ PACKAGES=(
   libreadline8=8.1.2-1
 )
 
-# The Ruby that runs the task: rv-ruby's builds do not start on glibc
-# 2.35, so ruby/setup-ruby's own build of Ruby for Ubuntu 22.04, from
+# The Ruby that runs the task: ruby/setup-ruby's own build of Ruby for
+# Ubuntu 22.04, from
 # ruby/ruby-builder, at the folder it was built for. jdx/ruby's, which
 # need glibc 2.17, would serve too.
 DRIVER_VERSION=4.1.0-preview1
@@ -138,8 +138,10 @@ on_host() {
   # build wrote is the account's, and a chown to the account's ID,
   # which is another user's inside its user namespace, would take it away.
   [ "$(basename "$container")" = podman ] || owner=(-e "FLEDGE_OWNER=$(id -u):$(id -g)")
+  # The archive's notices name the commit that built it, which git in the
+  # image may not read from a checkout another user owns.
   "$container" run --rm -v "$root:/fledge" -v "$cache:/cache/fledge/downloads" -w /fledge \
-    -e XDG_CACHE_HOME=/cache ${owner[@]+"${owner[@]}"} "$IMAGE" \
+    -e XDG_CACHE_HOME=/cache -e "FLEDGE_COMMIT=$(git -C "$root" rev-parse HEAD)" ${owner[@]+"${owner[@]}"} "$IMAGE" \
     .github/scripts/ruby-archive.sh --in-image "$platform"
 }
 

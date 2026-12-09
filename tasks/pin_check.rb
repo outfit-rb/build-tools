@@ -43,8 +43,8 @@ class PinCheck
 
   # Each file new to runtime/sources.yml, downloaded and checked.
   private def downloads
-    old = files(YAML.safe_load(@before.fetch("runtime/sources.yml")))
-    (files(YAML.safe_load(@after.fetch("runtime/sources.yml"))) - old).uniq.filter_map do |url, sha256|
+    old = pinned(YAML.safe_load(@before.fetch("runtime/sources.yml")))
+    (pinned(YAML.safe_load(@after.fetch("runtime/sources.yml"))) - old).uniq.filter_map do |url, sha256|
       @cache.fetch(url, sha256)
       nil
     rescue Fledge::Error => e
@@ -54,7 +54,10 @@ class PinCheck
 
   private def licenses(to)
     components = YAML.safe_load(@after.fetch("runtime/licenses.yml")).fetch("components").to_h { |component| [component.fetch("id"), component] }
-    named = @entry.fetch("licenses", []).map { |id| [id, to] }
+    # The license map names an Alpine package's upstream version, as the
+    # move writes it (PinWatch::Upstream#released).
+    released = @entry["package"] ? PinWatch::AlpinePackage.upstream(to) : to
+    named = @entry.fetch("licenses", []).map { |id| [id, released] }
     if (release = @entry["release"])
       name = YAML.safe_load(@after.fetch("runtime/sources.yml")).dig(*@entry.fetch("pins").first.split("."), release.fetch("field")).to_s
       named += release.fetch("licenses", []).map { |id| [id, name] }
@@ -62,6 +65,18 @@ class PinCheck
     named.map do |id, version|
       component = components[id] or next "runtime/licenses.yml has no entry #{id}"
       "runtime/licenses.yml's #{id} does not name #{version}" unless component.to_s.include?(version)
+    end
+  end
+
+  # Every URL and SHA-256 +sources+ pins: those of its mappings, and,
+  # for an MSYS2 set, each package's file and signature below the
+  # entry's mirror, which the set names by path alone.
+  private def pinned(sources)
+    return files(sources) unless (mirror = @entry["mirror"])
+
+    packages = sources.dig(*@entry.fetch("pins").first.split(".")).except("version").values.reduce(:merge)
+    files(sources) + packages.flat_map do |path, pin|
+      [["#{mirror}/#{path}", pin.fetch("sha256")], ["#{mirror}/#{path}.sig", pin.fetch("signature")]]
     end
   end
 

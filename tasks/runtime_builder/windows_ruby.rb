@@ -9,14 +9,13 @@ require "fileutils"
 require_relative "../../lib/fledge/binary"
 
 class RuntimeBuilder
-  # The Ruby of a Windows runtime whose Ruby pin names no archive: Ruby's
-  # DLL and its extensions, built from ruby-build's Ruby pin and
-  # musl-ruby's library pins, as RubyArchive builds the Ruby of the macOS
-  # and glibc Linux runtimes, in an MSYS2 of the build's own (Msys2).
-  # Ruby's own extensions link OpenSSL, libyaml, libffi, and zlib
-  # statically, and GCC's helpers statically too, so that every file of
-  # the tree imports only Windows' own DLLs and Ruby's (#check_imports).
-  # Windows builds it in place of RubyInstaller's tree.
+  # The Ruby of a Windows runtime: Ruby's DLL and its extensions, built
+  # from ruby-build's Ruby pin and musl-ruby's library pins, as
+  # RubyArchive builds the Ruby of the macOS and glibc Linux runtimes, in
+  # an MSYS2 of the build's own (Msys2). Ruby's own extensions link
+  # OpenSSL, libyaml, libffi, and zlib statically, and GCC's helpers
+  # statically too, so that every file of the tree imports only Windows'
+  # own DLLs and Ruby's (#check_imports).
   class WindowsRuby
     # OpenSSL's Configure target for each Windows platform. OpenSSL 3.5
     # has none for ARM64, so that one is runtime/openssl/mingwarm64.conf's,
@@ -201,10 +200,10 @@ class RuntimeBuilder
       end
     end
 
-    # How this Ruby finds its CA certificates: in the bundle it carries
-    # where RubyInstaller's carries one, lib/ruby/ABI/etc/ssl/cert.pem
-    # (to which installed.yml's Windows delivery adds an authority), unless
-    # SSL_CERT_FILE names another, as RubyInstaller's does, and never in
+    # How this Ruby finds its CA certificates: in the bundle it carries,
+    # lib/ruby/ABI/etc/ssl/cert.pem (to which installed.yml's Windows
+    # delivery adds an authority), unless SSL_CERT_FILE names another, and
+    # never in
     # OpenSSL's compiled-in folder (Shared), which an app run without an
     # installer does not have. OpenSSL reads the file from a variable of
     # its own, renamed as Certificates renames it, which openssl.rb sets

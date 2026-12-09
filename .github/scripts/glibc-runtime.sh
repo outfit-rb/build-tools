@@ -22,7 +22,9 @@
 # (runtime/sources.yml's manylinux-ruby), and the AlmaLinux Perl
 # packages into the folder Fledge's builds keep downloads in
 # ($XDG_CACHE_HOME/fledge/downloads), each checked by its SHA-256, with
-# the computer's own Ruby.
+# the computer's own Ruby. Before the image, it builds AppImage's
+# runtime, which links musl, in Alpine (appimage_runtime, below), the
+# same way.
 #
 #   .github/scripts/glibc-runtime.sh --in-image PLATFORM ARCHIVE PACKAGE...
 #
@@ -141,19 +143,49 @@ on_host() {
   done
   local image
   image=$(pin manylinux images "$platform")
+  appimage_runtime "$root" "$cache" "$rubies"
   set -- .github/scripts/glibc-runtime.sh --in-image "$platform" "/cache/fledge/downloads/${archive#"$cache"/}" \
     "${packages[@]/#"$cache"//cache/fledge/downloads}"
+  # The runtime's notices name the commit that built it, which git in the
+  # image may not read from a checkout another user owns.
+  FLEDGE_COMMIT=$(git rev-parse HEAD)
+  export FLEDGE_COMMIT
   if command -v docker >/dev/null; then
     exec docker run --rm -v "$root:/fledge" -v "$cache:/cache/fledge/downloads" -v "$rubies:/cache/fledge/rubies" \
-      -w /fledge -e XDG_CACHE_HOME=/cache -e SOURCE_DATE_EPOCH -e FLEDGE_OWNER="$(id -u):$(id -g)" "$image" "$@"
+      -w /fledge -e XDG_CACHE_HOME=/cache -e SOURCE_DATE_EPOCH -e FLEDGE_COMMIT -e FLEDGE_APPIMAGE_RUNTIME \
+      -e FLEDGE_OWNER="$(id -u):$(id -g)" "$image" "$@"
   fi
   unprivileged "$image" "$root" "$cache" "$rubies" "$@"
 }
+
+# appimage_runtime ROOT CACHE RUBIES: AppImage's runtime links musl
+# statically, and this image has no musl, so it is built first in the
+# Alpine image the musl runtimes build in (runtime/sources.yml's
+# images.alpine-ruby), into the checkout, and FLEDGE_APPIMAGE_RUNTIME
+# names it for the build in this image, which puts it in tools/. The
+# file is removed first, so that a failed build leaves none an earlier
+# commit made.
+appimage_runtime() {
+  local root=$1 cache=$2 rubies=$3 image built=tmp/appimage-runtime/runtime-$machine
+  image=$(pin images alpine-ruby image)
+  rm -f "$root/$built"
+  set -- sh -c "trap '.github/scripts/hand-back.sh /fledge /cache/fledge' EXIT
+    .github/scripts/alpine-packages.sh appimage && ruby tasks/runtime_builder.rb appimage-runtime $built"
+  if command -v docker >/dev/null; then
+    docker run --rm -v "$root:/fledge" -v "$cache:/cache/fledge/downloads" -w /fledge -e XDG_CACHE_HOME=/cache \
+      -e FLEDGE_OWNER="$(id -u):$(id -g)" "$image" "$@"
+  else
+    unprivileged "$image" "$root" "$cache" "$rubies" "$@"
+  fi
+  FLEDGE_APPIMAGE_RUNTIME=/fledge/$built
+  export FLEDGE_APPIMAGE_RUNTIME
+}
+
 # unprivileged IMAGE ROOT CACHE RUBIES COMMAND...: runs COMMAND in IMAGE as
-# docker run would, with no daemon and no root. crane export writes the
-# image's filesystem, its layers applied in order, as one tar; the
-# image's environment is its config's Env. Files it writes are already
-# the caller's, so no FLEDGE_OWNER.
+# docker run would, with no daemon and no root, and returns its status.
+# crane export writes the image's filesystem, its layers applied in
+# order, as one tar; the image's environment is its config's Env. Files
+# it writes are already the caller's, so no FLEDGE_OWNER.
 unprivileged() {
   local image=$1 root=$2 cache=$3 rubies=$4 rootfs status=0 variable
   shift 4
@@ -169,7 +201,9 @@ unprivileged() {
   while IFS= read -r variable; do
     environment+=(--setenv "${variable%%=*}" "${variable#*=}")
   done < <(crane config "$image" | ruby -rjson -e 'puts JSON.parse(STDIN.read).dig("config", "Env")')
-  [ -z "${SOURCE_DATE_EPOCH:-}" ] || environment+=(--setenv SOURCE_DATE_EPOCH "$SOURCE_DATE_EPOCH")
+  for variable in SOURCE_DATE_EPOCH FLEDGE_COMMIT FLEDGE_APPIMAGE_RUNTIME; do
+    [ -z "${!variable:-}" ] || environment+=(--setenv "$variable" "${!variable}")
+  done
   bwrap --unshare-user --uid 0 --gid 0 --unshare-pid --unshare-ipc --unshare-uts --die-with-parent \
     --bind "$rootfs" / --proc /proc --dev /dev --tmpfs /tmp --ro-bind /etc/resolv.conf /etc/resolv.conf \
     --bind "$root" /fledge --bind "$cache" /cache/fledge/downloads --bind "$rubies" /cache/fledge/rubies --chdir /fledge \
@@ -177,7 +211,7 @@ unprivileged() {
   # The image keeps some folders read-only, which rm cannot empty.
   chmod -R u+w "$rootfs"
   rm -rf "$rootfs"
-  exit "$status"
+  return "$status"
 }
 
 if [ "${1:-}" = --in-image ]; then

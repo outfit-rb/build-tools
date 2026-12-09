@@ -5,8 +5,15 @@
 #
 #   alpine-packages.sh build    what builds a musl runtime: a C toolchain,
 #                               Rust for YJIT, Perl for OpenSSL's build,
-#                               and binutils, whose objdump the license
-#                               audit reads compiled files with
+#                               binutils, whose objdump the license
+#                               audit reads compiled files with, and
+#                               what appimage installs
+#   alpine-packages.sh appimage what builds AppImage's runtime
+#                               (RuntimeBuilder::AppImageRuntime), which
+#                               .github/scripts/glibc-runtime.sh builds
+#                               here for a glibc runtime: a C toolchain,
+#                               meson and samurai for libfuse, and the
+#                               static zstd and mimalloc it links
 #   alpine-packages.sh apps     what a developer on Alpine builds apps
 #                               with: git for Bundler, binutils' objdump,
 #                               squashfs-tools' mksquashfs for an
@@ -39,8 +46,9 @@
 
 set -eu
 
-case "${1:?usage: alpine-packages.sh build|apps|deliver|parity}" in
-  build) names="build-base gcc musl-dev make linux-headers rust cargo perl binutils file tar xz zstd" ;;
+case "${1:?usage: alpine-packages.sh build|appimage|apps|deliver|parity}" in
+  build) names="build-base gcc musl-dev make linux-headers rust cargo perl binutils file tar xz zstd meson samurai zstd-dev zstd-static mimalloc2-dev" ;;
+  appimage) names="build-base gcc musl-dev make linux-headers binutils tar xz meson samurai zstd-dev zstd-static mimalloc2-dev" ;;
   apps) names="git binutils tar squashfs-tools build-base gcc musl-dev make linux-headers pkgconf" ;;
   deliver) names="util-linux-misc procps-ng desktop-file-utils file curl" ;;
   parity) names="glib" ;;

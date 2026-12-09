@@ -15,9 +15,8 @@ class RuntimeBuilder
   module Pruning
     # The bundled gems of the Ruby whose source is the folder +source+, as
     # its gems/bundled_gems lists them. A Ruby built from source keeps
-    # these, not runtime/sources.yml's list, which is for the prebuilt
-    # Rubies a runtime copies: a later snapshot of Ruby's master may
-    # bundle a gem that list lacks, and pruning by it would remove one.
+    # these: a later snapshot of Ruby's master may bundle a gem an earlier
+    # one lacks, and pruning by the earlier list would remove it.
     def self.bundled_gems(source)
       File.foreach(File.join(source, "gems", "bundled_gems")).filter_map { |line| line[/\A[^#\s]+/] }
     end
@@ -25,9 +24,8 @@ class RuntimeBuilder
     # Removes, from a copy of a Ruby's lib/ruby at +ruby+, what no running
     # Ruby code reads, and what a standard Ruby 4.1 does not install.
     # Returns the names of the executables of the gems it removed, for
-    # prune_bin. +bundled+ names Ruby's bundled gems, from
-    # runtime/sources.yml or from the Ruby's source (bundled_gems). Each
-    # removal, and why no app can miss it:
+    # prune_bin. +bundled+ names Ruby's bundled gems, from the Ruby's
+    # source (bundled_gems). Each removal, and why no app can miss it:
     #
     # [*.dSYM] macOS debug symbols, read by debuggers and crash reporters,
     #          never by Ruby.
@@ -41,13 +39,11 @@ class RuntimeBuilder
     #          (mkmf.rb, "can't find header files for ruby").
     # [gems/4.1.0+5/doc] RDoc and ri documentation, read by the rdoc and ri
     #          tools a developer runs, never by an app's requires.
-    # [portable_ruby_gems.rb, and gems no standard Ruby installs] rv-ruby's and
-    #          jdx/ruby's own additions (a load-path helper for their executables, and
-    #          bootsnap and msgpack): a standard Ruby 4.1, and
-    #          RubyInstaller's, has none of them, so an app that worked
-    #          under ruby never needed them. Gems that are neither default
-    #          gems nor in +bundled+ go, with their specification, cache,
-    #          build information, and extensions.
+    # [gems no standard Ruby installs] A standard Ruby 4.1 has none of
+    #          them, so an app that worked under ruby never needed them.
+    #          Gems that are neither default gems nor in +bundled+ go, with
+    #          their specification, cache, build information, and
+    #          extensions.
     #
     # Everything else stays: the standard library, every default and
     # bundled gem, each gem's executables, the .gem cache (gem pristine and
@@ -55,7 +51,6 @@ class RuntimeBuilder
     # and C extensions.
     def self.prune(ruby, bundled)
       FileUtils.rm_rf(Dir.glob(File.join(ruby, "**", "*.dSYM")))
-      FileUtils.rm_f(Dir.glob(File.join(ruby, "*", "*", "portable_ruby_gems.rb")))
       FileUtils.rm_f(Dir.glob(File.join(ruby, "**", "*.{a,h}")))
       FileUtils.rm_rf(Dir.glob(File.join(ruby, "**", "pkgconfig")))
       Dir.glob(File.join(ruby, "gems", "*")).flat_map { |gems| prune_gems(gems, bundled) }
@@ -126,9 +121,8 @@ class RuntimeBuilder
       executables.each { |name| FileUtils.rm_f(File.join(bin, name)) }
     end
 
-    # Removes, from a copy of RubyInstaller's tree at +tree+, what no
-    # running Ruby code reads, as prune does for lib\ruby, and
-    # RubyInstaller's own tools for setting up a developer's computer:
+    # Removes, from a copy of a Windows Ruby's tree at +tree+, what no
+    # running Ruby code reads, as prune does for lib\ruby:
     #
     # [share\] Ruby's HTML documentation and ri data, for the rdoc and ri
     #          tools.
@@ -139,21 +133,13 @@ class RuntimeBuilder
     #          test program of every have_func, have_library, and try_link
     #          against ($(LIBRUBYARG), mkmf.rb, link_config), so that an
     #          app's own running mkmf works.
-    # [packages\, ridk_use\, bin\ridk.cmd, bin\ridk.ps1,
-    #          bin\setrbvars.cmd, bin\startmenu.rb] The MSYS2 keyring and
-    #          ridk, which install and select MSYS2 compilers for a
-    #          developer, and the scripts that set up a developer's shell
-    #          and the Start menu; they work only beside an installed
-    #          RubyInstaller and MSYS2.
     #
     # Every program and DLL stays (ruby.exe and rubyw.exe for RbConfig.ruby
     # and Gem.ruby, and the DLLs some extension's manifest names), and so
-    # do the gems' command-line wrappers (gem.cmd, bundle.bat, ...) and
-    # RubyInstaller's own Ruby library in site_ruby.
+    # do the gems' command-line wrappers (gem.cmd, bundle.bat, ...).
     def self.prune_windows(tree, bundled)
-      FileUtils.rm_rf(%w[share packages ridk_use lib/pkgconfig].map { |path| File.join(tree, path) })
+      FileUtils.rm_rf(%w[share lib/pkgconfig].map { |path| File.join(tree, path) })
       FileUtils.rm_f(Dir.glob(File.join(tree, "lib", "*.a")) - Dir.glob(File.join(tree, "lib", "*.dll.a")))
-      FileUtils.rm_f(%w[ridk.cmd ridk.ps1 setrbvars.cmd startmenu.rb].map { |name| File.join(tree, "bin", name) })
       prune_bin(File.join(tree, "bin"), prune(File.join(tree, "lib", "ruby"), bundled))
     end
   end

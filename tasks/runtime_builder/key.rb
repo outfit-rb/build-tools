@@ -16,8 +16,9 @@ class RuntimeBuilder
   # runtime's inputs are the pins (runtime/sources.yml), the rest of
   # runtime/ (the launcher's C, the notices, the license records but
   # runtime/audited.yml, which CI's runs write), the build tasks and the
-  # parts of lib/ they use, the platform, the computer that builds,
-  # Fledge's version, and the toolchain's versions.
+  # parts of lib/ they use, the platform, the computer that builds, and
+  # the toolchain's versions. Fledge's version is none of them: nothing a
+  # runtime holds names it.
   class Key
     # The files of each input of a runtime, as globs under the
     # repository's root.
@@ -33,7 +34,6 @@ class RuntimeBuilder
         tasks/download_cache.rb
       ],
       "Fledge's library code" => %w[
-        lib/fledge/version.rb
         lib/fledge/platform.rb
         lib/fledge/runtimes.rb
         lib/fledge/download.rb

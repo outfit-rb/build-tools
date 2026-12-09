@@ -5,8 +5,8 @@
 
 # What ships inside every app Fledge builds: the map the license audit
 # checks every runtime against. tasks/license_audit.rb reads this file
-# and a runtime tree (a built runtime, or the whole rv-ruby or
-# RubyInstaller tree it came from), and fails unless:
+# and a runtime tree (a built runtime, or the Ruby prefix of Fledge's own
+# Ruby archive), and fails unless:
 #
 #   - every file in the tree belongs to a component below or to a gem
 #     whose specification the tree holds, and every compiled file is one
@@ -115,6 +115,8 @@ signatures:
 #   embedded:  files the component is compiled into, each with a string
 #              that proves its version is still the one named here
 #   source:    the runtime/sources.yml pin of its source, for LGPL code
+#   notice:    the folder of runtime/notices/ that holds its license
+#              text, or a list of folders when it carries more than one
 #   first_party: Fledge's own work, which NOTICES.txt and
 # docs/reference/licensing.md              name as Fledge's, and into which no
 # LGPL library may be              linked
@@ -122,15 +124,16 @@ signatures:
 #              holds and Fledge's own Ruby archive (tasks/ruby_archive.rb)
 #              does not: the launcher, AppImage, Fledge's extensions
 #   ruby_build: which build of Ruby the entry describes, or a list of
-#              them: upstream (the one rv-ruby or RubyInstaller
-#              publishes), jdx (jdx/ruby's), or fledge (Fledge's own,
+#              them: upstream (the build of a platform whose Ruby pin
+#              in runtime/sources.yml has no build key, as musl Linux's
+#              and the phones' have none), or fledge (Fledge's own,
 #              tasks/ruby_archive.rb), as the platform's Ruby pin in
 #              runtime/sources.yml says by its build key; an entry
 #              without it describes any
 components:
   - id: fledge
     name: Fledge launcher and RubyGems defaults
-    version: "{fledge_version}"
+    version: "{fledge}"
     license: MIT
     first_party: true
     kind: program
@@ -149,8 +152,8 @@ components:
     # bin/ruby on macOS and Linux is Ruby's main.c with Fledge's code that
     # chooses its locale and hands an app's own program back to its
     # launcher (runtime/launcher/ruby_main.c), and so
-    # are ruby.exe and rubyw.exe on Windows, in place of RubyInstaller's
-    # (runtime/launcher/windows_relaunch.c).
+    # are ruby.exe and rubyw.exe on Windows, in place of the ones Ruby's
+    # build installs (runtime/launcher/windows_relaunch.c).
     embedded:
       - files: ["{prefix}bin/ruby", "{prefix}bin/{ruby,rubyw}.exe"]
         evidence: "ruby: could not run "
@@ -161,7 +164,7 @@ components:
   # the RubyGems defaults, in each Ruby it carries.
   - id: fledge-mobile
     name: Fledge's RubyGems defaults
-    version: "{fledge_version}"
+    version: "{fledge}"
     license: MIT
     first_party: true
     kind: files
@@ -188,7 +191,7 @@ components:
   # extension (same document, "Certificates").
   - id: fledge-embedding
     name: Fledge's embedding API, and the library and packages it is built into
-    version: "{fledge_version}"
+    version: "{fledge}"
     license: MIT
     first_party: true
     kind: program
@@ -216,17 +219,17 @@ components:
   # runtime/sources.yml pins under ruby-build, whose commit names it.
   - id: rust-std-fledge
     name: The Rust standard library, compiled into Ruby's YJIT and ZJIT
-    version: 1.99.1
+    version: 1.100.1
     license: MIT OR Apache-2.0
     kind: program
-    download: https://github.com/rust-lang/rust/tree/1.99.1
+    download: https://github.com/rust-lang/rust/tree/1.100.1
     notice: rust
     ships: compiled into the launcher, bin/ruby, and the static libruby in lib/, which mkmf links against
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
     ruby_build: fledge
     embedded:
       - files: [launcher, "{prefix}bin/ruby", "{prefix}lib/libruby*-static.a"]
-        evidence: /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/
+        evidence: /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/
 
   - id: gcc-runtime
     name: GCC's runtime library (libgcc), linked statically into the launcher and bin/ruby (-static-libgcc)
@@ -241,7 +244,8 @@ components:
         evidence: "GCC: ("
 
   # The musl runtimes build their Ruby from source in Alpine,
-  # with Alpine's Rust and GCC, whose versions ci.yml pins.
+  # with Alpine's Rust and GCC, whose versions runtime/sources.yml pins
+  # (alpine-packages).
   - id: rust-std-musl
     name: The Rust standard library, compiled into Ruby's YJIT and ZJIT
     version: 1.96.1
@@ -352,40 +356,6 @@ components:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/openssl.{so}"]
         evidence: "OpenSSL 3.5.10 "
 
-  - id: openssl-dlls
-    name: OpenSSL (libcrypto-3-x64.dll, libssl-3-x64.dll, and its engines and providers)
-    version: 3.6.5
-    license: Apache-2.0
-    kind: shared_library
-    download: https://github.com/openssl/openssl/releases/download/openssl-3.6.5/openssl-3.6.5.tar.gz
-    notice: openssl
-    ships: shared libraries in ruby/lib/ruby/{abi}/{arch}/ and ruby/lib/ruby/{abi}/lib/
-    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    ruby_build: upstream
-    files: ["{prefix}lib/ruby/{abi}/{arch}/lib{crypto,ssl}-3-{x64,arm64}.dll", "{prefix}lib/ruby/{abi}/lib/{engines-3,ossl-modules}/*.dll"]
-    binaries: ["{prefix}lib/ruby/{abi}/{arch}/lib{crypto,ssl}-3-{x64,arm64}.dll", "{prefix}lib/ruby/{abi}/lib/{engines-3,ossl-modules}/*.dll"]
-    embedded:
-      - files: ["{prefix}lib/ruby/{abi}/{arch}/libcrypto-3-{x64,arm64}.dll"]
-        evidence: "OpenSSL 3.6.5 "
-
-  # libyaml as the Ruby that rv-ruby publishes compiles it on macOS and
-  # glibc Linux, with its header and static library for compiling gems.
-  - id: libyaml-glibc
-    name: libyaml, compiled into Ruby's psych extension, with its header and static library for compiling gems
-    version: 0.2.5
-    license: MIT
-    kind: program
-    download: https://github.com/yaml/libyaml/releases/download/0.2.5/yaml-0.2.5.tar.gz
-    notice: libyaml
-    ships: "compiled into lib/ruby/{abi}/{arch}/psych.{so}, and as include/yaml.h and lib/libyaml.a for fledge build to compile gems against"
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
-    ruby_build: upstream
-    files: ["{prefix}lib/libyaml.a", "{prefix}include/yaml.h", "{prefix}lib/pkgconfig/yaml-0.1.pc"]
-    binaries: ["{prefix}lib/libyaml.a"]
-    embedded:
-      - files: ["{prefix}lib/ruby/{abi}/{arch}/psych.{so}"]
-        evidence: "0.2.5\0"
-
   # libyaml as Fledge's own build of Ruby compiles it, from the pin the
   # musl runtimes' Ruby takes. It links libyaml statically into psych; a
   # runtime keeps its header and static library for compiling gems, and
@@ -434,64 +404,34 @@ components:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/psych.{so}"]
         evidence: "0.2.7\0"
 
-  - id: libyaml-dll
-    name: libyaml (libyaml-0-2.dll)
-    version: 0.2.5
-    license: MIT
-    kind: shared_library
-    download: https://github.com/yaml/libyaml/releases/download/0.2.5/yaml-0.2.5.tar.gz
-    notice: libyaml
-    ships: a shared library in ruby/lib/ruby/{abi}/x64-mingw-ucrt/
-    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    ruby_build: upstream
-    files: ["{prefix}lib/ruby/{abi}/{arch}/libyaml-0-2.dll"]
-    binaries: ["{prefix}lib/ruby/{abi}/{arch}/libyaml-0-2.dll"]
-    embedded:
-      - files: ["{prefix}lib/ruby/{abi}/{arch}/libyaml-0-2.dll"]
-        evidence: "0.2.5\0"
-
-  - id: zlib
-    name: zlib, compiled into Ruby's zlib extension
-    version: 1.3.2
-    license: Zlib
-    kind: program
-    download: https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz
-    notice: zlib
-    ships: "compiled into lib/ruby/{abi}/{arch}/zlib.so"
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
-    ruby_build: upstream
-    embedded:
-      - files: ["{prefix}lib/ruby/{abi}/{arch}/zlib.{so}"]
-        evidence: "deflate 1.3.2 "
-
   # zlib as Fledge's own build of Ruby compiles it, from the pin the musl
   # runtimes' Ruby takes.
   - id: zlib-fledge
     name: zlib, compiled into Ruby's zlib extension
-    version: 1.3.2
+    version: 1.4
     license: Zlib
     kind: program
-    download: https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz
+    download: https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz
     notice: zlib
     ships: "compiled into lib/ruby/{abi}/{arch}/zlib.{so}"
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
     ruby_build: fledge
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/zlib.{so}"]
-        evidence: "deflate 1.3.2 "
+        evidence: "deflate 1.4 "
 
   - id: zlib-musl
     name: zlib, compiled into Ruby's zlib extension
-    version: 1.3.2
+    version: 1.4
     license: Zlib
     kind: program
-    download: https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz
+    download: https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz
     notice: zlib
     ships: "compiled into lib/ruby/{abi}/{arch}/zlib.so"
     platforms: [x86_64-linux-musl, aarch64-linux-musl]
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/zlib.so"]
-        evidence: "deflate 1.3.2 "
+        evidence: "deflate 1.4 "
 
   # BLAKE3's reference C implementation, which Ruby 4.1 vendors in
   # ext/digest/blake3 for Digest::BLAKE3 (ruby/ruby df881376ca, "initial
@@ -515,21 +455,23 @@ components:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/digest/blake3.{so}"]
         evidence: "1.8.5\0"
 
-  # AppImage's type 2 runtime, as AppImage released it (runtime/sources.yml),
-  # and what its own build links into it statically (its
-  # scripts/common/install-dependencies.sh and, for Alpine 3.21's
-  # packages, scripts/docker/Dockerfile): libfuse, which is LGPL and
-  # allowed linked into the runtime only because the runtime's source and
-  # libfuse's are both published (source), so the runtime can be rebuilt
-  # with another libfuse (LGPL-2.1, section 6(a)); and permissive
-  # libraries.
+  # AppImage's type 2 runtime, built from the source of AppImage's release
+  # (runtime/sources.yml; RuntimeBuilder::AppImageRuntime), and what it
+  # links statically: libfuse, which is LGPL and allowed linked into the
+  # runtime only because the runtime's source and libfuse's are both
+  # published (source), so the runtime can be rebuilt with another
+  # libfuse (LGPL-2.1, section 6(a)); and permissive libraries, squashfuse
+  # and zlib from their pins, and musl, zstd, and mimalloc from the
+  # alpine-packages the build installs. zstd's version string is not
+  # linked, so its evidence is the runtime's own notice of it, as musl's
+  # is; their versions, and mimalloc's, are those of alpine-packages' pins.
   - id: appimage-runtime
     name: AppImage's type 2 runtime, the program at the front of an app's AppImage
     version: "20251108"
     license: MIT
     kind: program
     archive: false
-    download: https://github.com/AppImage/type2-runtime/releases/tag/20251108
+    download: https://github.com/AppImage/type2-runtime/tree/dd6cebedcbddde9c82f89b011e8e1d40b6e43868
     notice: appimage-runtime
     source: appimage-runtime
     ships: tools/appimage-runtime, which fledge build puts at the front of the app's AppImage, and in its folder and archive only when fledge.kdl sets build-tools
@@ -542,68 +484,68 @@ components:
 
   - id: libfuse
     name: libfuse, which mounts the AppImage's file system, linked into the AppImage runtime
-    version: 3.15.0
+    version: 3.18.3
     license: LGPL-2.1-only
     kind: program
     archive: false
-    download: https://github.com/libfuse/libfuse/releases/download/fuse-3.15.0/fuse-3.15.0.tar.xz
+    download: https://github.com/libfuse/libfuse/releases/download/fuse-3.18.3/fuse-3.18.3.tar.gz
     notice: libfuse
     source: libfuse
     ships: linked into tools/appimage-runtime, whose own source Fledge publishes with libfuse's, so it can be rebuilt with another libfuse
     platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
     embedded:
       - files: [tools/appimage-runtime]
-        evidence: "3.15.0"
+        evidence: "3.18.3"
 
   - id: squashfuse
     name: squashfuse, which reads the AppImage's file system, linked into the AppImage runtime
-    version: 0.5.2
+    version: 0.6.5
     license: BSD-2-Clause
     kind: program
     archive: false
-    download: https://github.com/vasi/squashfuse/archive/0.5.2.tar.gz
+    download: https://github.com/vasi/squashfuse/releases/download/0.6.5/squashfuse-0.6.5.tar.gz
     notice: squashfuse
     ships: linked into tools/appimage-runtime
     platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
     embedded:
       - files: [tools/appimage-runtime]
-        evidence: "squashfuse 0.5.2"
+        evidence: "squashfuse 0.6.5"
 
   - id: zstd
     name: Zstandard (libzstd), which decompresses the AppImage's file system, linked into the AppImage runtime
-    version: 1.5.6
+    version: 1.6.0
     license: BSD-3-Clause OR GPL-2.0-only
     kind: program
     archive: false
-    download: https://github.com/facebook/zstd/releases/tag/v1.5.6
+    download: https://github.com/facebook/zstd/releases/tag/v1.6.0
     notice: zstd
     ships: linked into tools/appimage-runtime
     platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
     embedded:
       - files: [tools/appimage-runtime]
-        evidence: "1.5.6"
+        evidence: "libzstd, licensed under the terms of"
 
   - id: zlib-appimage
     name: zlib, linked into the AppImage runtime
-    version: 1.3.1
+    version: 1.4
     license: Zlib
     kind: program
     archive: false
-    download: https://github.com/madler/zlib/releases/tag/v1.3.1
+    download: https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz
     notice: zlib
     ships: linked into tools/appimage-runtime
     platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
     embedded:
       - files: [tools/appimage-runtime]
-        evidence: "inflate 1.3.1 "
+        evidence: "inflate 1.4 "
 
   - id: musl
     name: musl, the C library the AppImage runtime is linked with
-    version: 1.2.5
+    version: 1.2.6
     license: MIT
     kind: program
     archive: false
-    download: https://musl.libc.org/releases/musl-1.2.5.tar.gz
+    download: https://musl.libc.org/releases/musl-1.2.6.tar.gz
     notice: musl
     ships: linked into tools/appimage-runtime
     platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
@@ -613,11 +555,11 @@ components:
 
   - id: mimalloc
     name: mimalloc, the memory allocator linked into the AppImage runtime
-    version: 2.1.7
+    version: 2.2.7
     license: MIT
     kind: program
     archive: false
-    download: https://github.com/microsoft/mimalloc/releases/tag/v2.1.7
+    download: https://github.com/microsoft/mimalloc/tree/v2.2.7
     notice: mimalloc
     ships: linked into tools/appimage-runtime
     platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
@@ -627,7 +569,7 @@ components:
 
   - id: gcc-runtime-alpine
     name: GCC's runtime library (libgcc), linked statically by Alpine's compiler into the AppImage runtime
-    version: 14.2.0
+    version: 15.2.0
     license: GPL-3.0-or-later WITH GCC-exception-3.1
     kind: program
     archive: false
@@ -636,7 +578,7 @@ components:
     platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
     embedded:
       - files: [tools/appimage-runtime]
-        evidence: "GCC: (Alpine 14.2.0) 14.2.0"
+        evidence: "GCC: (Alpine 15.2.0) 15.2.0"
 
   # NSIS: zlib-licensed, but for its compressors' modules, bzip2's in
   # makensis and LZMA's, under the Common Public License, in makensis and
@@ -688,6 +630,15 @@ components:
     sha256:
       tools/llvm-readobj.exe: a8349b85026d5468a94e8334a63bb85c6edb860f4f479c1fba29385c4ef7d36a
 
+  # zlib 1.3.2 is the version LLVM's build_llvm_release.bat names at
+  # llvmorg-23.1.4, and at its newest release, llvmorg-23.1.7. zlib 1.3.2
+  # has CVE-2026-85091, a heap overflow in gz_write after a failed write
+  # (zlib 1.2.11 through 1.3.2; fixed in 1.4), which does not reach
+  # llvm-readobj. Its file holds none of the strings of zlib's gz-file
+  # code (gzlib.c, gzread.c, gzwrite.c), and llvm/lib/Support/Compression.cpp
+  # at llvmorg-23.1.4 calls only ::compress2 and ::uncompress. The file has
+  # no symbol table, so the absence is read from its bytes (2026-12-08),
+  # not from its imports; other callers of zlib in LLVM were not read.
   - id: zlib-llvm-readobj
     name: zlib, linked into llvm-readobj
     version: 1.3.2
@@ -716,139 +667,47 @@ components:
       - files: [tools/llvm-readobj.exe]
         evidence: "Unknown frame descriptor"
 
-  - id: zlib-dll
-    name: zlib (zlib1.dll)
-    version: "1.4"
-    license: Zlib
-    kind: shared_library
-    download: https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz
-    notice: zlib
-    ships: a shared library in ruby/lib/ruby/{abi}/{arch}/
-    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    ruby_build: upstream
-    files: ["{prefix}lib/ruby/{abi}/{arch}/zlib1.dll"]
-    binaries: ["{prefix}lib/ruby/{abi}/{arch}/zlib1.dll"]
-    embedded:
-      - files: ["{prefix}lib/ruby/{abi}/{arch}/zlib1.dll"]
-        evidence: "deflate 1.4 "
-
-  # The zlib DLL RubyInstaller's head build of Ruby imports from zlib.so
-  # and does not ship, which the runtime adds from MSYS2's package of the
-  # same zlib build whose zlib1.dll it ships (runtime/sources.yml,
-  # windows-dlls), checked byte for byte.
-  - id: zlib-libz-dll
-    name: zlib (libz-1.dll), from MSYS2's zlib 1.4-2
-    version: "1.4"
-    license: Zlib
-    kind: shared_library
-    download: https://repo.msys2.org/mingw/sources/mingw-w64-zlib-1.4-2.src.tar.zst
-    notice: zlib
-    ships: a shared library in ruby/lib/ruby/{abi}/{arch}/, beside zlib.so, which imports it
-    platforms: [x64-mingw-ucrt]
-    ruby_build: upstream
-    files: ["{prefix}lib/ruby/{abi}/{arch}/libz-1.dll"]
-    binaries: ["{prefix}lib/ruby/{abi}/{arch}/libz-1.dll"]
-    embedded:
-      - files: ["{prefix}lib/ruby/{abi}/{arch}/libz-1.dll"]
-        evidence: "deflate 1.4 "
-    sha256:
-      "{prefix}lib/ruby/{abi}/{arch}/libz-1.dll": 934103c50623302548a1cf66fbc22f0029e4eb4556343252a505e2fc005e835f
-
-  # The same zlib, from MSYS2's CLANGARM64 package, for Windows on ARM64.
-  - id: zlib-libz-dll-arm64
-    name: zlib (libz-1.dll), from MSYS2's zlib 1.4-2
-    version: "1.4"
-    license: Zlib
-    kind: shared_library
-    download: https://repo.msys2.org/mingw/sources/mingw-w64-zlib-1.4-2.src.tar.zst
-    notice: zlib
-    ships: a shared library in ruby/lib/ruby/{abi}/{arch}/, beside zlib.so, which imports it
-    platforms: [aarch64-mingw-ucrt]
-    ruby_build: upstream
-    files: ["{prefix}lib/ruby/{abi}/{arch}/libz-1.dll"]
-    binaries: ["{prefix}lib/ruby/{abi}/{arch}/libz-1.dll"]
-    embedded:
-      - files: ["{prefix}lib/ruby/{abi}/{arch}/libz-1.dll"]
-        evidence: "deflate 1.4 "
-    sha256:
-      "{prefix}lib/ruby/{abi}/{arch}/libz-1.dll": 5bc4df08b4965cc589a79f3e8561ef8cce9df2e6997bf95ad543e5879902f931
-
-  # GCC's runtime library as a DLL of its own, which the x64 digest/blake3.so
-  # of RubyInstaller's head build imports for __popcountdi2 and the build
-  # does not ship; the runtime adds it from MSYS2's package of the GCC that
-  # built the rest (runtime/sources.yml, windows-dlls). Its license, GPL
-  # with GCC's runtime library exception, is the one gcc-runtime-msys2's
-  # code compiled into RubyInstaller's DLLs already carries, and asks
-  # nothing of a program built with GCC that links it.
-  - id: gcc-runtime-dll
-    name: GCC's runtime library (libgcc_s_seh-1.dll), from MSYS2's libgcc 16.2.0-6
-    version: 16.2.0
-    license: GPL-3.0-or-later WITH GCC-exception-3.1
-    kind: shared_library
-    download: https://repo.msys2.org/mingw/sources/mingw-w64-gcc-16.2.0-6.src.tar.zst
-    ships: ruby/bin/ruby_builtin_dlls/libgcc_s_seh-1.dll, a shared library digest/blake3.so loads
-    platforms: [x64-mingw-ucrt]
-    ruby_build: upstream
-    files: ["{prefix}bin/ruby_builtin_dlls/libgcc_s_seh-1.dll"]
-    binaries: ["{prefix}bin/ruby_builtin_dlls/libgcc_s_seh-1.dll"]
-    sha256:
-      "{prefix}bin/ruby_builtin_dlls/libgcc_s_seh-1.dll": 791ebf66e99c7c1b4ed3666468cec45a0172b4c8942ac6c84c3e9cab3e1b5270
-
-  - id: libffi
-    name: libffi, compiled into the fiddle gem's extension
-    version: 3.5.2
-    license: MIT
-    kind: program
-    download: https://github.com/libffi/libffi/releases/download/v3.5.2/libffi-3.5.2.tar.gz
-    notice: libffi
-    ships: compiled into the fiddle gem's extension
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
-    ruby_build: upstream
-    embedded:
-      - files: ["{prefix}lib/ruby/gems/{abi}/extensions/{gem_arch}/*/fiddle-*/fiddle.{so}"]
-        evidence: "3.5.2\0"
-
   # libffi as Fledge's own build of Ruby compiles it, from the pin the
   # musl runtimes' Ruby takes.
   - id: libffi-fledge
     name: libffi, compiled into the fiddle gem's extension
-    version: 3.8.2
+    version: 3.8.3
     license: MIT
     kind: program
-    download: https://github.com/libffi/libffi/releases/download/v3.8.2/libffi-3.8.2.tar.gz
+    download: https://github.com/libffi/libffi/releases/download/v3.8.3/libffi-3.8.3.tar.gz
     notice: libffi
     ships: compiled into the fiddle gem's extension
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
     ruby_build: fledge
     embedded:
       - files: ["{prefix}lib/ruby/gems/{abi}/extensions/{gem_arch}/*/fiddle-*/fiddle.{so}"]
-        evidence: "3.8.2\0"
+        evidence: "3.8.3\0"
 
   - id: libffi-musl
     name: libffi, compiled into the fiddle gem's extension
-    version: 3.8.2
+    version: 3.8.3
     license: MIT
     kind: program
-    download: https://github.com/libffi/libffi/releases/download/v3.8.2/libffi-3.8.2.tar.gz
+    download: https://github.com/libffi/libffi/releases/download/v3.8.3/libffi-3.8.3.tar.gz
     notice: libffi
     ships: compiled into the fiddle gem's extension
     platforms: [x86_64-linux-musl, aarch64-linux-musl]
     embedded:
       - files: ["{prefix}lib/ruby/gems/{abi}/extensions/{gem_arch}/*/fiddle-*/fiddle.so"]
-        evidence: "3.8.2\0"
+        evidence: "3.8.3\0"
 
   - id: libffi-mobile
     name: libffi, compiled into the mobile runtimes' fiddle extension
-    version: 3.8.2
+    version: 3.8.3
     license: MIT
     kind: program
-    download: https://github.com/libffi/libffi/releases/download/v3.8.2/libffi-3.8.2.tar.gz
+    download: https://github.com/libffi/libffi/releases/download/v3.8.3/libffi-3.8.3.tar.gz
     notice: libffi
     ships: compiled into the fiddle gem's extension
     platforms: [ios, android]
     embedded:
       - files: ["{prefix}lib/ruby/gems/{abi}/{extensions/{gem_arch}/*/fiddle-*,gems/fiddle-*/lib}/fiddle.{so}"]
-        evidence: "3.8.2\0"
+        evidence: "3.8.3\0"
 
   # The NDK's clang links its own runtime into every library it links:
   # compiler-rt's builtins and LLVM's libunwind, under LLVM's exception,
@@ -869,45 +728,16 @@ components:
   # its commit names the release.
   - id: rust-std-android
     name: The Rust standard library, compiled into Ruby's YJIT and ZJIT
-    version: 1.99.1
+    version: 1.100.1
     license: MIT OR Apache-2.0
     kind: program
-    download: https://github.com/rust-lang/rust/tree/1.99.1
+    download: https://github.com/rust-lang/rust/tree/1.100.1
     notice: rust
     ships: compiled into libfledgeruby.so
     platforms: [android]
     embedded:
       - files: [FledgeRuby.aar!jni/*/libfledgeruby.so]
-        evidence: /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/
-
-  - id: libffi-dll
-    name: libffi (libffi-8.dll, beside the fiddle gem's extension and in ruby_builtin_dlls)
-    version: 3.8.0
-    license: MIT
-    kind: shared_library
-    download: https://github.com/libffi/libffi/releases/tag/v3.8.0
-    notice: libffi
-    ships: a shared library beside the fiddle gem's extension, and a copy in ruby/bin/ruby_builtin_dlls/ for gems compiled against libffi
-    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    ruby_build: upstream
-    files: ["{prefix}lib/ruby/gems/{abi}/extensions/{gem_arch}/*/fiddle-*/libffi-8.dll", "{prefix}bin/ruby_builtin_dlls/libffi-8.dll"]
-    binaries: ["{prefix}lib/ruby/gems/{abi}/extensions/{gem_arch}/*/fiddle-*/libffi-8.dll", "{prefix}bin/ruby_builtin_dlls/libffi-8.dll"]
-    embedded:
-      - files: ["{prefix}lib/ruby/gems/{abi}/extensions/{gem_arch}/*/fiddle-*/libffi-8.dll", "{prefix}bin/ruby_builtin_dlls/libffi-8.dll"]
-        evidence: "3.8.0\0"
-
-  - id: winpthreads
-    name: winpthreads (libwinpthread-1.dll), from MinGW-w64
-    version: "14.0.0"
-    license: MIT AND BSD-3-Clause
-    kind: shared_library
-    download: https://github.com/mingw-w64/mingw-w64/tree/v14.0.0/mingw-w64-libraries/winpthreads
-    notice: mingw-w64
-    ships: a shared library in ruby/bin/ruby_builtin_dlls/ and ruby/lib/ruby/{abi}/{arch}/
-    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    ruby_build: upstream
-    files: ["{prefix}bin/ruby_builtin_dlls/libwinpthread-1.dll", "{prefix}lib/ruby/{abi}/{arch}/libwinpthread-1.dll"]
-    binaries: ["{prefix}bin/ruby_builtin_dlls/libwinpthread-1.dll", "{prefix}lib/ruby/{abi}/{arch}/libwinpthread-1.dll"]
+        evidence: /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/
 
   - id: libxcrypt
     name: libxcrypt, which backs String#crypt
@@ -928,73 +758,24 @@ components:
         evidence: "XCRYPT_4.4\0"
 
   - id: libxcrypt-static
-    name: libxcrypt's static archive, which rv-ruby ships for compiling native gems
+    name: libxcrypt's static archive, for compiling native gems
     version: 4.5.2
     license: LGPL-2.1-or-later
     kind: program
     download: https://github.com/besser82/libxcrypt/releases/download/v4.5.2/libxcrypt-4.5.2.tar.xz
     notice: libxcrypt
-    ships: lib/libcrypt.a (only in rv-ruby's whole tree; a runtime leaves it out)
+    ships: lib/libcrypt.a (a runtime leaves it out)
     platforms: [x86_64-linux, aarch64-linux]
     ruby_build: [upstream, fledge]
     files: ["{prefix}lib/libcrypt.a"]
     binaries: ["{prefix}lib/libcrypt.a"]
 
-  - id: gmp
-    name: GNU MP, which Ruby's Integer uses for arithmetic on large numbers
-    version: 6.3.0
-    license: LGPL-3.0-or-later OR GPL-2.0-or-later
-    kind: shared_library
-    download: https://gmplib.org/download/gmp/gmp-6.3.0.tar.xz
-    notice: gmp
-    source: gmp
-    ships: ruby/bin/ruby_builtin_dlls/libgmp-10.dll, a shared library Ruby's DLL loads
-    platforms: [x64-mingw-ucrt]
-    ruby_build: upstream
-    files: ["{prefix}bin/ruby_builtin_dlls/libgmp-10.dll"]
-    binaries: ["{prefix}bin/ruby_builtin_dlls/libgmp-10.dll"]
-    # MSYS2's mingw-w64-ucrt-x86_64-gmp 6.3.0-2 holds this very file, so
-    # its source package is this file's corresponding source.
-    sha256:
-      "{prefix}bin/ruby_builtin_dlls/libgmp-10.dll": c2567ccf3f410c3411ba7cd4b7ba14f393a0e70a1d0c0593297df6706b5fba96
-
-
-  # RubyInstaller's ARM64 Ruby ships MSYS2's CLANGARM64 build of the same release.
-  - id: gmp-arm64
-    name: GNU MP, which Ruby's Integer uses for arithmetic on large numbers
-    version: 6.3.0
-    license: LGPL-3.0-or-later OR GPL-2.0-or-later
-    kind: shared_library
-    download: https://gmplib.org/download/gmp/gmp-6.3.0.tar.xz
-    notice: gmp
-    source: gmp
-    ships: ruby/bin/ruby_builtin_dlls/libgmp-10.dll, a shared library Ruby's DLL loads
-    platforms: [aarch64-mingw-ucrt]
-    ruby_build: upstream
-    files: ["{prefix}bin/ruby_builtin_dlls/libgmp-10.dll"]
-    binaries: ["{prefix}bin/ruby_builtin_dlls/libgmp-10.dll"]
-    # MSYS2's mingw-w64-ucrt-x86_64-gmp 6.3.0-2 holds this very file, so
-    # its source package is this file's corresponding source.
-    sha256:
-      "{prefix}bin/ruby_builtin_dlls/libgmp-10.dll": bfc6046e374a27838b54bde5602851c7cc426ac9438cb65f019b9e67a961f47c
-
-  - id: msys2-keyring
-    name: MSYS2's package-signing keyring, which RubyInstaller ships for ridk
-    version: 1~20240410-1
-    license: GPL-2.0-or-later
-    kind: files
-    download: https://github.com/msys2/MSYS2-keyring
-    ships: ruby/packages/ (only in RubyInstaller's whole tree; a runtime leaves it out)
-    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    ruby_build: upstream
-    files: ["{prefix}packages/**"]
-
   - id: ca-certificates
     name: Mozilla's CA certificates, as curl publishes them
-    version: cacert-2026-03-19
+    version: cacert-2026-12-03
     license: MPL-2.0
     kind: files
-    download: https://curl.se/ca/cacert-2026-03-19.pem
+    download: https://curl.se/ca/cacert-2026-12-03.pem
     notice: ca-certificates
     ships: libexec/cert.pem, unmodified
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, ios, android]
@@ -1003,43 +784,7 @@ components:
     # The pin's own SHA-256 in runtime/sources.yml (musl-ruby and mobile
     # pin one extract), which a move of the pin rewrites here too.
     sha256:
-      "{prefix}libexec/cert.pem": b6e66569cc3d438dd5abe514d0df50005d570bfc96c14dca8f768d020cb96171
-
-  - id: ca-certificates-msys2
-    name: Mozilla's CA certificates, as MSYS2 packages them
-    version: "Mozilla's data of 2026-10-21"
-    license: MPL-2.0
-    kind: files
-    download: https://github.com/msys2/MINGW-packages/tree/master/mingw-w64-ca-certificates
-    notice: ca-certificates
-    ships: ruby/lib/ruby/{abi}/etc/ssl/cert.pem, unmodified
-    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    ruby_build: upstream
-    files: ["{prefix}lib/ruby/{abi}/etc/ssl/cert.pem"]
-    # The file in RubyInstaller's two pinned archives (checked
-    # 2026-11-22), whose own line reads "as of: 2026-10-21 11:14:25 UTC".
-    sha256:
-      "{prefix}lib/ruby/{abi}/etc/ssl/cert.pem": 450ab518651d7c2161a27f483178131cc971a6750bb05b89eb48a3c58a72b6c0
-
-  - id: rubyinstaller
-    name: RubyInstaller's runtime files, manifests, and tools
-    version: head (92a692c, 2026-11-10)
-    license: BSD-3-Clause
-    kind: program
-    download: https://github.com/oneclick/rubyinstaller2/tree/92a692c6a1de8b22caaa27df93214fccff9b3988
-    notice: rubyinstaller
-    ships: the files RubyInstaller adds to Ruby (ruby/LICENSE.txt, the DLL manifests, ruby/lib/ruby/site_ruby/)
-    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    ruby_build: upstream
-    files:
-      - "{prefix}LICENSE.txt"
-      - "{prefix}lib/ruby/site_ruby/**"
-      - "{prefix}lib/ruby/{abi}/etc/ssl/{README-SSL.md,certs/c_rehash.rb}"
-      - "{prefix}lib/ruby/{abi}/rubygems/defaults/operating_system.rb"
-      - "{prefix}bin/ruby_builtin_dlls/ruby_builtin_dlls.manifest"
-      - "{prefix}lib/ruby/**/*-assembly.manifest"
-      - "{prefix}bin/{ridk.cmd,ridk.ps1,setrbvars.cmd,startmenu.rb}"
-      - "{prefix}ridk_use/**"
+      "{prefix}libexec/cert.pem": e356a5219f234da64b8589947e3a6f1ed9fc0906358c8d354d804bf3c0ff2f12
 
   # jdx/ruby's lookup of CA certificates, which Fledge's own build of
   # Ruby takes (RuntimeBuilder::SystemCertificates): its lines of
@@ -1058,7 +803,7 @@ components:
     ruby_build: fledge
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/openssl.rb", "{prefix}lib/ruby/{abi}/{arch}/openssl.{so}"]
-        evidence: JDX_RUBY_SSL_CERT_FILE
+        evidence: /etc/pki/tls/certs/ca-bundle.crt
 
   # The source of each component above whose license asks for it, which
   # each runtime carries in notices/sources/ and so every app that copies
@@ -1077,19 +822,6 @@ components:
     platforms: [x86_64-linux, aarch64-linux]
     files: ["notices/sources/libxcrypt/**"]
 
-  - id: gmp-source
-    name: GNU MP's source code, as MSYS2 packaged it, and how the runtime's copy was built
-    version: 6.3.0
-    license: LGPL-3.0-or-later OR GPL-2.0-or-later
-    kind: source
-    download: https://repo.msys2.org/mingw/sources/mingw-w64-gmp-6.3.0-2.src.tar.zst
-    notice: gmp
-    source: gmp
-    ships: notices/sources/gmp/, in every app
-    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    ruby_build: upstream
-    files: ["notices/sources/gmp/**"]
-
   - id: appimage-runtime-source
     name: AppImage's type 2 runtime's source code, at the commit AppImage built it from, and how it was built
     version: "20251108"
@@ -1105,11 +837,11 @@ components:
 
   - id: libfuse-source
     name: libfuse's source code, as its authors released it
-    version: 3.15.0
+    version: 3.18.3
     license: LGPL-2.1-only
     kind: source
     archive: false
-    download: https://github.com/libfuse/libfuse/releases/download/fuse-3.15.0/fuse-3.15.0.tar.xz
+    download: https://github.com/libfuse/libfuse/releases/download/fuse-3.18.3/fuse-3.18.3.tar.gz
     notice: libfuse
     source: libfuse
     ships: notices/sources/libfuse/, in every app
@@ -1128,22 +860,9 @@ components:
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     files: ["notices/sources/nsis/**"]
 
-  - id: ruby-win32
-    name: Ruby's win32/win32.c, compiled into Ruby's DLL (Ruby's LEGAL)
-    version: 4.1.0dev (master 0e25874222)
-    license: GPL-1.0-or-later OR Artistic-1.0-Perl
-    kind: program
-    download: https://github.com/ruby/ruby/tree/0e258742221c81dddb807e48a5691ce44b46dadd
-    notice: ruby
-    ships: compiled into Ruby's DLL in ruby/bin/
-    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    ruby_build: upstream
-    embedded:
-      - files: ["{prefix}bin/{x64,aarch64}-ucrt-ruby*.dll"]
-
-  # The snapshot of Ruby's master that Fledge builds, everywhere but
-  # Windows (runtime/sources.yml, musl-ruby). tasks/ruby_snapshot.rb
-  # rewrites its evidence for another day's snapshot.
+  # The snapshot of Ruby's master that Fledge builds, everywhere
+  # (runtime/sources.yml, musl-ruby). tasks/ruby_snapshot.rb rewrites its
+  # evidence for another day's snapshot.
   - id: ruby
     name: Ruby, with the third-party code its LEGAL lists (Onigmo, and others)
     version: 4.1.0dev (master 9edafa91ca)
@@ -1152,11 +871,11 @@ components:
     supplier: "Organization: Ruby core team"
     download: https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-20261130-9edafa91ca/snapshot-master.tar.gz
     notice: ruby
-    ships: "compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, and on Android, libfledgeruby), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries"
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, ios, android]
+    ships: "compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, on Android, libfledgeruby, and on Windows, Ruby's DLL in ruby/bin/ and, as main.c, ruby.exe and rubyw.exe beside it), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries"
+    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, aarch64-mingw-ucrt, ios, android]
     fallback: true
     embedded:
-      - files: [launcher, "{prefix}bin/ruby", FledgeRuby.xcframework/*/FledgeRuby.framework/FledgeRuby, FledgeRuby.aar!jni/*/libfledgeruby.so]
+      - files: [launcher, "{prefix}bin/ruby", "{prefix}bin/{x64,aarch64}-ucrt-ruby*.dll", FledgeRuby.xcframework/*/FledgeRuby.framework/FledgeRuby, FledgeRuby.aar!jni/*/libfledgeruby.so]
         evidence: "9edafa91ca"
     files:
       - "{prefix}lib/ruby/{abi}/**"
@@ -1189,58 +908,6 @@ components:
       - "{prefix}lib/ruby/{abi}/{arch}/{digest/{blake3,bubblebabble,crc32,md5,rmd160,sha1,sha2},erb/escape,io/{console,nonblock,wait},json/ext/{generator,parser},rbconfig/sizeof,win32/{dll_directory,resolv}}.{so}"
       - "{prefix}lib/ruby/{abi}/{arch}/enc/{big5,cesu_8,cp949,emacs_mule,encdb,euc_jp,euc_kr,euc_tw,gb18030,gb2312,gbk,iso_8859_1,iso_8859_10,iso_8859_11,iso_8859_13,iso_8859_14,iso_8859_15,iso_8859_16,iso_8859_2,iso_8859_3,iso_8859_4,iso_8859_5,iso_8859_6,iso_8859_7,iso_8859_8,iso_8859_9,koi8_r,koi8_u,shift_jis,utf_16be,utf_16le,utf_32be,utf_32le,windows_1250,windows_1251,windows_1252,windows_1253,windows_1254,windows_1257,windows_31j}.{so}"
       - "{prefix}lib/ruby/{abi}/{arch}/enc/trans/{big5,cesu_8,chinese,ebcdic,emoji,emoji_iso2022_kddi,emoji_sjis_docomo,emoji_sjis_kddi,emoji_sjis_softbank,escape,gb18030,gbk,iso2022,japanese,japanese_euc,japanese_sjis,korean,single_byte,transdb,utf8_mac,utf_16_32}.{so}"
-      # The debug symbols jdx/ruby's macOS build keeps beside each one.
-      - "{prefix}lib/ruby/{abi}/{arch}/**/*.bundle.dSYM/Contents/Resources/DWARF/*.bundle"
-
-  # Windows' Ruby: RubyInstaller's head build of Ruby's master of
-  # 2026-11-10 (runtime/sources.yml).
-  - id: ruby-windows
-    name: Ruby, with the third-party code its LEGAL lists (Onigmo, and others)
-    version: 4.1.0dev (master 0e25874222)
-    license: Ruby OR BSD-2-Clause
-    kind: program
-    supplier: "Organization: Ruby core team"
-    download: https://github.com/ruby/ruby/tree/0e258742221c81dddb807e48a5691ce44b46dadd
-    notice: ruby
-    ships: "compiled into Ruby's DLL in ruby/bin/ and, as main.c, into ruby.exe and rubyw.exe beside it, and its standard library in ruby/lib/ruby/"
-    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    ruby_build: upstream
-    fallback: true
-    embedded:
-      - files: ["{prefix}bin/{x64,aarch64}-ucrt-ruby*.dll"]
-        evidence: "0e25874222"
-    files:
-      - "{prefix}lib/ruby/{abi}/**"
-      - "{prefix}lib/ruby/gems/{abi}/**/"
-      - "{prefix}include/**"
-      - "{prefix}Headers/**"
-      - "{prefix}share/**"
-      - "{prefix}lib/pkgconfig/**"
-      - "{prefix}lib/libruby*-static.a"
-      - "{prefix}lib/lib*-ruby*.dll.a"
-      - "{prefix}bin/*"
-      - "{prefix}{COPYING,COPYING.ja,NEWS.md,README.md}"
-      # Ruby's RUBY_DESCRIPTION, which the build copies out of its program
-      # or library (tasks/runtime_builder/ruby_description.rb) for fledge
-      # build to read; no app holds it.
-      - RUBY_DESCRIPTION
-    binaries:
-      - "{prefix}bin/ruby"
-      - "{prefix}bin/{ruby,rubyw}.exe"
-      - "{prefix}bin/*-ruby*.dll"
-      - "{prefix}lib/libruby*-static.a"
-      - "{prefix}lib/lib*-ruby*.dll.a"
-      # Ruby's own extensions, by name, so that a file nobody listed fails.
-      # digest/crc32 is Ruby's own code: "a clean implementation derived
-      # from the Wikipedia article" by its author, Jean Boussier, in the
-      # digest gem (ruby/ruby 0e3b8918b3, from ruby/digest 8d893787b7),
-      # whose gemspec licenses it as Ruby's, Ruby OR BSD-2-Clause.
-      - "{prefix}lib/ruby/{abi}/{arch}/{cgi/escape,continuation,coverage,date_core,digest,etc,fcntl,monitor,objspace,openssl,psych,pty,ripper,socket,stringio,strscan,zlib}.{so}"
-      - "{prefix}lib/ruby/{abi}/{arch}/{digest/{blake3,bubblebabble,crc32,md5,rmd160,sha1,sha2},erb/escape,io/{console,nonblock,wait},json/ext/{generator,parser},rbconfig/sizeof,win32/{dll_directory,resolv}}.{so}"
-      - "{prefix}lib/ruby/{abi}/{arch}/enc/{big5,cesu_8,cp949,emacs_mule,encdb,euc_jp,euc_kr,euc_tw,gb18030,gb2312,gbk,iso_8859_1,iso_8859_10,iso_8859_11,iso_8859_13,iso_8859_14,iso_8859_15,iso_8859_16,iso_8859_2,iso_8859_3,iso_8859_4,iso_8859_5,iso_8859_6,iso_8859_7,iso_8859_8,iso_8859_9,koi8_r,koi8_u,shift_jis,utf_16be,utf_16le,utf_32be,utf_32le,windows_1250,windows_1251,windows_1252,windows_1253,windows_1254,windows_1257,windows_31j}.{so}"
-      - "{prefix}lib/ruby/{abi}/{arch}/enc/trans/{big5,cesu_8,chinese,ebcdic,emoji,emoji_iso2022_kddi,emoji_sjis_docomo,emoji_sjis_kddi,emoji_sjis_softbank,escape,gb18030,gbk,iso2022,japanese,japanese_euc,japanese_sjis,korean,single_byte,transdb,utf8_mac,utf_16_32}.{so}"
-      # The debug symbols jdx/ruby's macOS build keeps beside each one.
-      - "{prefix}lib/ruby/{abi}/{arch}/**/*.bundle.dSYM/Contents/Resources/DWARF/*.bundle"
 
   # What Fledge's own build of Windows' Ruby holds besides Ruby (the ruby
   # entry), for a Windows platform whose Ruby pin says build: fledge
@@ -1298,57 +965,59 @@ components:
 
   - id: zlib-windows
     name: zlib, compiled into Ruby's zlib extension
-    version: 1.3.2
+    version: 1.4
     license: Zlib
     kind: program
-    download: https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz
+    download: https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz
     notice: zlib
     ships: "compiled into ruby/lib/ruby/{abi}/{arch}/zlib.so"
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     ruby_build: fledge
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/zlib.{so}"]
-        evidence: "deflate 1.3.2 "
+        evidence: "deflate 1.4 "
 
   - id: libffi-windows
     name: libffi, compiled into the fiddle gem's extension
-    version: 3.8.2
+    version: 3.8.3
     license: MIT
     kind: program
-    download: https://github.com/libffi/libffi/releases/download/v3.8.2/libffi-3.8.2.tar.gz
+    download: https://github.com/libffi/libffi/releases/download/v3.8.3/libffi-3.8.3.tar.gz
     notice: libffi
     ships: compiled into the fiddle gem's extension
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     ruby_build: fledge
     embedded:
       - files: ["{prefix}lib/ruby/gems/{abi}/extensions/{gem_arch}/*/fiddle-*/fiddle.{so}"]
-        evidence: "3.8.2\0"
+        evidence: "3.8.3\0"
 
   - id: ca-certificates-windows
     name: Mozilla's CA certificates, as curl publishes them
-    version: cacert-2026-03-19
+    version: cacert-2026-12-03
     license: MPL-2.0
     kind: files
-    download: https://curl.se/ca/cacert-2026-03-19.pem
+    download: https://curl.se/ca/cacert-2026-12-03.pem
     notice: ca-certificates
-    ships: ruby/lib/ruby/{abi}/etc/ssl/cert.pem, unmodified, where RubyInstaller's Ruby keeps its bundle
+    ships: ruby/lib/ruby/{abi}/etc/ssl/cert.pem, unmodified, where Fledge's Ruby looks for its bundle unless SSL_CERT_FILE names another
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     ruby_build: fledge
     files: ["{prefix}lib/ruby/{abi}/etc/ssl/cert.pem"]
     sha256:
-      "{prefix}lib/ruby/{abi}/etc/ssl/cert.pem": b6e66569cc3d438dd5abe514d0df50005d570bfc96c14dca8f768d020cb96171
+      "{prefix}lib/ruby/{abi}/etc/ssl/cert.pem": e356a5219f234da64b8589947e3a6f1ed9fc0906358c8d354d804bf3c0ff2f12
 
   # The DLLs of MSYS2's zlib and libffi, the environment's own that built
   # the Ruby, for gems compiled against MSYS2's libraries
   # (RuntimeBuilder::WindowsRuby::GEM_DLLS); runtime/sources.yml pins
-  # each package (msys2.packages).
+  # each package (msys2.packages). Each carries the notice of MSYS2's
+  # recipes (msys2/MINGW-packages' LICENSE, BSD-3-Clause) beside its own
+  # library's, though the DLLs hold the library's code, not the recipes'.
   - id: zlib-msys2-dll
     name: zlib (libz-1.dll), from MSYS2's zlib 1.4-2
     version: "1.4"
     license: Zlib
     kind: shared_library
     download: https://repo.msys2.org/mingw/sources/mingw-w64-zlib-1.4-2.src.tar.zst
-    notice: zlib
+    notice: [zlib, msys2]
     ships: a shared library in ruby/bin/ruby_builtin_dlls/, for gems compiled against MSYS2's zlib
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     ruby_build: fledge
@@ -1364,7 +1033,7 @@ components:
     license: MIT
     kind: shared_library
     download: https://repo.msys2.org/mingw/sources/mingw-w64-libffi-3.8.3-1.src.tar.zst
-    notice: libffi
+    notice: [libffi, msys2]
     ships: a shared library in ruby/bin/ruby_builtin_dlls/, for gems compiled against MSYS2's libffi
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     ruby_build: fledge
@@ -1427,7 +1096,3 @@ reviewed:
     why: rdoc 8's gemspec lists Ruby and GPL-2.0-only, the two choices of Ruby's old license (its LICENSE.rdoc); Ruby's apply.
   - files: ["{prefix}lib/ruby/gems/{abi}/gems/rbs-*/core/dir.rbs", "{prefix}{include/ruby-{abi},FledgeRuby.framework/Headers}/ruby/internal/ctype.h"]
     why: Mentions the word (a file name in an example, a comment about compatibility); no license.
-  - files: ["{prefix}share/doc/ruby/html/**"]
-    why: >-
-      Ruby's HTML documentation (RubyInstaller's whole tree only; a runtime
-      leaves share/ out), which quotes LEGAL and the NEWS of past releases.

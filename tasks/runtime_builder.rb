@@ -23,11 +23,9 @@ require_relative "../lib/fledge/version"
 # default gems, and bundled gems, its CA bundle, and the license notices
 # of everything it carries. Those launchers link Ruby itself, so each builds
 # on its own platform's runner. On Windows, a runtime is the launcher,
-# cross-compiled with llvm-mingw, beside RubyInstaller's Ruby in ruby\,
-# with the notices: the Windows launcher loads Ruby's DLL when it runs
-# and needs only Ruby's headers to build, so a Linux runner, or a Mac,
-# builds it. Then fledge build, on any computer, copies apps into the
-# results.
+# compiled with llvm-mingw, beside Ruby in ruby\, which MSYS2 builds
+# from source on Windows, with the notices. Then fledge build, on any
+# computer, copies apps into the results.
 #
 # Before it archives a runtime, the builder audits it (LicenseAudit,
 # against runtime/licenses.yml) and refuses to archive one that breaks
@@ -37,10 +35,9 @@ require_relative "../lib/fledge/version"
 # NOTICES, and the source of the runtime's LGPL libraries.
 #
 # Every input comes from runtime/sources.yml and is checked against its
-# SHA-256, and RubyInstaller's archive against its PGP signature too. The
-# steps that differ by operating system (unpacking Ruby, compiling,
-# stripping, libxcrypt) live in a recipe per OS: Darwin and Linux, which
-# share Unix, and Windows. The layout is the one the Unix and Windows
+# SHA-256. The steps that differ by operating system (building Ruby,
+# compiling, stripping, libxcrypt) live in a recipe per OS: Darwin and
+# Linux, which share Unix, and Windows. The layout is the one the Unix and Windows
 # launcher spikes settled.
 #
 # What a runtime leaves out follows one rule: an app's Ruby
@@ -55,7 +52,11 @@ require_relative "../lib/fledge/version"
 #
 # Run it as rake runtime (or rake "runtime[x64-mingw-ucrt]"), or as ruby
 # tasks/runtime_builder.rb [PLATFORM] in a container that has a C
-# toolchain and any Ruby.
+# toolchain and any Ruby. ruby tasks/runtime_builder.rb name PLATFORM
+# FOLDER renames PLATFORM's runtime in FOLDER for this version
+# (#name_assets), and ruby tasks/runtime_builder.rb appimage-runtime FILE
+# builds AppImage's runtime into FILE, in Alpine (AppImageRuntime), for
+# .github/scripts/glibc-runtime.sh to give a glibc Linux runtime.
 class RuntimeBuilder
   ROOT = File.expand_path("..", __dir__)
 
@@ -134,12 +135,11 @@ class RuntimeBuilder
 
   # What this runtime is built from (Key).
   def key
-    Key.new(root: ROOT, describing: "#{platform.name} on #{host.name}, Fledge #{Fledge::VERSION}", toolchain:)
+    Key.new(root: ROOT, describing: "#{platform.name} on #{host.name}", toolchain:)
   end
 
   # What the Ruby this runtime compiles from source is built from
-  # (BuiltRuby): fewer inputs than the runtime's, and not Fledge's
-  # version, which nothing in the Ruby holds.
+  # (BuiltRuby): fewer inputs than the runtime's.
   def ruby_key
     Key.new(root: ROOT, describing: "#{platform.name}'s Ruby on #{host.name}", toolchain:,
       inputs: BuiltRuby.inputs(platform), left_out: {}, values: { "pins" => BuiltRuby.pins(sources, platform) })
@@ -208,6 +208,23 @@ class RuntimeBuilder
     end.sort
   end
 
+  # Renames each of this platform's #assets in +folder+ that a release of
+  # another version would publish to its name at +version+, and returns
+  # the new names. What a runtime holds names no version of Fledge's, so
+  # a runtime a run at another version built, which this run takes (the
+  # plan's runtime-PLATFORM-from), is this version's under another name.
+  def name_assets(folder, version: Fledge::VERSION)
+    named = assets(version:)
+    assets(version: "VERSION").filter_map do |kind, pattern|
+      found = Regexp.new("\\A#{Regexp.escape(pattern).sub('VERSION', '\d[0-9A-Za-z.]*')}\\z")
+      old = Dir.children(folder).find { |name| name.match?(found) }
+      next unless old && old != named.fetch(kind)
+
+      File.rename(File.join(folder, old), File.join(folder, named.fetch(kind)))
+      named.fetch(kind)
+    end
+  end
+
   # Audits the runtime folder +stage+ against runtime/licenses.yml and
   # writes what it found into +stage+/notices: NOTICES.txt, which names
   # every component and its license and holds every license text, and
@@ -218,15 +235,16 @@ class RuntimeBuilder
   # +stage+ is the Ruby prefix of Fledge's own Ruby archive
   # (RubyArchive), audited and described as that.
   def license(stage, readers: LicenseAudit.readers, archive: false)
-    audit = LicenseAudit.new(platform: platform.name, tree: stage, fledge_version: Fledge::VERSION, readers:, archive:)
+    commit = LicenseAudit.commit
+    audit = LicenseAudit.new(platform: platform.name, tree: stage, fledge: commit, readers:, archive:)
     report = audit.call
-    notices = LicenseAudit::Notices.new(report, version: Fledge::VERSION, map: audit.map, archive:)
+    notices = LicenseAudit::Notices.new(report, commit:, map: audit.map, archive:)
     problems = LicenseAudit.problems(report, notices)
     raise LicenseAudit::Failure.new(platform.name, problems) unless problems.empty?
 
     FileUtils.mkdir_p(File.join(stage, "notices"))
     File.write(File.join(stage, "notices", "NOTICES.txt"), notices.text)
-    File.write(File.join(stage, "notices", "sbom.spdx.json"), "#{JSON.pretty_generate(LicenseAudit::Spdx.new(report, version: Fledge::VERSION).to_h)}\n")
+    File.write(File.join(stage, "notices", "sbom.spdx.json"), "#{JSON.pretty_generate(LicenseAudit::Spdx.new(report, commit:).to_h)}\n")
     puts "#{platform}: #{report.owners.size} files in #{report.present.size} components meet the license policy"
     report
   end
@@ -245,8 +263,12 @@ class RuntimeBuilder
     File.join(build_dir, "stage", top)
   end
 
+  # The archive's top folder, named for the platform alone: the archive's
+  # file name carries the version of the release that publishes it, and
+  # what it holds names none, so that every release whose runtime is
+  # built from the same files publishes it unchanged (issue 300).
   def top
-    File.basename(Fledge::Runtimes.file_name(platform), Fledge::Runtimes::EXTENSION)
+    "fledge-runtime-#{platform}"
   end
 
   def build_dir
@@ -335,19 +357,6 @@ class RuntimeBuilder
     Bundler.with_unbundled_env(&)
   end
 
-  # Whether the runtime builds its Ruby from source, as on musl Linux and
-  # on a platform whose Ruby pin in runtime/sources.yml names no archive
-  # (RuntimeBuilder::Unix), so that no Ruby exists apart from the
-  # runtime's own.
-  def ruby_built_here?
-    !sources.fetch("ruby").fetch("platforms").fetch(platform.name, {}).key?("url")
-  end
-
-  # Ruby's bundled gems, as runtime/sources.yml lists them.
-  def bundled_gems
-    sources.fetch("ruby").fetch("bundled_gems")
-  end
-
   # The name of the folder the Ruby library at +ruby+ (a lib/ruby folder)
   # keeps its standard library in, and its gems in gems/ under the same
   # name: RbConfig's ruby_version, such as 4.1.0+5, the one folder there
@@ -367,8 +376,8 @@ class RuntimeBuilder
   ABI_FOLDER = "[0-9]*.*/"
 
   # Puts Fledge's rubygems/defaults/operating_system.rb into the Ruby
-  # library at +ruby+ (a lib/ruby folder), replacing any there, such as
-  # RubyInstaller's; see the file's own comment.
+  # library at +ruby+ (a lib/ruby folder), replacing any there; see the
+  # file's own comment.
   def install_rubygems_defaults(ruby)
     defaults = File.join(ruby, RuntimeBuilder.ruby_abi(ruby), "rubygems", "defaults")
     FileUtils.mkdir_p(defaults)
@@ -406,6 +415,7 @@ require_relative "runtime_builder/unix"
 require_relative "runtime_builder/darwin"
 require_relative "runtime_builder/linux"
 require_relative "runtime_builder/ruby_build"
+require_relative "runtime_builder/appimage_runtime"
 require_relative "runtime_builder/musl"
 require_relative "runtime_builder/msys2"
 require_relative "runtime_builder/windows_ruby"
@@ -416,6 +426,18 @@ require_relative "runtime_builder/ios"
 require_relative "runtime_builder/android"
 
 if $PROGRAM_NAME == __FILE__
+  if ARGV.first == "name"
+    _, name, folder = ARGV
+    abort "usage: ruby tasks/runtime_builder.rb name PLATFORM FOLDER" unless folder
+    RuntimeBuilder.new(platform: RuntimeBuilder.platform(name)).name_assets(folder).each { |file| puts "Named #{file}" }
+    exit
+  end
+  if ARGV.first == "appimage-runtime"
+    file = ARGV[1] or abort "usage: ruby tasks/runtime_builder.rb appimage-runtime FILE"
+    builder = RuntimeBuilder.new
+    puts RuntimeBuilder::AppImageRuntime.new(builder:, build_dir: File.join(builder.build_dir, "appimage-runtime")).call(File.expand_path(file))
+    exit
+  end
   platform = ARGV.first ? RuntimeBuilder.platform(ARGV.first) : Fledge::Platform.local
   puts RuntimeBuilder.new(platform:).call
 end

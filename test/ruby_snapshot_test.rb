@@ -97,13 +97,11 @@ class RubySnapshotTest < Minitest::Test
     kept = snapshot.kept("setdef/Fledge", "21ee43fb1e")
     after = kept.licenses(before, "21ee43fb1e")
     components = YAML.safe_load(after).fetch("components")
-    windows = components.find { |component| component.fetch("id") == "ruby-windows" }
 
     ruby = components.find { |component| component.fetch("id") == RubySnapshot::COMPONENT }
     assert_equal ["21ee43fb1e"], ruby.fetch("embedded").map { |embedded| embedded.fetch("evidence") }
     assert_equal "4.1.0dev (master 21ee43fb1e)", ruby.fetch("version")
     assert_equal kept.url, ruby.fetch("download")
-    assert_equal YAML.safe_load(before).fetch("components").find { |c| c.fetch("id") == "ruby-windows" }, windows
     assert_equal before.lines.size, after.lines.size
   end
 
