@@ -471,7 +471,10 @@ module Fledge
     # 0.0.1.pre.7's one PNG did, is refused with what to write instead.
     def self.icon(value, node, term = nil) # :nodoc:
       node.refuse(said_of(term, "names the icon's files, and a file's path holds no NUL character, not #{value.inspect}")) if value&.include?("\0")
-      return value unless value&.match?(/\.(?:png|icns|ico)\z/i)
+      return value if value.nil?
+
+      node.refuse(said_of(term, "must name the icon's files in the project, with / between folders, such as #{term ? 'icon=' : 'icon '}\"icons/app\", not #{value.inspect}")) unless inside?(value)
+      return value unless value.match?(/\.(?:png|icns|ico)\z/i)
 
       base = value.sub(/\.[^.]+\z/, "")
       node.refuse(said_of(term, "names the icon's files without an extension, such as #{term ? 'icon=' : 'icon '}#{base.inspect} " \
