@@ -119,7 +119,7 @@ class GitHubAPITest < Minitest::Test
   end
 
   def test_stops_waiting_for_an_answer_after_its_time_limit
-    stalled = [200, { "Content-Length" => "10" }, ->(_connection) { sleep 2 }]
+    stalled = [200, { "Content-Length" => "10" }, -> (_connection) { sleep 2 }]
     with_server({ RUN => stalled }, { timeout: 0.2 }) do |_, github|
       assert_raises(Net::ReadTimeout) { github.get("actions/runs/1") }
     end
@@ -127,7 +127,7 @@ class GitHubAPITest < Minitest::Test
 
   private def with_server(routes, options = {})
     server = LoopbackServer.new(routes)
-    yield server, GitHubAPI.new(**{ repository: "setdef/Fledge", token: "secret", api: server.url(""), pause: 0 }, **options)
+    yield server, GitHubAPI.new(repository: "setdef/Fledge", token: "secret", api: server.url(""), pause: 0, **options)
   ensure
     server&.stop
   end
