@@ -470,6 +470,7 @@ module Fledge
     # given at +node+, or as the property +term+ of it. One that ends in an icon's extension, as
     # 0.0.1.pre.7's one PNG did, is refused with what to write instead.
     def self.icon(value, node, term = nil) # :nodoc:
+      node.refuse(said_of(term, "names the icon's files, and a file's path holds no NUL character, not #{value.inspect}")) if value&.include?("\0")
       return value unless value&.match?(/\.(?:png|icns|ico)\z/i)
 
       base = value.sub(/\.[^.]+\z/, "")
@@ -543,11 +544,11 @@ module Fledge
 
     # Whether +path+ names a file or folder in the project: relative to
     # its root, with <tt>/</tt> between folders, none of them empty,
-    # <tt>.</tt>, or <tt>..</tt>, no backslash or line break, and no space
-    # at either end. Config::Program and Config::Phone check their paths
-    # with it.
+    # <tt>.</tt>, or <tt>..</tt>, no backslash, line break, or NUL, which
+    # no file system's paths hold, and no space at either end.
+    # Config::Program and Config::Phone check their paths with it.
     def self.inside?(path) # :nodoc:
-      path == path.strip && !path.match?(/[\r\n\\]/) && path.split("/", -1).none? { |segment| ["", ".", ".."].include?(segment) }
+      path == path.strip && !path.match?(/[\r\n\\\0]/) && path.split("/", -1).none? { |segment| ["", ".", ".."].include?(segment) }
     end
 
     # The kind +value+, given at +node+, or as the property +term+ of it: one of KINDS, or +nil+.
