@@ -226,10 +226,10 @@ platforms.windows-arm64 = { url = "https://github.com/PowerShell/PowerShell/rele
 # beside the share/ folder it reads its presets from. It runs on a
 # contributor's computer only, and no runtime or app carries it.
 [tools."http:xcodegen"]
-version = "2.46.0"
+version = "2.49.0"
 os = ["macos"]
-platforms.macos-arm64 = { url = "https://github.com/yonaskolb/XcodeGen/releases/download/2.46.0/xcodegen.zip", checksum = "sha256:4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368bedf0196806", bin_path = "xcodegen/bin" }
-platforms.macos-x64 = { url = "https://github.com/yonaskolb/XcodeGen/releases/download/2.46.0/xcodegen.zip", checksum = "sha256:4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368bedf0196806", bin_path = "xcodegen/bin" }
+platforms.macos-arm64 = { url = "https://github.com/yonaskolb/XcodeGen/releases/download/2.49.0/xcodegen.zip", checksum = "sha256:ae5598b33a19ad1e23e775d6648f97375c3529c970905f489358a21055b65e53", bin_path = "xcodegen/bin" }
+platforms.macos-x64 = { url = "https://github.com/yonaskolb/XcodeGen/releases/download/2.49.0/xcodegen.zip", checksum = "sha256:ae5598b33a19ad1e23e775d6648f97375c3529c970905f489358a21055b65e53", bin_path = "xcodegen/bin" }
 
 # CMake, which test/fixtures/cmake_phone's extconf.rb runs for each of the
 # phone's targets, as a gem's own extconf.rb may: 3.21 or later reads

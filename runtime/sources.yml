@@ -558,9 +558,9 @@ mobile:
     wrapper_sha256: 3b8a25775a69158b5ad2b1d17a80a88dc7b40a352a73eb27d06c612a7ce68e98
   agp: 9.5.3
   xcodegen:
-    version: 2.46.0
-    url: https://github.com/yonaskolb/XcodeGen/releases/download/2.46.0/xcodegen.zip
-    sha256: 4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368bedf0196806
+    version: 2.49.0
+    url: https://github.com/yonaskolb/XcodeGen/releases/download/2.49.0/xcodegen.zip
+    sha256: ae5598b33a19ad1e23e775d6648f97375c3529c970905f489358a21055b65e53
   bundletool:
     version: 1.18.3
     url: https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
