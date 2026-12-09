@@ -10,6 +10,8 @@ A runtime is the part of an app Fledge doesn't build per app: a relocatable CRub
 2. **The cache,** `XDG_CACHE_HOME/fledge/runtimes` or `~/.cache/fledge/runtimes`, when its copy's SHA-256 matches. One that doesn't is downloaded again.
 3. **A download,** from `FLEDGE_RUNTIME_MIRROR/vVERSION` when set, or else from the release, where VERSION is the one the name carries, into the cache, through `Download.save`: locked against a second process downloading the same file, retried on transient failures, given up when it stalls, and kept only once its SHA-256 matches.
 
+A platform's copyleft runtime (ADR 108) is `fledge-runtime-VERSION-PLATFORM-copyleft.tar.gz`, found the same way by a `Runtimes` made with `copyleft: true`, which never takes the default runtime in its place: the two hold different components, and an app's Ruby would behave otherwise than its developer chose.
+
 A Fledge that has no SHA-256 for a runtime refuses to download it. `Runtimes#at_hand` is the no-network form, for `--from`, which must not download.
 
 `RuntimeContents.read` lists an archive with `tar` and reads its `rbconfig.rb` and `RUBY_DESCRIPTION` without unpacking it: the Ruby version and patch level, the arch, the gem folder and the gems it holds, its shared libraries, its RubyGems plugins, its executables, and its extension API folder. Gems, Linkage, and the CLI's Ruby check all read these instead of guessing.

@@ -46,6 +46,10 @@ module Fledge
   # runtimes Fledge's own CI and contributors build from a checkout, whose
   # version may have no release; the log says so.
   #
+  # A finder made with +copyleft+ finds each platform's copyleft runtime
+  # (ADR 108), published beside the default one under a name of its own,
+  # and never the default runtime in its place, whose Ruby may differ.
+  #
   # Use it to get the archive Fledge::Assembly copies an app into.
   #
   # === Examples
@@ -83,7 +87,8 @@ module Fledge
     SUM = /\A(?<sha256>\h{64}) [ *](?<name>.+)\z/
 
     # The file name of the runtime archive for +platform+ at +version+
-    # (default: this Fledge's version).
+    # (default: this Fledge's version): the platform's copyleft runtime
+    # with +copyleft+, and its default runtime without.
     #
     # === Example
     #
@@ -94,11 +99,13 @@ module Fledge
     #++
     #   Fledge::Runtimes.file_name(Fledge::Platform.find("x86_64-linux"), version: "0.1.0")
     #   # => "fledge-runtime-0.1.0-x86_64-linux.tar.gz"
+    #   Fledge::Runtimes.file_name(Fledge::Platform.find("x86_64-linux"), version: "0.1.0", copyleft: true)
+    #   # => "fledge-runtime-0.1.0-x86_64-linux-copyleft.tar.gz"
     #--
     # SPDX-SnippetEnd
     #++
-    def self.file_name(platform, version: VERSION)
-      "fledge-runtime-#{version}-#{platform}#{EXTENSION}"
+    def self.file_name(platform, version: VERSION, copyleft: false)
+      "fledge-runtime-#{version}-#{platform}#{'-copyleft' if copyleft}#{EXTENSION}"
     end
 
     # Creates the finder.
@@ -115,8 +122,11 @@ module Fledge
     #        the release's, or +nil+ for the release's (the default).
     # [waits] The seconds to wait before each try again of a download
     #         that failed for a moment (default: Download::WAITS).
-    def initialize(env: ENV, releases: RELEASES, log: nil, sums: nil, waits: Download::WAITS)
+    # [copyleft] Whether to find each platform's copyleft runtime in place
+    #            of its default one (default: +false+).
+    def initialize(env: ENV, releases: RELEASES, log: nil, sums: nil, waits: Download::WAITS, copyleft: false)
       @env = env
+      @copyleft = copyleft
       @releases = releases
       @log = log
       @sums = sums
@@ -140,7 +150,7 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def archive(platform)
-      name = self.class.file_name(platform)
+      name = file_name(platform)
       directory = @env["FLEDGE_RUNTIME_DIR"].to_s
       unless directory.empty?
         return in_directory(directory, name) { released } || raise(Error, "FLEDGE_RUNTIME_DIR is #{directory}, which has no #{name}")
@@ -171,7 +181,7 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def at_hand(platform)
-      name = self.class.file_name(platform)
+      name = file_name(platform)
       directory = @env["FLEDGE_RUNTIME_DIR"].to_s
       return in_directory(directory, name) { kept_sums } unless directory.empty?
 
@@ -199,6 +209,11 @@ module Fledge
       base = @env["XDG_CACHE_HOME"].to_s
       base = File.join(@env["HOME"] || Dir.home, ".cache") if base.empty?
       File.join(File.expand_path(base), "fledge", "runtimes")
+    end
+
+    # The name of the runtime archive this finder takes for +platform+.
+    private def file_name(platform)
+      self.class.file_name(platform, copyleft: @copyleft)
     end
 
     # The runtime +name+ in FLEDGE_RUNTIME_DIR, checked once for each
@@ -276,8 +291,15 @@ module Fledge
 
     # The SHA-256 the release lists for +name+, the runtime of +platform+.
     private def listed(name, platform)
-      released[name] or raise Error, "The v#{VERSION} release's #{SUMS} lists no #{name}, so Fledge #{VERSION} has no " \
-        "runtime for #{platform} to download."
+      released[name] or raise Error, "The v#{VERSION} release's #{SUMS} lists no #{name}, so Fledge #{VERSION} has no #{lacking(platform)}."
+    end
+
+    # What a release that lists none of this finder's runtimes for
+    # +platform+ lacks.
+    private def lacking(platform)
+      return "runtime for #{platform} to download" unless @copyleft
+
+      "copyleft runtime for #{platform} to download, and builds on no other runtime in its place"
     end
 
     # Each file of this version's release, to its SHA-256: from +sums+

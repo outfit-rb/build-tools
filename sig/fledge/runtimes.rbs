@@ -16,18 +16,21 @@ module Fledge
     @log: CLI::_Output?
     @sums: String?
     @waits: Array[Integer]
+    @copyleft: bool
     @checked: Hash[String, String]
     @released: Hash[String, String]?
 
-    def self.file_name: (target platform, ?version: String) -> String
+    def self.file_name: (target platform, ?version: String, ?copyleft: bool) -> String
 
-    def initialize: (?env: _Env, ?releases: String, ?log: CLI::_Output?, ?sums: String?, ?waits: Array[Integer]) -> void
+    def initialize: (?env: _Env, ?releases: String, ?log: CLI::_Output?, ?sums: String?, ?waits: Array[Integer], ?copyleft: bool) -> void
 
     def archive: (target platform) -> String
 
     def at_hand: (Platform platform) -> String?
 
     def cache: () -> String
+
+    private def file_name: (target platform) -> String
 
     private def in_directory: (String directory, String name) { () -> Hash[String, String]? } -> String?
 
@@ -44,6 +47,8 @@ module Fledge
     private def from: (String base, String name, String destination, String sha256) -> String
 
     private def listed: (String name, target platform) -> String
+
+    private def lacking: (target platform) -> String
 
     private def released: () -> Hash[String, String]
 
