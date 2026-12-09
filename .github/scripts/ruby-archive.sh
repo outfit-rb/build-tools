@@ -119,14 +119,17 @@ in_image() {
 
 on_host() {
   same_machine
-  local root cache container image owner=() listed packages=()
+  local root cache container image owner=() listed package packages=()
   root=$(cd "$(dirname "$0")/../.." && pwd)
   image=$(image "$root")
   cache=${XDG_CACHE_HOME:-$HOME/.cache}/fledge/downloads
   container=${FLEDGE_CONTAINER:-docker}
   mkdir -p "$cache"
   listed=$(ruby "$root/.github/scripts/deb-packages.rb" ubuntu-jammy-packages "$platform")
-  mapfile -t packages <<<"$listed"
+  # A loop, not mapfile, which macOS's bash 3.2 lacks.
+  while IFS= read -r package; do
+    [ -z "$package" ] || packages+=("$package")
+  done <<<"$listed"
   # Docker's root is the computer's root, so the build hands back what it
   # wrote. Rootless podman's root is the account that runs it, so what the
   # build wrote is the account's, and a chown to the account's ID,
@@ -136,7 +139,7 @@ on_host() {
   # image may not read from a checkout another user owns.
   "$container" run --rm -v "$root:/fledge" -v "$cache:/cache/fledge/downloads" -w /fledge \
     -e XDG_CACHE_HOME=/cache -e "FLEDGE_COMMIT=$(git -C "$root" rev-parse HEAD)" ${owner[@]+"${owner[@]}"} "$image" \
-    .github/scripts/ruby-archive.sh --in-image "$platform" "${packages[@]}"
+    .github/scripts/ruby-archive.sh --in-image "$platform" ${packages[@]+"${packages[@]}"}
 }
 
 if [ "${1:-}" = --in-image ]; then
