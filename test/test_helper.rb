@@ -158,7 +158,7 @@ module FakeRuntime
 
   class << self
     # Whether the running test is an integration test, which may read a
-    # runtime a build left behind (CONTRIBUTING.md, "The tests"); a unit
+    # runtime a build left behind; a unit
     # test never does, so its verdict does not depend on what the
     # checkout holds. Tier sets it before each test.
     attr_accessor :real

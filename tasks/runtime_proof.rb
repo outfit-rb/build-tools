@@ -7,9 +7,9 @@ require "rbconfig"
 require_relative "parity"
 
 # The proof before the push of a commit that changes a runtime, or the
-# Ruby a parity check compares one with (CONTRIBUTING.md, "Before a
-# push"): on a computer of the platform, the checks of CI's that run an
-# app built from the changed runtime, each by the task CI runs it with.
+# Ruby a parity check compares one with: on a computer of the platform,
+# the checks of CI's that run an app built from the changed runtime, each
+# by the task CI runs it with.
 # For a desktop platform, every change runs the smoke tier: the runtime,
 # built as CI builds it unless FLEDGE_RUNTIME_DIR is set to a folder of
 # one, and the built-app tests (test/integration/built_app_test.rb), which
@@ -197,7 +197,7 @@ class RuntimeProof
   # each into tmp/runtime unless FLEDGE_RUNTIME_DIR names a folder that
   # holds both.
   private def android
-    raise Failed, "the Android proof needs MISE_ENV=android (CONTRIBUTING.md, \"Android on Linux\")" unless ENV["MISE_ENV"] == "android"
+    raise Failed, "the Android proof needs MISE_ENV=android" unless ENV["MISE_ENV"] == "android"
 
     step("the Android SDK", {}, "bin/android-sdk")
     runtimes = @runtimes || [Fledge::Platform.find("x86_64-linux"), platform].map { |each| build(each) }.last

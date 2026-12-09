@@ -4,7 +4,7 @@ require_relative "test_helper"
 require_relative "../tasks/runtime_proof"
 
 # The proof before a runtime change's push runs CI's own scripts, never
-# copies of them (CONTRIBUTING.md, "Before a push").
+# copies of them.
 class RuntimeProofTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
 
@@ -306,9 +306,9 @@ class RuntimeProofTest < Minitest::Test
   end
 
   # The Android runtime's build packs its AAR with Gradle, which needs the
-  # SDK that bin/android-sdk lays out, as "Android on Linux" in
-  # CONTRIBUTING.md runs it first; after the build, the proof failed on a
-  # clean checkout with "SDK location not found".
+  # SDK that bin/android-sdk lays out, and the setup for Android on Linux
+  # runs it first; after the build, the proof failed on a clean checkout
+  # with "SDK location not found".
   def test_the_android_proof_lays_out_the_sdk_before_it_builds_a_runtime
     previous = ENV.fetch("MISE_ENV", nil)
     ENV["MISE_ENV"] = "android"

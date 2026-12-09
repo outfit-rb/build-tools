@@ -4,7 +4,7 @@ require "open3"
 require_relative "lint_files"
 
 # What the fast check before a push (bin/check, rake check;
-# CONTRIBUTING.md, "Before a push") reads from git: the commits about to
+# CONTRIBUTING.md, "Committing to the trunk") reads from git: the commits about to
 # be pushed, which of them git parses no Provenance trailer in, and the
 # files they and the working tree change, which decide what it lints.
 # The commits are those since the base: the commit named, or else where

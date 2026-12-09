@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-# The two tiers of Fledge's tests (CONTRIBUTING.md, "The tests"). Every
-# test file under test/integration is an integration test: it builds or
+# The two tiers of Fledge's tests. Every test
+# file under test/integration is an integration test: it builds or
 # runs a real runtime or app, compiles code, starts Ruby or a script, or
 # reaches past this computer, and may take seconds. Every other test
 # file under test is a unit test, which takes milliseconds anywhere.

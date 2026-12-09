@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# The fast check before a push (CONTRIBUTING.md, "Before a push"), which
+# The fast check before a push (CONTRIBUTING.md, "Committing to the trunk"), which
 # bin/check runs once the checkout is set up: the Provenance trailer of
 # each commit about to be pushed (tasks/fast_check.rb), and each lint of
 # the gate's that reads a file they change, over the files it changes

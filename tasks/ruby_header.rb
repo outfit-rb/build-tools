@@ -11,7 +11,7 @@ require_relative "lint_files"
 # then an empty line. The gate fixes a file that lacks the shape (rake
 # reuse:normalize_ruby, tasks/lint.rake, by RubyHeader.fix), and the fast
 # check before a push (rake check, tasks/check.rake; CONTRIBUTING.md,
-# "Before a push") reports it by RubyHeader.check, which writes nothing.
+# "Committing to the trunk") reports it by RubyHeader.check, which writes nothing.
 # Both apply the same rules (RubyHeader.normalize), so they cannot disagree.
 module RubyHeader
   # The extensions of the files the rules apply to.
