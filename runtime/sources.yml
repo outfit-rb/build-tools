@@ -335,8 +335,8 @@ images:
     version: "2026-12-04"
     image: amazonlinux:2023@sha256:3d8551cc614021b91b8079a8924cc32b8e95c556da686740db2ac38dec438987
   ubuntu-jammy:
-    version: "2026-11-20"
-    image: ubuntu:22.04@sha256:f64b2ffc2f10ab8f8505aa56b2664bd846cbb9df87c7e2532e30f7667021c0e6
+    version: "2026-11-23"
+    image: ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
   debian-bookworm-slim:
     version: "2026-11-05"
     image: debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc
