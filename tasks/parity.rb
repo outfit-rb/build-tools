@@ -28,7 +28,9 @@ require_relative "parity/windowed"
 # exe/my_cool_app on the same Ruby, with the bundle installed there as
 # its developer would install it (bundle install, into GEM_HOME); and
 # again for test/fixtures/bundled_with, whose Gemfile.lock names a
-# Bundler no runtime's Ruby ships, which bundle exec runs. Each
+# Bundler no runtime's Ruby ships, which bundle exec runs; and again for
+# test/fixtures/time_zones, whose report holds what Time and a gem's zone
+# data answer in named zones, against bundle exec ruby main.rb. Each
 # pair gets the same arguments and the same environment: the caller's,
 # without the caller's own Ruby settings, plus a GEM_HOME, a RUBYOPT, and
 # two markers that stand for a person's. It normalizes paths (the app's
@@ -60,6 +62,9 @@ class Parity
   # The app whose Gemfile.lock names another Bundler than the runtime's,
   # whose exe/bundled_with the probe stands in for.
   BUNDLED_WITH_APP = File.join(ROOT, "test", "fixtures", "bundled_with")
+  # The app that reports what Time and a gem's zone data answer in named
+  # zones, whose Ruby the check compares as it compares the probe's.
+  TIME_ZONES = File.join(ROOT, "test", "fixtures", "time_zones")
   ARGUMENTS = ["one", "two words", "ünïcödé"].freeze
 
   # Where bundle install puts a gem's files for the person, and where
@@ -246,6 +251,7 @@ class Parity
     results << check_windowed
     results << check_bundle(Parity.gem_app(platform.name))
     results << check_bundle(BUNDLED_WITH_APP, "bundled_with", "BundledWith", " of an app whose lockfile names another Bundler")
+    results << check_time_zones
     results.all?
   end
 
@@ -285,6 +291,31 @@ class Parity
     install_bundler(env)
     system(developer(env).merge("BUNDLE_FROZEN" => "true"), @ruby, bundle, "install", "--quiet", chdir: reference, unsetenv_others: true, exception: true)
     bundle
+  end
+
+  # The time zone check: TIME_ZONES built with its locked gem, against
+  # bundle exec ruby main.rb with the gem installed into the person's
+  # GEM_HOME. The report holds facts and no path, so nothing is
+  # normalized.
+  private def check_time_zones
+    env = environment
+    reference = File.join(@work, "reference-time-zones")
+    FileUtils.cp_r(TIME_ZONES, reference)
+    launcher = build_app(TIME_ZONES, "TimeZones")
+    expected = bundle_exec_report(reference, env)
+    actual = run([launcher], File.join(File.dirname(launcher), "app"), env)
+    differences = Reports.compare(expected, actual, platform: platform.name, check: :facts)
+    report(" of the time zone app with bundle exec", env, differences)
+    differences.all?(&:justified?)
+  end
+
+  # The report of the project in +reference+, run as a developer runs
+  # one with gems: bundle install of its lockfile, then bundle exec ruby
+  # main.rb, in +env+, whose GEM_HOME is the person's. The mobile check
+  # compares a phone's report with it too.
+  def bundle_exec_report(reference, env)
+    bundle = install_bundle(env, reference)
+    run([@ruby, bundle, "exec", @ruby, "main.rb"], reference, developer(env))
   end
 
   # Installs into the person's GEM_HOME the Bundler every fixture locks,

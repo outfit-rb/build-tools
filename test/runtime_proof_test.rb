@@ -126,6 +126,7 @@ class RuntimeProofTest < Minitest::Test
     "tasks/parity.rb" => %i[parity],
     "tasks/parity/windowed.rb" => %i[parity],
     "test/fixtures/parity/main.rb" => %i[parity],
+    "test/fixtures/time_zones/main.rb" => %i[parity],
     "test/fixtures/bundled_with/Gemfile.lock" => %i[parity],
     "test/fixtures/my_cool_app/Gemfile.lock" => %i[parity],
     "runtime/licenses.yml" => %i[licensing_page],

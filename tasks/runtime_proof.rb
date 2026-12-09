@@ -56,6 +56,7 @@ class RuntimeProof
     test/fixtures/my_cool_app/**/*
     test/fixtures/my_cool_app_without_ledger/**/*
     test/fixtures/parity/**/*
+    test/fixtures/time_zones/**/*
   ].freeze
 
   # The code of the license audit, which the runtime builder loads, and
