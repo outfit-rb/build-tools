@@ -165,6 +165,45 @@ class RuntimeBuilderTest < Minitest::Test
     assert_equal Fledge::Runtimes.file_name(Fledge::Platform.find("x64-mingw-ucrt")), builder("x64-mingw-ucrt").assets.fetch(:runtime)
   end
 
+  # ADR 108: a Linux or Windows platform's copyleft runtime is built
+  # whole, in a folder of its own, and published beside the default
+  # runtime under names of its own, which Fledge::Runtimes downloads.
+  def test_a_copyleft_runtime_is_built_apart_and_named_for_its_platform_and_marked_copyleft
+    linux = Fledge::Platform.find("x86_64-linux")
+    copyleft = RuntimeBuilder.new(platform: linux, copyleft: true)
+    default = builder("x86_64-linux")
+
+    assert_equal({
+      runtime: "fledge-runtime-1.2.3-x86_64-linux-copyleft.tar.gz",
+      sbom: "fledge-runtime-1.2.3-x86_64-linux-copyleft.spdx.json",
+      notices: "fledge-runtime-1.2.3-x86_64-linux-copyleft-NOTICES.txt",
+      sources: "fledge-runtime-1.2.3-x86_64-linux-copyleft-lgpl-sources.tar.gz",
+    }, copyleft.assets(version: "1.2.3"))
+    assert_equal Fledge::Runtimes.file_name(linux, copyleft: true), File.basename(copyleft.archive_path)
+    assert_equal ["fledge-runtime-x86_64-linux-copyleft", "fledge-runtime-x86_64-linux"], [copyleft.top, default.top]
+    assert_equal "#{default.build_dir}-copyleft", copyleft.build_dir
+    refute_equal default.key_path, copyleft.key_path
+    windows = RuntimeBuilder.new(platform: Fledge::Platform.find("aarch64-mingw-ucrt"), copyleft: true)
+    assert_equal "fledge-runtime-1.2.3-aarch64-mingw-ucrt-copyleft.tar.gz", windows.assets(version: "1.2.3").fetch(:runtime)
+  end
+
+  # Only the platforms of Linux and Windows have a copyleft runtime.
+  def test_a_platform_with_no_copyleft_runtime_has_none_to_build
+    [Fledge::Platform.find("arm64-darwin"), RuntimeBuilder.platform("ios")].each do |platform|
+      error = assert_raises(Fledge::UsageError) { RuntimeBuilder.new(platform:, copyleft: true) }
+      assert_equal "#{platform} has no copyleft runtime: only the platforms of linux and windows have one", error.message
+    end
+  end
+
+  # rake "runtime[PLATFORM,copyleft]" and ruby tasks/runtime_builder.rb
+  # PLATFORM copyleft build the copyleft runtime, and nothing after the
+  # platform its default one.
+  def test_the_word_after_the_platform_chooses_the_copyleft_runtime
+    assert_equal [true, false], [RuntimeBuilder.copyleft?("copyleft"), RuntimeBuilder.copyleft?(nil)]
+    error = assert_raises(Fledge::UsageError) { RuntimeBuilder.copyleft?("gpl") }
+    assert_equal "gpl is not a kind of runtime: write copyleft for the platform's copyleft runtime, or nothing for its default runtime", error.message
+  end
+
   # Linux, musl Linux too, ships an LGPL library, and Windows NSIS, whose
   # license asks for its source, so their releases carry the source; macOS
   # ships neither. The mobile runtimes carry three each
@@ -226,6 +265,20 @@ class RuntimeBuilderTest < Minitest::Test
       refute_includes [notices, JSON.generate(sbom)].join, Fledge::VERSION
       assert_equal %w[./bin/ruby ./launcher ./lib/libcrypt.so.2 ./lib/ruby/4.0.0/set.rb ./libexec/cert.pem],
         sbom.fetch("files").map { |file| file.fetch("fileName") }
+    end
+  end
+
+  # A copyleft runtime's notices send its recipient to its own source
+  # bundle, and its SBOM names it, not the default runtime beside it.
+  def test_license_names_the_copyleft_runtime_in_its_notices_and_sbom
+    Dir.mktmpdir do |stage|
+      copyleft = RuntimeBuilder.new(platform: Fledge::Platform.find("x86_64-linux"), copyleft: true)
+      capture_io { copyleft.license(linux_stage(stage)) }
+
+      notices = File.read(File.join(stage, "notices/NOTICES.txt"))
+      assert_includes notices, "fledge-runtime-VERSION-x86_64-linux-copyleft-lgpl-sources.tar.gz"
+      refute_includes notices, "fledge-runtime-VERSION-x86_64-linux-lgpl-sources.tar.gz"
+      assert_equal "fledge-runtime-x86_64-linux-copyleft", JSON.parse(File.read(File.join(stage, "notices/sbom.spdx.json"))).fetch("name")
     end
   end
 

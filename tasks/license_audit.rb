@@ -53,19 +53,22 @@ class LicenseAudit
   # The largest file whose words the audit reads.
   TEXT_LIMIT = 4_000_000
 
-  attr_reader :platform, :tree, :map, :sources, :archive
+  attr_reader :platform, :tree, :map, :sources, :archive, :copyleft
 
   # With +archive+, +tree+ is the Ruby prefix of Fledge's own Ruby archive
   # (tasks/ruby_archive.rb), which the audit reads as that build of Ruby
   # whatever the platform's Ruby pin names, and without the files only a
-  # runtime holds (LicenseAudit.entries).
+  # runtime holds (LicenseAudit.entries). With +copyleft+, +tree+ is the
+  # platform's copyleft runtime (ADR 108), which its notices and SBOM name
+  # (LicenseAudit.runtime_name).
   #
   # +fledge+ names the Fledge that built +tree+, for the entries of
   # runtime/licenses.yml whose version is {fledge}: by default the commit
   # that builds (LicenseAudit.commit).
-  def initialize(platform:, tree:, map: MAP, sources: SOURCES, fledge: nil, readers: LicenseAudit.readers, archive: false)
+  def initialize(platform:, tree:, map: MAP, sources: SOURCES, fledge: nil, readers: LicenseAudit.readers, archive: false, copyleft: false)
     @platform = platform
     @archive = archive
+    @copyleft = copyleft
     @readers = readers
     @tree = File.expand_path(tree)
     @map = YAML.safe_load_file(map)
@@ -114,7 +117,7 @@ class LicenseAudit
     texts = CopyleftText.new(self, method(:violate))
     texts.check_files(files, owners, binaries)
     texts.check_gem_archives(files, owners)
-    report = Report.new(platform:, tree:, components: ordered, owners:, binaries:, links:, embeds:, violations: @violations,
+    report = Report.new(platform:, copyleft:, tree:, components: ordered, owners:, binaries:, links:, embeds:, violations: @violations,
       archived: @archived)
     policy = Policy.new(@sources, method(:violate))
     report.present.each { |component| policy.check(component, report) }
@@ -194,6 +197,14 @@ class LicenseAudit
 
   def expand(pattern)
     LicenseAudit.expand(pattern, @facts, prefix: -> { prefix }, abi: -> { abi }, fledge: @fledge)
+  end
+
+  # The name of +platform+'s runtime, which no version of Fledge's is
+  # part of: its archive's top folder and its SBOM's name. With
+  # +copyleft+, the name of the platform's copyleft runtime (ADR 108),
+  # which a release publishes beside the default one.
+  def self.runtime_name(platform, copyleft: false)
+    "fledge-runtime-#{platform}#{'-copyleft' if copyleft}"
   end
 
   # The entries of +map+'s components that describe +platform+'s

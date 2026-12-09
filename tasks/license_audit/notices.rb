@@ -67,10 +67,11 @@ class LicenseAudit
       ].join("\n")
     end
 
-    # The file name of the LGPL source bundle for +platform+ at +version+,
-    # a release asset beside the runtime.
-    def self.source_bundle(version, platform)
-      "fledge-runtime-#{version}-#{platform}-lgpl-sources.tar.gz"
+    # The file name of the LGPL source bundle for +platform+'s runtime at
+    # +version+, or its copyleft runtime's with +copyleft+, a release
+    # asset beside the runtime.
+    def self.source_bundle(version, platform, copyleft: false)
+      "fledge-runtime-#{version}-#{platform}#{'-copyleft' if copyleft}-lgpl-sources.tar.gz"
     end
 
     private def header(present)
@@ -213,7 +214,7 @@ class LicenseAudit
     # bundle, with VERSION for the release's version, which the header
     # says how to read; an archive has none.
     private def release_bundle
-      "#{RELEASES}/vVERSION/#{Notices.source_bundle('VERSION', @report.platform)}" unless @archive
+      "#{RELEASES}/vVERSION/#{Notices.source_bundle('VERSION', @report.platform, copyleft: @report.copyleft)}" unless @archive
     end
 
     private def lgpl_entry(library, bundle)

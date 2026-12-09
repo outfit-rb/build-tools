@@ -38,6 +38,8 @@ The rest of a runtime build is the same on every platform: compile the launchers
 
 `RuntimeBuilder::Key` records everything a build depends on (the pins, the launcher's sources, the build tasks, the toolchain's versions), and a build whose key matches the last one reuses its runtime, saying so; a mismatch names what changed.
 
+A `RuntimeBuilder` made with `copyleft: true` builds a Linux or Windows platform's copyleft runtime (ADR 108) the same way, whole, in a work folder of its own, so that the two runtimes of a platform build on one computer without taking each other's place. Its archive, SBOM, NOTICES, and source bundle carry `-copyleft` after the platform's name, and its notices send a recipient to its own source bundle. On Linux it unpacks the Ruby that the default runtime's build kept (`RuntimeBuilder::BuiltRuby`), since the two Rubies have the same inputs; on Windows it compiles Ruby again, as every Windows build does. Fledge's CI builds no copyleft runtime, and no release publishes one.
+
 ## Where AppImage's runtime comes from
 
 Every Linux runtime's `tools/appimage-runtime` is AppImage's type 2 runtime, which `RuntimeBuilder::AppImageRuntime` builds from the source of the release `sources.yml` pins, as AppImage's scripts build it but for their patch to libfuse (`RuntimeBuilder::AppImageRuntime` says why), with each library it links taken from a pin. Each of AppImage's builds links the versions its scripts list and the packages Alpine served on the day it ran, so a fix to one of those libraries reached an app only after AppImage built again. Fledge's build links the fix once the library's pin moves, and a move of zlib's pin changes Ruby's zlib extension and this program together.
@@ -49,6 +51,7 @@ It links musl statically, so it builds in Alpine. A musl runtime's build, alread
 | Task | What it does |
 | - | - |
 | `rake runtime[PLATFORM]` | builds this computer's runtime, or PLATFORM's (such as `android` on a Mac or Linux), into `tmp/runtime` |
+| `rake runtime[PLATFORM,copyleft]` | builds PLATFORM's copyleft runtime into `tmp/runtime`, for a Linux or Windows platform |
 | `rake runtime:prove[PLATFORM]` | builds the runtime and runs CI's checks of apps built from it, before the push of a runtime change |
 
 ## Traps

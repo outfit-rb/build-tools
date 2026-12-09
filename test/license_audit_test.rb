@@ -727,7 +727,21 @@ class LicenseAuditTest < Minitest::Test
   # A sources.yml in +directory+ that pins libxcrypt, AppImage's runtime,
   # and libfuse to small files already in its download cache, and the
   # SourceBundle for x86_64-linux that reads it.
-  def linux_bundle(directory, archive: false)
+  # A copyleft runtime's source bundle (ADR 108) is named for that
+  # runtime, beside the default runtime's.
+  def test_a_copyleft_runtimes_source_bundle_is_named_for_it
+    Dir.mktmpdir do |directory|
+      path = linux_bundle(directory, copyleft: true).write(directory, version: "0.0.0")
+
+      assert_equal "fledge-runtime-0.0.0-x86_64-linux-copyleft-lgpl-sources.tar.gz", File.basename(path)
+      unpacked = Fledge::Archive.unpack(path, into: File.join(directory, "unpacked"))
+      assert_equal ["fledge-runtime-x86_64-linux-copyleft-lgpl-sources"], Dir.children(unpacked)
+      readme = File.read(File.join(unpacked, "fledge-runtime-x86_64-linux-copyleft-lgpl-sources", "README.txt"))
+      assert_includes readme, "Fledge's\nx86_64-linux copyleft runtime ships"
+    end
+  end
+
+  def linux_bundle(directory, archive: false, copyleft: false)
     downloads = File.join(directory, "downloads")
     pin = lambda do |name|
       in_download_cache(downloads, name, "pretend #{name}")
@@ -746,7 +760,7 @@ class LicenseAuditTest < Minitest::Test
       "musl-ruby" => { "zlib" => { "version" => "9.9", "url" => "https://example.com/zlib-9.9.tar.gz", "sha256" => "2" * 64 } },
       "alpine-packages" => %w[gcc musl-dev zstd-static mimalloc2-dev meson samurai].to_h { |name| [name, "1.0-r0"] },
     }.to_yaml)
-    LicenseAudit::SourceBundle.new(platform: "x86_64-linux", sources:, downloads:, archive:)
+    LicenseAudit::SourceBundle.new(platform: "x86_64-linux", sources:, downloads:, archive:, copyleft:)
   end
 
   # The app carries the source of each component whose license asks for
