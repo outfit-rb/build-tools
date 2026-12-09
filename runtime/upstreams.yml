@@ -38,6 +38,12 @@
 #   platform's package files, which moves as one set to the builds the
 #   databases name (PinWatch::Msys2Set), and whose version is the day it
 #   was read. mirror is where each file is, below the same path.
+# suites: or the suites of a Debian or Ubuntu release whose Packages
+#   indexes, for each of components, name the builds of its pin, a set
+#   of package files by platform as the build installs them
+#   (PinWatch::DebSet), below each platform's archive in its pin; the
+#   first suite listed that has a package names its build, and the set
+#   moves as one, its version the day the indexes were read.
 # line: when set, how many leading numbers of the version make a line
 #   the pin stays in: a newer release in the line is the pin's next
 #   version, and one beyond it is reported but not taken. When the

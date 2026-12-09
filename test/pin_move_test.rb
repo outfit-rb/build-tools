@@ -518,6 +518,57 @@ class PinMoveTest < Minitest::Test
     end
   end
 
+  DEBS_SOURCES = <<~YAML
+    ubuntu-jammy-packages:
+      version: "2026-12-05"
+      archives:
+        x86_64-linux: https://archive.ubuntu.com/ubuntu
+        aarch64-linux: https://ports.ubuntu.com/ubuntu-ports
+      kept: https://launchpad.net/ubuntu/+archive/primary/+files
+      packages:
+        x86_64-linux:
+          pool/main/g/glibc/libc6_2.35-0ubuntu3.19_amd64.deb: #{'a1' * 32}
+          pool/main/m/make-dfsg/make_4.3-4.1build1_amd64.deb: #{'a2' * 32}
+        aarch64-linux:
+          pool/main/g/glibc/libc6_2.35-0ubuntu3.19_arm64.deb: #{'a3' * 32}
+          pool/main/m/make-dfsg/make_4.3-4.1build1_arm64.deb: #{'a4' * 32}
+  YAML
+
+  # Each archive's index of jammy-updates' main names a new build of
+  # libc6, and jammy's the build of make the set holds.
+  def debs_answers
+    index = -> (name, version, path, sha256) { Zlib.gzip("Package: #{name}\nVersion: #{version}\nFilename: #{path}\nSHA256: #{sha256}\n") }
+    answers = {}
+    { "https://archive.ubuntu.com/ubuntu" => %w[amd64 c1], "https://ports.ubuntu.com/ubuntu-ports" => %w[arm64 c2] }.each do |archive, (arch, sum)|
+      answers["#{archive}/dists/jammy-updates/main/binary-#{arch}/Packages.gz"] =
+        index.call("libc6", "2.35-0ubuntu3.20", "pool/main/g/glibc/libc6_2.35-0ubuntu3.20_#{arch}.deb", sum * 32)
+      answers["#{archive}/dists/jammy/main/binary-#{arch}/Packages.gz"] =
+        index.call("make", "4.3-4.1build1", "pool/main/m/make-dfsg/make_4.3-4.1build1_#{arch}.deb", "ff" * 32)
+    end
+    answers
+  end
+
+  # What runtime/upstreams.yml says of the set in the small checkout.
+  DEBS = { "pins" => ["ubuntu-jammy-packages"], "suites" => %w[jammy-updates jammy], "components" => ["main"], "ships" => false }.freeze
+
+  # Ubuntu's packages move as one set, each to the file the first suite
+  # that has it names, by the SHA-256 its index records; nothing of the
+  # set ships, so the changelog is left as it is.
+  def test_a_set_of_debian_packages_moves_as_one_to_the_files_the_indexes_name
+    answers = Answers.new(debs_answers)
+    checkout("runtime/sources.yml" => DEBS_SOURCES) do |root|
+      move = mover(root, answers, "ubuntu-jammy-packages" => DEBS)
+      changed = move.call(finding("ubuntu-jammy-packages", "2026-12-05", "2026-12-09"))
+
+      expected = DEBS_SOURCES.sub("2026-12-05", "2026-12-09")
+        .sub("libc6_2.35-0ubuntu3.19_amd64.deb: #{'a1' * 32}", "libc6_2.35-0ubuntu3.20_amd64.deb: #{'c1' * 32}")
+        .sub("libc6_2.35-0ubuntu3.19_arm64.deb: #{'a3' * 32}", "libc6_2.35-0ubuntu3.20_arm64.deb: #{'c2' * 32}")
+      assert_equal expected, move.read("runtime/sources.yml")
+      assert_equal ["runtime/sources.yml"], changed.keys
+      assert_empty answers.downloaded, "each SHA-256 is the one the index records"
+    end
+  end
+
   IMAGES = <<~YAML
     manylinux:
       version: 2026.11.21-1

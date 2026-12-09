@@ -240,7 +240,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
 
   # Where one input is released, as runtime/upstreams.yml says.
   class Upstream < Data.define(:name, :pins, :field, :current, :url, :pattern, :line, :ships, :hold, :package, :modified,
-    :snapshot, :msys2, :reverted, :toolset)
+    :snapshot, :msys2, :debs, :reverted, :toolset)
     # How many releases GitHub lists on one page at most.
     PAGE = 100
 
@@ -261,6 +261,9 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
       elsif entry["databases"]
         url = entry.fetch("databases").values.first
         pattern = "\A\z"
+      elsif entry["suites"]
+        url = ""
+        pattern = "\A\z"
       else
         url = entry.fetch("page")
         pattern = entry.fetch("pattern")
@@ -270,7 +273,8 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
         pattern: Regexp.new(pattern, Regexp::MULTILINE), line: entry["line"], ships: entry.fetch("ships", true), hold: entry["hold"],
         package: entry["package"] && AlpinePackage.new(name: entry["package"], indexes: AlpinePackage.indexes(url, entry)),
         modified: entry.fetch("modified", false),
-        snapshot: entry.key?("snapshot"), msys2: entry["databases"] && Msys2Set.from(entry), reverted:,
+        snapshot: entry.key?("snapshot"), msys2: entry["databases"] && Msys2Set.from(entry),
+        debs: entry["suites"] && DebSet.from(entry), reverted:,
         toolset: entry["toolset"] && ImageToolset.new(**entry["toolset"].transform_keys(&:to_sym)))
     end
 
@@ -583,6 +587,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
     current = current(upstream)
     return finding(upstream, current:, newer: upstream.package.newer(current) { |url| asked.bodies[url] }) if upstream.package
     return finding(upstream, current:, newer: upstream.msys2.newer(pinned(upstream), today) { |url| asked.unpacked[url] }) if upstream.msys2
+    return finding(upstream, current:, newer: upstream.debs.newer(pinned(upstream), today) { |url| asked.bodies[url] }) if upstream.debs
 
     body = asked.bodies[upstream.url]
     newer = upstream.versions(body, current).select { |version| newer?(version, current) }
@@ -682,6 +687,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
 end
 
 require_relative "pin_watch/msys2_set"
+require_relative "pin_watch/deb_set"
 
 # ruby tasks/pin_watch.rb [REPORT]
 # asks every upstream, prints what it found, writes it to REPORT as

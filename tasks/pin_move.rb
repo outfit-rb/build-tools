@@ -101,6 +101,7 @@ class PinMove
     changed = {}
     if entry["snapshot"] then snapshot(entry, to, changed)
     elsif upstream.msys2 then msys2(name, entry, upstream, from, to, changed)
+    elsif upstream.debs then debs(upstream, from, to, changed)
     else versions(name, entry, upstream, from, to, changed)
     end
     write(UPSTREAMS, PinHold.render(read(UPSTREAMS), PinHold.listed(read(UPSTREAMS)).except(name)), changed) if entry["reverted"]
@@ -144,6 +145,21 @@ class PinMove
     end
     write("runtime/sources.yml", text, changed)
     write("CHANGELOG.md", changelog(read("CHANGELOG.md"), title(name), from, to), changed) if entry.fetch("ships", true)
+  end
+
+  # Moves a set of Debian packages, +upstream+'s one pin, from the day
+  # +from+ to the day +to+, as one: every package file to the build the
+  # archive's indexes name now (PinWatch::DebSet), with the SHA-256 the
+  # index records. Nothing of such a set ships, so CHANGELOG.md is left
+  # as it is.
+  private def debs(upstream, from, to, changed)
+    keys = upstream.pins.first.split(".")
+    newest = upstream.debs.newest(YAML.safe_load(read("runtime/sources.yml")).dig(*keys)) { |url| @fetch.call(url) }
+    moved = newest.values.reduce(:merge).reject { |path, package| path == package.filename }
+    text = moved.reduce(rename(read("runtime/sources.yml"), keys, upstream, from, to)) do |result, (path, package)|
+      result.gsub(/^(\s+)#{Regexp.escape(path)}: \h{64}$/) { "#{Regexp.last_match(1)}#{package.filename}: #{package.sha256}" }
+    end
+    write("runtime/sources.yml", text, changed)
   end
 
   # Moves the entry +id+ of the license map, which describes the MSYS2

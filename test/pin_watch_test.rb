@@ -216,6 +216,72 @@ class PinWatchTest < Minitest::Test
     assert_equal "MSYS2's mingw/ucrt64 database no longer has mingw-w64-ucrt-x86_64-libgcc", gone.error
   end
 
+  JAMMY = "https://archive.ubuntu.com/ubuntu"
+
+  # A Packages index, gzip-compressed, of the packages +described+, each
+  # a name and a version, whose files are in main's pool.
+  def self.index(*described)
+    Zlib.gzip(described.map { |name, version| "Package: #{name}\nVersion: #{version}\n#{DebSetPins.file(name, version)}" }.join("\n"))
+  end
+
+  # The fields of a package's file in an index, with a SHA-256 made up
+  # from its version.
+  module DebSetPins
+    def self.path(name, version) = "pool/main/#{name[0]}/#{name}/#{name}_#{version}_amd64.deb"
+    def self.sha256(version) = Digest::SHA256.hexdigest(version)
+    def self.file(name, version) = "Filename: #{path(name, version)}\nSize: 1\nSHA256: #{sha256(version)}\n"
+  end
+
+  # A set of Ubuntu's packages as runtime/sources.yml pins it, of make and
+  # libc6, read from each suite's index of main for amd64: +updates+,
+  # +security+, and +release+, each the packages it describes.
+  def debs(updates: [%w[libc6 2.35-0ubuntu3.19]], security: [%w[libc6 2.35-0ubuntu3.18]],
+    release: [%w[make 4.3-4.1build1], %w[libc6 2.35-0ubuntu3]], today: Date.new(2026, 12, 9)
+  )
+    files = [%w[make 4.3-4.1build1], %w[libc6 2.35-0ubuntu3.19]].to_h { |name, version| [DebSetPins.path(name, version), DebSetPins.sha256(version)] }
+    pins = { "version" => "2026-12-05", "archives" => { "x86_64-linux" => JAMMY }, "packages" => { "x86_64-linux" => files } }
+    upstream = { "pins" => ["ubuntu-jammy-packages"], "suites" => %w[jammy-updates jammy-security jammy], "components" => ["main"] }
+    indexes = { "jammy-updates" => updates, "jammy-security" => security, "jammy" => release }
+    answers = Answers.new(indexes.to_h { |suite, described| ["#{JAMMY}/dists/#{suite}/main/binary-amd64/Packages.gz", PinWatchTest.index(*described)] })
+    watch({ "ubuntu-jammy-packages" => pins }, "ubuntu-jammy-packages" => upstream).run(answers, today:).first
+  end
+
+  # Ubuntu's -updates serves only each package's newest build, so the set
+  # pins files, and is behind when the first suite that has a package
+  # names another build of it; its new version is the day the indexes
+  # were read.
+  def test_a_set_of_debian_packages_is_behind_when_the_first_suite_with_a_package_names_another_build
+    current = debs
+    rebuilt = debs(updates: [%w[libc6 2.35-0ubuntu3.20]])
+    released = debs(updates: [], security: [])
+
+    assert_equal [:current, "2026-12-05", nil], [current.status, current.current, current.newer]
+    assert_equal [:newer, "2026-12-09"], [rebuilt.status, rebuilt.newer]
+    assert_equal [:newer, "2026-12-09"], [released.status, released.newer], "the release's own build is served when no update has one"
+  end
+
+  def test_a_set_of_debian_packages_whose_package_no_suite_has_is_an_error
+    gone = debs(updates: [], security: [], release: [%w[make 4.3-4.1build1]])
+
+    assert_equal "no suite of jammy-updates, jammy-security, jammy has libc6 for x86_64-linux", gone.error
+  end
+
+  # Which of several builds is newest takes ordering Debian's versions,
+  # which the set does not do.
+  def test_a_set_of_debian_packages_whose_suite_lists_several_builds_of_a_package_is_an_error
+    several = debs(updates: [%w[libc6 2.35-0ubuntu3.19], %w[libc6 2.35-0ubuntu3.20]])
+
+    assert_equal "a suite lists 2 builds of libc6 for x86_64-linux: 2.35-0ubuntu3.19, 2.35-0ubuntu3.20", several.error
+  end
+
+  def test_a_set_of_debian_packages_whose_index_is_no_gzip_is_an_error
+    upstream = { "pins" => ["s"], "suites" => ["jammy"], "components" => ["main"] }
+    pins = { "version" => "2026-12-05", "archives" => { "x86_64-linux" => JAMMY }, "packages" => { "x86_64-linux" => {} } }
+    found = watch({ "s" => pins }, "s" => upstream).run(Answers.new("#{JAMMY}/dists/jammy/main/binary-amd64/Packages.gz" => "<html>")).first
+
+    assert_match(%r{\A#{JAMMY}/dists/jammy/main/binary-amd64/Packages\.gz is no gzip-compressed index: }, found.error)
+  end
+
   def test_todays_pins_and_todays_answers_leave_no_upstream_unread
     report = PinWatch.load(ROOT).run(Answers.new)
 

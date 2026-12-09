@@ -78,6 +78,23 @@ class PinCheckTest < Minitest::Test
     assert_equal [url, "#{url}.sig"], cache.asked
   end
 
+  # A set of Debian packages names each file by its path below its
+  # platform's archive, and each new file is downloaded and checked.
+  def test_each_new_file_of_a_set_of_debian_packages_is_checked_below_its_platforms_archive
+    debs = lambda do |file, sha256|
+      "debs:\n  version: \"2026-12-05\"\n  archives:\n    aarch64-linux: https://ports.ubuntu.com/ubuntu-ports\n  packages:\n" \
+        "    aarch64-linux:\n      pool/main/m/make/make_4.3-4.1build1_arm64.deb: #{'a' * 64}\n      pool/main/g/glibc/#{file}: #{sha256}\n"
+    end
+    before = { "runtime/sources.yml" => debs.call("libc6_2.35-0ubuntu3.19_arm64.deb", "b" * 64), "runtime/licenses.yml" => licenses("2.0") }
+    after = { "runtime/sources.yml" => debs.call("libc6_2.35-0ubuntu3.20_arm64.deb", "c" * 64), "runtime/licenses.yml" => licenses("2.0") }
+    url = "https://ports.ubuntu.com/ubuntu-ports/pool/main/g/glibc/libc6_2.35-0ubuntu3.20_arm64.deb"
+    cache = Cache.new
+
+    assert_equal ["#{url} is not the file whose SHA-256 the pin records as #{'c' * 64}: the SHA-256 of #{url} is not #{'c' * 64}"],
+      PinCheck.new(before:, after:, entry: { "pins" => ["debs"], "suites" => ["jammy"] }, cache:).problems("2026-12-09")
+    assert_equal [url], cache.asked
+  end
+
   # The NDK's entries name the release its pins carry beside the
   # revision the watch compares.
   def test_an_entry_of_a_release_names_the_release_the_pin_now_carries

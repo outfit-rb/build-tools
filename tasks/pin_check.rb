@@ -81,15 +81,24 @@ class PinCheck
     end
   end
 
-  # Every URL and SHA-256 +sources+ pins: those of its mappings, and,
-  # for an MSYS2 set, each package's file and signature below the
-  # entry's mirror, which the set names by path alone.
+  # Every URL and SHA-256 +sources+ pins: those of its mappings; for an
+  # MSYS2 set, each package's file and signature below the entry's
+  # mirror; and for a set of Debian packages, each package's file below
+  # its platform's archive. Both sets name their files by path alone.
   private def pinned(sources)
+    return files(sources) + debs(sources) if @entry["suites"]
     return files(sources) unless (mirror = @entry["mirror"])
 
     packages = sources.dig(*@entry.fetch("pins").first.split(".")).except("version").values.reduce(:merge)
     files(sources) + packages.flat_map do |path, pin|
       [["#{mirror}/#{path}", pin.fetch("sha256")], ["#{mirror}/#{path}.sig", pin.fetch("signature")]]
+    end
+  end
+
+  private def debs(sources)
+    set = sources.dig(*@entry.fetch("pins").first.split("."))
+    set.fetch("packages").flat_map do |platform, packages|
+      packages.map { |path, sha256| ["#{set.fetch('archives').fetch(platform)}/#{path}", sha256] }
     end
   end
 
