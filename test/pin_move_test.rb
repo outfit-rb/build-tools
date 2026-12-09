@@ -569,6 +569,35 @@ class PinMoveTest < Minitest::Test
     end
   end
 
+  TRIXIE_SOURCES = <<~YAML
+    debian-trixie-desktop-tools:
+      version: "2026-12-05"
+      archives:
+        x86_64-linux: https://deb.debian.org/debian
+      kept-pool: https://snapshot.debian.org/archive/debian/20261201T000000Z
+      packages:
+        x86_64-linux:
+          pool/main/libx/libxml2/libxml2_2.12.7_amd64.deb: #{'a1' * 32}
+    other:
+      kept-pool: https://snapshot.debian.org/archive/debian/20261201T000000Z
+  YAML
+
+  # A build published after the day a set's snapshot fallback names is not
+  # in that snapshot, so a move takes the fallback to the day it moved the
+  # set to, as late as that day goes, and leaves another set's alone.
+  def test_a_set_of_debian_packages_that_keeps_a_snapshot_moves_the_snapshots_day_with_it
+    index = Zlib.gzip("Package: libxml2\nVersion: 2.12.8\nFilename: pool/main/libx/libxml2/libxml2_2.12.8_amd64.deb\nSHA256: #{'c1' * 32}\n")
+    answers = Answers.new("https://deb.debian.org/debian/dists/trixie/main/binary-amd64/Packages.gz" => index)
+    checkout("runtime/sources.yml" => TRIXIE_SOURCES) do |root|
+      move = mover(root, answers, "debian-trixie-desktop-tools" => { "pins" => ["debian-trixie-desktop-tools"], "suites" => ["trixie"], "components" => ["main"], "ships" => false })
+      move.call(finding("debian-trixie-desktop-tools", "2026-12-05", "2026-12-09"))
+
+      expected = TRIXIE_SOURCES.sub("2026-12-05", "2026-12-09").sub("libxml2_2.12.7_amd64.deb: #{'a1' * 32}", "libxml2_2.12.8_amd64.deb: #{'c1' * 32}")
+        .sub("20261201T000000Z", "20261209T235959Z")
+      assert_equal expected, move.read("runtime/sources.yml")
+    end
+  end
+
   IMAGES = <<~YAML
     manylinux:
       version: 2026.11.21-1

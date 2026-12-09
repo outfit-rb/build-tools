@@ -602,7 +602,9 @@ ubuntu-noble-desktop-tools:
 # trixie's. Each file comes from the pool of its platform's archive or
 # else from snapshot.debian.org's copy at a day (kept-pool), which keeps
 # every build under a dated path, so the fallback takes the file's pool
-# path. These tools ship in no app. The pin watch moves the set as one
+# path, at a day that the pin watch moves with the set, to the end of the
+# day it moved it, since a snapshot holds no build published after its
+# day. These tools ship in no app. The pin watch moves the set as one
 # (runtime/upstreams.yml, debian-trixie-desktop-tools).
 debian-trixie-desktop-tools:
   version: "2026-12-09"

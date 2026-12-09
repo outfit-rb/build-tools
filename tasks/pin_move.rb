@@ -159,7 +159,19 @@ class PinMove
     text = moved.reduce(rename(read("runtime/sources.yml"), keys, upstream, from, to)) do |result, (path, package)|
       result.gsub(/^(\s+)#{Regexp.escape(path)}: \h{64}$/) { "#{Regexp.last_match(1)}#{package.filename}: #{package.sha256}" }
     end
-    write("runtime/sources.yml", text, changed)
+    write("runtime/sources.yml", snapshot_day(text, keys.first, to), changed)
+  end
+
+  # +text+ of runtime/sources.yml with the snapshot the set +name+ keeps
+  # its files in (kept-pool, a snapshot.debian.org archive at a day) taken
+  # to the end of the day +to+: a snapshot holds no build published after
+  # its day, so one left at the day the set was first pinned could not
+  # serve the builds a move brings. A set that keeps no such snapshot is
+  # left as it is.
+  private def snapshot_day(text, name, to)
+    text.sub(%r{(^#{Regexp.escape(name)}:\n(?:[ \t]+.*\n)*?[ \t]+kept-pool: \S+/archive/debian/)\d{8}T\d{6}Z}) do
+      "#{Regexp.last_match(1)}#{to.delete('-')}T235959Z"
+    end
   end
 
   # Moves the entry +id+ of the license map, which describes the MSYS2
