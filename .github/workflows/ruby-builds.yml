@@ -12,7 +12,8 @@
 # run's artifact, and its SHA-256 printed.
 #
 # It runs on each push to trunk that changes the recipe or its pins, so
-# a change that breaks the build shows within the day; and by hand. Every run is a dry run, which
+# a change that breaks the build, or a package pin Ubuntu has moved
+# past, shows within the day; and by hand. Every run is a dry run, which
 # builds both archives and prints the pre-release's name and notes,
 # unless it was run by hand with dry-run off: publishing is a choice,
 # made when a pin is to move, never a side effect of a push.
