@@ -66,10 +66,10 @@ module Fledge
         if section.match?(/^Mach header\s*$/)
           commands = section.split(/^Load command \d+\s*$/)
           Binary.new(format: :macho, needed: dylibs(commands), rpaths: rpaths(commands), assemblies: [], macos_minimum: macos(commands),
-            glibc_minimum: nil, subsystem: nil, soname: install_name(commands), architectures: cpus(section))
+            macos_sdk: macos_sdk(commands), glibc_minimum: nil, subsystem: nil, soname: install_name(commands), architectures: cpus(section))
         else
           Binary.new(format: :elf, needed: section.scan(/^\s+NEEDED\s+(\S+)\s*$/).flatten.map(&:to_s).uniq, rpaths: run_paths(section), assemblies: [],
-            macos_minimum: nil, glibc_minimum: glibc(section), subsystem: nil, soname: section[/^\s+SONAME\s+(\S+)\s*$/, 1], architectures: [])
+            macos_minimum: nil, macos_sdk: nil, glibc_minimum: glibc(section), subsystem: nil, soname: section[/^\s+SONAME\s+(\S+)\s*$/, 1], architectures: [])
         end
       end
 
@@ -113,13 +113,31 @@ module Fledge
       # LC_BUILD_VERSION's minos for platform macos, or an older
       # LC_VERSION_MIN_MACOSX's version.
       def self.macos(commands)
-        versions = commands.filter_map do |command|
+        versions = macos_commands(commands).filter_map { |command| command[/^\s*(?:minos|version) (\S+)\s*$/, 1] }
+        newest(versions.map { |version| major_minor(version) })
+      end
+
+      # The newest SDK the macOS load +commands+ (#macos_commands) record
+      # the file was built against.
+      def self.macos_sdk(commands)
+        newest(macos_commands(commands).filter_map { |command| command[/^\s*sdk (\d\S*)\s*$/, 1] })
+      end
+
+      # The load +commands+ that say what macOS a file is for: an
+      # LC_BUILD_VERSION for platform macos, or an older
+      # LC_VERSION_MIN_MACOSX.
+      def self.macos_commands(commands)
+        commands.select do |command|
           case command[/^\s*cmd (\S+)\s*$/, 1]
-          when "LC_BUILD_VERSION" then command[/^\s*minos (\S+)\s*$/, 1] if command[/^\s*platform (\S+)\s*$/, 1] == "macos"
-          when "LC_VERSION_MIN_MACOSX" then command[/^\s*version (\S+)\s*$/, 1]
+          when "LC_BUILD_VERSION" then command[/^\s*platform (\S+)\s*$/, 1] == "macos"
+          when "LC_VERSION_MIN_MACOSX" then true
           end
         end
-        versions.map { |version| major_minor(version) }.max_by { |version| Gem::Version.new(version) }
+      end
+
+      # The greatest of +versions+, or +nil+ when there are none.
+      def self.newest(versions)
+        versions.max_by { |version| Gem::Version.new(version) }
       end
 
       # The newest <tt>GLIBC_X.Y</tt> among the file's version

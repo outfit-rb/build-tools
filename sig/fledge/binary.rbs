@@ -8,6 +8,7 @@ module Fledge
     attr_reader rpaths: Array[String]
     attr_reader assemblies: Array[String]
     attr_reader macos_minimum: String?
+    attr_reader macos_sdk: String?
     attr_reader glibc_minimum: String?
     attr_reader subsystem: Integer?
     attr_reader soname: String?
@@ -15,7 +16,7 @@ module Fledge
 
     ELF_MACHINES: Hash[Integer, String]
 
-    def self.new: (format: Symbol, needed: Array[String], rpaths: Array[String], assemblies: Array[String], macos_minimum: String?, glibc_minimum: String?,
+    def self.new: (format: Symbol, needed: Array[String], rpaths: Array[String], assemblies: Array[String], macos_minimum: String?, macos_sdk: String?, glibc_minimum: String?,
       subsystem: Integer?, soname: String?, architectures: Array[String]) -> instance
 
 

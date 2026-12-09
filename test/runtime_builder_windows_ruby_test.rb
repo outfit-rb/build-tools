@@ -229,7 +229,7 @@ class RuntimeBuilderWindowsRubyTest < Minitest::Test
   # in any case, and nothing else.
   def test_a_file_that_imports_a_dll_windows_does_not_ship_is_named
     binary = -> (needed) {
-      Fledge::Binary.new(format: :pe, needed:, rpaths: [], assemblies: [], macos_minimum: nil, glibc_minimum: nil,
+      Fledge::Binary.new(format: :pe, needed:, rpaths: [], assemblies: [], macos_minimum: nil, macos_sdk: nil, glibc_minimum: nil,
         subsystem: 3, soname: nil, architectures: [])
     }
     binaries = {

@@ -26,6 +26,12 @@ module Fledge
 
       def self.macos: (Array[String] commands) -> String?
 
+      def self.macos_sdk: (Array[String] commands) -> String?
+
+      def self.macos_commands: (Array[String] commands) -> Array[String]
+
+      def self.newest: (Array[String] versions) -> String?
+
       def self.glibc: (String section) -> String?
 
       def self.major_minor: (String version) -> String

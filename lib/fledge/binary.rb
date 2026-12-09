@@ -52,7 +52,7 @@ module Fledge
   #--
   # SPDX-SnippetEnd
   #++
-  class Binary < Data.define(:format, :needed, :rpaths, :assemblies, :macos_minimum, :glibc_minimum, :subsystem, :soname, :architectures)
+  class Binary < Data.define(:format, :needed, :rpaths, :assemblies, :macos_minimum, :macos_sdk, :glibc_minimum, :subsystem, :soname, :architectures)
     ##
     # :attr_reader: format
     # The file's format: <tt>:elf</tt>, <tt>:macho</tt>, <tt>:pe</tt>, or
@@ -80,6 +80,13 @@ module Fledge
     # The oldest macOS a Mach-O file says it runs on, as
     # <tt>MAJOR.MINOR</tt>, or +nil+. A compiler writes the deployment
     # target it was given, or else the macOS it runs on.
+
+    ##
+    # :attr_reader: macos_sdk
+    # The newest macOS SDK a Mach-O file records it was built against, as
+    # the linker wrote it (<tt>MAJOR.MINOR</tt>, or with a patch), or
+    # +nil+. A compiler records the SDK of the Xcode it runs from, whatever
+    # the deployment target it was given.
 
     ##
     # :attr_reader: glibc_minimum
@@ -226,8 +233,8 @@ module Fledge
     end
 
     private_class_method def self.archive # :nodoc:
-      new(format: :archive, needed: [], rpaths: [], assemblies: [], macos_minimum: nil, glibc_minimum: nil, subsystem: nil, soname: nil,
-        architectures: [])
+      new(format: :archive, needed: [], rpaths: [], assemblies: [], macos_minimum: nil, macos_sdk: nil, glibc_minimum: nil, subsystem: nil,
+        soname: nil, architectures: [])
     end
 
     # +binary+, with the processor the ELF file at +path+ is for, as its
