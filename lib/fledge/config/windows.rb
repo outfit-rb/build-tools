@@ -78,7 +78,7 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    class Windows < Data.define(:msix_name, :msix_publisher, :msix_allow_unsigned, :msix_dependencies, :visual_c_runtime)
+    class Windows < Data.define(:msix_name, :msix_publisher, :msix_allow_unsigned, :msix_dependencies, :visual_c_runtime, :copyleft_runtime)
       ##
       # :attr_reader: msix_name
       # The MSIX package's name, or +nil+ for the app's identifier.
@@ -106,6 +106,17 @@ module Fledge
       # How the app comes by Microsoft's Visual C++ runtime when a gem's
       # DLL needs it, one of VISUAL_C_RUNTIME, or +nil+ for not at all, so
       # that fledge build refuses such a gem.
+
+      ##
+      # :attr_reader: copyleft_runtime
+      # Whether every build for Windows, on every platform of it, builds
+      # on that platform's copyleft runtime (Fledge::Runtimes) and on no
+      # other; +false+ for its default runtime.
+
+      # A Windows with +copyleft_runtime+ +false+ unless it is given.
+      def initialize(copyleft_runtime: false, **values)
+        super
+      end
 
       # The nodes the node's braces may hold.
       NODES = %w[visual-c-runtime msix].freeze

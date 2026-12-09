@@ -53,6 +53,8 @@ module Fledge
 
     def carried_libraries: (String os) -> Array[String]
 
+    def copyleft_runtime?: (String os) -> bool
+
     private def self.programs: (Config::Nodes nodes, String path) -> Array[Config::Program]?
 
     private def self.unique: (Array[Config::Program] programs, String path, String what) { (Config::Program) -> String } -> void

@@ -424,6 +424,28 @@ module Fledge
       macos&.carried_libraries || []
     end
 
+    # Whether the project's builds for +os+ (Fledge::Platform#os) build on
+    # each platform's copyleft runtime (ADR 108): on +linux+ and
+    # +windows+, as that system's node says (Config::Linux,
+    # Config::Windows), and never elsewhere, since no other system has
+    # one.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::Config.none.copyleft_runtime?("linux")  # => false
+    #   Fledge::Config.none.copyleft_runtime?("darwin") # => false
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def copyleft_runtime?(os)
+      { "linux" => linux, "windows" => windows }[os]&.copyleft_runtime || false
+    end
+
     # The programs the +program+ nodes describe, or +nil+ for none:
     # with names and identifiers no two share, at most one windowed, and
     # no kind, identifier, or icon node beside them, which belong to each

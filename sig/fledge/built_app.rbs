@@ -16,6 +16,7 @@ module Fledge
     @system_libraries: Array[String]
     @system_typelibs: Array[String]
     @glibc: String?
+    @copyleft: bool
     @identifiers: Array[String]
     @programs: Array[String]
 
@@ -38,6 +39,10 @@ module Fledge
     def files: () -> Array[Entry]
 
     def unpack: (app_names: Array[String], work: String) -> Tree
+
+    private def same_runtime: (Config config, String root) -> void
+
+    private def linux: (Config config) -> Config::Linux?
 
     private def own_tools: () -> String?
 

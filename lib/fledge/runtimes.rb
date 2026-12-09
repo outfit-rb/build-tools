@@ -134,6 +134,27 @@ module Fledge
       @checked = {} # : Hash[String, String]
     end
 
+    # A finder like this one, that finds each platform's copyleft runtime
+    # with +copyleft+, and its default one without: for an app whose
+    # runtime is known only once it is read, as Fledge::BuiltApp reads
+    # one.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::Runtimes.new.with(copyleft: true).at_hand(Fledge::Platform.find("x86_64-linux"))
+    #   # => "/home/you/.cache/fledge/runtimes/fledge-runtime-0.1.0-x86_64-linux-copyleft.tar.gz"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def with(copyleft:)
+      self.class.new(env: @env, releases: @releases, log: @log, sums: @sums, waits: @waits, copyleft:)
+    end
+
     # The path of the runtime archive for +platform+, downloading it
     # into the cache first if it is not there. Raises Fledge::Error when
     # it cannot be found, downloaded, or checked.

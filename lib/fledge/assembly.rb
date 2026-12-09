@@ -96,6 +96,11 @@ module Fledge
     # 405): lines of <tt>key = value</tt>.
     CONFIG = "fledge.cfg"
 
+    # The comment in CONFIG of an app built on its platform's copyleft
+    # runtime (ADR 108), which <tt>fledge build --from</tt> reads
+    # (Fledge::BuiltApp), so that an app built from it keeps that runtime.
+    COPYLEFT = "# Built on its platform's copyleft runtime."
+
     # Creates the assembly.
     #
     # [app] The Fledge::App to ship.
@@ -229,7 +234,7 @@ module Fledge
     def launch_config
       Assembly.launch_config(@app, system_libraries: @app.config.system_libraries(@platform.os),
         system_typelibs: @app.config.system_typelibs(@platform.os), visual_c_runtime: @visual_c_runtime,
-        built: "#{VERSION} for #{@platform}", bundler: @bundler, glibc:)
+        built: "#{VERSION} for #{@platform}", bundler: @bundler, glibc:, copyleft: @app.config.copyleft_runtime?(@platform.os))
     end
 
     # The glibc the app needs on glibc Linux, which its <tt>.deb</tt>
@@ -266,6 +271,8 @@ module Fledge
     # a version, its second line, a comment too, says the app needs that
     # glibc or a newer one: the launcher refuses a key it does not know,
     # and skips a comment, so an app's runtime need not know the line.
+    # Given +copyleft+, a comment after those, COPYLEFT, says the app was
+    # built on its platform's copyleft runtime.
     # Raises
     # Fledge::Error for a program or Gemfile whose name the file cannot
     # hold.
@@ -302,9 +309,12 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def self.launch_config(app, system_libraries: [], system_typelibs: [], visual_c_runtime: [], built: nil, writer: "fledge build", bundler: nil, glibc: nil)
+    def self.launch_config(app, system_libraries: [], system_typelibs: [], visual_c_runtime: [], built: nil, writer: "fledge build", bundler: nil, glibc: nil,
+      copyleft: false
+    )
       by = built ? "#{writer} #{built}" : writer
-      needs = glibc ? "# Needs glibc #{glibc} or newer, the newest any of its compiled files needs.\n" : ""
+      notes = [("# Needs glibc #{glibc} or newer, the newest any of its compiled files needs." if glibc), (COPYLEFT if copyleft)]
+      needs = notes.compact.map { |note| "#{note}\n" }.join
       programs = app.programs
       shared = library_config(system_libraries, system_typelibs, visual_c_runtime)
       return "# Written by #{by}: what this app's program runs.\n#{needs}#{single_config(app, shared, bundler)}" if programs.size == 1

@@ -121,8 +121,9 @@ module Fledge
       @contents = contents
       @bundle = bundle
       @platform = platform
-      @runtimes = runtimes
       check(config[HEADER, 1], config[HEADER, 2])
+      @copyleft = config.lines(chomp: true).include?(Assembly::COPYLEFT)
+      @runtimes = runtimes.with(copyleft: @copyleft)
       @gemfile = config[/^gemfile = (.+)$/, 1]
       @bundler = config[/^bundler = (.+)$/, 1]
       @system_libraries = config[/^system_libraries = (.+)$/, 1].to_s.split
@@ -242,6 +243,7 @@ module Fledge
       raise Error, GEMS if app.gemfile || !Dir.glob("*.gemspec", base: root).empty?
 
       config = app.config
+      same_runtime(config, root)
       libraries = config.system_libraries("linux")
       carried = config.carried_libraries("darwin")
       key = {
@@ -249,6 +251,7 @@ module Fledge
 "system-libraries" => (libraries unless libraries.empty?),
 "carried-libraries" => (carried unless carried.empty?),
 "visual-c-runtime" => config.windows&.visual_c_runtime,
+"copyleft-runtime" => config.copyleft_runtime?(@platform.os) && !@copyleft,
 "ios" => config.ios,
 "android" => config.android,
 }.find { |_, value| value }&.first
@@ -261,13 +264,22 @@ module Fledge
         full = File.join(root, path)
         raise Error, "#{root} holds #{path}, which --from takes from #{@given}. Remove it, or build with fledge build." if File.exist?(full) || File.symlink?(full)
       end
+      app.with(gemfile: @gemfile, config: config.with(linux: linux(config)))
+    end
+
+    # The +linux+ node of the new app, whose project's is +config+'s: the
+    # libraries and typelibs this app's gems load, with the project's own
+    # typelibs, and the project's <tt>.deb</tt> and runtime, or +nil+ for
+    # none of them.
+    private def linux(config)
       changelog = config.linux&.deb_changelog
       typelibs = (@system_typelibs + config.system_typelibs("linux")).uniq
       depends = config.deb_depends("linux")
-      unless @system_libraries.empty? && typelibs.empty? && depends.empty? && changelog.nil?
-        linux = Config::Linux.new(system_libraries: @system_libraries, system_typelibs: typelibs, deb_depends: depends, deb_changelog: changelog)
-      end
-      app.with(gemfile: @gemfile, config: config.with(linux:))
+      copyleft = config.copyleft_runtime?("linux")
+      return nil if @system_libraries.empty? && typelibs.empty? && depends.empty? && changelog.nil? && !copyleft
+
+      Config::Linux.new(system_libraries: @system_libraries, system_typelibs: typelibs, deb_depends: depends, deb_changelog: changelog,
+        copyleft_runtime: copyleft)
     end
 
     # The entries of the built app's +app+ folder that set up its gems,
@@ -321,7 +333,7 @@ module Fledge
       if archive.nil? && @platform.windows?
         raise Error, "--from takes a Windows app's launchers and rcedit from the tools folder of an app built with build-tools #true, " \
           "which #{@given} has not, or else from Fledge #{VERSION}'s runtime for #{@platform}, which this computer has not: " \
-          "put #{Runtimes.file_name(@platform)} in FLEDGE_RUNTIME_DIR or #{@runtimes.cache}."
+          "put #{Runtimes.file_name(@platform, copyleft: @copyleft)} in FLEDGE_RUNTIME_DIR or #{@runtimes.cache}."
       end
 
       only = [Assembly::LAUNCHER, Assembly::WINDOWED_LAUNCHER].map { |name| @platform.executable(name) } + [Assembly::TOOLS]
@@ -330,6 +342,18 @@ module Fledge
 
       copy = launcher_copy(work)
       Tree.new(self, launchers: -> (_name) { copy }, tools: nil, app_names:)
+    end
+
+    # Raises Fledge::Error when the app was built on its platform's
+    # copyleft runtime and +config+, the project's at +root+, doesn't
+    # choose it: the new app keeps the old one's runtime. A project that
+    # chooses it for an app built on the default runtime is refused with
+    # the nodes that change the runtime (#adopt).
+    private def same_runtime(config, root)
+      return unless @copyleft && !config.copyleft_runtime?(@platform.os)
+
+      raise Error, "--from #{@given} was built on #{@platform}'s copyleft runtime, which #{File.join(root, Config::FILE)} doesn't choose: " \
+        "write #{@platform.os} { copyleft-runtime #true } there, or build this project with fledge build."
     end
 
     # The app's own tools folder, which an app built with +build-tools+

@@ -163,7 +163,7 @@ module Fledge
 
       private def build(app, platform, out, signing)
         out_dir = out_dir(app, out)
-        runtimes = Runtimes.new(env: @env, log: @err, sums: @sums)
+        runtimes = Runtimes.new(env: @env, log: @err, sums: @sums, copyleft: app.config.copyleft_runtime?(platform.os))
         work_folder do |work|
           gems = gems_for(app, runtimes, work)
           runtime = runtimes.archive(platform)

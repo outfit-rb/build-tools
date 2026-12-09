@@ -12,6 +12,7 @@ module Fledge
       attr_reader msix_allow_unsigned: bool
       attr_reader msix_dependencies: Array[Dependency]
       attr_reader visual_c_runtime: String?
+      attr_reader copyleft_runtime: bool
 
       class Dependency < Data
         VERSION: Regexp
@@ -23,7 +24,9 @@ module Fledge
         def self.new: (name: String, publisher: String, min_version: String) -> instance
       end
 
-      def self.new: (msix_name: String?, msix_publisher: String?, msix_allow_unsigned: bool, msix_dependencies: Array[Dependency], visual_c_runtime: String?) -> instance
+      def self.new: (msix_name: String?, msix_publisher: String?, msix_allow_unsigned: bool, msix_dependencies: Array[Dependency], visual_c_runtime: String?, ?copyleft_runtime: bool) -> instance
+
+      def initialize: (?copyleft_runtime: bool, **(String | bool | Array[Dependency] | nil) values) -> void
 
       def self.from: (Config::Node? node) -> Windows?
 

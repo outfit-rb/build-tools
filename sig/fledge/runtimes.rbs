@@ -24,6 +24,8 @@ module Fledge
 
     def initialize: (?env: _Env, ?releases: String, ?log: CLI::_Output?, ?sums: String?, ?waits: Array[Integer], ?copyleft: bool) -> void
 
+    def with: (copyleft: bool) -> Runtimes
+
     def archive: (target platform) -> String
 
     def at_hand: (Platform platform) -> String?

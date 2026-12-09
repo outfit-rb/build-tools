@@ -13,8 +13,11 @@ module Fledge
       attr_reader system_typelibs: Array[String]
       attr_reader deb_depends: Array[String]
       attr_reader deb_changelog: String?
+      attr_reader copyleft_runtime: bool
 
-      def self.new: (system_libraries: Array[String], system_typelibs: Array[String], deb_depends: Array[String], deb_changelog: String?) -> instance
+      def self.new: (system_libraries: Array[String], system_typelibs: Array[String], deb_depends: Array[String], deb_changelog: String?, ?copyleft_runtime: bool) -> instance
+
+      def initialize: (?copyleft_runtime: bool, **(Array[String] | String | nil) values) -> void
 
       def self.from: (Config::Node? node) -> Linux?
 
