@@ -282,6 +282,15 @@ class PinWatchTest < Minitest::Test
     assert_match(%r{\A#{JAMMY}/dists/jammy/main/binary-amd64/Packages\.gz is no gzip-compressed index: }, found.error)
   end
 
+  # The set of Ubuntu 24.04's desktop tools is each package's file as the
+  # first suite listed that has it names it: noble-updates' builds of the
+  # libraries, and noble's of the two tools.
+  def test_the_pinned_desktop_tools_of_ubuntu_noble_are_the_builds_the_indexes_name
+    found = PinWatch.load(ROOT).run(Answers.new).find { |finding| finding.name == "ubuntu-noble-desktop-tools" }
+
+    assert_equal [:current, nil, nil], [found.status, found.error, found.newer]
+  end
+
   def test_todays_pins_and_todays_answers_leave_no_upstream_unread
     report = PinWatch.load(ROOT).run(Answers.new)
 

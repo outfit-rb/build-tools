@@ -246,6 +246,15 @@ watched:
     components: [main, universe]
     names: [Ubuntu 22.04's packages]
     ships: false
+  # The Ubuntu 24.04 packages the .deb install check installs, read from
+  # the Packages index of each suite below each platform's archive in
+  # runtime/sources.yml.
+  ubuntu-noble-desktop-tools:
+    pins: [ubuntu-noble-desktop-tools]
+    suites: [noble-updates, noble-security, noble]
+    components: [main]
+    names: [Ubuntu 24.04's desktop tools]
+    ships: false
   debian-bookworm-slim:
     pins: [images.debian-bookworm-slim]
     page: https://hub.docker.com/v2/namespaces/library/repositories/debian/tags/bookworm-slim

@@ -552,6 +552,43 @@ ubuntu-jammy-packages:
       pool/main/x/xz-utils/xz-utils_5.2.5-2ubuntu1.2_arm64.deb: 806ea04bd800f0442b34ad5f0fa9c9d476ff4d50105e6bb74a836b12a2062488
       pool/universe/p/patchelf/patchelf_0.14.3-1_arm64.deb: 204df63ac111e340792a14ca351a7ec38ef4adfa09af50f2209616c19df7685b
 
+# The Ubuntu 24.04 packages the .deb install check (ci.yml; checks
+# .github/scripts/deliver-deb.sh) installs into images.ubuntu-noble
+# before it installs the app's .deb: desktop-file-utils, whose
+# desktop-file-validate and update-desktop-database the check runs, and
+# shared-mime-info, whose dpkg trigger the check reads the result of,
+# each with the packages the image lacks that they need (libglib2.0-0t64,
+# libicu74, libxml2), as apt resolved them in that image for amd64 on
+# 2026-12-09. The arm64 files are the same packages' builds, which the
+# arm64 index names; an arm64 apt did not resolve them. The check has no
+# network, and the image holds neither package, so the files are
+# downloaded before it starts, as for ubuntu-jammy-packages above: each
+# pinned by its path below its platform's archive and its SHA-256, from
+# that archive's pool or else from Launchpad's copy (kept), and moved as
+# one by the pin watch (runtime/upstreams.yml, ubuntu-noble-desktop-tools).
+# Should the image come to carry a newer build of one of them than the
+# set's, apt refuses the set's older file, and the check fails until the
+# set moves too. These tools ship in no app.
+ubuntu-noble-desktop-tools:
+  version: "2026-12-09"
+  archives:
+    x86_64-linux: https://archive.ubuntu.com/ubuntu
+    aarch64-linux: https://ports.ubuntu.com/ubuntu-ports
+  kept: https://launchpad.net/ubuntu/+archive/primary/+files
+  packages:
+    x86_64-linux:
+      pool/main/d/desktop-file-utils/desktop-file-utils_0.27-2build1_amd64.deb: a6b03256d0153a8d1213ee21123d15315945752308f31b63751d7b29543b8bc0
+      pool/main/g/glib2.0/libglib2.0-0t64_2.80.0-6ubuntu3.10_amd64.deb: ff1b650f655b36dfe202fdbae6bb02b363c7257b6dd23e4f95ab61f716190df3
+      pool/main/i/icu/libicu74_74.2-1ubuntu3.3_amd64.deb: 8f7ffb2b03dbad52edd6244b80ea17a08c6ac72852a0755c799cfa0ad29548d0
+      pool/main/libx/libxml2/libxml2_2.9.14+dfsg-1.3ubuntu3.10_amd64.deb: c5a065f85c1e6f605741e365e40cad71c3ceb0e85e2791400bd35b8896e12ad1
+      pool/main/s/shared-mime-info/shared-mime-info_2.4-4_amd64.deb: 7a774ea291ab99bfa987866c6b68e825531eeea7c8a732dd47d14cf480453fda
+    aarch64-linux:
+      pool/main/d/desktop-file-utils/desktop-file-utils_0.27-2build1_arm64.deb: 673429d5d1a940e051f4b140d16ae6f88a35ff04cc6872a913db208da071b0c5
+      pool/main/g/glib2.0/libglib2.0-0t64_2.80.0-6ubuntu3.10_arm64.deb: 2bfe91a671013e938cdf228f87ea98123a93b328c0ab7654388c04a285e438b5
+      pool/main/i/icu/libicu74_74.2-1ubuntu3.3_arm64.deb: a5abce487148a526b674ada9f9e01506055d5f66ff3dcc540cb0c507d8cd1b73
+      pool/main/libx/libxml2/libxml2_2.9.14+dfsg-1.3ubuntu3.10_arm64.deb: a80d5bb7f41abae8cf3bd822672f732bd91eef8f2fabdadec3beab02acd1ca01
+      pool/main/s/shared-mime-info/shared-mime-info_2.4-4_arm64.deb: 8acca1a3c161f14b46ab61acdebb88c2497b342b9fd843d203a9dc1636af5166
+
 # Inputs that no runtime ships, used only by CI's proof that whoever
 # receives an app can replace its LGPL libraries (ci.yml: Replace
 # libcrypt): musl, whose crypt (MIT, BSD-3-Clause, and public domain)
