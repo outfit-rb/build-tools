@@ -38,7 +38,9 @@ The rest of a runtime build is the same on every platform: compile the launchers
 
 `RuntimeBuilder::Key` records everything a build depends on (the pins, the launcher's sources, the build tasks, the toolchain's versions), and a build whose key matches the last one reuses its runtime, saying so; a mismatch names what changed.
 
-A `RuntimeBuilder` made with `copyleft: true` builds a Linux or Windows platform's copyleft runtime (ADR 108) the same way, whole, in a work folder of its own, so that the two runtimes of a platform build on one computer without taking each other's place. Its archive, SBOM, NOTICES, and source bundle carry `-copyleft` after the platform's name, and its notices send a recipient to its own source bundle. On Linux it unpacks the Ruby that the default runtime's build kept (`RuntimeBuilder::BuiltRuby`), since the two Rubies have the same inputs; on Windows it compiles Ruby again, as every Windows build does. Fledge's CI builds no copyleft runtime, and no release publishes one.
+A `RuntimeBuilder` made with `copyleft: true` builds a Linux or Windows platform's copyleft runtime (ADR 108) the same way, whole, in a work folder of its own, so that the two runtimes of a platform build on one computer without taking each other's place. Its archive, SBOM, NOTICES, and source bundle carry `-copyleft` after the platform's name, and its notices send a recipient to its own source bundle. On glibc Linux it unpacks the Ruby that the default runtime's build kept (`RuntimeBuilder::BuiltRuby`), since the two Rubies have the same inputs; on musl Linux and Windows it compiles Ruby again, as every build there does.
+
+CI builds each glibc Linux platform's copyleft runtime right after its default one, in the same step, and the two travel in one artifact, `runtime-PLATFORM`, since they have the same inputs and the plan decides once whether to build or reuse them; a release publishes both (`RuntimeBuilder.released`). CI builds no musl Linux or Windows copyleft runtime, since its build would compile a second Ruby with the same inputs as the default's.
 
 ## Where AppImage's runtime comes from
 

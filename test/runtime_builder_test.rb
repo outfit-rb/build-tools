@@ -211,7 +211,7 @@ class RuntimeBuilderTest < Minitest::Test
   def test_a_release_publishes_every_platforms_assets_and_the_lgpl_sources_where_they_ship
     assets = RuntimeBuilder.release_assets(version: "1.2.3")
 
-    assert_equal 33, assets.size
+    assert_equal 41, assets.size
     assert_equal assets.sort, assets
     Fledge::Platform.names.each { |name| refute_includes assets, "fledge-runtime-1.2.3-#{name}-dev.tar.gz" }
     assert_includes assets, "fledge-runtime-1.2.3-x64-mingw-ucrt-lgpl-sources.tar.gz"
@@ -220,6 +220,25 @@ class RuntimeBuilderTest < Minitest::Test
     assert_includes assets, "fledge-runtime-1.2.3-x86_64-linux-musl-lgpl-sources.tar.gz"
     refute_includes assets, "fledge-runtime-1.2.3-arm64-darwin-lgpl-sources.tar.gz"
     assert_includes assets, "fledge-runtime-1.2.3-arm64-darwin.spdx.json"
+    %w[x86_64-linux aarch64-linux].each do |name|
+      assert_includes assets, "fledge-runtime-1.2.3-#{name}-copyleft.tar.gz"
+      assert_includes assets, "fledge-runtime-1.2.3-#{name}-copyleft-lgpl-sources.tar.gz"
+    end
+    refute_includes assets, "fledge-runtime-1.2.3-x86_64-linux-musl-copyleft.tar.gz"
+    refute_includes assets, "fledge-runtime-1.2.3-x64-mingw-ucrt-copyleft.tar.gz"
+  end
+
+  # ADR 108's copyleft runtime of each glibc Linux platform is published
+  # beside its default runtime. musl Linux's and Windows' are not: their
+  # builds compile Ruby again, which CI may not do for a runtime whose
+  # Ruby is the default's (#270).
+  def test_a_release_publishes_a_glibc_linux_platforms_copyleft_runtime_beside_its_default
+    linux = RuntimeBuilder.released("aarch64-linux")
+
+    assert_equal [["aarch64-linux", false], ["aarch64-linux", true]], linux.map { |each| [each.platform.name, each.copyleft?] }
+    %w[x86_64-linux-musl x64-mingw-ucrt arm64-darwin ios].each do |name|
+      assert_equal [[name, false]], RuntimeBuilder.released(name).map { |each| [each.platform.name, each.copyleft?] }
+    end
   end
 
   def files(root)
@@ -737,6 +756,21 @@ class RuntimeBuilderTest < Minitest::Test
       assert_equal (named + musl).sort, Dir.children(folder).sort
       assert_equal old.first, File.read(File.join(folder, "fledge-runtime-0.18.1-x86_64-linux.tar.gz"))
       assert_empty builder("x86_64-linux").name_assets(folder, version: "0.18.1")
+    end
+  end
+
+  # A platform's copyleft runtime travels in its default runtime's
+  # artifact, so the run that takes one names both for its version.
+  def test_a_copyleft_runtime_built_at_another_version_is_named_for_this_one_with_its_default
+    Dir.mktmpdir do |folder|
+      released = RuntimeBuilder.released("aarch64-linux")
+      released.flat_map { |each| each.assets(version: "0.17.0").values }.each { |name| File.write(File.join(folder, name), name) }
+
+      named = released.flat_map { |each| each.name_assets(folder, version: "0.18.1") }
+
+      assert_equal released.flat_map { |each| each.assets(version: "0.18.1").values }.sort, named.sort
+      assert_equal named.sort, Dir.children(folder).sort
+      assert_equal "fledge-runtime-0.17.0-aarch64-linux-copyleft.tar.gz", File.read(File.join(folder, "fledge-runtime-0.18.1-aarch64-linux-copyleft.tar.gz"))
     end
   end
 

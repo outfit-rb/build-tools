@@ -6,11 +6,13 @@
 # and Ruby itself, where the platform's Ruby pin names no archive)
 # needs no newer glibc than that.
 #
-#   .github/scripts/glibc-runtime.sh PLATFORM
+#   .github/scripts/glibc-runtime.sh PLATFORM [copyleft]
 #
 # runs the build in the image, on a computer of PLATFORM's architecture
 # (x86_64-linux or aarch64-linux), and leaves the runtime where rake
-# runtime leaves it, in tmp/runtime/. It runs the image with docker, as
+# runtime leaves it, in tmp/runtime/: PLATFORM's default runtime, or with
+# copyleft its copyleft runtime (ADR 108), which unpacks the Ruby the
+# default runtime's build kept (RuntimeBuilder::BuiltRuby). It runs the image with docker, as
 # CI's runners have it (podman's docker command serves too). On a
 # computer without docker, and with no root to install it, it unpacks
 # the image with crane (go-containerregistry's, which mise.toml pins on
@@ -26,12 +28,13 @@
 # runtime, which links musl, in Alpine (appimage_runtime, below), the
 # same way.
 #
-#   .github/scripts/glibc-runtime.sh --in-image PLATFORM ARCHIVE PACKAGE...
+#   .github/scripts/glibc-runtime.sh --in-image PLATFORM KIND ARCHIVE PACKAGE...
 #
 # is what runs in the image: it checks ARCHIVE, that Ruby as the image
 # sees it, and each PACKAGE, runtime/sources.yml's almalinux-perl in its
 # order, by their SHA-256 again, installs the packages together, and
-# runs the builder with that Ruby. It is for this image only.
+# runs the builder with that Ruby, for the runtime KIND names, default
+# or copyleft. It is for this image only.
 #
 # The image is PyPA's, pinned by digest in runtime/sources.yml
 # (manylinux): manylinux_2_28 is AlmaLinux 8 with a newer GCC from its
@@ -49,7 +52,8 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: glibc-runtime.sh [--in-image] x86_64-linux|aarch64-linux [ARCHIVE PACKAGE...]" >&2
+  echo "usage: glibc-runtime.sh x86_64-linux|aarch64-linux [copyleft]" >&2
+  echo "       glibc-runtime.sh --in-image x86_64-linux|aarch64-linux default|copyleft ARCHIVE PACKAGE..." >&2
   exit 2
 }
 
@@ -58,6 +62,17 @@ architecture() {
   case $1 in
     x86_64-linux) machine=x86_64 ;;
     aarch64-linux) machine=aarch64 ;;
+    *) usage ;;
+  esac
+}
+
+# Sets runtime, the words after tasks/runtime_builder.rb that build the
+# runtime KIND names: the platform's default runtime, or its copyleft
+# runtime.
+runtime_kind() {
+  case $1 in
+    default) runtime=("$platform") ;;
+    copyleft) runtime=("$platform" copyleft) ;;
     *) usage ;;
   esac
 }
@@ -113,7 +128,7 @@ in_image() {
   ldd --version | sed -n 1p
 
   local status=0
-  ruby tasks/runtime_builder.rb "$platform" || status=$?
+  ruby tasks/runtime_builder.rb "${runtime[@]}" || status=$?
   # The checkout, the downloads, and the built Rubies are the caller's:
   # hand back what the build wrote there, tmp, which the build may have
   # made, included, since the runner's next step writes beside tmp/runtime.
@@ -144,7 +159,7 @@ on_host() {
   local image
   image=$(pin manylinux images "$platform")
   appimage_runtime "$root" "$cache" "$rubies"
-  set -- .github/scripts/glibc-runtime.sh --in-image "$platform" "/cache/fledge/downloads/${archive#"$cache"/}" \
+  set -- .github/scripts/glibc-runtime.sh --in-image "$platform" "$kind" "/cache/fledge/downloads/${archive#"$cache"/}" \
     "${packages[@]/#"$cache"//cache/fledge/downloads}"
   # The runtime's notices name the commit that built it, which git in the
   # image may not read from a checkout another user owns.
@@ -217,11 +232,16 @@ unprivileged() {
 if [ "${1:-}" = --in-image ]; then
   platform=${2:-}
   architecture "$platform"
-  [ -n "${4:-}" ] || usage
-  shift 2
+  runtime_kind "${3:-}"
+  [ -n "${5:-}" ] || usage
+  shift 3
   in_image "$@"
 else
+  [ "$#" -le 2 ] || usage
   platform=${1:-}
+  kind=${2:-default}
+  [ "$kind" = copyleft ] || [ "$#" -le 1 ] || usage
   architecture "$platform"
+  runtime_kind "$kind"
   on_host
 fi

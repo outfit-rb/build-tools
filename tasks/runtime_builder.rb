@@ -59,8 +59,8 @@ require_relative "../lib/fledge/version"
 # rake "runtime[x64-mingw-ucrt,copyleft]" for its copyleft runtime), or
 # as ruby tasks/runtime_builder.rb [PLATFORM [copyleft]] in a container
 # that has a C toolchain and any Ruby. ruby tasks/runtime_builder.rb name PLATFORM
-# FOLDER renames PLATFORM's runtime in FOLDER for this version
-# (#name_assets), and ruby tasks/runtime_builder.rb appimage-runtime FILE
+# FOLDER renames PLATFORM's runtimes in FOLDER for this version
+# (#name_assets, RuntimeBuilder.released), and ruby tasks/runtime_builder.rb appimage-runtime FILE
 # builds AppImage's runtime into FILE, in Alpine (AppImageRuntime), for
 # .github/scripts/glibc-runtime.sh to give a glibc Linux runtime.
 class RuntimeBuilder
@@ -114,6 +114,24 @@ class RuntimeBuilder
     return true if word == "copyleft"
 
     raise Fledge::UsageError, "#{word} is not a kind of runtime: write copyleft for the platform's copyleft runtime, or nothing for its default runtime"
+  end
+
+  # A builder of each runtime a release publishes for the platform named
+  # +name+: its default runtime, and on glibc Linux its copyleft runtime
+  # too, which travels in the same artifact of a CI run, since the two
+  # have the same inputs. Only a glibc Linux build unpacks the Ruby an
+  # earlier build kept (BuiltRuby); a musl Linux or Windows build compiles
+  # its Ruby each time, and CI compiles no platform's Ruby twice for two
+  # runtimes whose Rubies are the same (#270).
+  def self.released(name)
+    platform = platform(name)
+    copyleft = platform.is_a?(Fledge::Platform) && platform.os == "linux" && !platform.musl?
+    [new(platform:), *(new(platform:, copyleft: true) if copyleft)]
+  end
+
+  # Whether this builder builds its platform's copyleft runtime.
+  def copyleft?
+    @copyleft
   end
 
   # The Rubies this computer's builds of this platform's runtime compiled
@@ -226,13 +244,14 @@ class RuntimeBuilder
   end
 
   # Every asset a release of +version+ publishes but SHA256SUMS, sorted:
-  # each desktop and mobile runtime's #assets, and its source bundle only
-  # where the platform ships a component whose source Fledge publishes.
+  # the #assets of each runtime released for each desktop and mobile
+  # platform (RuntimeBuilder.released), and its source bundle only where
+  # the platform ships a component whose source Fledge publishes.
   # release.yml checks the release against it.
   def self.release_assets(version: Fledge::VERSION)
     [*Fledge::Platform.names, *Mobile::PLATFORMS.keys].flat_map do |name|
       lgpl = !LicenseAudit::SourceBundle.new(platform: name).components.empty?
-      new(platform: platform(name)).assets(version:).filter_map { |kind, file| file if kind != :sources || lgpl }
+      released(name).flat_map { |builder| builder.assets(version:).filter_map { |kind, file| file if kind != :sources || lgpl } }
     end.sort
   end
 
@@ -472,7 +491,7 @@ if $PROGRAM_NAME == __FILE__
   if ARGV.first == "name"
     _, name, folder = ARGV
     abort "usage: ruby tasks/runtime_builder.rb name PLATFORM FOLDER" unless folder
-    RuntimeBuilder.new(platform: RuntimeBuilder.platform(name)).name_assets(folder).each { |file| puts "Named #{file}" }
+    RuntimeBuilder.released(name).flat_map { |builder| builder.name_assets(folder) }.each { |file| puts "Named #{file}" }
     exit
   end
   if ARGV.first == "appimage-runtime"
