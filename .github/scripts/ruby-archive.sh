@@ -22,11 +22,18 @@
 # archive's SHA-256. It is for this image only.
 #
 # Ubuntu's -updates and -security pockets keep only each package's
-# newest build, so a pin below stops resolving when Ubuntu publishes a
-# new one, and apt fails with "Version '...' for '...' was not found".
-# Move the pin on purpose: find the version the image now offers
-# (apt-cache policy NAME in it), change it here, and run the build on
-# both architectures.
+# newest build, so a pin to one build of a package they carry stops
+# resolving when Ubuntu publishes the next, and apt fails with "Version
+# '...' for '...' was not found". Ubuntu keeps no older copy anywhere
+# apt can reach: snapshot.ubuntu.com serves no arm64 packages (its
+# ubuntu-ports archive answers 401, checked 2026-12-09). So a package
+# those pockets carry is pinned to its upstream version and to Ubuntu's
+# release, with the number of Ubuntu's own build of it left open ("*"):
+# the fixes Ubuntu publishes for that version reach the build, and an
+# upstream version Ubuntu has not published for jammy never does. Every
+# other package is pinned to its exact version. Move a pin on purpose:
+# find the version the image now offers (apt-cache policy NAME in it),
+# change it here, and run the build on both architectures.
 
 set -euo pipefail
 
@@ -38,24 +45,25 @@ IMAGE=docker.io/library/ubuntu:22.04@sha256:f64b2ffc2f10ab8f8505aa56b2664bd846cb
 # build, patchelf and binutils' readelf for bin/ruby's RPATH, xz and
 # file; curl and the CA certificates to download; and the shared
 # libraries the driver Ruby below links. Versions are jammy's, the same
-# on amd64 and arm64.
+# on amd64 and arm64. ca-certificates' version is a date, so its pin
+# leaves the whole version open, since apt globs only end a version.
 PACKAGES=(
   build-essential=12.9ubuntu3
-  gcc-11=11.4.0-1ubuntu1~22.04.3
-  g++-11=11.4.0-1ubuntu1~22.04.3
-  libc6=2.35-0ubuntu3.18
-  libc6-dev=2.35-0ubuntu3.18
-  binutils=2.38-4ubuntu2.14
+  gcc-11=11.4.0-1ubuntu1~22.04.*
+  g++-11=11.4.0-1ubuntu1~22.04.*
+  libc6=2.35-0ubuntu3.*
+  libc6-dev=2.35-0ubuntu3.*
+  binutils=2.38-4ubuntu2.*
   make=4.3-4.1build1
-  perl=5.34.0-3ubuntu1.11
+  perl=5.34.0-3ubuntu1.*
   patchelf=0.14.3-1
-  xz-utils=5.2.5-2ubuntu1.2
-  file=1:5.41-3ubuntu0.1
-  curl=7.81.0-1ubuntu1.30
-  ca-certificates=20261130ubuntu0.22.04.1
-  libssl3=3.0.2-0ubuntu1.30
+  xz-utils=5.2.5-2ubuntu1.*
+  file=1:5.41-3ubuntu0.*
+  curl=7.81.0-1ubuntu1.*
+  ca-certificates=2*
+  libssl3=3.0.2-0ubuntu1.*
   libyaml-0-2=0.2.2-1build2
-  zlib1g=1:1.2.11.dfsg-2ubuntu9.2
+  zlib1g=1:1.2.11.dfsg-2ubuntu9.*
   libffi8=3.4.2-4
   libgmp10=2:6.2.1+dfsg-3ubuntu1
   libreadline8=8.1.2-1
