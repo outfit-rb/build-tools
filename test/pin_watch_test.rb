@@ -299,6 +299,16 @@ class PinWatchTest < Minitest::Test
     assert_equal [:current, nil, nil], [found.status, found.error, found.newer]
   end
 
+  def test_the_pinned_libpng_of_each_check_image_is_the_build_the_indexes_name
+    report = PinWatch.load(ROOT).run(Answers.new)
+
+    %w[ubuntu-noble-libpng debian-trixie-libpng].each do |name|
+      found = report.find { |finding| finding.name == name }
+
+      assert_equal [:current, nil, nil], [found.status, found.error, found.newer], name
+    end
+  end
+
   def test_todays_pins_and_todays_answers_leave_no_upstream_unread
     report = PinWatch.load(ROOT).run(Answers.new)
 

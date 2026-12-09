@@ -626,6 +626,38 @@ debian-trixie-desktop-tools:
       pool/main/libx/libxml2/libxml2_2.12.7+dfsg+really2.9.14-2.1+deb13u3_arm64.deb: a66b9c960acef8ed9653223cbd00b155a92ebb758ea13a788c41609246c23bc7
       pool/main/s/shared-mime-info/shared-mime-info_2.4-5+b2_arm64.deb: a68086d0fdffc32fa05b1768f67b83d06344b026a855e29daa7ff02d64deec59
 
+# The libpng each image's check of an app whose gem links the
+# distribution's libpng (ci.yml; .github/scripts/deliver-system-library.sh)
+# installs after it has seen the app name the library the image lacks, as
+# the two sets above are installed: files pinned by path below the
+# platform's archive and SHA-256, downloaded first, and installed by apt
+# with no index and no network. libpng16-16t64 needs only what the images
+# hold. These ship in no app. The pin watch moves each as one
+# (runtime/upstreams.yml).
+ubuntu-noble-libpng:
+  version: "2026-12-09"
+  archives:
+    x86_64-linux: https://archive.ubuntu.com/ubuntu
+    aarch64-linux: https://ports.ubuntu.com/ubuntu-ports
+  kept: https://launchpad.net/ubuntu/+archive/primary/+files
+  packages:
+    x86_64-linux:
+      pool/main/libp/libpng1.6/libpng16-16t64_1.6.43-5ubuntu0.7_amd64.deb: 863d6abb089b2820ceba98e6b18f06eaacc55f9b05827001e7b4021a9a7b246c
+    aarch64-linux:
+      pool/main/libp/libpng1.6/libpng16-16t64_1.6.43-5ubuntu0.7_arm64.deb: 6e724abe81e94ff73d9b28b545a13329c0b7e4ea6fd8022ecbcd2b3492d0117d
+
+debian-trixie-libpng:
+  version: "2026-12-09"
+  archives:
+    x86_64-linux: https://deb.debian.org/debian
+    aarch64-linux: https://deb.debian.org/debian
+  kept-pool: https://snapshot.debian.org/archive/debian/20261201T000000Z
+  packages:
+    x86_64-linux:
+      pool/main/libp/libpng1.6/libpng16-16t64_1.6.48-1+deb13u6_amd64.deb: 0f8034d1c2547760430c81e8d87e5d6acd533a3493c80cf76dbecd0343b6773c
+    aarch64-linux:
+      pool/main/libp/libpng1.6/libpng16-16t64_1.6.48-1+deb13u6_arm64.deb: 57177299a638e30032a7191cc32a1b25fe4de7565164d770685d6d7f56771317
+
 # Inputs that no runtime ships, used only by CI's proof that whoever
 # receives an app can replace its LGPL libraries (ci.yml: Replace
 # libcrypt): musl, whose crypt (MIT, BSD-3-Clause, and public domain)

@@ -264,6 +264,20 @@ watched:
     components: [main]
     names: [Debian 13's desktop tools]
     ships: false
+  # The libpng the system-library check installs in each image, read from
+  # the same indexes as the desktop tools above.
+  ubuntu-noble-libpng:
+    pins: [ubuntu-noble-libpng]
+    suites: [noble-updates, noble-security, noble]
+    components: [main]
+    names: [Ubuntu 24.04's libpng]
+    ships: false
+  debian-trixie-libpng:
+    pins: [debian-trixie-libpng]
+    suites: [trixie]
+    components: [main]
+    names: [Debian 13's libpng]
+    ships: false
   debian-bookworm-slim:
     pins: [images.debian-bookworm-slim]
     page: https://hub.docker.com/v2/namespaces/library/repositories/debian/tags/bookworm-slim
