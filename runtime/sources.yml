@@ -341,8 +341,8 @@ images:
     version: "2026-11-24"
     image: debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
   archlinux-base-devel:
-    version: "2026-11-08"
-    image: archlinux:base-devel@sha256:2de80105abb49f813a85393c6758a4334deb6bcec4a2411bd2f059c0bee6ee4c
+    version: "2026-12-07"
+    image: archlinux:base-devel@sha256:4ae23828f35c51930f5c86bb48832100e371907cd9762bd1a1ff5dcee6dae062
 
 # The Alpine 3.24 packages CI installs in images.alpine-ruby and
 # images.alpine, by version as apk names them: what builds a musl
