@@ -515,12 +515,12 @@ nsis:
 mobile:
   ruby-ios:
     version: 4.1.0-dev
-    url: https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-20261130-9edafa91ca/snapshot-master.tar.gz
-    sha256: 4adc2ae9369227bc384da1ab5222b573f019836c6d1dddfe5e6aa08c668c0620
+    url: https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-20261208-fa7fcd4952/snapshot-master.tar.gz
+    sha256: 865470509bd4c70a896b3a6f0b799c368ca61c8eb1b74dd3b287cf5d03f24141
   ruby-android:
     version: 4.1.0-dev
-    url: https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-20261130-9edafa91ca/snapshot-master.tar.gz
-    sha256: 4adc2ae9369227bc384da1ab5222b573f019836c6d1dddfe5e6aa08c668c0620
+    url: https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-20261208-fa7fcd4952/snapshot-master.tar.gz
+    sha256: 865470509bd4c70a896b3a6f0b799c368ca61c8eb1b74dd3b287cf5d03f24141
   openssl:
     version: 3.5.10
     url: https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
@@ -602,8 +602,8 @@ mobile:
 musl-ruby:
   ruby:
     version: 4.1.0-dev
-    url: https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-20261130-9edafa91ca/snapshot-master.tar.gz
-    sha256: 4adc2ae9369227bc384da1ab5222b573f019836c6d1dddfe5e6aa08c668c0620
+    url: https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-20261208-fa7fcd4952/snapshot-master.tar.gz
+    sha256: 865470509bd4c70a896b3a6f0b799c368ca61c8eb1b74dd3b287cf5d03f24141
   openssl:
     version: 3.5.10
     url: https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
@@ -637,8 +637,8 @@ musl-ruby:
 ruby-build:
   ruby:
     version: 4.1.0-dev
-    url: https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-20261130-9edafa91ca/snapshot-master.tar.gz
-    sha256: 4adc2ae9369227bc384da1ab5222b573f019836c6d1dddfe5e6aa08c668c0620
+    url: https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-20261208-fa7fcd4952/snapshot-master.tar.gz
+    sha256: 865470509bd4c70a896b3a6f0b799c368ca61c8eb1b74dd3b287cf5d03f24141
   rust:
     version: 1.100.1
     platforms:
