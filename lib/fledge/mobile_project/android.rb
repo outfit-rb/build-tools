@@ -45,7 +45,7 @@ module Fledge
     class Android < MobileProject
       # The Android Gradle plugin's version, the one Fledge's runtime is
       # built and checked with (<tt>runtime/sources.yml</tt>).
-      AGP = "9.5.3"
+      AGP = "9.4.1"
 
       # An identifier Android takes as an <tt>applicationId</tt>: two or
       # more parts between dots, each a letter and then letters, digits,
