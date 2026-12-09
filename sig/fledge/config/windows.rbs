@@ -29,6 +29,8 @@ module Fledge
 
       def self.publisher?: (String value) -> bool
 
+      private def self.package_node: (Config::Node? node) -> Config::Node?
+
       private def self.package_name: (Config::Node? msix) -> String?
 
       private def self.package_publisher: (Config::Node? msix) -> String?

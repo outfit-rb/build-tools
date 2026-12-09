@@ -182,9 +182,19 @@ module Fledge
         return nil if node.nil?
 
         nodes = node.only(children: NODES).block("windows { visual-c-runtime central }")
-        msix = nodes.one("msix")&.only(properties: MSIX_PROPERTIES, children: %w[dependency])
+        msix = package_node(nodes.one("msix"))
         new(msix_name: package_name(msix), msix_publisher: package_publisher(msix), msix_allow_unsigned: allow_unsigned(msix),
           msix_dependencies: dependencies(msix), visual_c_runtime: runtime(nodes.one("visual-c-runtime")))
+      end
+
+      # The +msix+ +node+, once it has no value, no property but
+      # MSIX_PROPERTIES, and no child but +dependency+; +nil+ when there is
+      # no such node.
+      private_class_method def self.package_node(node) # :nodoc:
+        return nil if node.nil?
+        return node.only(properties: MSIX_PROPERTIES, children: %w[dependency]) if node.values.empty?
+
+        node.refuse(%(takes no value; write its properties and nodes after it, such as msix publisher="CN=Example"))
       end
 
       # The <tt>name=</tt> of the +msix+ node: a string of NAME's form, or
