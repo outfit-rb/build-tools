@@ -431,11 +431,11 @@ rcedit:
 # which the license audit checks too. A move takes all of it with no
 # person (runtime/upstreams.yml, member and linked).
 llvm-readobj:
-  version: 23.1.4
-  url: https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.4/clang+llvm-23.1.4-x86_64-pc-windows-msvc.tar.zst
-  sha256: 1a3f2f998e230b5791cc4e2bfe11a1f7c07fe42c96ff44f227c9db0bedfaf091
-  path: clang+llvm-23.1.4-x86_64-pc-windows-msvc/bin/llvm-readobj.exe
-  file_sha256: a8349b85026d5468a94e8334a63bb85c6edb860f4f479c1fba29385c4ef7d36a
+  version: 23.1.7
+  url: https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/clang+llvm-23.1.7-x86_64-pc-windows-msvc.tar.zst
+  sha256: 525654af41500b4ead89a02f1657d23fc1351ffb3950a936155fd19bf77c5322
+  path: clang+llvm-23.1.7-x86_64-pc-windows-msvc/bin/llvm-readobj.exe
+  file_sha256: 343b50e99a7b5364174339469b47bfc75c77e3c4dcdd49768adac06b4e883aed
 
 # Linux: AppImage's type 2 runtime, the program at the front of every
 # AppImage, built from the source of AppImage's release 20251108 (its

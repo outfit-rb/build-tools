@@ -618,25 +618,25 @@ components:
   # build_llvm_release.bat builds it.
   - id: llvm-readobj
     name: llvm-readobj, which fledge build runs to read the DLLs an app's compiled gems import
-    version: 23.1.4
+    version: 23.1.7
     license: Apache-2.0 WITH LLVM-exception
     kind: program
-    download: https://github.com/llvm/llvm-project/releases/tag/llvmorg-23.1.4
+    download: https://github.com/llvm/llvm-project/releases/tag/llvmorg-23.1.7
     notice: llvm
     ships: tools/llvm-readobj.exe, which fledge build runs on the app's gems, and never in its folder or archive
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     files: [tools/llvm-readobj.exe]
     binaries: [tools/llvm-readobj.exe]
     sha256:
-      tools/llvm-readobj.exe: a8349b85026d5468a94e8334a63bb85c6edb860f4f479c1fba29385c4ef7d36a
+      tools/llvm-readobj.exe: 343b50e99a7b5364174339469b47bfc75c77e3c4dcdd49768adac06b4e883aed
 
   # zlib 1.3.2 is the version LLVM's build_llvm_release.bat names at
-  # llvmorg-23.1.4, and at its newest release, llvmorg-23.1.7. zlib 1.3.2
+  # llvmorg-23.1.7, and at its newest release, llvmorg-23.1.7. zlib 1.3.2
   # has CVE-2026-85091, a heap overflow in gz_write after a failed write
   # (zlib 1.2.11 through 1.3.2; fixed in 1.4), which does not reach
   # llvm-readobj. Its file holds none of the strings of zlib's gz-file
   # code (gzlib.c, gzread.c, gzwrite.c), and llvm/lib/Support/Compression.cpp
-  # at llvmorg-23.1.4 calls only ::compress2 and ::uncompress. The file has
+  # at llvmorg-23.1.7 calls only ::compress2 and ::uncompress. The file has
   # no symbol table, so the absence is read from its bytes (2026-12-08),
   # not from its imports; other callers of zlib in LLVM were not read.
   - id: zlib-llvm-readobj
