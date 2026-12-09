@@ -259,6 +259,25 @@ class RubySourceTest < Minitest::Test
     assert_raises(RuntimeError) { Edits.configure_soname(freebsd) }
   end
 
+  # The macro that gives a thread-local variable a second name, in
+  # internal/compilers.h, as Ruby's master has had it since 6e9bc8ee97.
+  # Android's Ruby gives no thread-local variable a second name, as every
+  # Ruby that is not on Linux gives none, and a Ruby without the macro
+  # is left as it is.
+  def test_androids_ruby_gives_no_thread_local_variable_a_second_name
+    tls = "#define RUBY_DEBUG_EXPORT_TLS(name, target) \\\n" \
+      "    RUBY_DEBUG_EXPORT_DECL(RB_THREAD_LOCAL_SPECIFIER __typeof__(target) name, target)\n"
+    text = "#define RUBY_DEBUG_EXPORT(name, target) \\\n    RUBY_DEBUG_EXPORT_DECL(__typeof__(target) name, target)\n#{tls}\n" \
+      "#endif /* INTERNAL_COMPILERS_H */\n"
+
+    edited = Edits.compilers_h(text)
+    assert_equal text.sub(tls, "#define RUBY_DEBUG_EXPORT_TLS(name, target) /* not supported */\n"), edited
+    assert_equal "#endif /* INTERNAL_COMPILERS_H */\n", Edits.compilers_h("#endif /* INTERNAL_COMPILERS_H */\n")
+    assert_raises(RuntimeError) { Edits.compilers_h("#define RUBY_DEBUG_EXPORT_TLS(name, target) RUBY_DEBUG_EXPORT_DECL(name, target)\n") }
+    assert_includes RuntimeBuilder::Android.allocate.__send__(:edits), :compilers_h
+    refute_includes RuntimeBuilder::IOS.allocate.__send__(:edits), :compilers_h
+  end
+
   # The openssl extension, which links OpenSSL in on Android, sends
   # OpenSSL's every call of X509_get_default_cert_file to Fledge's, with
   # the flag added to its link after its checks.

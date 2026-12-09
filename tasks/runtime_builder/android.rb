@@ -126,7 +126,7 @@ class RuntimeBuilder
     end
 
     private def edits
-      %i[psych_extconf configure configure_soname openssl_extconf ruby_c ruby_c_source prism_compile_c process_c_umask process_c_ids file_c_umask dir_c setproctitle_c]
+      %i[psych_extconf configure configure_soname openssl_extconf ruby_c ruby_c_source prism_compile_c process_c_umask process_c_ids file_c_umask dir_c compilers_h setproctitle_c]
     end
 
     private def host_triple(target)

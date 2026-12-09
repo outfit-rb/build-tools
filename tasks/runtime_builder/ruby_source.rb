@@ -35,6 +35,7 @@ class RuntimeBuilder
       process_c_ids: "process.c",
       file_c_umask: "file.c",
       dir_c: "dir.c",
+      compilers_h: "internal/compilers.h",
       setproctitle_c: "missing/setproctitle.c",
     }.freeze
 
@@ -494,6 +495,24 @@ class RuntimeBuilder
       replace(text, /^(#if defined\(IFTODT\) && defined\(DT_UNKNOWN\)\n)/,
         "#if !defined(IFTODT) && defined(DT_UNKNOWN)\n# define IFTODT(mode) (((mode) & 0170000) >> 12)\n#endif\n\\1",
         "dir.c emulates IFTODT where it is missing")
+    end
+
+    # On Linux, Ruby's master since 6e9bc8ee97 gives ruby_current_ec, a
+    # thread-local variable, a second name by an alias, for profilers
+    # (internal/compilers.h, RUBY_DEBUG_EXPORT_TLS; vm.c). The NDK's
+    # clang compiles a thread-local variable for an API level below 29
+    # with emulated TLS, as __emutls_v.ruby_current_ec, so the alias
+    # names a symbol that no object defines, and the link of the ruby
+    # program refuses libruby for it ("undefined reference:
+    # ruby_current_ec"). ELF TLS would need API 29, above
+    # Mobile::ANDROID_API. This makes the macro the one Ruby has where it
+    # gives no second name, which leaves the second names of functions
+    # and other variables. A Ruby without the macro has nothing to edit.
+    def self.compilers_h(text)
+      return text unless text.include?("RUBY_DEBUG_EXPORT_TLS")
+
+      replace(text, /^#define RUBY_DEBUG_EXPORT_TLS\(name, target\) \\\n    RUBY_DEBUG_EXPORT_DECL\(RB_THREAD_LOCAL_SPECIFIER .*\n/,
+        "#define RUBY_DEBUG_EXPORT_TLS(name, target) /* not supported */\n", "internal/compilers.h aliases a thread-local variable")
     end
 
     # $0= and Process.setproctitle write the title over the argv Ruby was
