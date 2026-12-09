@@ -17,7 +17,7 @@
 # in tmp/ruby-archive/PLATFORM/logs. The downloads the task makes are
 # kept in the folder Fledge's builds keep them in
 # ($XDG_CACHE_HOME/fledge/downloads), each checked by its SHA-256, and
-# so are the package files, which .github/scripts/ubuntu-packages.rb
+# so are the package files, which .github/scripts/deb-packages.rb
 # downloads there before the image starts, since the image has no curl
 # and no CA certificates to download them itself.
 #
@@ -125,7 +125,7 @@ on_host() {
   cache=${XDG_CACHE_HOME:-$HOME/.cache}/fledge/downloads
   container=${FLEDGE_CONTAINER:-docker}
   mkdir -p "$cache"
-  listed=$(ruby "$root/.github/scripts/ubuntu-packages.rb" "$platform")
+  listed=$(ruby "$root/.github/scripts/deb-packages.rb" ubuntu-jammy-packages "$platform")
   mapfile -t packages <<<"$listed"
   # Docker's root is the computer's root, so the build hands back what it
   # wrote. Rootless podman's root is the account that runs it, so what the
