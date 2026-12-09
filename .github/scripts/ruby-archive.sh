@@ -3,9 +3,10 @@
 # Builds Fledge's own Ruby for glibc Linux, tasks/ruby_archive.rb's
 # archive, in Ubuntu 22.04, whose glibc 2.35 is the archive's floor.
 # Every input is pinned: the image by digest, in runtime/sources.yml
-# (images.ubuntu-jammy, which the pin watch moves), and, here, each
-# package apt installs by version and the Ruby that runs the task by
-# SHA-256.
+# (images.ubuntu-jammy, which the pin watch moves); the file of each
+# package apt installs, by its path in Ubuntu's archive and its SHA-256,
+# there too (ubuntu-jammy-packages); and, here, the Ruby that runs the
+# task by SHA-256.
 #
 #   .github/scripts/ruby-archive.sh PLATFORM
 #
@@ -15,49 +16,20 @@
 # in tmp/ruby-archive/ruby-VERSION-PLATFORM.tar.gz, with its build logs
 # in tmp/ruby-archive/PLATFORM/logs. The downloads the task makes are
 # kept in the folder Fledge's builds keep them in
-# ($XDG_CACHE_HOME/fledge/downloads), each checked by its SHA-256.
+# ($XDG_CACHE_HOME/fledge/downloads), each checked by its SHA-256, and
+# so are the package files, which .github/scripts/ubuntu-packages.rb
+# downloads there before the image starts, since the image has no curl
+# and no CA certificates to download them itself.
 #
-#   .github/scripts/ruby-archive.sh --in-image PLATFORM
+#   .github/scripts/ruby-archive.sh --in-image PLATFORM FILE...
 #
-# is what runs in the image: it installs the packages, downloads the
-# Ruby that runs the task and checks it, runs the task, and prints the
-# archive's SHA-256. It is for this image only.
-#
-# Ubuntu's -updates and -security pockets keep only each package's
-# newest build, so a pin below stops resolving when Ubuntu publishes a
-# new one, and apt fails with "Version '...' for '...' was not found".
-# Every package stays pinned to one exact version, and a pin moves on
-# purpose: find the version the image now offers (apt-cache policy NAME
-# in it), change it here, and run the build on both architectures.
+# is what runs in the image: it checks each package FILE, below the
+# download cache, by the SHA-256 that names its folder, has apt install
+# them with no package index, so that apt takes nothing but those files,
+# downloads the Ruby that runs the task and checks it, runs the task,
+# and prints the archive's SHA-256. It is for this image only.
 
 set -euo pipefail
-
-# What the task builds Ruby with: a C toolchain, Perl for OpenSSL's
-# build, patchelf and binutils' readelf for bin/ruby's RPATH, xz and
-# file; curl and the CA certificates to download; and the shared
-# libraries the driver Ruby below links. Versions are jammy's, the same
-# on amd64 and arm64.
-PACKAGES=(
-  build-essential=12.9ubuntu3
-  gcc-11=11.4.0-1ubuntu1~22.04.3
-  g++-11=11.4.0-1ubuntu1~22.04.3
-  libc6=2.35-0ubuntu3.19
-  libc6-dev=2.35-0ubuntu3.19
-  binutils=2.38-4ubuntu2.14
-  make=4.3-4.1build1
-  perl=5.34.0-3ubuntu1.11
-  patchelf=0.14.3-1
-  xz-utils=5.2.5-2ubuntu1.2
-  file=1:5.41-3ubuntu0.1
-  curl=7.81.0-1ubuntu1.30
-  ca-certificates=20261130ubuntu0.22.04.1
-  libssl3=3.0.2-0ubuntu1.31
-  libyaml-0-2=0.2.2-1build2
-  zlib1g=1:1.2.11.dfsg-2ubuntu9.2
-  libffi8=3.4.2-4
-  libgmp10=2:6.2.1+dfsg-3ubuntu1
-  libreadline8=8.1.2-1
-)
 
 # The Ruby that runs the task: ruby/setup-ruby's own build of Ruby for
 # Ubuntu 22.04, from
@@ -67,7 +39,7 @@ DRIVER_VERSION=4.1.0-preview1
 DRIVER_URL=https://github.com/ruby/ruby-builder/releases/download/ruby-$DRIVER_VERSION/ruby-$DRIVER_VERSION-ubuntu-22.04
 
 usage() {
-  echo "usage: ruby-archive.sh [--in-image] x86_64-linux|aarch64-linux" >&2
+  echo "usage: ruby-archive.sh [--in-image] x86_64-linux|aarch64-linux [FILE...]" >&2
   exit 2
 }
 
@@ -114,9 +86,17 @@ same_machine() {
 
 in_image() {
   same_machine
+  local cache=/cache/fledge/downloads file files=()
+  [ "$#" -gt 0 ] || usage
+  for file in "$@"; do
+    echo "${file%%/*}  $cache/$file" | sha256sum --strict --quiet -c -
+    files+=("$cache/$file")
+  done
   export DEBIAN_FRONTEND=noninteractive
-  apt-get -o Acquire::Retries=3 update -qq
-  apt-get -o Acquire::Retries=3 install -y -qq --no-install-recommends "${PACKAGES[@]}"
+  # The image holds no package index, and nothing here fetches one, so
+  # apt can take nothing but these files. With --no-download, apt 2.4
+  # fails on them ("Pathname to install is not absolute").
+  apt-get install -y -qq --no-install-recommends "${files[@]}"
 
   local toolcache=/opt/hostedtoolcache/Ruby/$DRIVER_VERSION
   curl -fsSL --retry 3 -o /tmp/driver.tar.gz "$DRIVER_URL-$driver_arch.tar.gz"
@@ -139,12 +119,14 @@ in_image() {
 
 on_host() {
   same_machine
-  local root cache container image owner=()
+  local root cache container image owner=() listed packages=()
   root=$(cd "$(dirname "$0")/../.." && pwd)
   image=$(image "$root")
   cache=${XDG_CACHE_HOME:-$HOME/.cache}/fledge/downloads
   container=${FLEDGE_CONTAINER:-docker}
   mkdir -p "$cache"
+  listed=$(ruby "$root/.github/scripts/ubuntu-packages.rb" "$platform")
+  mapfile -t packages <<<"$listed"
   # Docker's root is the computer's root, so the build hands back what it
   # wrote. Rootless podman's root is the account that runs it, so what the
   # build wrote is the account's, and a chown to the account's ID,
@@ -154,13 +136,14 @@ on_host() {
   # image may not read from a checkout another user owns.
   "$container" run --rm -v "$root:/fledge" -v "$cache:/cache/fledge/downloads" -w /fledge \
     -e XDG_CACHE_HOME=/cache -e "FLEDGE_COMMIT=$(git -C "$root" rev-parse HEAD)" ${owner[@]+"${owner[@]}"} "$image" \
-    .github/scripts/ruby-archive.sh --in-image "$platform"
+    .github/scripts/ruby-archive.sh --in-image "$platform" "${packages[@]}"
 }
 
 if [ "${1:-}" = --in-image ]; then
   platform=${2:-}
   architecture "$platform"
-  in_image
+  shift 2
+  in_image "$@"
 else
   platform=${1:-}
   architecture "$platform"

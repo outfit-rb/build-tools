@@ -384,6 +384,174 @@ alpine-packages:
   zstd-dev: 1.6.0-r1
   zstd-static: 1.6.0-r1
 
+# The Ubuntu 22.04 packages .github/scripts/ruby-archive.sh installs into
+# images.ubuntu-jammy to build Fledge's Ruby archive for glibc Linux: a C
+# toolchain (build-essential, gcc-11, g++-11, libc6-dev, binutils, make),
+# Perl for OpenSSL's Configure, patchelf for bin/ruby's RUNPATH, xz-utils
+# and file, curl and ca-certificates for the task's downloads, and the
+# shared libraries of the Ruby that runs the task (libssl3, libyaml-0-2,
+# zlib1g, libffi8, libgmp10, libreadline8); each with every package apt
+# installed with it, as apt resolved them in that image for each
+# architecture on the day version gives (each architecture needs a few
+# packages the other does not). Ubuntu's -updates and -security serve
+# only each package's newest build, so each is pinned by its file's path
+# below its platform's archive and its SHA-256, as Ubuntu's index gives
+# them. The build downloads each from that archive's pool, which keeps a
+# build for a while after a newer one replaces it, or else from
+# Launchpad's copy (kept), which keeps every build Ubuntu has published,
+# and apt installs the files with no package index. The pin watch moves
+# the set as one (runtime/upstreams.yml, ubuntu-jammy-packages), apart
+# from the image: should the image come to carry a newer build of a
+# package than the set's, apt refuses to install the set's older file,
+# and the build fails until the set moves too.
+ubuntu-jammy-packages:
+  version: "2026-12-09"
+  archives:
+    x86_64-linux: https://archive.ubuntu.com/ubuntu
+    aarch64-linux: https://ports.ubuntu.com/ubuntu-ports
+  kept: https://launchpad.net/ubuntu/+archive/primary/+files
+  packages:
+    x86_64-linux:
+      pool/main/b/binutils/binutils-common_2.38-4ubuntu2.14_amd64.deb: d60c3ebcb14a4880f607f667ef900f8cb9d13412e14efe4ba0fd2807443f9238
+      pool/main/b/binutils/binutils-x86-64-linux-gnu_2.38-4ubuntu2.14_amd64.deb: e9f3c478451b96bdea13c7010332e497f7c30f9d8fafa169ec735802ccdf3ac4
+      pool/main/b/binutils/binutils_2.38-4ubuntu2.14_amd64.deb: 69673e17c725e6434f4221fa60a2643a4f5d3407aa95c50371af8a846e154e6b
+      pool/main/b/binutils/libbinutils_2.38-4ubuntu2.14_amd64.deb: f07f596cd688422fb9b57a140f24687f6266dba0f428586f4ee8971e53fdcb6a
+      pool/main/b/binutils/libctf-nobfd0_2.38-4ubuntu2.14_amd64.deb: 02c5f8c37bd1ce4b345fa079ba20e4eba1d95f68d9c54b4050c11463729dc55e
+      pool/main/b/binutils/libctf0_2.38-4ubuntu2.14_amd64.deb: 6323a429311d2bd29b134b96ec8133a92b90ea72d3acdae35f08f5c635a1c57c
+      pool/main/b/brotli/libbrotli1_1.0.9-2ubuntu0.1_amd64.deb: 908295e77a65219a62114c3c79690a3c99712274d1317c3ba47ffa2f8ea52ca5
+      pool/main/b/build-essential/build-essential_12.9ubuntu3_amd64.deb: 1e464c41488d154b9f5ca19d2e9ac8b18913ae16e3dca713c3ba0223fae2cccc
+      pool/main/b/bzip2/bzip2_1.0.8-5ubuntu0.1_amd64.deb: de495ecb37e8c64fc28548c81cffb4b79597b4f8ecf50c8511d8eb5a53527e65
+      pool/main/c/ca-certificates/ca-certificates_20261130ubuntu0.22.04.1_all.deb: e394c2fd4b44c55271419e5ebdf7814682226840c7cce42693ba0051024b7a17
+      pool/main/c/curl/curl_7.81.0-1ubuntu1.30_amd64.deb: 5c59f709ee58e2b12ec9c294b62e2e8cce8f096aa267014e34985cf1960a892f
+      pool/main/c/curl/libcurl4_7.81.0-1ubuntu1.30_amd64.deb: 2fc35b8056aebaa6cfe9a5672a8e06339c3e690657fbebc6c5d6b50d9f9626fb
+      pool/main/c/cyrus-sasl2/libsasl2-2_2.1.27+dfsg2-3ubuntu1.4_amd64.deb: e6d9e0139aa982e014fca56b6208930ab6c036a312a323ee7e18d27afd457db2
+      pool/main/c/cyrus-sasl2/libsasl2-modules-db_2.1.27+dfsg2-3ubuntu1.4_amd64.deb: ecf0131a73849a9b29b4717a108e84074fee4899ae2cea1a8725cbd958493ab7
+      pool/main/d/dpkg/dpkg-dev_1.21.1ubuntu2.6_all.deb: 02d16cdbb018aad5d829f65ff2d6faac90ea1d9dece91ce0b435bd8510481c75
+      pool/main/d/dpkg/libdpkg-perl_1.21.1ubuntu2.6_all.deb: 5cea0fc1b24772bbda3cdcf9acfd6caefb2d03d1136616f3d5b4cd8caf71eb19
+      pool/main/f/file/file_5.41-3ubuntu0.1_amd64.deb: b63b48e8b32c6f0fce5ad37d5ec3269cbbdc8feed13170aae1f416a43ebe898b
+      pool/main/f/file/libmagic-mgc_5.41-3ubuntu0.1_amd64.deb: 23fcefb8b9ee73eb74e127fc230330918a8f81e127fa54015f191cfd34726b3c
+      pool/main/f/file/libmagic1_5.41-3ubuntu0.1_amd64.deb: 344d0cc65fea4175ca1ab222c20b5b95fb1357acafea6b016add9988760829d0
+      pool/main/g/gcc-11/cpp-11_11.4.0-1ubuntu1~22.04.3_amd64.deb: 5243177370b810cc40341801a3b8def6cdd7477ac765862f7727a868629947a3
+      pool/main/g/gcc-11/g++-11_11.4.0-1ubuntu1~22.04.3_amd64.deb: ddbaa04f056637caa11798750638bf4586c8b273719fd1bee70d0ecb3d872b94
+      pool/main/g/gcc-11/gcc-11-base_11.4.0-1ubuntu1~22.04.3_amd64.deb: a0445a3889fd4441cc3b3a125d6d1589de3d2628ca4e92a352170ed0fea4d18b
+      pool/main/g/gcc-11/gcc-11_11.4.0-1ubuntu1~22.04.3_amd64.deb: 5422307110e695d62a2574c8b765bf38d48b2ed520206e5b7d2b9081a68008f3
+      pool/main/g/gcc-11/libasan6_11.4.0-1ubuntu1~22.04.3_amd64.deb: eb98f62bf6c7234132beab59113c249db40acfbd1c9965308ee612de1a6e819e
+      pool/main/g/gcc-11/libgcc-11-dev_11.4.0-1ubuntu1~22.04.3_amd64.deb: 35ed68622daf796ac010f63c73abd8aff851fc6d862038461b053b55dbec93a6
+      pool/main/g/gcc-11/libstdc++-11-dev_11.4.0-1ubuntu1~22.04.3_amd64.deb: 58e0cd2d1f758e75426eaa47a5e7228d1c86180500ed68d162bcbf7b0a1c5dd0
+      pool/main/g/gcc-11/libtsan0_11.4.0-1ubuntu1~22.04.3_amd64.deb: 2fc0cb78e86d4635c8ed17f4a2816762050c48cb928df739bbe145dfb472957a
+      pool/main/g/gcc-12/libatomic1_12.3.0-1ubuntu1~22.04.3_amd64.deb: 56573c81b5dd84817882400cfea49fe671f5e6cfdd0f88b5d3a894c08b150462
+      pool/main/g/gcc-12/libcc1-0_12.3.0-1ubuntu1~22.04.3_amd64.deb: 749e0fd1732df5d79af17c472dfa8f91a36fcc8d6dd5baff3f999192f7aa4357
+      pool/main/g/gcc-12/libgomp1_12.3.0-1ubuntu1~22.04.3_amd64.deb: 870c27299185a5dd4accad3b15bf82a7409fd7073cccaa8025875307da4d0ce2
+      pool/main/g/gcc-12/libitm1_12.3.0-1ubuntu1~22.04.3_amd64.deb: 80f42953fa98d3ef9d49c2fd8c580bea40e1ace953eb8850bc961eef59f211c2
+      pool/main/g/gcc-12/liblsan0_12.3.0-1ubuntu1~22.04.3_amd64.deb: c308b0e39678a00b3ad3a9653119af4a29156e2c385111bdbd4890c96d376fa4
+      pool/main/g/gcc-12/libquadmath0_12.3.0-1ubuntu1~22.04.3_amd64.deb: c4c59e67e76674c8c494ce5e0415b71d770a759b48893c0d3cbabddceeb690b2
+      pool/main/g/gcc-12/libubsan1_12.3.0-1ubuntu1~22.04.3_amd64.deb: 9e2669c014d5df3c486bf29cd18a6ec3cbed68355c366e32757fdc98d290f593
+      pool/main/g/gcc-defaults/cpp_11.2.0-1ubuntu1_amd64.deb: 44f881cf66bfaac163a6c45b4bfb5e79a40780b96af78bec6e9c58f973b8d7bd
+      pool/main/g/gcc-defaults/g++_11.2.0-1ubuntu1_amd64.deb: 693080e6d1648f521183c1fa5fcfdd2d357a87f5872511ec12792d9dfe1effdb
+      pool/main/g/gcc-defaults/gcc_11.2.0-1ubuntu1_amd64.deb: be895c1a9611905254f818c41092f147f5f2a566f87f1817b5c36d977020bea7
+      pool/main/g/gdbm/libgdbm-compat4_1.23-1_amd64.deb: 58636e2ad6bab216b70f83a114f4e37d1f733fd6eb69e220cb9a4d53c2b5868d
+      pool/main/g/gdbm/libgdbm6_1.23-1_amd64.deb: acf9e905a3ecbd4d919938e1cfd4bcd9d861bc794648046a9af1fbbefd0cc495
+      pool/main/g/glibc/libc-dev-bin_2.35-0ubuntu3.19_amd64.deb: 6d786ed3aa769f40e0e6ec8bb37e92ab137df6926e88c47b653f1a2a0009c6ea
+      pool/main/g/glibc/libc6-dev_2.35-0ubuntu3.19_amd64.deb: fb10d8aeac0309f49329d38da06abdbe0068dd191153281cf6dfccdb61d2ffa2
+      pool/main/g/glibc/libc6_2.35-0ubuntu3.19_amd64.deb: 9ee418dd0a499842f5b59f9698c49ed7a94e2e10b0ca6110563a6ab7a0f9e44a
+      pool/main/i/isl/libisl23_0.24-2build1_amd64.deb: 4cb0faab32c896165cf4ebe3c3ebce3176bf869453636d7fe8be89dccc2ae5af
+      pool/main/l/linux/linux-libc-dev_5.15.0-208.218_amd64.deb: 512d7b7b3f393d88257fbf4a02d9e23481e69afba0804381e824fc7805306865
+      pool/main/l/lto-disabled-list/lto-disabled-list_24_all.deb: c7fed2763b58cec1bc2749e696629ea57aac1d2aa2e231f90ccb16a8a61b16a6
+      pool/main/libn/libnsl/libnsl-dev_1.3.0-2build2_amd64.deb: e93aa448fe708a4bbfcc40b2a8cab6f5f88896174a301caab2719f734e08a621
+      pool/main/libp/libpsl/libpsl5_0.21.0-1.2build2_amd64.deb: cd29dee0eac2bdf3f944f47b3926993827dc6b3710251df76006fab2fd09f7e1
+      pool/main/libs/libssh/libssh-4_0.9.6-2ubuntu0.22.04.9_amd64.deb: de4023daec5267757c5cb9ba8208c727e3f48e5df626c23f58f350f31459a36f
+      pool/main/libt/libtirpc/libtirpc-dev_1.3.2-2ubuntu0.1_amd64.deb: f4254aff5a32ef3c9fca06d3f4f2eff71c93b9393cc1ecc718f7478a5d6a83da
+      pool/main/libx/libxcrypt/libcrypt-dev_4.4.27-1_amd64.deb: a79be2f6e45823dcc09e04d5e98c88ec88d07d5b8895d05b875a8ade8b345efa
+      pool/main/liby/libyaml/libyaml-0-2_0.2.2-1build2_amd64.deb: b137d89a463b671383b6eaec404a494c8bd630a4adb79fc059c3aa48af170dcb
+      pool/main/m/make-dfsg/make_4.3-4.1build1_amd64.deb: 080b79a1a1623a2e6c6eead37d62b15fdf2c3dbfeafe8ecf5e31c54eb09eadcc
+      pool/main/m/mpclib3/libmpc3_1.2.1-2build1_amd64.deb: 6cd43b60ac14890737a3402a35350d6696bc1521de8731cdecc9e7ef10041446
+      pool/main/m/mpfr4/libmpfr6_4.1.0-3build3_amd64.deb: ffdc36247e5fc96ba3fca5a9448856c9327e93631ce5646acd9fffd286d10de3
+      pool/main/n/nghttp2/libnghttp2-14_1.43.0-1ubuntu0.5_amd64.deb: 90f65947b8212c312e1b3e89602ec4821cce1ea549cab153204c8ef5e7083d26
+      pool/main/o/openldap/libldap-2.5-0_2.5.20+dfsg-0ubuntu0.22.04.1_amd64.deb: a3ee4ac116a2c50c9ddfe9de91c0781a50704244771474334340cdce02f5cd4f
+      pool/main/o/openssl/libssl3_3.0.2-0ubuntu1.31_amd64.deb: b8ace115e360edf9e1da646a5a3c8f5fa8f721b9db613081a81634039b7a868e
+      pool/main/o/openssl/openssl_3.0.2-0ubuntu1.31_amd64.deb: a833058740a12e395c710be0f04a208149829eebcff5505455001880701a4eac
+      pool/main/p/patch/patch_2.7.6-7build2_amd64.deb: e39822d3f8633220093c0353e9aa92caba541e282aef9214fa85e2f107a4b397
+      pool/main/p/perl/libperl5.34_5.34.0-3ubuntu1.11_amd64.deb: 8179a4441e11d976e3c6a9f1394cef6083238f61fc39ed1319da1064fa2082aa
+      pool/main/p/perl/perl-base_5.34.0-3ubuntu1.11_amd64.deb: 04471c58e3cd9160e732f70027859f1fc22f2bbebe43fa836173cdf1be7c0946
+      pool/main/p/perl/perl-modules-5.34_5.34.0-3ubuntu1.11_all.deb: edf199bae05f48a4a41cf939520f6e616a4d12c6191b154c4ed12ef2281b18bd
+      pool/main/p/perl/perl_5.34.0-3ubuntu1.11_amd64.deb: fc668866ba533c6e58f06309584bc23515a550e512f6f53d19b6fd87af1f712f
+      pool/main/r/readline/libreadline8_8.1.2-1_amd64.deb: 51fd16f608efa710c987e4b071ffba0bec63a9ac8e55eddd5770f5e5252edc09
+      pool/main/r/readline/readline-common_8.1.2-1_all.deb: a78d02935f6107a12d3d349c25ce4f92fcdcbf6b65e37f1f5a13a9054b5b9e94
+      pool/main/r/rpcsvc-proto/rpcsvc-proto_1.4.2-0ubuntu6_amd64.deb: 447c6d8f7624a3d728a12232440d3f10e6e53bbf60cc202b7beb8a3bc9f7acc9
+      pool/main/r/rtmpdump/librtmp1_2.4+20151223.gitfa8646d.1-2build4_amd64.deb: c8bdaa1e777d08888914e922f8f76441c26ee36438d3aa59161ecccc2421f77e
+      pool/main/x/xz-utils/xz-utils_5.2.5-2ubuntu1.2_amd64.deb: f8c1cb748418a5be33851f8b6e218f0b82db0680dc34d4a675f9aa065f6c63fe
+      pool/universe/p/patchelf/patchelf_0.14.3-1_amd64.deb: 357b874f4490c657195dcd5b8f3ec5b8bcd32710eb008347af972ad9002cf7a4
+    aarch64-linux:
+      pool/main/b/binutils/binutils-aarch64-linux-gnu_2.38-4ubuntu2.14_arm64.deb: b632b1104959bf1d2b158332682f24e4cc2c7c4583394486fc0e908258a6a521
+      pool/main/b/binutils/binutils-common_2.38-4ubuntu2.14_arm64.deb: d8ae09135ef8499fdfc8ecc4e1327d112418ccb4ee7833e4aaf4cf383a1be029
+      pool/main/b/binutils/binutils_2.38-4ubuntu2.14_arm64.deb: f9a89d4806b2eec9e7628571934f7f063831188636a02e3a71e7297077c57349
+      pool/main/b/binutils/libbinutils_2.38-4ubuntu2.14_arm64.deb: c4b87ce3a01c5bd15123378f3fdf46c2827d9d6f5dccc98d33803c341f584356
+      pool/main/b/binutils/libctf-nobfd0_2.38-4ubuntu2.14_arm64.deb: d4628be2f8f629cfdb3c1012fb8fa13a222bd6a1f9489c117232dda98164e881
+      pool/main/b/binutils/libctf0_2.38-4ubuntu2.14_arm64.deb: cc024cc93f5e02384a1921b2a8c51e0d9acf7e66258012f6f7bf30f78fccae0f
+      pool/main/b/brotli/libbrotli1_1.0.9-2ubuntu0.1_arm64.deb: 0075f476b18224d11d4643ffc353905343b74768995b4ad311b3e2bec5cf0455
+      pool/main/b/build-essential/build-essential_12.9ubuntu3_arm64.deb: 0cb2889ab95f48d9017d3c6dfcab7bd2bc598a7940294164c6ff4b413c8ff194
+      pool/main/b/bzip2/bzip2_1.0.8-5ubuntu0.1_arm64.deb: 53fb4391fec82257625dcce48b98117a151431bdd48598536ffb05d3df2e6518
+      pool/main/c/ca-certificates/ca-certificates_20261130ubuntu0.22.04.1_all.deb: e394c2fd4b44c55271419e5ebdf7814682226840c7cce42693ba0051024b7a17
+      pool/main/c/curl/curl_7.81.0-1ubuntu1.30_arm64.deb: 03b395f721ec4965385a4d8c4e5b7b21207b416bd2de36a6081fe152f650fceb
+      pool/main/c/curl/libcurl4_7.81.0-1ubuntu1.30_arm64.deb: b53e8b99a788183e41419fcb835b38b1e1a8755fa031f67bd7abfe074d6080c2
+      pool/main/c/cyrus-sasl2/libsasl2-2_2.1.27+dfsg2-3ubuntu1.4_arm64.deb: 33b42738fc7445c7e74dc9f5729430f69716483d0ac32156cf1e9909fa3141d7
+      pool/main/c/cyrus-sasl2/libsasl2-modules-db_2.1.27+dfsg2-3ubuntu1.4_arm64.deb: 571dd9b09e02d2d489a1081c45d4388ff55990f9212def6b95ff1b059b31a5da
+      pool/main/d/dpkg/dpkg-dev_1.21.1ubuntu2.6_all.deb: 02d16cdbb018aad5d829f65ff2d6faac90ea1d9dece91ce0b435bd8510481c75
+      pool/main/d/dpkg/libdpkg-perl_1.21.1ubuntu2.6_all.deb: 5cea0fc1b24772bbda3cdcf9acfd6caefb2d03d1136616f3d5b4cd8caf71eb19
+      pool/main/f/file/file_5.41-3ubuntu0.1_arm64.deb: e3e6ff11f1f1f323d664d829e2c8d05a38f55c4e56f597110be99c325337e099
+      pool/main/f/file/libmagic-mgc_5.41-3ubuntu0.1_arm64.deb: 473256b36775f06dc5f9b12f1802283f9d6c3fdd7b8c32fb1bee7557b21c7087
+      pool/main/f/file/libmagic1_5.41-3ubuntu0.1_arm64.deb: 7c5130462313694453965d42ea2b9af1b1886e9598709fea6eb59b19801bd875
+      pool/main/g/gcc-11/cpp-11_11.4.0-1ubuntu1~22.04.3_arm64.deb: 9e84375f6e800e36ac2982cb01434f0911dd1bfdf69def555340cb48676df709
+      pool/main/g/gcc-11/g++-11_11.4.0-1ubuntu1~22.04.3_arm64.deb: 9eea44628500b0f205e710146e4d28f4dafcbbace9e3bffb551f6044beb4f447
+      pool/main/g/gcc-11/gcc-11-base_11.4.0-1ubuntu1~22.04.3_arm64.deb: 69d03f54155fedab6c941e63149cf6ddadaa3638a005bbc66ef0d8445c3e5af3
+      pool/main/g/gcc-11/gcc-11_11.4.0-1ubuntu1~22.04.3_arm64.deb: bf80a479611a7cbd554ebf4d33d404666e1a3fd26fd08c497cab91b47990d3f0
+      pool/main/g/gcc-11/libasan6_11.4.0-1ubuntu1~22.04.3_arm64.deb: c32dad7b409a6275c6af8a9bf5fe6e40acf15aad33d9a6c0d0b16c539bf77927
+      pool/main/g/gcc-11/libgcc-11-dev_11.4.0-1ubuntu1~22.04.3_arm64.deb: 8f65b96e09a0c0f9dace290d8e91ba9209ac991ef1c57803ff6ae8a0e8402527
+      pool/main/g/gcc-11/libstdc++-11-dev_11.4.0-1ubuntu1~22.04.3_arm64.deb: e6b5485acb1c0380f388c069188f2f50b0bd72508ed75cc0551493a79d91c348
+      pool/main/g/gcc-11/libtsan0_11.4.0-1ubuntu1~22.04.3_arm64.deb: cf9d812f8ac20f0fe04f275e921a38ec018268ca476f1cc895b59b5904a70104
+      pool/main/g/gcc-12/libatomic1_12.3.0-1ubuntu1~22.04.3_arm64.deb: 936154d57c566aebc0842cf0451b694539e61ca65617d707aa89b4db07285eb1
+      pool/main/g/gcc-12/libcc1-0_12.3.0-1ubuntu1~22.04.3_arm64.deb: bdbfa92037d98d1f5d13cdb8de2387dbc69c34fa7635d951af7df41fdb4d06fb
+      pool/main/g/gcc-12/libgomp1_12.3.0-1ubuntu1~22.04.3_arm64.deb: 9a1038bc9b4305ba4dfbc2c4c77a1a173a8a4e8801d32d7642a5d9a4e5fb1da7
+      pool/main/g/gcc-12/libhwasan0_12.3.0-1ubuntu1~22.04.3_arm64.deb: 64fe35ce16542512e927df55e40079599b1bbe31ddd260c5dbc15f7f458896fc
+      pool/main/g/gcc-12/libitm1_12.3.0-1ubuntu1~22.04.3_arm64.deb: 5a84f22d2589c37d8521e70ec261f6eca060b89faaca27bab6fc245a3b0abb70
+      pool/main/g/gcc-12/liblsan0_12.3.0-1ubuntu1~22.04.3_arm64.deb: 142cd8186e587d538e2b9b01fbe2c573c8e68e173d089bd0fbfe21fd4d0db99b
+      pool/main/g/gcc-12/libubsan1_12.3.0-1ubuntu1~22.04.3_arm64.deb: 36e0ac611cc5900b2bdc58a2d4b3ba1c0f5341f39c168f59533316394e51c168
+      pool/main/g/gcc-defaults/cpp_11.2.0-1ubuntu1_arm64.deb: 6be683387ebdfe8dfc7c7a983d3d4458ff0c9d02c7ee7247d0252afc87bffd1b
+      pool/main/g/gcc-defaults/g++_11.2.0-1ubuntu1_arm64.deb: 43ae21a89a37094b4f744196b8650da39aa69cee1fa881232db36d06d5c18ad7
+      pool/main/g/gcc-defaults/gcc_11.2.0-1ubuntu1_arm64.deb: 426deed543cc32f388ad8336354e312fb76a47450194d2d775d855ad5878f82e
+      pool/main/g/gdbm/libgdbm-compat4_1.23-1_arm64.deb: 819cc2c04e24caff921b3ceb349b1476675648e035b43f86f8a7a81322ba95c8
+      pool/main/g/gdbm/libgdbm6_1.23-1_arm64.deb: 66551e3d26e5c401b2aa69ff2093150893ea8df400edc4540673f3985f0b7cab
+      pool/main/g/glibc/libc-dev-bin_2.35-0ubuntu3.19_arm64.deb: 890b711ff0a5932f2ad556706025586787b576b634a8a50d4f00a1c3b872d8f4
+      pool/main/g/glibc/libc6-dev_2.35-0ubuntu3.19_arm64.deb: 98ebabda1c8a26550d18d31c6c3802a4d1fdcbfd3e006fedd93c443b67470ff2
+      pool/main/g/glibc/libc6_2.35-0ubuntu3.19_arm64.deb: 60928731631c2ee84b7768c6ab09c6d1c6fc80d3bb92633f3c32e8b22c65fa4d
+      pool/main/i/isl/libisl23_0.24-2build1_arm64.deb: 1e6e12c1ec8aa83839fe9451b533bfe5bf63b44b0e66a71c1e41706c481fb6e9
+      pool/main/l/linux/linux-libc-dev_5.15.0-208.218_arm64.deb: c3539debc3b7172abbcd2e16f0d4b5d10d04907e08abe9a7995bc5376d8c6110
+      pool/main/l/lto-disabled-list/lto-disabled-list_24_all.deb: c7fed2763b58cec1bc2749e696629ea57aac1d2aa2e231f90ccb16a8a61b16a6
+      pool/main/libn/libnsl/libnsl-dev_1.3.0-2build2_arm64.deb: 4a111ee814455ebf4db3be9caec555752315048cb5ec9c4c076fe3f00da22ec9
+      pool/main/libp/libpsl/libpsl5_0.21.0-1.2build2_arm64.deb: 8439cc8b11a848f91746c27b76bf55d0426d07fa4146e4bc3bc2d3e74ed7ab9e
+      pool/main/libs/libssh/libssh-4_0.9.6-2ubuntu0.22.04.9_arm64.deb: 75ab75d4fea6569017158c476e50c6f1f04ffba5d368a42a4af980b25f00d521
+      pool/main/libt/libtirpc/libtirpc-dev_1.3.2-2ubuntu0.1_arm64.deb: 844036d62c2c0c97f6801bf585de068bd3753351122384d6b5830a070d781aa0
+      pool/main/libx/libxcrypt/libcrypt-dev_4.4.27-1_arm64.deb: 17805b64d386655edca4aafbf01e6b89bd3b9a35cde7a31da964dd766ad9c5b6
+      pool/main/liby/libyaml/libyaml-0-2_0.2.2-1build2_arm64.deb: 71e47f224303eebbb621f02d4140262d12b014ede32532057159348389c9c22d
+      pool/main/m/make-dfsg/make_4.3-4.1build1_arm64.deb: 560a5105bbe3bd33a8c55f10006e3707b77311d19e5928e841f5ee84590a80c6
+      pool/main/m/mpclib3/libmpc3_1.2.1-2build1_arm64.deb: 7f6fc0fdb744474a5f49077c37bc848af64392eb970fddf447092f190a3fe635
+      pool/main/m/mpfr4/libmpfr6_4.1.0-3build3_arm64.deb: cef55f2fe8a149d8d460140a10b8e8539ada9f7fbfa3a44f77ac2a049b3baaa2
+      pool/main/n/nghttp2/libnghttp2-14_1.43.0-1ubuntu0.5_arm64.deb: 6e65feb56ed6046e4fb4d7b70f4e0ab9b818af194debf5ba96d4b682147c1762
+      pool/main/o/openldap/libldap-2.5-0_2.5.20+dfsg-0ubuntu0.22.04.1_arm64.deb: 305ec2bf85ad8e8a6309b1a48e601f172503a267ca90d511ccbb098cdf009d6b
+      pool/main/o/openssl/libssl3_3.0.2-0ubuntu1.31_arm64.deb: 2d22fbeab7d42b8d1b380359d861f0fb5041978e1756c6fe3a2345c2b1c34b51
+      pool/main/o/openssl/openssl_3.0.2-0ubuntu1.31_arm64.deb: 20d68835ca1315333510bcedfc1f3b0fe3217b3df81818f0dda7f8ad4e83ecf5
+      pool/main/p/patch/patch_2.7.6-7build2_arm64.deb: 3a2e1141508445a00dde34e3993a3d9c5a9e9552cbeb483328f6a729aff7eca3
+      pool/main/p/perl/libperl5.34_5.34.0-3ubuntu1.11_arm64.deb: c02c0aadf67d231ebda0d9701104f7b2fb3f00850efe3238b0f6d548fa7fde9c
+      pool/main/p/perl/perl-base_5.34.0-3ubuntu1.11_arm64.deb: b7c8b2e83ed208e302b30862b3114ba2b1b74dc0b637b580041f5c4425aa67fc
+      pool/main/p/perl/perl-modules-5.34_5.34.0-3ubuntu1.11_all.deb: edf199bae05f48a4a41cf939520f6e616a4d12c6191b154c4ed12ef2281b18bd
+      pool/main/p/perl/perl_5.34.0-3ubuntu1.11_arm64.deb: 201c92e0988db70c9e69a7ed885586e3694115613fc76756ad0efa0b7af956ca
+      pool/main/r/readline/libreadline8_8.1.2-1_arm64.deb: 54291f2dd185d3a759227b31b7de4269e495a084fdad89e24a9cc4d0d20888a7
+      pool/main/r/readline/readline-common_8.1.2-1_all.deb: a78d02935f6107a12d3d349c25ce4f92fcdcbf6b65e37f1f5a13a9054b5b9e94
+      pool/main/r/rpcsvc-proto/rpcsvc-proto_1.4.2-0ubuntu6_arm64.deb: 07e79aa5de920bbb123d9590cdb2add2a8ec366864d7403794741db604698376
+      pool/main/r/rtmpdump/librtmp1_2.4+20151223.gitfa8646d.1-2build4_arm64.deb: f3b867a5a81382f8edcabfd3415465158eb952f018f960090141b5e188b8b28c
+      pool/main/x/xz-utils/xz-utils_5.2.5-2ubuntu1.2_arm64.deb: 806ea04bd800f0442b34ad5f0fa9c9d476ff4d50105e6bb74a836b12a2062488
+      pool/universe/p/patchelf/patchelf_0.14.3-1_arm64.deb: 204df63ac111e340792a14ca351a7ec38ef4adfa09af50f2209616c19df7685b
+
 # Inputs that no runtime ships, used only by CI's proof that whoever
 # receives an app can replace its LGPL libraries (ci.yml: Replace
 # libcrypt): musl, whose crypt (MIT, BSD-3-Clause, and public domain)
