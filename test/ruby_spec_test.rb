@@ -80,11 +80,15 @@ class RubySpecTest < Minitest::Test
 
   # A UNIX socket's path holds at most 104 bytes on macOS and 108 on
   # Linux, and MSpec makes sockets in its temporary folder, so that
-  # folder is under /tmp where the computer has one to write in, and
-  # under the system's temporary folder elsewhere, such as Windows.
+  # folder is under /tmp where the computer has one to write in. On
+  # Windows, Ruby calls /tmp writable, and its real path is C:/tmp, which
+  # MSpec refuses as not under /tmp, so it is the system's temporary
+  # folder there, as on a computer with no /tmp to write in.
   def test_mspec_writes_its_temporary_files_where_a_socket_path_stays_short
-    assert_equal "/tmp", RubySpec.temporary_base(tmp: "/tmp", writable: true, system: "/var/folders/xy/T")
-    assert_equal "C:/Users/runner/AppData/Local/Temp", RubySpec.temporary_base(tmp: "/tmp", writable: false, system: "C:/Users/runner/AppData/Local/Temp")
+    assert_equal "/tmp", RubySpec.temporary_base(tmp: "/tmp", writable: true, windows: false, system: "/var/folders/xy/T")
+    assert_equal "/var/folders/xy/T", RubySpec.temporary_base(tmp: "/tmp", writable: false, windows: false, system: "/var/folders/xy/T")
+    assert_equal "C:/Users/runner/AppData/Local/Temp",
+      RubySpec.temporary_base(tmp: "/tmp", writable: true, windows: true, system: "C:/Users/runner/AppData/Local/Temp")
   end
 
   # Fixtures start the Ruby under test as RUBY_EXE with RUBY_FLAGS, which

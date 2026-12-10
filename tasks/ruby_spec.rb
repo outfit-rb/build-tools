@@ -91,19 +91,20 @@ module RubySpec
     FileUtils.rm_rf(work)
     ruby = ruby_program(platform, sources, root:, work:)
     specs = unpack_specs(sources.fetch("ruby"), work:, downloads:)
-    base = temporary_base(tmp: "/tmp", writable: File.writable?("/tmp"), system: Dir.tmpdir)
+    base = temporary_base(tmp: "/tmp", writable: File.writable?("/tmp"), windows: Gem.win_platform?, system: Dir.tmpdir)
     Dir.mktmpdir("rs", base) do |temporary|
       DIRECTORIES.map { |directory| run_directory(ruby, directory, specs:, work:, temporary:) }
     end
   end
 
   # Where MSpec's temporary folder goes: under +tmp+ when the computer
-  # has it and may write there (+writable+), or else under +system+, its
-  # temporary folder. MSpec makes UNIX sockets there, whose path holds at
-  # most 104 bytes on macOS and 108 on Linux, and +system+ is long on
-  # macOS.
-  def self.temporary_base(tmp:, writable:, system:)
-    writable ? tmp : system
+  # has it and may write there (+writable+), or else, and on +windows+,
+  # under +system+, its temporary folder. MSpec makes UNIX sockets there,
+  # whose path holds at most 104 bytes on macOS and 108 on Linux, and
+  # +system+ is long on macOS. On Windows, Ruby calls /tmp writable, and
+  # its real path, C:/tmp, is one MSpec refuses as not under /tmp.
+  def self.temporary_base(tmp:, writable:, windows:, system:)
+    (writable && !windows) ? tmp : system
   end
 
   # The environment mspec-run runs in: the Ruby under test, +ruby+, as
