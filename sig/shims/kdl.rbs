@@ -1,0 +1,29 @@
+# The part of the kdl gem's public interface that Fledge uses.
+module KDL
+  class Error < StandardError
+    attr_reader line: Integer?
+    attr_reader column: Integer?
+  end
+
+  class ParseError < Error
+  end
+
+  class Value
+    attr_reader value: String | Numeric | bool | nil
+    attr_reader type: String?
+  end
+
+  class Node
+    attr_accessor name: String
+    attr_accessor arguments: Array[Value]
+    attr_accessor properties: Hash[String, Value]
+    attr_accessor children: Array[Node]
+    attr_accessor type: String?
+  end
+
+  class Document
+    attr_reader nodes: Array[Node]
+  end
+
+  def self.parse: (String input, ?version: Integer?, ?parse_types: bool) -> Document
+end
