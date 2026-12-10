@@ -21,7 +21,7 @@ require "zlib"
 # Ruby's master runs the day Ruby publishes the snapshot, from a record
 # of it (#dump) that names its day, revision, and SHA-256.
 #
-#   ruby tasks/ruby_snapshot.rb fetch FILE   # writes the record of the day's snapshot
+#   ruby tasks/ruby_snapshot.rb fetch FILE [CHANGELOG]   # writes the record of the day's snapshot, and its entry
 #   ruby tasks/ruby_snapshot.rb apply FILE   # rewrites inputs/sources.yml and inputs/licenses.yml
 class RubySnapshot < Data.define(:date, :url, :sha256, :revision, :version)
   # The index, the tarball, or a record is not what this expects.
@@ -137,6 +137,32 @@ class RubySnapshot < Data.define(:date, :url, :sha256, :revision, :version)
     SAME_SOURCE.reduce(moved) { |result, id| move(result, id, []) }
   end
 
+  # The kinds of change Keep a Changelog lists after Changed, in order.
+  AFTER_CHANGED = %w[Deprecated Removed Fixed Security].freeze
+
+  # The text of CHANGELOG.md +text+ with this snapshot as the one entry of
+  # Ruby's master under Unreleased, in its Changed: Unreleased says what
+  # the next release holds, which is one day's snapshot.
+  def changelog(text)
+    head = text.index("## [Unreleased]\n") or raise Error, "the changelog has no ## [Unreleased]"
+    start = head + "## [Unreleased]\n".size
+    stop = text.index(/^## \[/, start) || text.size
+    section = text[start...stop].gsub(/^- Ruby's master of .*\n/, "")
+    text[0...start] + changed(section, "- Ruby's master of #{date}, #{version} at [#{revision}](#{SOURCE}#{revision}).\n") + text[stop..]
+  end
+
+  # The section +section+ of a changelog with +entry+ first under its
+  # Changed, which goes where Keep a Changelog orders it when the
+  # section has none.
+  private def changed(section, entry)
+    later = section.index(/^### (?:#{AFTER_CHANGED.join('|')})\n/)
+    if section.include?("### Changed\n\n") then section.sub("### Changed\n\n", "### Changed\n\n#{entry}")
+    elsif later then section.dup.insert(later, "### Changed\n\n#{entry}\n")
+    elsif section.strip.empty? then "\n### Changed\n\n#{entry}#{section}"
+    else section.sub(/\n*\z/, "\n\n### Changed\n\n#{entry}\n")
+    end
+  end
+
   private def component(text, id)
     YAML.safe_load(text).fetch("components").find { |entry| entry.fetch("id") == id } or
       raise Error, "inputs/licenses.yml has no #{id} component"
@@ -163,8 +189,8 @@ class RubySnapshot < Data.define(:date, :url, :sha256, :revision, :version)
 end
 
 if $PROGRAM_NAME == __FILE__
-  command, record = ARGV
-  abort "usage: ruby tasks/ruby_snapshot.rb fetch|apply FILE" unless %w[fetch apply].include?(command) && record
+  command, record, changelog = ARGV
+  abort "usage: ruby tasks/ruby_snapshot.rb fetch FILE [CHANGELOG] | apply FILE" unless %w[fetch apply].include?(command) && record
   root = File.expand_path("..", __dir__)
   if command == "fetch"
     # Only the day's download needs these, which take longer to load than
@@ -174,6 +200,7 @@ if $PROGRAM_NAME == __FILE__
     index = RubySnapshot::Index.parse(Outfit::Download.read(RubySnapshot::INDEX))
     snapshot = RubySnapshot.from(index, DownloadCache.new.fetch(index.url, index.sha256))
     File.write(record, snapshot.dump)
+    File.write(changelog, snapshot.changelog(File.read(changelog))) if changelog
   else
     snapshot = RubySnapshot.load(File.read(record))
     sources = File.join(root, "inputs", "sources.yml")

@@ -130,6 +130,50 @@ class RubySnapshotTest < Minitest::Test
     assert_raises(RubySnapshot::Error) { snapshot.licenses(before.sub("  - id: ruby-win32\n", "  - id: ruby-elsewhere\n")) }
   end
 
+  CHANGELOG = <<~MARKDOWN
+    # Changelog
+
+    ## [Unreleased]
+
+    ## [0.1.0] - 2026-12-09
+
+    ### Changed
+
+    - Ruby's master of 2026-12-08, 4.1.0-dev at [0000000000](https://github.com/ruby/ruby/tree/0000000000).
+  MARKDOWN
+
+  ENTRY = "- Ruby's master of 2026-11-20, 4.1.0-dev at [21ee43fb1e](https://github.com/ruby/ruby/tree/21ee43fb1e).\n"
+
+  # Cutter releases a run whose changelog lists something new, so the
+  # day's snapshot is an entry of its own, and a released section is
+  # left as it is.
+  def test_the_changelog_gains_the_snapshot_under_unreleased
+    assert_equal CHANGELOG.sub("## [Unreleased]\n", "## [Unreleased]\n\n### Changed\n\n#{ENTRY}"), snapshot.changelog(CHANGELOG)
+  end
+
+  # Unreleased says what the next release holds, which is one snapshot.
+  def test_a_later_snapshot_replaces_the_one_not_yet_released
+    older = RubySnapshot.new(date: "2026-11-19", url: index.url, sha256: SHA, revision: "1111111111", version: "4.1.0-dev")
+
+    assert_equal snapshot.changelog(CHANGELOG), snapshot.changelog(older.changelog(CHANGELOG))
+  end
+
+  # Keep a Changelog orders its kinds of change: Added, Changed,
+  # Deprecated, Removed, Fixed, Security.
+  def test_the_entry_goes_under_changed_in_keep_a_changelogs_order
+    added = CHANGELOG.sub("## [Unreleased]\n", "## [Unreleased]\n\n### Added\n\n- arm64_windows.\n\n### Fixed\n\n- A fix.\n")
+    changed = added.sub("## [Unreleased]\n", "## [Unreleased]\n\n### Changed\n\n- A change.\n")
+
+    assert_equal added.sub("### Fixed\n", "### Changed\n\n#{ENTRY}\n### Fixed\n"), snapshot.changelog(added)
+    assert_equal changed.sub("### Changed\n\n", "### Changed\n\n#{ENTRY}"), snapshot.changelog(changed)
+    only_added = CHANGELOG.sub("## [Unreleased]\n", "## [Unreleased]\n\n### Added\n\n- arm64_windows.\n")
+    assert_equal only_added.sub("- arm64_windows.\n", "- arm64_windows.\n\n### Changed\n\n#{ENTRY}"), snapshot.changelog(only_added)
+  end
+
+  def test_a_changelog_without_unreleased_fails
+    assert_raises(RubySnapshot::Error) { snapshot.changelog("# Changelog\n") }
+  end
+
   private def in_tarball(files)
     Dir.mktmpdir do |folder|
       path = File.join(folder, "snapshot-master.tar.gz")
