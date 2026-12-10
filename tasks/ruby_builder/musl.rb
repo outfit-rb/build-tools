@@ -26,10 +26,26 @@ class RubyBuilder
     # its Linux targets.
     ARCHES = { "x86_64-linux-musl" => "x86_64", "aarch64-linux-musl" => "aarch64" }.freeze
 
-    # Strips the extensions, and checks what bin/ruby needs.
+    # Strips the extensions, gives each the RUNPATH that finds libruby,
+    # and checks what bin/ruby needs.
     def finish(stage)
       Pruning.strip_extensions(@builder, File.join(stage, "lib", "ruby"))
+      find_libruby(stage)
       check_dynamic_section(File.join(stage, "bin", "ruby"))
+    end
+
+    # Gives each extension in +stage+ the RUNPATH of the ruby's lib from
+    # the extension's own folder, in place of the one Ruby's build leaves,
+    # which names the build's deps folder and a lib beside the extension.
+    # musl's dynamic linker looks for the libruby an extension needs by
+    # its name along that RUNPATH, and not among the libraries a program
+    # loaded by their paths, so a program that loads libruby by its path
+    # can load the extensions only so.
+    private def find_libruby(stage)
+      lib = Pathname(File.join(stage, "lib"))
+      Dir.glob(File.join(stage, "lib", "ruby", "**", "*.so")).each do |extension|
+        @builder.run("patchelf", "--set-rpath", "$ORIGIN/#{lib.relative_path_from(File.dirname(extension))}", extension)
+      end
     end
 
     # Builds Ruby, and the libraries its extensions link statically, from
