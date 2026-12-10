@@ -1,0 +1,42 @@
+[
+  {
+    "tag_name": "fuse-3.18.3",
+    "draft": false,
+    "prerelease": false
+  },
+  {
+    "tag_name": "fuse-3.18.2",
+    "draft": false,
+    "prerelease": false
+  },
+  {
+    "tag_name": "fuse-3.18.1",
+    "draft": false,
+    "prerelease": false
+  },
+  {
+    "tag_name": "fuse-3.18.0",
+    "draft": false,
+    "prerelease": false
+  },
+  {
+    "tag_name": "fuse-3.17.4",
+    "draft": false,
+    "prerelease": false
+  },
+  {
+    "tag_name": "fuse-3.17.3",
+    "draft": false,
+    "prerelease": false
+  },
+  {
+    "tag_name": "fuse-3.17.2",
+    "draft": false,
+    "prerelease": false
+  },
+  {
+    "tag_name": "fuse-3.17.1",
+    "draft": false,
+    "prerelease": false
+  }
+]

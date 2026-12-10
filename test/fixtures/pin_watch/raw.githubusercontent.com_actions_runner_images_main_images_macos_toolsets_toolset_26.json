@@ -1,0 +1,25 @@
+{
+  "xcode": {
+    "default": "26.6",
+    "arm64": {
+      "versions": [
+        { "link": "26.6", "version": "26.6+17F113", "install_runtimes": "none" },
+        { "link": "26.5", "version": "26.5+17F42", "install_runtimes": "default" },
+        { "link": "26.4.1", "version": "26.4.1+17E202", "install_runtimes": "default" },
+        { "link": "26.3", "version": "26.3+17C529", "install_runtimes": "none" },
+        {
+          "link": "26.2",
+          "version": "26.2+17C52",
+          "install_runtimes": [
+            { "iOS": ["26.2"] },
+            { "watchOS": ["default"] },
+            { "tvOS": ["default"] },
+            { "visionOS": ["default"] }
+          ]
+        },
+        { "link": "26.1.1", "version": "26.1.1+17B100", "install_runtimes": "none" },
+        { "link": "26.0.1", "version": "26.0.1+17A400", "install_runtimes": "none" }
+      ]
+    }
+  }
+}
