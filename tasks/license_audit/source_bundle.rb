@@ -127,8 +127,9 @@ class LicenseAudit
         lib/libcrypt.so.2 in Outfit's #{@platform} ruby is libxcrypt
         #{pin.fetch('version')}, built from #{tarball} (SHA-256 #{pin.fetch('sha256')},
         from #{pin.fetch('url')}) by tasks/ruby_builder.rb
-        (RubyBuilder::Linux#build_libxcrypt) at Outfit's commit #{commit}, on
-        Ubuntu 24.04 with its gcc:
+        (RubyBuilder::Linux#build_libxcrypt) at Outfit's commit #{commit}, in
+        PyPA's manylinux_2_28 image (AlmaLinux 8) with the GCC of its
+        gcc-toolset:
 
           tar -xJf #{tarball}
           cd #{File.basename(tarball, '.tar.xz')}
@@ -138,10 +139,9 @@ class LicenseAudit
           strip --strip-unneeded PREFIX/lib/libcrypt.so.2
 
         To replace it, build libxcrypt (modified or not) the same way and copy
-        PREFIX/lib/libcrypt.so.2 over the app's lib/libcrypt.so.2. The app's
-        program loads it from there by its RPATH, $ORIGIN/lib, as bin/ruby does
-        by $ORIGIN/../lib; both need crypt_r at the symbol version XCRYPT_2.0,
-        which every libxcrypt 4 provides.
+        PREFIX/lib/libcrypt.so.2 over the ruby's lib/libcrypt.so.2. bin/ruby
+        loads it from there by its RUNPATH, $ORIGIN/../lib, and needs crypt_r at
+        the symbol version XCRYPT_2.0, which every libxcrypt 4 provides.
       BUILD
     end
 
