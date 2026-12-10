@@ -1,7 +1,0 @@
-module Fledge
-  module Checksum
-    EXTENSION: String
-
-    def self.write: (String path) -> String
-  end
-end

@@ -1,5 +1,0 @@
-module Fledge
-  module LongPath
-    def self.of: (String path) -> String
-  end
-end

@@ -1,9 +1,0 @@
-module Fledge
-  class Bundle
-    class GemspecLoads
-      SCRIPT: String
-
-      def call: (String path, gemfile: String) -> Array[[String, String]]
-    end
-  end
-end

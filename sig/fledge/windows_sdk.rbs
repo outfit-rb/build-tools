@@ -1,7 +1,0 @@
-module Fledge
-  module WindowsSdk
-    INSTALL: String
-
-    def self.tool: (String file, Runtimes::_Env env, needed_by: String) -> String
-  end
-end
