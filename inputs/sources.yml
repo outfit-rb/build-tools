@@ -3,10 +3,10 @@
 # download whose SHA-256 differs fails the build. Change a pin on purpose,
 # and run the tests before trusting it.
 
-# Until Ruby 4.1.0, every platform's ruby is built from one snapshot of
-# Ruby's master, which musl-ruby, mobile, and ruby-build pin alike
-# (musl-ruby, below). The ruby pin's version is the release before it,
-# 4.1.0-preview1, which the watch of Ruby's releases moves.
+# Every platform's ruby is built from Ruby's newest release, as Ruby
+# publishes its tarball on cache.ruby-lang.org, which musl-ruby, mobile,
+# and ruby-build pin alike; the watch of Ruby's releases moves the four
+# together (inputs/upstreams.yml, ruby).
 #
 # macOS and glibc Linux build ruby-build's Ruby with musl-ruby's
 # libraries, below: on a Mac, where its files declare macOS 26.0,
@@ -23,9 +23,6 @@
 # lists (gems/bundled_gems, RubyBuilder::Pruning.bundled_gems) that its
 # Ruby installs, and prunes any other gem its Ruby adds, so that a program
 # finds exactly what a standard Ruby 4.1 has.
-ruby:
-  version: 4.1.0-preview1
-
 # llvm-mingw, whose LLVM tools (llvm-objdump and llvm-readobj) read a
 # ruby's compiled files for the license audit and Hardening
 # (Outfit::Binary::Readers.llvm): one asset per computer that builds a
@@ -327,13 +324,13 @@ alpine-packages:
 # no download to pin.
 mobile:
   ruby-ios:
-    version: 4.1.0-dev
-    url: https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-20261208-fa7fcd4952/snapshot-master.tar.gz
-    sha256: 865470509bd4c70a896b3a6f0b799c368ca61c8eb1b74dd3b287cf5d03f24141
+    version: 4.1.0-preview2
+    url: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview2.tar.gz
+    sha256: 1a7e6b5f74dd41f4ead4b7a5834a7bd824dbb9dccc44c209a94d890872eece4c
   ruby-android:
-    version: 4.1.0-dev
-    url: https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-20261208-fa7fcd4952/snapshot-master.tar.gz
-    sha256: 865470509bd4c70a896b3a6f0b799c368ca61c8eb1b74dd3b287cf5d03f24141
+    version: 4.1.0-preview2
+    url: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview2.tar.gz
+    sha256: 1a7e6b5f74dd41f4ead4b7a5834a7bd824dbb9dccc44c209a94d890872eece4c
   openssl:
     version: 3.5.10
     url: https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
@@ -397,9 +394,9 @@ mobile:
 # of the same revision.
 musl-ruby:
   ruby:
-    version: 4.1.0-dev
-    url: https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-20261208-fa7fcd4952/snapshot-master.tar.gz
-    sha256: 865470509bd4c70a896b3a6f0b799c368ca61c8eb1b74dd3b287cf5d03f24141
+    version: 4.1.0-preview2
+    url: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview2.tar.gz
+    sha256: 1a7e6b5f74dd41f4ead4b7a5834a7bd824dbb9dccc44c209a94d890872eece4c
   openssl:
     version: 3.5.10
     url: https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
@@ -432,9 +429,9 @@ musl-ruby:
 # static.rust-lang.org, whose SHA-256s are those its .sha256 files give.
 ruby-build:
   ruby:
-    version: 4.1.0-dev
-    url: https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-20261208-fa7fcd4952/snapshot-master.tar.gz
-    sha256: 865470509bd4c70a896b3a6f0b799c368ca61c8eb1b74dd3b287cf5d03f24141
+    version: 4.1.0-preview2
+    url: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview2.tar.gz
+    sha256: 1a7e6b5f74dd41f4ead4b7a5834a7bd824dbb9dccc44c209a94d890872eece4c
   rust:
     version: 1.100.1
     platforms:

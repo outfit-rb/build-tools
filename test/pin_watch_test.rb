@@ -488,7 +488,7 @@ class PinWatchTest < Minitest::Test
   def held_ruby(today, stamp = "Mon, 02 Nov 2026 10:00:00 GMT")
     index = "ruby-4.1.0-preview2\t#{RUBY_PREVIEW2}\tsha1\nruby-4.1.0-preview1\t#{RUBY_PREVIEW2.sub('2', '1')}\tsha1\n"
     answers = Answers.new({ entry("ruby")["page"] => index }, RUBY_PREVIEW2 => stamp)
-    [watch({ "ruby" => { "version" => "4.1.0-preview1" } }, "ruby" => entry("ruby").merge("pins" => ["ruby"])).run(answers, today:).first, answers]
+    [watch({ "ruby" => { "version" => "4.1.0-preview1" } }, "ruby" => entry("ruby").merge("pins" => ["ruby"], "line" => 2, "hold" => "A person takes this step.")).run(answers, today:).first, answers]
   end
 
   def test_a_held_preview_of_ruby_is_dated_by_its_tarball_and_is_overdue_after_the_held_days
@@ -582,7 +582,7 @@ class PinWatchTest < Minitest::Test
   # it has ended, and reports only what is beyond.
   def test_an_upstream_that_dates_nothing_never_ends_a_line
     body = "ruby-4.1.0\thttps://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0.tar.gz\tx\nruby-4.0.0\turl.tar.gz\tx\n"
-    found = watch({ "ruby" => { "version" => "4.0.0" } }, "ruby" => entry("ruby").merge("pins" => ["ruby"]))
+    found = watch({ "ruby" => { "version" => "4.0.0" } }, "ruby" => entry("ruby").merge("pins" => ["ruby"], "line" => 2))
       .run(Answers.new(entry("ruby")["page"] => body), today: Date.new(2036, 1, 1)).first
 
     assert_equal [:beyond, nil, "4.1.0"], [found.status, found.last, found.beyond]

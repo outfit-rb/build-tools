@@ -54,7 +54,7 @@ module ReleaseName
   end
 
   # The version of Ruby that +platform+'s ruby is built from, in
-  # ruby-build's words (4.1.0, 4.1.0-preview2, 4.1.0-dev for Ruby's
+  # ruby-build's words (4.1.0, 4.1.0-preview1, 4.1.0-dev for Ruby's
   # master), as +sources+, the pins of inputs/sources.yml, give it.
   def self.ruby_version(sources, platform)
     pin = %w[ios android].include?(platform.to_s) ? sources.dig("mobile", "ruby-#{platform}") : sources.dig("ruby-build", "ruby")

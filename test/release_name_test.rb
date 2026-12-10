@@ -45,10 +45,10 @@ class ReleaseNameTest < Minitest::Test
   def test_a_phones_ruby_version_is_its_own_pins_and_every_other_ruby_builds_ruby_builds
     sources = {
       "ruby-build" => { "ruby" => { "version" => "4.1.0" } },
-      "mobile" => { "ruby-ios" => { "version" => "4.1.0-preview2" }, "ruby-android" => { "version" => "4.1.0-dev" } },
+      "mobile" => { "ruby-ios" => { "version" => "4.1.0-preview1" }, "ruby-android" => { "version" => "4.1.0-dev" } },
     }
 
-    assert_equal %w[4.1.0 4.1.0 4.1.0-preview2 4.1.0-dev],
+    assert_equal %w[4.1.0 4.1.0 4.1.0-preview1 4.1.0-dev],
       ["x86_64-linux", "x64-mingw-ucrt", "ios", "android"].map { |platform| ReleaseName.ruby_version(sources, platform) }
   end
 

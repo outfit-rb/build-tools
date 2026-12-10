@@ -62,11 +62,10 @@ class RubyBuilderTest < Minitest::Test
       assert_match(%r{\Ahttps://}, pin.fetch("url"))
       assert_match(/\A\h{64}\z/, pin.fetch("sha256"))
     end
-    assert_equal "4.1.0-dev", pins.dig("ruby", "version")
-    assert_match(%r{\Ahttps://github\.com/setdef/Fledge/releases/download/inputs-ruby-master-\d{8}-#{revision}/snapshot-master\.tar\.gz\z},
-      pins.dig("ruby", "url"))
+    version = pins.dig("ruby", "version")
+    assert_equal "https://cache.ruby-lang.org/pub/ruby/#{version[/\A\d+\.\d+/]}/ruby-#{version}.tar.gz", pins.dig("ruby", "url")
     assert_equal "https://github.com/ruby/ruby/tree/#{revision}", ruby.fetch("download")
-    assert_equal "4.1.0dev (master #{revision})", ruby.fetch("version")
+    assert_equal "#{version} (#{revision})", ruby.fetch("version")
   end
 
   # The Ruby that the Ruby archives for macOS, glibc Linux, and

@@ -727,10 +727,10 @@ class PinMoveTest < Minitest::Test
 
   def test_a_held_upstream_is_refused_with_its_reason
     checkout do |root|
-      move = mover(root, Answers.new({}))
+      move = mover(root, Answers.new({}), "ruby" => { "pins" => ["ruby"], "hold" => "A person takes this step." })
       error = assert_raises(PinMove::Error) { move.call(finding("ruby", "4.1.0-preview1", "4.1.0-preview2")) }
 
-      assert_match(/\Aruby is held: The step from Ruby 4.1's preview to 4.1.0 is the maintainer's/, error.message)
+      assert_equal "ruby is held: A person takes this step.", error.message[/\A[^\n]*/]
       assert_includes move.movable, "libffi"
       refute_includes move.movable, "ruby"
     end

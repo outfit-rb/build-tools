@@ -54,6 +54,12 @@ class RubySnapshotTest < Minitest::Test
     end
   end
 
+  # The license map as builds-dev's pins of Ruby's master give it: builds'
+  # own, with its entries of Ruby at a snapshot's version.
+  def snapshot_licenses
+    File.read(File.join(ROOT, "inputs", "licenses.yml")).gsub(/version: \S+ \((\h{10})\)$/, 'version: 4.1.0dev (master \1)')
+  end
+
   # The real files, so a change to their shape fails here first.
   def test_moves_each_from_source_ruby_pin_to_the_snapshot_and_nothing_else
     before = File.read(File.join(ROOT, "inputs", "sources.yml"))
@@ -65,7 +71,6 @@ class RubySnapshotTest < Minitest::Test
       assert_equal SHA, pins.dig(*path, "sha256")
     end
     old = YAML.safe_load(before)
-    assert_equal old.fetch("ruby"), pins.fetch("ruby")
     keys = RubySnapshot::FROM_SOURCE.map(&:first).uniq
     assert_equal old.except(*keys), pins.except(*keys)
     assert_equal old.fetch("mobile").except("ruby-ios", "ruby-android"), pins.fetch("mobile").except("ruby-ios", "ruby-android")
@@ -93,7 +98,7 @@ class RubySnapshotTest < Minitest::Test
   end
 
   def test_moves_the_audits_entry_of_the_from_source_rubys_revision_and_download
-    before = File.read(File.join(ROOT, "inputs", "licenses.yml"))
+    before = snapshot_licenses
     kept = snapshot.kept("setdef/Fledge", "21ee43fb1e")
     after = kept.licenses(before, "21ee43fb1e")
     components = YAML.safe_load(after).fetch("components")
@@ -106,7 +111,7 @@ class RubySnapshotTest < Minitest::Test
   end
 
   def test_an_audit_that_cannot_be_moved_fails
-    before = File.read(File.join(ROOT, "inputs", "licenses.yml"))
+    before = snapshot_licenses
 
     assert_raises(RubySnapshot::Error) { snapshot.licenses(before.sub("  - id: ruby\n", "  - id: ruby-elsewhere\n"), "21ee43fb1e") }
     revision = YAML.safe_load(before).fetch("components").find { |c| c.fetch("id") == "ruby" }.fetch("embedded").first.fetch("evidence")
@@ -119,7 +124,7 @@ class RubySnapshotTest < Minitest::Test
   # Outfit builds from the same snapshot, so its entry names that
   # snapshot too.
   def test_moves_the_version_and_download_of_the_entries_that_name_the_same_source
-    before = File.read(File.join(ROOT, "inputs", "licenses.yml"))
+    before = snapshot_licenses
     kept = snapshot.kept("setdef/Fledge", "21ee43fb1e")
     components = YAML.safe_load(kept.licenses(before, "21ee43fb1e")).fetch("components")
 
