@@ -27,9 +27,8 @@ class RuntimeBuilder
         tasks/release_archive.rb
         tasks/download_cache.rb
       ],
-      "Fledge's library code" => %w[
+      "library code" => %w[
         lib/outfit/platform.rb
-        lib/outfit/runtimes.rb
         lib/outfit/download.rb
         lib/outfit/archive.rb
         lib/outfit/license_policy.rb

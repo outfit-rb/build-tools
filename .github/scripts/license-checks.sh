@@ -19,28 +19,28 @@ set -eu
 platform=${1:?usage: license-checks.sh PLATFORM RUNTIMES}
 runtimes=${2:?usage: license-checks.sh PLATFORM RUNTIMES}
 
-# check NAME: the checks of the runtime whose assets are named
-# fledge-runtime-VERSION-NAME, NAME being the platform's, or with
-# -copyleft after it, its copyleft runtime's.
+# check NAME: the checks of the ruby whose assets are named
+# ruby-VERSION.NAME, NAME being the platform's word (tasks/release_name.rb),
+# or with _copyleft after it, its copyleft ruby's.
 check() {
   name=$1
   work="$RUNNER_TEMP/audit-$name"
   rm -rf "$work" "$work-bundle"
   mkdir -p "$work"
-  tar -xzf "$runtimes"/fledge-runtime-*-"$name".tar.gz -C "$work"
-  tree=$(echo "$work"/fledge-runtime-*)
-  cmp "$tree/notices/sbom.spdx.json" "$runtimes"/fledge-runtime-*-"$name".spdx.json
-  cmp "$tree/notices/NOTICES.txt" "$runtimes"/fledge-runtime-*-"$name"-NOTICES.txt
+  tar -xzf "$runtimes"/ruby-*."$name".tar.gz -C "$work"
+  tree=$(echo "$work"/ruby-*)
+  cmp "$tree/notices/sbom.spdx.json" "$runtimes"/ruby-*."$name".spdx.json
+  cmp "$tree/notices/NOTICES.txt" "$runtimes"/ruby-*."$name".notices.txt
   case "$platform" in
     *-linux | *-linux-musl | *-mingw-ucrt)
       mkdir -p "$work-bundle"
-      tar -xzf "$runtimes"/fledge-runtime-*-"$name"-lgpl-sources.tar.gz -C "$work-bundle"
-      bundle=$(echo "$work-bundle"/fledge-runtime-*-lgpl-sources)
+      tar -xzf "$runtimes"/ruby-*."$name".lgpl-sources.tar.gz -C "$work-bundle"
+      bundle=$(echo "$work-bundle"/ruby-*-lgpl-sources)
       rm "$bundle/README.txt"
       diff -r "$bundle" "$tree/notices/sources"
       ;;
     *)
-      if ls "$runtimes"/fledge-runtime-*-"$name"-lgpl-sources.tar.gz 2>/dev/null; then echo "::error::$platform ships no LGPL library"; exit 1; fi
+      if ls "$runtimes"/ruby-*."$name".lgpl-sources.tar.gz 2>/dev/null; then echo "::error::$platform ships no LGPL library"; exit 1; fi
       if [ -e "$tree/notices/sources" ]; then echo "::error::$platform's runtime holds notices/sources/, but ships nothing that asks for its source"; exit 1; fi
       ;;
   esac
@@ -59,7 +59,8 @@ check() {
   pipx run --spec spdx-tools==0.8.3 pyspdxtools -i "$tree/notices/sbom.spdx.json"
 }
 
-check "$platform"
-for archive in "$runtimes"/fledge-runtime-*-"$platform"-copyleft.tar.gz; do
-  if [ -e "$archive" ]; then check "$platform-copyleft"; fi
+word=$(ruby -r ./tasks/release_name -e 'print ReleaseName.platform(ARGV[0])' "$platform")
+check "$word"
+for archive in "$runtimes"/ruby-*."$word"_copyleft.tar.gz; do
+  if [ -e "$archive" ]; then check "${word}_copyleft"; fi
 done

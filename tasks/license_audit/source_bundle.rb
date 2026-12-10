@@ -60,15 +60,15 @@ class LicenseAudit
       folder
     end
 
-    # Writes the bundle into +directory+, in the file the release of
-    # +version+ publishes it as, and returns its path, or nil when the
-    # platform ships nothing whose source Fledge publishes. +version+
-    # names the file, a release asset, and nothing in it.
+    # Writes the bundle into +directory+, in the file a release publishes
+    # it as for a ruby of Ruby +version+, and returns its path, or nil
+    # when the platform ships nothing whose source Outfit publishes.
+    # +version+ names the file, a release asset, and nothing in it.
     def write(directory, version:)
       return nil if components.empty?
 
-      name = Notices.source_bundle(version, @platform, copyleft: @copyleft)
-      top = "#{LicenseAudit.runtime_name(@platform, copyleft: @copyleft)}-lgpl-sources"
+      name = ReleaseName.assets(version, @platform, copyleft: @copyleft).fetch(:sources)
+      top = "#{ReleaseName.folder(@platform, copyleft: @copyleft)}-lgpl-sources"
       path = File.join(directory, name)
       FileUtils.mkdir_p(directory)
       Dir.mktmpdir("source-bundle") do |stage|

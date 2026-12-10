@@ -11,10 +11,9 @@ class LicenseAudit
   # stands alone when it is copied out of the ruby, as the release copies
   # it.
   #
-  # It names no version of Outfit's, so that every release whose ruby is
-  # built from the same files publishes it unchanged: a release's source
-  # bundle is named by its file name with VERSION in it, which the header
-  # says how to read.
+  # It names no release, so that every release whose ruby is built from
+  # the same files publishes it unchanged: the address of a release's
+  # source bundle has TAG in it, which the header says how to read.
   #
   # A license text comes from the component's folder in runtime/notices/
   # (copied in below), from the license files a bundled gem ships in its
@@ -33,7 +32,8 @@ class LicenseAudit
     LICENSE_FILE = /\A(?:LICEN[CS]E|COPYING|BSDL|MIT-LICENSE|PSFL|LEGAL|license_of_)/i
     RUBY_LICENSES = ["Ruby", "Ruby OR BSD-2-Clause", "BSD-2-Clause OR Ruby"].freeze
 
-    def initialize(report, commit:, map:, archive: false)
+    def initialize(report, commit:, map:, version:, archive: false)
+      @version = version
       @archive = archive
       @report = report
       @commit = commit
@@ -61,13 +61,6 @@ class LicenseAudit
       ].join("\n")
     end
 
-    # The file name of the LGPL source bundle for +platform+'s runtime at
-    # +version+, or its copyleft runtime's with +copyleft+, a release
-    # asset beside the runtime.
-    def self.source_bundle(version, platform, copyleft: false)
-      "fledge-runtime-#{version}-#{platform}#{'-copyleft' if copyleft}-lgpl-sources.tar.gz"
-    end
-
     private def header(present)
       return archive_header if @archive
 
@@ -90,8 +83,8 @@ class LicenseAudit
       return intro unless present.any? { |component| component.source && component.kind != "source" }
 
       intro + <<~VERSION
-        Where a file's name below says VERSION, read it as the version of an
-        Outfit release that publishes this ruby.
+        Where an address below says TAG, read it as the tag of an Outfit
+        release that publishes this ruby.
 
       VERSION
     end
@@ -167,11 +160,11 @@ class LicenseAudit
       ]
     end
 
-    # Where each release that publishes the runtime keeps its source
-    # bundle, with VERSION for the release's version, which the header
-    # says how to read; an archive has none.
+    # Where each release that publishes the ruby keeps its source bundle,
+    # with TAG for the release's tag, which the header says how to read;
+    # an archive has none.
     private def release_bundle
-      "#{RELEASES}/vVERSION/#{Notices.source_bundle('VERSION', @report.platform, copyleft: @report.copyleft)}" unless @archive
+      "#{RELEASES}/TAG/#{ReleaseName.assets(@version, @report.platform, copyleft: @report.copyleft).fetch(:sources)}" unless @archive
     end
 
     private def lgpl_entry(library, bundle)

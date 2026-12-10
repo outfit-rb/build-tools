@@ -9,10 +9,9 @@ require "yaml"
 require_relative "download_cache"
 require_relative "license_audit"
 require_relative "release_archive"
+require_relative "release_name"
 require_relative "../lib/outfit/download"
 require_relative "../lib/outfit/platform"
-require_relative "../lib/outfit/runtimes"
-require_relative "../lib/outfit/version"
 
 # Builds a runtime (ADR 109).
 #
@@ -51,7 +50,7 @@ require_relative "../lib/outfit/version"
 # rule.
 #
 # A Linux or Windows platform also has a copyleft runtime (ADR 108),
-# which Outfit::Runtimes finds under a name of its own, and which a
+# which a release publishes under names of its own, and which a
 # builder made with +copyleft+ builds and audits whole, in a work folder
 # of its own.
 #
@@ -193,12 +192,12 @@ class RuntimeBuilder
   # The file beside the archive that records the key the runtime was
   # built from.
   def key_path
-    File.join(@work, "#{File.basename(archive_path, Outfit::Runtimes::EXTENSION)}.key.json")
+    File.join(@work, "#{File.basename(archive_path, '.tar.gz')}.key.json")
   end
 
   # The archive's path in the work folder.
   def archive_path
-    File.join(@work, Outfit::Runtimes.file_name(platform, copyleft: @copyleft))
+    File.join(@work, assets.fetch(:runtime))
   end
 
   # The runtime named +name+: a desktop platform's (Outfit::Platform), or
@@ -213,46 +212,31 @@ class RuntimeBuilder
     platform.is_a?(Mobile::Platform)
   end
 
-  # The file names of what a release publishes for this runtime at
-  # +version+: the runtime archive Outfit::Runtimes downloads, its SPDX
-  # SBOM and NOTICES (the same files as the archive's notices/), and the
-  # source bundle of its LGPL libraries, if it ships any.
-  def assets(version: Outfit::VERSION)
-    archive = Outfit::Runtimes.file_name(platform, version:, copyleft: @copyleft)
-    base = File.basename(archive, Outfit::Runtimes::EXTENSION)
-    described = { runtime: archive, sbom: "#{base}.spdx.json", notices: "#{base}-NOTICES.txt" }
-    return described if mobile?
-
-    described.merge(sources: LicenseAudit::Notices.source_bundle(version, platform.name, copyleft: @copyleft))
+  # The file names of what a release publishes for this ruby, built from
+  # Ruby +version+ (by default the version its pin names): its archive,
+  # its SPDX SBOM and NOTICES (the same files as the archive's notices/),
+  # and, but for a phone's, the source bundle of its LGPL libraries, if
+  # it ships any (ReleaseName.assets).
+  def assets(version: ruby_version)
+    named = ReleaseName.assets(version, platform.name, copyleft: @copyleft)
+    mobile? ? named.except(:sources) : named
   end
 
-  # Every asset a release of +version+ publishes but SHA256SUMS, sorted:
-  # the #assets of each runtime released for each desktop and mobile
-  # platform (RuntimeBuilder.released), and its source bundle only where
-  # the platform ships a component whose source Fledge publishes.
-  # release.yml checks the release against it.
-  def self.release_assets(version: Outfit::VERSION)
+  # The version of Ruby this ruby is built from, as its pin names it
+  # (ReleaseName.ruby_version).
+  def ruby_version
+    ReleaseName.ruby_version(sources, platform.name)
+  end
+
+  # Every asset a release publishes but SHA256SUMS, sorted: the #assets
+  # of each ruby released for each desktop and phone platform
+  # (RuntimeBuilder.released), and its source bundle only where the
+  # platform ships a component whose source Outfit publishes.
+  def self.release_assets
     [*Outfit::Platform.names, *Mobile::PLATFORMS.keys].flat_map do |name|
       lgpl = !LicenseAudit::SourceBundle.new(platform: name).components.empty?
-      released(name).flat_map { |builder| builder.assets(version:).filter_map { |kind, file| file if kind != :sources || lgpl } }
+      released(name).flat_map { |builder| builder.assets.filter_map { |kind, file| file if kind != :sources || lgpl } }
     end.sort
-  end
-
-  # Renames each of this platform's #assets in +folder+ that a release of
-  # another version would publish to its name at +version+, and returns
-  # the new names. What a runtime holds names no version of Fledge's, so
-  # a runtime a run at another version built, which this run takes (the
-  # plan's runtime-PLATFORM-from), is this version's under another name.
-  def name_assets(folder, version: Outfit::VERSION)
-    named = assets(version:)
-    assets(version: "VERSION").filter_map do |kind, pattern|
-      found = Regexp.new("\\A#{Regexp.escape(pattern).sub('VERSION', '\d[0-9A-Za-z.]*')}\\z")
-      old = Dir.children(folder).find { |name| name.match?(found) }
-      next unless old && old != named.fetch(kind)
-
-      File.rename(File.join(folder, old), File.join(folder, named.fetch(kind)))
-      named.fetch(kind)
-    end
   end
 
   # Audits the runtime folder +stage+ against runtime/licenses.yml and
@@ -268,7 +252,7 @@ class RuntimeBuilder
     commit = LicenseAudit.commit
     audit = LicenseAudit.new(platform: platform.name, tree: stage, fledge: commit, readers:, archive:, copyleft: @copyleft)
     report = audit.call
-    notices = LicenseAudit::Notices.new(report, commit:, map: audit.map, archive:)
+    notices = LicenseAudit::Notices.new(report, commit:, map: audit.map, version: audit.ruby_version, archive:)
     problems = LicenseAudit.problems(report, notices)
     raise LicenseAudit::Failure.new(platform.name, problems) unless problems.empty?
 
@@ -284,7 +268,7 @@ class RuntimeBuilder
   private def publish(stage)
     FileUtils.cp(File.join(stage, "notices", "sbom.spdx.json"), File.join(@work, assets.fetch(:sbom)))
     FileUtils.cp(File.join(stage, "notices", "NOTICES.txt"), File.join(@work, assets.fetch(:notices)))
-    bundle = source_bundle.write(@work, version: Outfit::VERSION)
+    bundle = source_bundle.write(@work, version: ruby_version)
     puts "Wrote #{bundle}" if bundle
   end
 
@@ -305,13 +289,12 @@ class RuntimeBuilder
     File.join(build_dir, "stage", top)
   end
 
-  # The archive's top folder, named for the runtime alone
-  # (LicenseAudit.runtime_name): the archive's file name carries the
-  # version of the release that publishes it, and what it holds names
-  # none, so that every release whose runtime is built from the same
-  # files publishes it unchanged (issue 300).
+  # The archive's top folder, named for its platform alone
+  # (ReleaseName.folder), so that what it holds names no release, and
+  # every release whose ruby is built from the same files publishes it
+  # unchanged.
   def top
-    LicenseAudit.runtime_name(platform, copyleft: @copyleft)
+    ReleaseName.folder(platform, copyleft: @copyleft)
   end
 
   # The folder this runtime is built in, which a platform's default and
@@ -461,12 +444,6 @@ require_relative "runtime_builder/ios"
 require_relative "runtime_builder/android"
 
 if $PROGRAM_NAME == __FILE__
-  if ARGV.first == "name"
-    _, name, folder = ARGV
-    abort "usage: ruby tasks/runtime_builder.rb name PLATFORM FOLDER" unless folder
-    RuntimeBuilder.released(name).flat_map { |builder| builder.name_assets(folder) }.each { |file| puts "Named #{file}" }
-    exit
-  end
   platform = ARGV.first ? RuntimeBuilder.platform(ARGV.first) : Outfit::Platform.local
   puts RuntimeBuilder.new(platform:, copyleft: RuntimeBuilder.copyleft?(ARGV[1])).call
 end

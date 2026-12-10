@@ -1,6 +1,6 @@
 module URI
   class Generic
-    def find_proxy: (::Outfit::Runtimes::_Env env) -> URI::Generic?
+    def find_proxy: (::Outfit::Download::_Env env) -> URI::Generic?
                   | ...
   end
 end

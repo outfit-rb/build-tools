@@ -11,7 +11,7 @@ class RuntimeBuilderKeyTest < Minitest::Test
     "runtime/launcher/main.c" => "int main(void) { return 0; }\n",
     "tasks/runtime_builder.rb" => "# builder\n",
     "tasks/runtime_builder/linux.rb" => "# linux\n",
-    "lib/outfit/version.rb" => "# version\n",
+    "lib/outfit/download.rb" => "# download\n",
   }.freeze
 
   def setup
@@ -73,18 +73,9 @@ class RuntimeBuilderKeyTest < Minitest::Test
 
   def test_a_changed_library_file_the_build_uses_names_it
     recorded = key.to_json
-    write("lib/outfit/runtimes.rb", "# runtimes 2\n")
+    write("lib/outfit/download.rb", "# download 2\n")
 
-    assert_equal("its Fledge's library code changed since it was built", key.mismatch(recorded))
-  end
-
-  # Nothing a runtime holds names Fledge's version, so a runtime built at
-  # another version is this version's.
-  def test_fledges_version_is_no_input
-    recorded = key.to_json
-    write("lib/outfit/version.rb", "# version 2\n")
-
-    assert_nil key.mismatch(recorded)
+    assert_equal("its library code changed since it was built", key.mismatch(recorded))
   end
 
   def test_a_new_file_among_the_inputs_changes_the_key

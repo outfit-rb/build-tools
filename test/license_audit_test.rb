@@ -230,7 +230,7 @@ class LicenseAuditTest < Minitest::Test
     File.binwrite(File.join(tree, "ruby/bin/ruby_builtin_dlls/libz-1.dll"), Binaries.pe(needed: %w[KERNEL32.dll], payload: LicenseEvidence.of("zlib-msys2-dll")))
     File.binwrite(File.join(tree, "ruby/bin/ruby_builtin_dlls/libffi-8.dll"), Binaries.pe(needed: %w[KERNEL32.dll], payload: LicenseEvidence.of("libffi-msys2-dll")))
     audit_run = LicenseAudit.new(platform: "x64-mingw-ucrt", tree:, fledge: "0.0.0", readers: TestReaders.all)
-    notices = LicenseAudit::Notices.new(audit_run.call, commit: "5d14416a", map: audit_run.map)
+    notices = LicenseAudit::Notices.new(audit_run.call, commit: "5d14416a", map: audit_run.map, version: audit_run.ruby_version)
     text = notices.text
 
     assert_empty notices.missing
@@ -403,7 +403,7 @@ class LicenseAuditTest < Minitest::Test
       linux_bundle(directory, archive: true).copy_into(@tree)
     end
     run, report = archive_audit
-    notices = LicenseAudit::Notices.new(report, commit: "5d14416a", map: run.map, archive: true)
+    notices = LicenseAudit::Notices.new(report, commit: "5d14416a", map: run.map, version: run.ruby_version, archive: true)
     text = notices.text
 
     assert_empty report.violations.map(&:to_s)
@@ -604,7 +604,7 @@ class LicenseAuditTest < Minitest::Test
   # the opening says what is not listed.
   def test_notices_say_they_list_the_ruby_and_not_what_is_added_to_it
     audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0")
-    text = LicenseAudit::Notices.new(audit_run.call, commit: "5d14416a", map: audit_run.map).text
+    text = LicenseAudit::Notices.new(audit_run.call, commit: "5d14416a", map: audit_run.map, version: audit_run.ruby_version).text
 
     assert_equal "The ruby in this folder", text.lines.first.chomp
     assert_includes text.split("COMPONENTS").first.tr("\n", " "),
@@ -625,7 +625,7 @@ class LicenseAuditTest < Minitest::Test
     $VERBOSE = nil
     Encoding.default_external = Encoding::US_ASCII
     begin
-      notices = LicenseAudit::Notices.new(report, commit: "5d14416a", map: audit_run.map)
+      notices = LicenseAudit::Notices.new(report, commit: "5d14416a", map: audit_run.map, version: audit_run.ruby_version)
       text = notices.text
 
       assert_equal ["gem-ghost-1.0.0"], notices.missing
@@ -639,12 +639,12 @@ class LicenseAuditTest < Minitest::Test
 
   def test_notices_tell_the_recipient_how_to_replace_the_lgpl_library_and_where_its_source_is
     audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0")
-    notices = LicenseAudit::Notices.new(audit_run.call, commit: "5d14416a", map: audit_run.map)
+    notices = LicenseAudit::Notices.new(audit_run.call, commit: "5d14416a", map: audit_run.map, version: audit_run.ruby_version)
     text = notices.text
 
     assert_includes text, "LIBRARIES UNDER THE GNU LESSER GENERAL PUBLIC LICENSE"
     assert_includes text, "  lib/libcrypt.so.2"
-    assert_includes text, "https://github.com/outfit-rb/builds/releases/download/vVERSION/fledge-runtime-VERSION-x86_64-linux-lgpl-sources.tar.gz"
+    assert_includes text, "https://github.com/outfit-rb/builds/releases/download/TAG/ruby-#{audit_run.ruby_version}.x86_64_linux.lgpl-sources.tar.gz"
     assert_includes text, "=== libxcrypt/COPYING.LIB"
     refute_includes text, "AGPL"
     assert_includes text, "License text: lib/ruby/gems/4.1.0+5/gems/csv-3.3.5/LICENSE.txt"
@@ -657,15 +657,15 @@ class LicenseAuditTest < Minitest::Test
   # for.
   def test_only_notices_that_name_a_source_bundle_say_how_to_read_its_version
     audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "5d14416a")
-    linux = LicenseAudit::Notices.new(audit_run.call, commit: "5d14416a", map: audit_run.map).text
+    linux = LicenseAudit::Notices.new(audit_run.call, commit: "5d14416a", map: audit_run.map, version: audit_run.ruby_version).text
     Dir.mktmpdir do |tree|
       FileUtils.mkdir_p(File.join(tree, "lib/ruby/4.1.0+5"))
       File.write(File.join(tree, "lib/ruby/4.1.0+5/set.rb"), "class Set; end\n")
       phone = LicenseAudit.new(platform: "android", tree:, fledge: "5d14416a")
-      android = LicenseAudit::Notices.new(phone.call, commit: "5d14416a", map: phone.map).text
+      android = LicenseAudit::Notices.new(phone.call, commit: "5d14416a", map: phone.map, version: phone.ruby_version).text
 
-      assert_includes linux, "Where a file's name below says VERSION, read it as the version of an\nOutfit release that publishes this ruby."
-      refute_includes android, "VERSION"
+      assert_includes linux, "Where an address below says TAG, read it as the tag of an Outfit\nrelease that publishes this ruby."
+      refute_includes android, "TAG"
     end
   end
 
@@ -697,10 +697,10 @@ class LicenseAuditTest < Minitest::Test
     Dir.mktmpdir do |directory|
       path = linux_bundle(directory, copyleft: true).write(directory, version: "0.0.0")
 
-      assert_equal "fledge-runtime-0.0.0-x86_64-linux-copyleft-lgpl-sources.tar.gz", File.basename(path)
+      assert_equal "ruby-0.0.0.x86_64_linux_copyleft.lgpl-sources.tar.gz", File.basename(path)
       unpacked = Outfit::Archive.unpack(path, into: File.join(directory, "unpacked"))
-      assert_equal ["fledge-runtime-x86_64-linux-copyleft-lgpl-sources"], Dir.children(unpacked)
-      readme = File.read(File.join(unpacked, "fledge-runtime-x86_64-linux-copyleft-lgpl-sources", "README.txt"))
+      assert_equal ["ruby-x86_64_linux_copyleft-lgpl-sources"], Dir.children(unpacked)
+      readme = File.read(File.join(unpacked, "ruby-x86_64_linux_copyleft-lgpl-sources", "README.txt"))
       assert_includes readme, "Fledge's\nx86_64-linux copyleft runtime ships"
     end
   end
@@ -736,10 +736,10 @@ class LicenseAuditTest < Minitest::Test
     assert_equal "libxcrypt-source", owners.fetch("notices/sources/libxcrypt/BUILD.txt")
     sbom = LicenseAudit::Spdx.new(report, commit: "5d14416a", created: Time.utc(2026, 11, 4)).to_h
     assert_includes sbom.fetch("files").map { |file| file.fetch("fileName") }, "./notices/sources/libxcrypt/libxcrypt-4.5.2.tar.xz"
-    text = LicenseAudit::Notices.new(report, commit: "5d14416a", map: run.map).text
+    text = LicenseAudit::Notices.new(report, commit: "5d14416a", map: run.map, version: run.ruby_version).text
     lgpl = text[/^LIBRARIES UNDER THE GNU LESSER.*?(?=^LICENSE TEXTS)/m].to_s
     assert_includes lgpl, "in this ruby, in\n\n  notices/sources/libxcrypt/\n"
-    assert_includes lgpl, "\n  https://github.com/outfit-rb/builds/releases/download/vVERSION/fledge-runtime-VERSION-x86_64-linux-lgpl-sources.tar.gz\n"
+    assert_includes lgpl, "\n  https://github.com/outfit-rb/builds/releases/download/TAG/ruby-#{run.ruby_version}.x86_64_linux.lgpl-sources.tar.gz\n"
     refute_includes lgpl, "  notices/sources/libxcrypt/BUILD.txt"
   end
 
@@ -787,7 +787,7 @@ class LicenseAuditTest < Minitest::Test
     Dir.mktmpdir do |directory|
       bundle = linux_bundle(directory)
       path = bundle.write(directory, version: "0.0.0")
-      top = File.join(Outfit::Archive.unpack(path, into: File.join(directory, "unpacked")), "fledge-runtime-x86_64-linux-lgpl-sources")
+      top = File.join(Outfit::Archive.unpack(path, into: File.join(directory, "unpacked")), "ruby-x86_64_linux-lgpl-sources")
       runtime = File.join(directory, "runtime")
       bundle.copy_into(runtime)
       assert_equal Dir.glob("**/*", base: top).sort - ["README.txt"], Dir.glob("**/*", base: File.join(runtime, "notices/sources")).sort

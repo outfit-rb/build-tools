@@ -151,38 +151,39 @@ class RuntimeBuilderTest < Minitest::Test
     node.except("mirrors").reduce(own) { |found, (key, child)| found.merge(mirrored_pins(child, path + [key])) }
   end
 
-  # A release publishes these beside each runtime, and fledge build
-  # downloads the first by the name Outfit::Runtimes gives it.
+  # A release publishes these beside each ruby, named as mise's
+  # precompiled Rubies are (ReleaseName).
   def test_the_assets_are_named_for_the_version_and_platform
     assert_equal({
-      runtime: "fledge-runtime-1.2.3-x86_64-linux.tar.gz",
-      sbom: "fledge-runtime-1.2.3-x86_64-linux.spdx.json",
-      notices: "fledge-runtime-1.2.3-x86_64-linux-NOTICES.txt",
-      sources: "fledge-runtime-1.2.3-x86_64-linux-lgpl-sources.tar.gz",
+      runtime: "ruby-1.2.3.x86_64_linux.tar.gz",
+      sbom: "ruby-1.2.3.x86_64_linux.spdx.json",
+      notices: "ruby-1.2.3.x86_64_linux.notices.txt",
+      sources: "ruby-1.2.3.x86_64_linux.lgpl-sources.tar.gz",
     }, builder("x86_64-linux").assets(version: "1.2.3"))
-    assert_equal Outfit::Runtimes.file_name(Outfit::Platform.find("x64-mingw-ucrt")), builder("x64-mingw-ucrt").assets.fetch(:runtime)
+    windows = builder("x64-mingw-ucrt")
+    assert_equal "ruby-#{windows.ruby_version}.x86_64_windows.tar.gz", windows.assets.fetch(:runtime)
   end
 
   # ADR 108: a Linux or Windows platform's copyleft runtime is built
   # whole, in a folder of its own, and published beside the default
-  # runtime under names of its own, which Outfit::Runtimes downloads.
+  # runtime under names of its own.
   def test_a_copyleft_runtime_is_built_apart_and_named_for_its_platform_and_marked_copyleft
     linux = Outfit::Platform.find("x86_64-linux")
     copyleft = RuntimeBuilder.new(platform: linux, copyleft: true)
     default = builder("x86_64-linux")
 
     assert_equal({
-      runtime: "fledge-runtime-1.2.3-x86_64-linux-copyleft.tar.gz",
-      sbom: "fledge-runtime-1.2.3-x86_64-linux-copyleft.spdx.json",
-      notices: "fledge-runtime-1.2.3-x86_64-linux-copyleft-NOTICES.txt",
-      sources: "fledge-runtime-1.2.3-x86_64-linux-copyleft-lgpl-sources.tar.gz",
+      runtime: "ruby-1.2.3.x86_64_linux_copyleft.tar.gz",
+      sbom: "ruby-1.2.3.x86_64_linux_copyleft.spdx.json",
+      notices: "ruby-1.2.3.x86_64_linux_copyleft.notices.txt",
+      sources: "ruby-1.2.3.x86_64_linux_copyleft.lgpl-sources.tar.gz",
     }, copyleft.assets(version: "1.2.3"))
-    assert_equal Outfit::Runtimes.file_name(linux, copyleft: true), File.basename(copyleft.archive_path)
-    assert_equal ["fledge-runtime-x86_64-linux-copyleft", "fledge-runtime-x86_64-linux"], [copyleft.top, default.top]
+    assert_equal copyleft.assets.fetch(:runtime), File.basename(copyleft.archive_path)
+    assert_equal ["ruby-x86_64_linux_copyleft", "ruby-x86_64_linux"], [copyleft.top, default.top]
     assert_equal "#{default.build_dir}-copyleft", copyleft.build_dir
     refute_equal default.key_path, copyleft.key_path
     windows = RuntimeBuilder.new(platform: Outfit::Platform.find("aarch64-mingw-ucrt"), copyleft: true)
-    assert_equal "fledge-runtime-1.2.3-aarch64-mingw-ucrt-copyleft.tar.gz", windows.assets(version: "1.2.3").fetch(:runtime)
+    assert_equal "ruby-1.2.3.arm64_windows_copyleft.tar.gz", windows.assets(version: "1.2.3").fetch(:runtime)
   end
 
   # Only the platforms of Linux and Windows have a copyleft runtime.
@@ -203,26 +204,25 @@ class RuntimeBuilderTest < Minitest::Test
   end
 
   # glibc Linux ships an LGPL library, libxcrypt, so its releases carry
-  # its source; macOS, musl Linux, and Windows ship none. The mobile
-  # runtimes carry three each
-  # (test/mobile_runtime_test.rb).
+  # its source; macOS, musl Linux, and Windows ship none. The phones'
+  # rubies carry three each (test/mobile_runtime_test.rb).
   def test_a_release_publishes_every_platforms_assets_and_the_lgpl_sources_where_they_ship
-    assets = RuntimeBuilder.release_assets(version: "1.2.3")
+    assets = RuntimeBuilder.release_assets
+    ruby = "ruby-#{builder('x86_64-linux').ruby_version}"
 
     assert_equal 37, assets.size
     assert_equal assets.sort, assets
-    Outfit::Platform.names.each { |name| refute_includes assets, "fledge-runtime-1.2.3-#{name}-dev.tar.gz" }
-    assert_includes assets, "fledge-runtime-1.2.3-aarch64-linux-lgpl-sources.tar.gz"
-    refute_includes assets, "fledge-runtime-1.2.3-x64-mingw-ucrt-lgpl-sources.tar.gz"
-    refute_includes assets, "fledge-runtime-1.2.3-x86_64-linux-musl-lgpl-sources.tar.gz"
-    refute_includes assets, "fledge-runtime-1.2.3-arm64-darwin-lgpl-sources.tar.gz"
-    assert_includes assets, "fledge-runtime-1.2.3-arm64-darwin.spdx.json"
-    %w[x86_64-linux aarch64-linux].each do |name|
-      assert_includes assets, "fledge-runtime-1.2.3-#{name}-copyleft.tar.gz"
-      assert_includes assets, "fledge-runtime-1.2.3-#{name}-copyleft-lgpl-sources.tar.gz"
+    assert_includes assets, "#{ruby}.arm64_linux.lgpl-sources.tar.gz"
+    refute_includes assets, "#{ruby}.x86_64_windows.lgpl-sources.tar.gz"
+    refute_includes assets, "#{ruby}.x86_64_linux_musl.lgpl-sources.tar.gz"
+    refute_includes assets, "#{ruby}.macos.lgpl-sources.tar.gz"
+    assert_includes assets, "#{ruby}.macos.spdx.json"
+    %w[x86_64_linux arm64_linux].each do |word|
+      assert_includes assets, "#{ruby}.#{word}_copyleft.tar.gz"
+      assert_includes assets, "#{ruby}.#{word}_copyleft.lgpl-sources.tar.gz"
     end
-    refute_includes assets, "fledge-runtime-1.2.3-x86_64-linux-musl-copyleft.tar.gz"
-    refute_includes assets, "fledge-runtime-1.2.3-x64-mingw-ucrt-copyleft.tar.gz"
+    refute_includes assets, "#{ruby}.x86_64_linux_musl_copyleft.tar.gz"
+    refute_includes assets, "#{ruby}.x86_64_windows_copyleft.tar.gz"
   end
 
   # ADR 108's copyleft runtime of each glibc Linux platform is published
@@ -272,13 +272,12 @@ class RuntimeBuilderTest < Minitest::Test
       notices = File.read(File.join(stage, "notices/NOTICES.txt"))
       libxcrypt = YAML.safe_load_file(File.expand_path("../runtime/sources.yml", __dir__)).dig("libxcrypt", "version")
       assert_includes notices, "libxcrypt, which backs String#crypt\n  Version: #{libxcrypt}\n  License: LGPL-2.1-or-later"
-      assert_includes notices, "fledge-runtime-VERSION-x86_64-linux-lgpl-sources.tar.gz"
+      assert_includes notices, "/releases/download/TAG/ruby-#{builder('x86_64-linux').ruby_version}.x86_64_linux.lgpl-sources.tar.gz"
       assert_includes notices, "=== libxcrypt/COPYING.LIB"
       sbom = JSON.parse(File.read(File.join(stage, "notices/sbom.spdx.json")))
       commit = LicenseAudit.commit
-      assert_equal "fledge-runtime-x86_64-linux", sbom.fetch("name")
+      assert_equal "ruby-x86_64_linux", sbom.fetch("name")
       assert_equal ["Tool: fledge-license-audit-#{commit}"], sbom.dig("creationInfo", "creators")
-      refute_includes [notices, JSON.generate(sbom)].join, Outfit::VERSION
       assert_equal %w[./bin/ruby ./lib/libcrypt.so.2 ./lib/libruby.so.4.1 ./lib/libruby.so.4.1.0 ./lib/ruby/4.0.0/set.rb ./libexec/cert.pem],
         sbom.fetch("files").map { |file| file.fetch("fileName") }
     end
@@ -292,9 +291,9 @@ class RuntimeBuilderTest < Minitest::Test
       capture_io { copyleft.license(linux_stage(stage)) }
 
       notices = File.read(File.join(stage, "notices/NOTICES.txt"))
-      assert_includes notices, "fledge-runtime-VERSION-x86_64-linux-copyleft-lgpl-sources.tar.gz"
-      refute_includes notices, "fledge-runtime-VERSION-x86_64-linux-lgpl-sources.tar.gz"
-      assert_equal "fledge-runtime-x86_64-linux-copyleft", JSON.parse(File.read(File.join(stage, "notices/sbom.spdx.json"))).fetch("name")
+      assert_includes notices, ".x86_64_linux_copyleft.lgpl-sources.tar.gz"
+      refute_includes notices, ".x86_64_linux.lgpl-sources.tar.gz"
+      assert_equal "ruby-x86_64_linux_copyleft", JSON.parse(File.read(File.join(stage, "notices/sbom.spdx.json"))).fetch("name")
     end
   end
 
@@ -730,44 +729,10 @@ class RuntimeBuilderTest < Minitest::Test
     assert_raises(RuntimeError) { RuntimeBuilder::Armor.dearmor("not armor") }
   end
 
-  # The archive's file name carries the version of the release that
-  # publishes it, and its top folder none, so that a later release
-  # publishes the same archive under its own name.
-  # A run takes a runtime that a run at another version built, and names
-  # its files for its own version, leaving every other platform's alone.
-  def test_a_runtime_built_at_another_version_is_named_for_this_one
-    Dir.mktmpdir do |folder|
-      old = builder("x86_64-linux").assets(version: "0.17.0").values
-      musl = builder("x86_64-linux-musl").assets(version: "0.17.0").values
-      (old + musl).each { |name| File.write(File.join(folder, name), name) }
-
-      named = builder("x86_64-linux").name_assets(folder, version: "0.18.1")
-
-      assert_equal builder("x86_64-linux").assets(version: "0.18.1").values.sort, named.sort
-      assert_equal (named + musl).sort, Dir.children(folder).sort
-      assert_equal old.first, File.read(File.join(folder, "fledge-runtime-0.18.1-x86_64-linux.tar.gz"))
-      assert_empty builder("x86_64-linux").name_assets(folder, version: "0.18.1")
-    end
-  end
-
-  # A platform's copyleft runtime travels in its default runtime's
-  # artifact, so the run that takes one names both for its version.
-  def test_a_copyleft_runtime_built_at_another_version_is_named_for_this_one_with_its_default
-    Dir.mktmpdir do |folder|
-      released = RuntimeBuilder.released("aarch64-linux")
-      released.flat_map { |each| each.assets(version: "0.17.0").values }.each { |name| File.write(File.join(folder, name), name) }
-
-      named = released.flat_map { |each| each.name_assets(folder, version: "0.18.1") }
-
-      assert_equal released.flat_map { |each| each.assets(version: "0.18.1").values }.sort, named.sort
-      assert_equal named.sort, Dir.children(folder).sort
-      assert_equal "fledge-runtime-0.17.0-aarch64-linux-copyleft.tar.gz", File.read(File.join(folder, "fledge-runtime-0.18.1-aarch64-linux-copyleft.tar.gz"))
-    end
-  end
-
   def test_the_runtimes_folder_is_named_for_its_platform_alone
-    assert_equal "fledge-runtime-aarch64-linux", builder("aarch64-linux").top
-    assert_equal "fledge-runtime-#{Outfit::VERSION}-aarch64-linux.tar.gz", File.basename(builder("aarch64-linux").archive_path)
+    linux = builder("aarch64-linux")
+    assert_equal "ruby-arm64_linux", linux.top
+    assert_equal "ruby-#{linux.ruby_version}.arm64_linux.tar.gz", File.basename(linux.archive_path)
   end
 
   def test_a_unix_runtime_builds_only_on_its_own_platform

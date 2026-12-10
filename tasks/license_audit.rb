@@ -10,6 +10,7 @@ require "rubygems/package"
 require "stringio"
 require "yaml"
 require "zlib"
+require_relative "release_name"
 require_relative "../lib/outfit/license_policy"
 require_relative "../lib/outfit/platform"
 
@@ -55,12 +56,18 @@ class LicenseAudit
 
   attr_reader :platform, :tree, :map, :sources, :archive, :copyleft
 
+  # The version of Ruby the audited ruby is built from, as its pin names
+  # it (ReleaseName.ruby_version).
+  def ruby_version
+    ReleaseName.ruby_version(@sources, @platform)
+  end
+
   # With +archive+, +tree+ is the Ruby prefix of Fledge's own Ruby archive
   # (tasks/ruby_archive.rb), which the audit reads as that build of Ruby
   # whatever the platform's Ruby pin names, and without the files only a
   # runtime holds (LicenseAudit.entries). With +copyleft+, +tree+ is the
   # platform's copyleft runtime (ADR 108), which its notices and SBOM name
-  # (LicenseAudit.runtime_name).
+  # (ReleaseName.folder).
   #
   # +fledge+ names the Fledge that built +tree+, for the entries of
   # runtime/licenses.yml whose version is {fledge}: by default the commit
@@ -197,14 +204,6 @@ class LicenseAudit
 
   def expand(pattern)
     LicenseAudit.expand(pattern, @facts, prefix: -> { prefix }, abi: -> { abi }, fledge: @fledge)
-  end
-
-  # The name of +platform+'s runtime, which no version of Fledge's is
-  # part of: its archive's top folder and its SBOM's name. With
-  # +copyleft+, the name of the platform's copyleft runtime (ADR 108),
-  # which a release publishes beside the default one.
-  def self.runtime_name(platform, copyleft: false)
-    "fledge-runtime-#{platform}#{'-copyleft' if copyleft}"
   end
 
   # The entries of +map+'s components that describe +platform+'s

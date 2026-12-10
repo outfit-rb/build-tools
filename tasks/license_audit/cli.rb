@@ -46,7 +46,7 @@ class LicenseAudit
     end
 
     private def version
-      @options[:version] || File.read(File.join(ROOT, "lib", "fledge", "version.rb"))[/VERSION = "([^"]+)"/, 1].to_s
+      @options[:version] || ReleaseName.ruby_version(LicenseAudit::SOURCES, @options.fetch(:platform))
     end
 
     private def sources
@@ -60,7 +60,7 @@ class LicenseAudit
       commit = LicenseAudit.commit
       audit = LicenseAudit.new(platform: @options.fetch(:platform), tree:, fledge: commit)
       report = audit.call
-      notices = Notices.new(report, commit:, map: audit.map)
+      notices = Notices.new(report, commit:, map: audit.map, version: audit.ruby_version)
       outputs = { "sbom.spdx.json" => "#{JSON.pretty_generate(Spdx.new(report, commit:).to_h)}\n", "NOTICES.txt" => notices.text }
       write(outputs, @options[:out]) if @options[:out]
       write(outputs, File.join(report.tree, "notices")) if @options[:write]

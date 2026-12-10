@@ -1,5 +1,12 @@
 module Outfit
   module Download
+    # The environment a download reads its proxy settings from, such as ENV.
+    interface _Env
+      def []: (String) -> String?
+
+      def to_h: () -> Hash[String, String]
+    end
+
     REDIRECTS: Integer
     WAITS: Array[Integer]
 
@@ -42,25 +49,25 @@ module Outfit
       def initialize: (String message, actual: String, expected: String) -> void
     end
 
-    def self.read: (String url, ?waits: Array[Integer], ?log: _Output?, ?env: Runtimes::_Env) -> String
+    def self.read: (String url, ?waits: Array[Integer], ?log: _Output?, ?env: _Env) -> String
 
-    def self.save: (String url, to: String, sha256: String, ?credentials: String?, ?waits: Array[Integer], ?log: _Output?, ?pace: Pace, ?env: Runtimes::_Env) -> String
+    def self.save: (String url, to: String, sha256: String, ?credentials: String?, ?waits: Array[Integer], ?log: _Output?, ?pace: Pace, ?env: _Env) -> String
 
     private def self.locked: (String to, _Output? log) { () -> void } -> void
 
-    private def self.stream: (String url, String partial, String? credentials, Pace pace, _Output? log, Runtimes::_Env env) -> String
+    private def self.stream: (String url, String partial, String? credentials, Pace pace, _Output? log, _Env env) -> String
 
     private def self.again: [T] (Array[Integer] waits, _Output? log) { () -> T } -> T
 
     private def self.verify: (String url, String actual, String expected) -> void
 
-    private def self.get: (String url, ?Integer redirects, ?credentials: String?, ?pace: Pace, ?env: Runtimes::_Env) { (Net::HTTPResponse) -> void } -> void
+    private def self.get: (String url, ?Integer redirects, ?credentials: String?, ?pace: Pace, ?env: _Env) { (Net::HTTPResponse) -> void } -> void
 
-    private def self.proxy_for: (URI::Generic uri, Runtimes::_Env env) -> URI::Generic?
+    private def self.proxy_for: (URI::Generic uri, _Env env) -> URI::Generic?
 
     private def self.status_error: (String url, Net::HTTPResponse response) -> Unsuccessful
 
-    private def self.follow: (URI::Generic from, String location, Integer redirects, String? credentials, Pace pace, Runtimes::_Env env) { (Net::HTTPResponse) -> void } -> void
+    private def self.follow: (URI::Generic from, String location, Integer redirects, String? credentials, Pace pace, _Env env) { (Net::HTTPResponse) -> void } -> void
 
     private def self.login: (String credentials) -> [String, String]
   end

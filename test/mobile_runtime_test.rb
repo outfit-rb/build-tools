@@ -88,15 +88,16 @@ class MobileRuntimeTest < Minitest::Test
   # A mobile runtime ships no LGPL library, so its release carries the
   # runtime, its SBOM, and its NOTICES.
   def test_a_release_publishes_each_mobile_runtime_with_its_sbom_and_notices
-    assets = RuntimeBuilder.release_assets(version: "1.2.3")
+    assets = RuntimeBuilder.release_assets
 
     %w[ios android].each do |name|
-      assert_includes assets, "fledge-runtime-1.2.3-#{name}.tar.gz"
-      assert_includes assets, "fledge-runtime-1.2.3-#{name}.spdx.json"
-      assert_includes assets, "fledge-runtime-1.2.3-#{name}-NOTICES.txt"
-      refute_includes assets, "fledge-runtime-1.2.3-#{name}-lgpl-sources.tar.gz"
+      ruby = "ruby-#{RuntimeBuilder.new(platform: mobile(name)).ruby_version}.#{name}"
+      assert_includes assets, "#{ruby}.tar.gz"
+      assert_includes assets, "#{ruby}.spdx.json"
+      assert_includes assets, "#{ruby}.notices.txt"
+      refute_includes assets, "#{ruby}.lgpl-sources.tar.gz"
     end
-    ios = { runtime: "fledge-runtime-1.2.3-ios.tar.gz", sbom: "fledge-runtime-1.2.3-ios.spdx.json", notices: "fledge-runtime-1.2.3-ios-NOTICES.txt" }
+    ios = { runtime: "ruby-1.2.3.ios.tar.gz", sbom: "ruby-1.2.3.ios.spdx.json", notices: "ruby-1.2.3.ios.notices.txt" }
     assert_equal ios, RuntimeBuilder.new(platform: mobile("ios")).assets(version: "1.2.3")
   end
 
