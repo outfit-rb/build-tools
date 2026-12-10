@@ -1,0 +1,44 @@
+# Rubies
+
+A ruby is what a release publishes for one platform: CRuby built from Ruby's source, with Outfit's patches for that platform, as a folder that works from wherever someone unpacks it, with its notices. On macOS, Linux, and Windows it is a folder with `bin/ruby`, Ruby's library, and its gems. On iOS it is `OutfittedRuby.xcframework`, and on Android `OutfittedRuby.aar`: Ruby as a library, for a program that embeds it. This document maps how the pieces that build, check, and release a ruby fit together.
+
+## From pins to a release
+
+| Step | Where |
+| - | - |
+| Every input, by version and SHA-256, Ruby's source as one pin | `inputs/sources.yml`, moved by the pin watch (`inputs/upstreams.yml`, `tasks/pin_watch.rb`, `tasks/pin_move.rb`) |
+| Outfit's changes to Ruby's source, as a series per platform for each line of Ruby | the `patches` submodule, outfit-rb/patches, applied by `RubyBuilder::Patches` |
+| Building one platform's ruby on a computer of that platform | `RubyBuilder` (`tasks/ruby_builder.rb`), with a recipe per system: `Darwin`, `Linux`, `Musl`, `Windows`, `IOS`, and `Android` under `tasks/ruby_builder/` |
+| Auditing its licenses, and writing its notices, SBOM, and the source of its LGPL libraries | `LicenseAudit`, against `inputs/licenses.yml` ([License audit](license-audit.md)) |
+| Naming the files a release publishes | `ReleaseName` (`tasks/release_name.rb`) |
+| Checking the ruby with all of ruby/spec | `RubySpec` (`tasks/ruby_spec.rb`) |
+| Building every platform in CI, and gathering the release's files | `.github/workflows/rubies.yml`, `tasks/release_files.rb` |
+| Releasing | setdef/Cutter's workflows, from `.github/workflows/ci.yml` |
+
+`rubies.yml` is a reusable workflow so that outfit-rb/builds-dev builds Ruby's master with the same jobs: it checks out this repository at the commit its caller names, and, given a record of a day's snapshot of Ruby's master, moves Ruby's pin to that snapshot first (`tasks/ruby_snapshot.rb`).
+
+## Why a build is shaped this way
+
+- **Each ruby builds on a computer of its platform.** `RubyBuilder#call` refuses any other host, but for Android's ruby, which the NDK builds on x86_64 Linux or on a Mac (`RubyBuilder::Mobile::PLATFORMS`). A cross-built ruby would be checked nowhere it runs.
+- **The license audit runs inside the build.** A ruby that breaks the license policy is never archived, so no later step can publish one.
+- **A build is reused only when its inputs match.** `RubyBuilder::Key` records everything a ruby is built from, and a build whose key matches the last one reuses its archive and says so; a mismatch names what changed. `RubyBuilder::BuiltRuby` keeps the Ruby that a glibc Linux build compiled, so that the platform's copyleft ruby unpacks it instead of compiling the same inputs again.
+- **A ruby holds no version of Outfit's.** Its files are named for the version of Ruby it holds, its notices name the commit that built it, and its top folder is named for its platform alone. So the same ruby can ship unchanged in every release whose inputs are the same.
+- **The specs come from Ruby's tarball.** `spec/ruby` and `spec/mspec` there are the ones Ruby's maintainers keep in step with that Ruby, so a move of Ruby's pin moves the specs, and nothing pins them apart.
+
+## Copyleft rubies
+
+A glibc Linux platform has a copyleft ruby beside its default one, built whole in a separate work folder and published under separate names (`ReleaseName::COPYLEFT`, `RubyBuilder.released`): the default ruby holds only permissively licensed code. A Windows platform can build one, and no release publishes it.
+
+## Traps
+
+- **Floors.** A glibc Linux ruby builds in the manylinux_2_28 image (`.github/scripts/glibc-ruby.sh`), so nothing it holds needs a glibc newer than 2.28 (`Outfit::Platform::GLIBC_MINIMUM`), and the Linux recipe fails a build whose files do. A macOS ruby's files declare macOS 26.0 (`Outfit::Platform::MACOS_MINIMUM`).
+- **A program that loads libruby by its path.** On musl, the dynamic linker finds the libruby an extension needs only along the extension's RUNPATH, so each extension's RUNPATH is the ruby's `lib` from the extension's folder (`RubyBuilder::Musl`); glibc's finds a library already loaded by its name.
+- **Windows' C++ compiler.** Ruby's configure takes the x64 MSYS2's `cc.exe` for `CXX` as well, by the name `CC`, on a file system that ignores case, so the x64 Windows ruby is configured with `CXX=g++` (`RubyBuilder::WindowsRuby::CXX_OPTIONS`).
+- **Line endings.** A checkout that converts line endings, as GitHub's Windows runners make, would give the patches CRLF; outfit-rb/patches' `.gitattributes` keeps them as written.
+- **JITs.** The Android ruby has YJIT and ZJIT, each off until the program enables it (`RubyBuilder::Android`).
+
+## What this part doesn't do
+
+- Build a ruby for a platform on a computer of another, but for Android's ruby.
+- Run a phone's ruby: it runs only inside a program that embeds it, on a simulator, an emulator, or a device.
+- Change a released ruby. A fix is a new release.
