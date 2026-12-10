@@ -22,7 +22,11 @@ set -eu
 
 : "${MSYS2_PATH:?mise.toml sets no MSYS2_PATH}"
 msys2=$(cygpath -u "$MSYS2_PATH")
-locale=$("$msys2/usr/bin/locale" -uU)
+# The locale program in ruby/setup-msys2-gcc's archive, mise's MSYS2,
+# exits 127 without printing a locale, so the one on PATH, the bash's
+# that runs this script, which reads the same Windows setting, comes
+# next; with neither, the locale is C.
+locale=$("$msys2/usr/bin/locale" -uU 2>/dev/null) || locale=$(locale -uU 2>/dev/null) || locale=C
 case "$locale" in *UTF-8*) ;; *) locale=C ;; esac
 mingw=$(cygpath -w "$msys2/${MSYSTEM_PREFIX:?mise.toml sets no MSYSTEM_PREFIX}/bin")
 
