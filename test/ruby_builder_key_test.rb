@@ -3,12 +3,12 @@
 require_relative "test_helper"
 require_relative "../tasks/ruby_builder"
 
-# Whether a runtime left in tmp/ruby is reused or built again: the key
+# Whether a ruby left in tmp/ruby is reused or built again: the key
 # of what it is built from, and the decision it makes, with no build.
 class RubyBuilderKeyTest < Minitest::Test
   FILES = {
     "inputs/sources.yml" => "ruby: 4.1.0\n",
-    "runtime/launcher/main.c" => "int main(void) { return 0; }\n",
+    "inputs/licenses.yml" => "components: []\n",
     "tasks/ruby_builder.rb" => "# builder\n",
     "tasks/ruby_builder/linux.rb" => "# linux\n",
     "lib/outfit/download.rb" => "# download\n",
@@ -38,7 +38,7 @@ class RubyBuilderKeyTest < Minitest::Test
     RubyBuilder.new(platform: Outfit::Platform.find("x86_64-linux"), host: Outfit::Platform.find("x86_64-linux"), work: @work)
   end
 
-  # Leaves a runtime in the work folder, as a build does: its files, and
+  # Leaves a ruby in the work folder, as a build does: its files, and
   # the key file.
   def leave_runtime(builder, key)
     [builder.archive_path, *builder.assets.values.map { |name| File.join(@work, name) }].each { |file| File.write(file, "x") }
@@ -57,11 +57,11 @@ class RubyBuilderKeyTest < Minitest::Test
     assert_equal("its pins changed since it was built", key.mismatch(recorded))
   end
 
-  def test_a_changed_launcher_source_names_the_runtime_sources
+  def test_a_changed_license_record_names_the_inputs
     recorded = key.to_json
-    write("runtime/launcher/main.c", "int main(void) { return 1; }\n")
+    write("inputs/licenses.yml", "components: [ruby]\n")
 
-    assert_equal("its runtime sources changed since it was built", key.mismatch(recorded))
+    assert_equal("its inputs changed since it was built", key.mismatch(recorded))
   end
 
   def test_a_changed_build_task_names_the_build_tasks
@@ -80,7 +80,7 @@ class RubyBuilderKeyTest < Minitest::Test
 
   def test_a_new_file_among_the_inputs_changes_the_key
     recorded = key.to_json
-    write("runtime/launcher/extra.c", "\n")
+    write("inputs/notices/extra/LICENSE", "\n")
 
     refute_nil(key.mismatch(recorded))
   end
@@ -147,7 +147,7 @@ class RubyBuilderKeyTest < Minitest::Test
         inputs: { "recipe" => %w[tasks/ruby_builder/linux.rb] }, left_out: {}, values: { "pins" => pins })
     end
     recorded = narrow.call({ "ruby" => "4.1.0" }).to_json
-    write("runtime/launcher/main.c", "int main(void) { return 2; }\n")
+    write("inputs/licenses.yml", "components: [two]\n")
     write("tasks/ruby_builder.rb", "# builder, changed\n")
 
     assert_nil(narrow.call({ "ruby" => "4.1.0" }).mismatch(recorded))
@@ -169,7 +169,7 @@ class RubyBuilderKeyTest < Minitest::Test
 
   def test_the_digest_names_every_input_at_once
     before = key.digest
-    write("runtime/launcher/main.c", "int main(void) { return 3; }\n")
+    write("inputs/licenses.yml", "components: [three]\n")
 
     assert_match(/\A\h{64}\z/, before)
     refute_equal(before, key.digest)

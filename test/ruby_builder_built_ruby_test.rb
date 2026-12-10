@@ -4,7 +4,7 @@ require_relative "test_helper"
 require_relative "../tasks/ruby_builder"
 require_relative "../tasks/ruby_archive"
 
-# The Rubies runtimes' builds keep by the digest of their inputs, and
+# The Rubies rubies' builds keep by the digest of their inputs, and
 # unpack again instead of compiling Ruby: which inputs the key reads, and
 # what a kept Ruby gives back, with no compiler.
 class RubyBuilderBuiltRubyTest < Minitest::Test
@@ -82,12 +82,12 @@ class RubyBuilderBuiltRubyTest < Minitest::Test
     assert_equal(key, builder(moved(%w[musl-ruby ruby version], "4.1.1-dev")).ruby_key.digest)
   end
 
-  def test_the_key_reads_the_build_of_ruby_and_not_the_launcher_or_the_license_records
+  def test_the_key_reads_the_build_of_ruby_and_not_the_license_records
     inputs = RubyBuilder::BuiltRuby::INPUTS.values.flatten
 
     assert_includes(inputs, "tasks/ruby_builder/ruby_build.rb")
     assert_includes(inputs, "tasks/ruby_archive.rb")
-    refute(inputs.any? { |glob| File.fnmatch?(glob, "runtime/launcher/unix.c") || File.fnmatch?(glob, "inputs/licenses.yml") })
+    refute(inputs.any? { |glob| File.fnmatch?(glob, "inputs/licenses.yml") })
   end
 
   # What RubyBuild and RubyArchive read from other files than their own:

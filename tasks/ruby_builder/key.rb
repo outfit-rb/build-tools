@@ -8,17 +8,18 @@ require "rbconfig"
 class RubyBuilder
   # What a build is built from, as a digest per input, so that what it
   # left is reused only when nothing it is built from has changed. A
-  # runtime's inputs are the pins (inputs/sources.yml), the rest of
-  # runtime/ (the notices and the license records), the build tasks and
+  # ruby's inputs are the pins (inputs/sources.yml), the rest of
+  # inputs/ (the notices, the license records, and OpenSSL's
+  # configuration), the build tasks and
   # the parts of lib/ they use, the platform, the computer that builds, and
   # the toolchain's versions. Fledge's version is none of them: nothing a
-  # runtime holds names it.
+  # ruby holds names it.
   class Key
-    # The files of each input of a runtime, as globs under the
+    # The files of each input of a ruby, as globs under the
     # repository's root.
     INPUTS = {
       "pins" => %w[inputs/sources.yml],
-      "runtime sources" => %w[runtime/**/*],
+      "inputs" => %w[inputs/**/*],
       "build tasks" => %w[
         tasks/ruby_builder.rb
         tasks/ruby_builder/**/*.rb
@@ -39,13 +40,13 @@ class RubyBuilder
     }.freeze
 
     # Files an input's globs match that are not part of it.
-    LEFT_OUT = { "runtime sources" => %w[inputs/sources.yml] }.freeze
+    LEFT_OUT = { "inputs" => %w[inputs/sources.yml] }.freeze
 
     # The inputs every key has, whatever else it names.
     OWN = %w[build toolchain].freeze
 
     # The commands whose first line of output names the toolchain's
-    # versions, for the runtime of +platform+ built by +cc+ (the C
+    # versions, for the ruby of +platform+ built by +cc+ (the C
     # compiler's name). Windows' toolchain is pinned in sources.yml, and
     # Android's NDK too. iOS's is Xcode's: its compiler, the build of each
     # SDK it links against, and the Ruby that runs the build, which makes
@@ -80,7 +81,7 @@ class RubyBuilder
     # Fledge's version; +toolchain+ is what .toolchain returned. +inputs+
     # names the files of each input, as globs under +root+, and +left_out+
     # the files an input's globs match that are not part of it (by
-    # default a runtime's, INPUTS and LEFT_OUT); +values+ names inputs that
+    # default a ruby's, INPUTS and LEFT_OUT); +values+ names inputs that
     # are no file, such as some of a file's pins, each a value JSON can
     # hold. A value named as another input would hide that input's
     # digest, so that a change to it went unseen, and raises
@@ -109,12 +110,12 @@ class RubyBuilder
       Digest::SHA256.hexdigest(JSON.generate(parts.sort.to_h))
     end
 
-    # The key as the JSON a runtime's key file holds.
+    # The key as the JSON a ruby's key file holds.
     def to_json(*)
       JSON.pretty_generate("parts" => parts, "toolchain" => @toolchain, "build" => @describing)
     end
 
-    # Why a runtime recorded as +recorded+ (the JSON of its key file, or
+    # Why a ruby recorded as +recorded+ (the JSON of its key file, or
     # nil when it has none or it does not parse) is not one built from
     # these inputs: a sentence naming each input that changed, or nil
     # when none did.
