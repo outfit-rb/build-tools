@@ -85,8 +85,15 @@ class RubySnapshot < Data.define(:date, :url, :sha256)
   # the DLL of the Windows Ruby that Outfit builds from it.
   SAME_SOURCE = %w[ruby-win32].freeze
 
-  # The text of inputs/licenses.yml +text+ with the version, download,
-  # and evidence of Ruby's revision in the from-source Rubies' COMPONENT
+  # Where Ruby's source is at a revision, which the license map gives as
+  # each such component's download, so that a ruby's notices cite Ruby's
+  # own repository, which keeps every revision, and not the copy of a
+  # snapshot that a pin keeps only while it builds from it.
+  SOURCE = "https://github.com/ruby/ruby/tree/"
+
+  # The text of inputs/licenses.yml +text+ with the version, the download
+  # (SOURCE at +revision+), and the evidence of Ruby's revision in the
+  # from-source Rubies' COMPONENT
   # made this snapshot's, whose Ruby is at +revision+, and the version
   # and download of each SAME_SOURCE component too.
   def licenses(text, revision)
@@ -116,7 +123,7 @@ class RubySnapshot < Data.define(:date, :url, :sha256)
     lines = text[/^  - id: #{Regexp.escape(id)}\n.*?(?=^  - id: |\z)/m]
     edits = [
       ["version: #{entry.fetch('version')}", "version: #{entry.fetch('version').sub(was, revision)}"],
-      ["download: #{entry.fetch('download')}", "download: #{url}"],
+      ["download: #{entry.fetch('download')}", "download: #{SOURCE}#{revision}"],
       *more,
     ]
     text.sub(lines) { edits.reduce(lines) { |result, (old, new)| replace_once(result, old, new) } }

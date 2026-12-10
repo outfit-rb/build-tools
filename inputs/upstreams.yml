@@ -163,7 +163,6 @@ watched:
     current: 'inputs-ruby-master-(?<version>\d{8})-'
     snapshot: https://cache.ruby-lang.org/pub/ruby/snapshot/snapshot-master.json
     names: [Ruby's master]
-    licenses: [ruby]
     advisories:
       git: https://github.com/ruby/ruby
       commit: 'inputs-ruby-master-\d{8}-(?<commit>\h+)/'

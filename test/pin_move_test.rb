@@ -860,7 +860,7 @@ class PinMoveTest < Minitest::Test
       assert_equal [["#{RubySnapshot::BASE}snapshot-master.tar.gz", SNAPSHOT_SHA]], downloads.asked
       assert_equal %w[inputs/sources.yml inputs/licenses.yml], changed.keys
       assert_equal 4, move.read("inputs/sources.yml").scan("url: #{kept}\n    sha256: #{SNAPSHOT_SHA}").size
-      assert_equal 2, move.read("inputs/licenses.yml").scan("download: #{kept}\n").size
+      assert_equal 2, move.read("inputs/licenses.yml").scan("download: https://github.com/ruby/ruby/tree/21ee43fb1e\n").size
       assert_equal [["inputs-ruby-master-20261207-21ee43fb1e", tarball]], move.keeps.map { |keep| keep.values_at("tag", "file") }
       assert_includes move.keeps.first.fetch("notes"), SNAPSHOT_SHA
     end

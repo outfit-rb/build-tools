@@ -101,7 +101,7 @@ class RubySnapshotTest < Minitest::Test
     ruby = components.find { |component| component.fetch("id") == RubySnapshot::COMPONENT }
     assert_equal ["21ee43fb1e"], ruby.fetch("embedded").map { |embedded| embedded.fetch("evidence") }
     assert_equal "4.1.0dev (master 21ee43fb1e)", ruby.fetch("version")
-    assert_equal kept.url, ruby.fetch("download")
+    assert_equal "https://github.com/ruby/ruby/tree/21ee43fb1e", ruby.fetch("download")
     assert_equal before.lines.size, after.lines.size
   end
 
@@ -126,7 +126,7 @@ class RubySnapshotTest < Minitest::Test
     RubySnapshot::SAME_SOURCE.each do |id|
       entry = components.find { |component| component.fetch("id") == id }
       assert_equal "4.1.0dev (master 21ee43fb1e)", entry.fetch("version"), id
-      assert_equal kept.url, entry.fetch("download"), id
+      assert_equal "https://github.com/ruby/ruby/tree/21ee43fb1e", entry.fetch("download"), id
     end
   end
 

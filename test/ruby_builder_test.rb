@@ -65,7 +65,7 @@ class RubyBuilderTest < Minitest::Test
     assert_equal "4.1.0-dev", pins.dig("ruby", "version")
     assert_match(%r{\Ahttps://github\.com/setdef/Fledge/releases/download/inputs-ruby-master-\d{8}-#{revision}/snapshot-master\.tar\.gz\z},
       pins.dig("ruby", "url"))
-    assert_equal pins.dig("ruby", "url"), ruby.fetch("download")
+    assert_equal "https://github.com/ruby/ruby/tree/#{revision}", ruby.fetch("download")
     assert_equal "4.1.0dev (master #{revision})", ruby.fetch("version")
   end
 
