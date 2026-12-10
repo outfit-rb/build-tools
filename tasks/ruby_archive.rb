@@ -14,14 +14,9 @@ require_relative "ruby_builder"
 # from ruby-build's ruby pin and musl-ruby's library pins, with YJIT and
 # ZJIT, by the Rust compiler ruby-build pins. On glibc Linux, bin/ruby
 # links libxcrypt, built from its pin as a ruby builds it, from
-# lib/libcrypt.so.2 beside it, and every compiled file must run on
-# GLIBC_FLOOR; on macOS, on the macOS floor (Outfit::Platform).
+# lib/libcrypt.so.2 beside it, and every compiled file must run on the
+# platform's floor (Outfit::Platform::GLIBC_MINIMUM and MACOS_MINIMUM).
 class RubyArchive
-  # The oldest glibc the archive runs on: Ubuntu 22.04's, where Lota's CI
-  # installs its development Ruby. Apps' floor stays
-  # Outfit::Platform::GLIBC_MINIMUM.
-  GLIBC_FLOOR = "2.35"
-
   # OpenSSL's Configure target for each platform.
   OPENSSL_TARGETS = {
     "x86_64-linux" => "linux-x86_64",
@@ -311,7 +306,7 @@ class RubyArchive
   end
 
   private def floor
-    linux? ? GLIBC_FLOOR : Outfit::Platform::MACOS_MINIMUM
+    linux? ? Outfit::Platform::GLIBC_MINIMUM : Outfit::Platform::MACOS_MINIMUM
   end
 
   private def linux?

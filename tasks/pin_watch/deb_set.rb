@@ -2,7 +2,7 @@
 
 class PinWatch
   # The Debian packages a build installs from files, one set for each
-  # platform (such as ubuntu-jammy-packages in inputs/sources.yml), read
+  # platform (such as a set of Ubuntu packages a pin names), read
   # from the Packages index of each suite and component of the archive
   # each platform's files come from (suites and components in
   # inputs/upstreams.yml).

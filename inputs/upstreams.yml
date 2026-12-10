@@ -192,20 +192,6 @@ watched:
     page: https://hub.docker.com/v2/namespaces/library/repositories/ruby/tags/4.1.0-preview1-alpine3.24
     pattern: '"tag_last_pushed": ?"(?<version>\d{4}-\d{2}-\d{2})'
     ships: false
-  ubuntu-jammy:
-    pins: [images.ubuntu-jammy]
-    page: https://hub.docker.com/v2/namespaces/library/repositories/ubuntu/tags/22.04
-    pattern: '"tag_last_pushed": ?"(?<version>\d{4}-\d{2}-\d{2})'
-    ships: false
-  # The Ubuntu 22.04 packages the Ruby archive's build installs, read
-  # from the Packages index of each suite and component below each
-  # platform's archive in inputs/sources.yml.
-  ubuntu-jammy-packages:
-    pins: [ubuntu-jammy-packages]
-    suites: [jammy-updates, jammy-security, jammy]
-    components: [main, universe]
-    names: [Ubuntu 22.04's packages]
-    ships: false
   # The Alpine packages CI installs, one upstream for each package of
   # the mapping alpine-packages, read from the branch's index for each
   # repository and architecture. CI installs NAME~UPSTREAM, the pin
