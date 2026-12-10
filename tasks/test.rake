@@ -22,14 +22,6 @@ Rake::Task["test"].clear if Rake::Task.task_defined?("test")
   end
 end
 
-namespace :test do
-  desc "Build again the gems fixtures keep in vendor/cache from test/fixtures/gems, and write their SHA-256s into the fixtures' lockfiles (tasks/fixture_gems.rb)"
-  task :fixture_gems do
-    require_relative "fixture_gems"
-    FixtureGems.refresh
-  end
-end
-
 {
   "test" => "Run the unit tests, or the files TEST names",
   "test:integration" => "Run the integration tests, or the files TEST names",

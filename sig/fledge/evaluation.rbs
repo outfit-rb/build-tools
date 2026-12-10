@@ -1,5 +1,0 @@
-module Fledge
-  module Evaluation
-    def self.to_stderr: [T] () { () -> T } -> T
-  end
-end

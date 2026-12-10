@@ -414,11 +414,8 @@ watched:
     page: https://dl.google.com/android/repository/repository2-3.xml
     pattern: 'path="ndk;(?<version>[\d.]+)">(?:(?!</remotePackage>|<preview>).)*?<channelRef ref="channel-0"/>'
     names: [NDK]
-    named: [lib/fledge/mobile_extensions/cmake.rb]
     advisories:
       none: OSV has no ecosystem for the NDK.
-    also:
-      lib/fledge/mobile_extensions/ndk.rb: ['RECOMMENDED = "(?<version>[^"]+)"']
     release:
       field: version
       pattern: 'path="ndk;{version}">(?:(?!</remotePackage>).)*?<url>android-ndk-(?<version>r\d+[a-z]?)-linux\.zip</url>'

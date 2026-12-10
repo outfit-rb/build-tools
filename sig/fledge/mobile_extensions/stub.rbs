@@ -1,9 +1,0 @@
-module Fledge
-  class MobileExtensions
-    module Stub
-      def self.for: (package package, String feature, root: String, gem_dir: String, phone: MobilePlatform) -> Entry?
-
-      def self.source: (String feature, MobilePlatform phone) -> String
-    end
-  end
-end
