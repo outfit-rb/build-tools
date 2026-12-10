@@ -1,0 +1,95 @@
+# Records the day's snapshot of Ruby's master in the calling repository,
+# in one commit to its trunk, with the snapshot's entry in its changelog
+# (tasks/ruby_snapshot.rb fetch), and starts the caller's CI on that
+# commit, whose builds pin the snapshot the same day: Ruby serves only its
+# newest snapshot, so a pin of it builds only until Ruby makes the next
+# one. outfit-rb/builds-dev calls it each day, once Ruby has made the
+# day's snapshot (ruby/actions' upload-tarball.yml, daily at 18:30 UTC).
+#
+# A push made with a run's token starts no workflow, so the job starts
+# the caller's CI itself, with workflow_dispatch, which the caller's
+# token grants with actions: write. Every action is pinned by SHA.
+
+name: Snapshot
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: >-
+          The commit of outfit-rb/builds the caller calls this workflow at,
+          whose tasks/ruby_snapshot.rb fetches the snapshot.
+        type: string
+        required: true
+      record:
+        description: The path, in the calling repository, of its record of the snapshot.
+        type: string
+        default: inputs/ruby-master.yml
+      changelog:
+        description: The path, in the calling repository, of its changelog.
+        type: string
+        default: CHANGELOG.md
+      workflow:
+        description: The file of the calling repository's CI workflow to start on the commit.
+        type: string
+        default: ci.yml
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  record:
+    name: Record the day's snapshot of Ruby's master
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: trunk
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: outfit-rb/builds
+          ref: ${{ inputs.ref }}
+          path: ${{ runner.temp }}/builds
+          persist-credentials: false
+
+      - name: Read the Ruby pin
+        id: pin
+        working-directory: ${{ runner.temp }}/builds
+        run: echo "ruby=$(.github/scripts/ruby-pin.sh)" >> "$GITHUB_OUTPUT"
+
+      - uses: ruby/setup-ruby@7f797815d8adceb1c412e7abefdd1ab4abc47a5f # v1.335.0
+        with:
+          ruby-version: ${{ steps.pin.outputs.ruby }}
+          bundler: none
+
+      - name: Record the day's snapshot
+        env:
+          RECORD: ${{ inputs.record }}
+          CHANGELOG: ${{ inputs.changelog }}
+        run: ruby "$RUNNER_TEMP/builds/tasks/ruby_snapshot.rb" fetch "$RECORD" "$CHANGELOG"
+
+      - name: Commit, push, and start CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RECORD: ${{ inputs.record }}
+          CHANGELOG: ${{ inputs.changelog }}
+          WORKFLOW: ${{ inputs.workflow }}
+        run: |
+          git add "$RECORD" "$CHANGELOG"
+          if git diff --cached --quiet; then
+            echo "Trunk records the day's snapshot already."
+            exit 0
+          fi
+          day=$(sed -n "s/^date: '\(.*\)'$/\1/p" "$RECORD")
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --quiet -m "build: build Ruby's master of $day"
+          git push --quiet origin HEAD:trunk
+          gh workflow run "$WORKFLOW" --ref trunk
