@@ -16,7 +16,7 @@
 # in tmp/ruby-archive/ruby-VERSION-PLATFORM.tar.gz, with its build logs
 # in tmp/ruby-archive/PLATFORM/logs. The downloads the task makes are
 # kept in the folder Fledge's builds keep them in
-# ($XDG_CACHE_HOME/fledge/downloads), each checked by its SHA-256, and
+# ($XDG_CACHE_HOME/outfit/downloads), each checked by its SHA-256, and
 # so are the package files, which .github/scripts/deb-packages.rb
 # downloads there before the image starts, since the image has no curl
 # and no CA certificates to download them itself.
@@ -86,7 +86,7 @@ same_machine() {
 
 in_image() {
   same_machine
-  local cache=/cache/fledge/downloads file files=()
+  local cache=/cache/outfit/downloads file files=()
   [ "$#" -gt 0 ] || usage
   for file in "$@"; do
     echo "${file%%/*}  $cache/$file" | sha256sum --strict --quiet -c -
@@ -122,7 +122,7 @@ on_host() {
   local root cache container image owner=() listed package packages=()
   root=$(cd "$(dirname "$0")/../.." && pwd)
   image=$(image "$root")
-  cache=${XDG_CACHE_HOME:-$HOME/.cache}/fledge/downloads
+  cache=${XDG_CACHE_HOME:-$HOME/.cache}/outfit/downloads
   container=${OUTFIT_CONTAINER:-docker}
   mkdir -p "$cache"
   listed=$(ruby "$root/.github/scripts/deb-packages.rb" ubuntu-jammy-packages "$platform")
@@ -137,7 +137,7 @@ on_host() {
   [ "$(basename "$container")" = podman ] || owner=(-e "OUTFIT_OWNER=$(id -u):$(id -g)")
   # The archive's notices name the commit that built it, which git in the
   # image may not read from a checkout another user owns.
-  "$container" run --rm -v "$root:/fledge" -v "$cache:/cache/fledge/downloads" -w /fledge \
+  "$container" run --rm -v "$root:/outfit" -v "$cache:/cache/outfit/downloads" -w /outfit \
     -e XDG_CACHE_HOME=/cache -e "OUTFIT_COMMIT=$(git -C "$root" rev-parse HEAD)" ${owner[@]+"${owner[@]}"} "$image" \
     .github/scripts/ruby-archive.sh --in-image "$platform" ${packages[@]+"${packages[@]}"}
 }

@@ -23,7 +23,7 @@
 # Ruby that runs the build in the image, which has no Ruby of its own
 # (runtime/sources.yml's manylinux-ruby), and the AlmaLinux Perl
 # packages into the folder Fledge's builds keep downloads in
-# ($XDG_CACHE_HOME/fledge/downloads), each checked by its SHA-256, with
+# ($XDG_CACHE_HOME/outfit/downloads), each checked by its SHA-256, with
 # the computer's own Ruby.
 #
 #   .github/scripts/glibc-runtime.sh --in-image PLATFORM KIND ARCHIVE PACKAGE...
@@ -130,7 +130,7 @@ in_image() {
   # The checkout, the downloads, and the built Rubies are the caller's:
   # hand back what the build wrote there, tmp, which the build may have
   # made, included, since the runner's next step writes beside tmp/runtime.
-  .github/scripts/hand-back.sh /fledge "$XDG_CACHE_HOME/fledge"
+  .github/scripts/hand-back.sh /outfit "$XDG_CACHE_HOME/outfit"
   exit "$status"
 }
 
@@ -139,10 +139,10 @@ on_host() {
   local root cache rubies archive keys file packages=()
   root=$(cd "$(dirname "$0")/../.." && pwd)
   cd "$root"
-  cache=${XDG_CACHE_HOME:-$HOME/.cache}/fledge/downloads
+  cache=${XDG_CACHE_HOME:-$HOME/.cache}/outfit/downloads
   # The Rubies builds compiled, each named for the digest of its inputs
   # (RuntimeBuilder::BuiltRuby), beside the downloads.
-  rubies=${XDG_CACHE_HOME:-$HOME/.cache}/fledge/rubies
+  rubies=${XDG_CACHE_HOME:-$HOME/.cache}/outfit/rubies
   mkdir -p "$cache" "$rubies"
   archive=$(ruby .github/scripts/fetch_pin.rb manylinux-ruby platforms "$platform")
   while read -ra keys; do
@@ -156,15 +156,15 @@ on_host() {
   done
   local image
   image=$(pin manylinux images "$platform")
-  set -- .github/scripts/glibc-runtime.sh --in-image "$platform" "$kind" "/cache/fledge/downloads/${archive#"$cache"/}" \
-    "${packages[@]/#"$cache"//cache/fledge/downloads}"
+  set -- .github/scripts/glibc-runtime.sh --in-image "$platform" "$kind" "/cache/outfit/downloads/${archive#"$cache"/}" \
+    "${packages[@]/#"$cache"//cache/outfit/downloads}"
   # The runtime's notices name the commit that built it, which git in the
   # image may not read from a checkout another user owns.
   OUTFIT_COMMIT=$(git rev-parse HEAD)
   export OUTFIT_COMMIT
   if command -v docker >/dev/null; then
-    exec docker run --rm -v "$root:/fledge" -v "$cache:/cache/fledge/downloads" -v "$rubies:/cache/fledge/rubies" \
-      -w /fledge -e XDG_CACHE_HOME=/cache -e SOURCE_DATE_EPOCH -e OUTFIT_COMMIT \
+    exec docker run --rm -v "$root:/outfit" -v "$cache:/cache/outfit/downloads" -v "$rubies:/cache/outfit/rubies" \
+      -w /outfit -e XDG_CACHE_HOME=/cache -e SOURCE_DATE_EPOCH -e OUTFIT_COMMIT \
       -e OUTFIT_OWNER="$(id -u):$(id -g)" "$image" "$@"
   fi
   unprivileged "$image" "$root" "$cache" "$rubies" "$@"
@@ -195,7 +195,7 @@ unprivileged() {
   done
   bwrap --unshare-user --uid 0 --gid 0 --unshare-pid --unshare-ipc --unshare-uts --die-with-parent \
     --bind "$rootfs" / --proc /proc --dev /dev --tmpfs /tmp --ro-bind /etc/resolv.conf /etc/resolv.conf \
-    --bind "$root" /fledge --bind "$cache" /cache/fledge/downloads --bind "$rubies" /cache/fledge/rubies --chdir /fledge \
+    --bind "$root" /outfit --bind "$cache" /cache/outfit/downloads --bind "$rubies" /cache/outfit/rubies --chdir /outfit \
     --clearenv "${environment[@]}" --setenv HOME /root --setenv XDG_CACHE_HOME /cache "$@" || status=$?
   # The image keeps some folders read-only, which rm cannot empty.
   chmod -R u+w "$rootfs"

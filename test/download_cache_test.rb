@@ -133,11 +133,10 @@ class DownloadCacheTest < Minitest::Test
     end
   end
 
-  # The build tasks' downloads are kept where fledge build keeps its
-  # runtimes and gems, so every build on a computer shares them.
-  def test_the_cache_is_beside_fledge_builds_own_in_the_users_cache_folder
-    assert_equal File.expand_path("/var/cache/me/fledge/downloads"), DownloadCache.folder({ "XDG_CACHE_HOME" => "/var/cache/me" })
-    assert_equal File.expand_path("/home/me/.cache/fledge/downloads"), DownloadCache.folder({ "HOME" => "/home/me" })
+  # Every build on a computer shares one cache, in the user's cache folder.
+  def test_the_cache_is_outfits_folder_in_the_users_cache_folder
+    assert_equal File.expand_path("/var/cache/me/outfit/downloads"), DownloadCache.folder({ "XDG_CACHE_HOME" => "/var/cache/me" })
+    assert_equal File.expand_path("/home/me/.cache/outfit/downloads"), DownloadCache.folder({ "HOME" => "/home/me" })
   end
 
   def test_a_mirror_serves_the_file_when_the_url_cannot_and_keeps_the_urls_file_name

@@ -359,7 +359,7 @@ class RuntimeBuilderBuiltRubyTest < Minitest::Test
       assert_predicate status, :success?
       out
     end
-    rubies = File.join(@work, "fledge", "rubies")
+    rubies = File.join(@work, "outfit", "rubies")
 
     assert_equal "", key.call
     FileUtils.mkdir_p(rubies)
@@ -378,7 +378,7 @@ class RuntimeBuilderBuiltRubyTest < Minitest::Test
       assert_predicate status, :success?
       out
     end
-    rubies = File.join(@work, "fledge", "rubies")
+    rubies = File.join(@work, "outfit", "rubies")
     archive = File.join(rubies, "ruby-x86_64-linux-#{'a' * 64}.tar.gz")
     FileUtils.mkdir_p(rubies)
     File.write(archive, "a")
@@ -391,6 +391,6 @@ class RuntimeBuilderBuiltRubyTest < Minitest::Test
   end
 
   def test_the_folder_is_beside_the_downloads
-    assert_equal(File.expand_path("/cache/fledge/rubies"), RuntimeBuilder::BuiltRuby.folder({ "XDG_CACHE_HOME" => File.expand_path("/cache") }))
+    assert_equal(File.expand_path("/cache/outfit/rubies"), RuntimeBuilder::BuiltRuby.folder({ "XDG_CACHE_HOME" => File.expand_path("/cache") }))
   end
 end

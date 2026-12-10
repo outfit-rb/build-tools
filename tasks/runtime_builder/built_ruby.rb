@@ -96,8 +96,8 @@ class RuntimeBuilder
     # whose path the libraries' pkg-config and libtool files hold.
     BUILT_IN = ".built-in"
 
-    # The folder the archives are kept in: <tt>$XDG_CACHE_HOME/fledge/rubies</tt>,
-    # or <tt>~/.cache/fledge/rubies</tt>, read from +env+.
+    # The folder the archives are kept in: <tt>$XDG_CACHE_HOME/outfit/rubies</tt>,
+    # or <tt>~/.cache/outfit/rubies</tt>, read from +env+.
     def self.folder(env = ENV)
       File.join(File.dirname(DownloadCache.folder(env)), "rubies")
     end

@@ -2,7 +2,6 @@
 
 require "digest"
 require_relative "../lib/outfit/download"
-require_relative "../lib/outfit/runtimes"
 
 # The folder the build tasks download their pinned inputs into, each
 # checked against the SHA-256 runtime/sources.yml pins it to, and kept
@@ -22,11 +21,12 @@ class DownloadCache
   LONGEST_WAIT = 60
 
   # The cache folder every build on this computer shares:
-  # <tt>$XDG_CACHE_HOME/fledge/downloads</tt>, or
-  # <tt>~/.cache/fledge/downloads</tt>, beside fledge build's own runtimes
-  # (Outfit::Runtimes#cache), read from +env+.
+  # <tt>$XDG_CACHE_HOME/outfit/downloads</tt>, or
+  # <tt>~/.cache/outfit/downloads</tt>, read from +env+.
   def self.folder(env = ENV)
-    File.join(File.dirname(Outfit::Runtimes.new(env:).cache), "downloads")
+    base = env["XDG_CACHE_HOME"].to_s
+    base = File.join(env["HOME"] || Dir.home, ".cache") if base.empty?
+    File.join(File.expand_path(base), "outfit", "downloads")
   end
 
   # A cache in the folder +folder+ (default: DownloadCache.folder). A
