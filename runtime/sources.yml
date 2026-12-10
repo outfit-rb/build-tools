@@ -316,30 +316,9 @@ images:
   alpine-ruby:
     version: "2026-11-12"
     image: ruby:4.1.0-preview1-alpine3.24@sha256:95302085717d6a6fecba2c9e93e990167277b4b5ce4519b5fe7bd28436092fbb
-  alpine:
-    version: 3.24.4
-    image: alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
-  debian-trixie-slim:
-    version: "2026-11-24"
-    image: debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
-  ubuntu-noble:
-    version: "2026-12-03"
-    image: ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
-  almalinux-8:
-    version: "2026-11-16"
-    image: almalinux:8@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342
-  amazonlinux-2023:
-    version: "2026-12-04"
-    image: amazonlinux:2023@sha256:3d8551cc614021b91b8079a8924cc32b8e95c556da686740db2ac38dec438987
   ubuntu-jammy:
     version: "2026-11-23"
     image: ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
-  debian-bookworm-slim:
-    version: "2026-11-24"
-    image: debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
-  archlinux-base-devel:
-    version: "2026-12-07"
-    image: archlinux:base-devel@sha256:4ae23828f35c51930f5c86bb48832100e371907cd9762bd1a1ff5dcee6dae062
 
 # The Alpine 3.24 packages CI installs in images.alpine-ruby and
 # images.alpine, by version as apk names them: what builds a musl
@@ -356,22 +335,14 @@ alpine-packages:
   binutils: 2.45.1-r1
   build-base: 0.5-r4
   cargo: 1.96.1-r0
-  curl: 8.23.0-r0
-  desktop-file-utils: 0.28-r0
   file: 5.47-r2
   gcc: 15.2.0-r5
-  git: 2.54.1-r0
-  glib: 2.88.4-r0
   linux-headers: 7.0.0-r1
   make: 4.4.1-r4
   musl-dev: 1.2.6-r3
   perl: 5.42.3-r0
-  pkgconf: 2.5.1-r0
-  procps-ng: 4.0.6-r0
   rust: 1.96.1-r0
-  squashfs-tools: 4.7.5-r0
   tar: 1.35-r5
-  util-linux-misc: 2.42.3-r1
   xz: 5.8.5-r0
   zstd: 1.6.0-r1
 
@@ -543,135 +514,6 @@ ubuntu-jammy-packages:
       pool/main/x/xz-utils/xz-utils_5.2.5-2ubuntu1.2_arm64.deb: 806ea04bd800f0442b34ad5f0fa9c9d476ff4d50105e6bb74a836b12a2062488
       pool/universe/p/patchelf/patchelf_0.14.3-1_arm64.deb: 204df63ac111e340792a14ca351a7ec38ef4adfa09af50f2209616c19df7685b
 
-# The Ubuntu 24.04 packages the .deb install check (ci.yml; checks
-# .github/scripts/deliver-deb.sh) installs into images.ubuntu-noble
-# before it installs the app's .deb: desktop-file-utils, whose
-# desktop-file-validate and update-desktop-database the check runs, and
-# shared-mime-info, whose dpkg trigger the check reads the result of,
-# each with the packages the image lacks that they need (libglib2.0-0t64,
-# libicu74, libxml2), as apt resolved them in that image for amd64 on
-# 2026-12-09. The arm64 files are the same packages' builds, which the
-# arm64 index names; an arm64 apt did not resolve them. The check has no
-# network, and the image holds neither package, so the files are
-# downloaded before it starts, as for ubuntu-jammy-packages above: each
-# pinned by its path below its platform's archive and its SHA-256, from
-# that archive's pool or else from Launchpad's copy (kept), and moved as
-# one by the pin watch (runtime/upstreams.yml, ubuntu-noble-desktop-tools).
-# Should the image come to carry a newer build of one of them than the
-# set's, apt refuses the set's older file, and the check fails until the
-# set moves too. These tools ship in no app.
-ubuntu-noble-desktop-tools:
-  version: "2026-12-09"
-  archives:
-    x86_64-linux: https://archive.ubuntu.com/ubuntu
-    aarch64-linux: https://ports.ubuntu.com/ubuntu-ports
-  kept: https://launchpad.net/ubuntu/+archive/primary/+files
-  packages:
-    x86_64-linux:
-      pool/main/d/desktop-file-utils/desktop-file-utils_0.27-2build1_amd64.deb: a6b03256d0153a8d1213ee21123d15315945752308f31b63751d7b29543b8bc0
-      pool/main/g/glib2.0/libglib2.0-0t64_2.80.0-6ubuntu3.10_amd64.deb: ff1b650f655b36dfe202fdbae6bb02b363c7257b6dd23e4f95ab61f716190df3
-      pool/main/i/icu/libicu74_74.2-1ubuntu3.3_amd64.deb: 8f7ffb2b03dbad52edd6244b80ea17a08c6ac72852a0755c799cfa0ad29548d0
-      pool/main/libx/libxml2/libxml2_2.9.14+dfsg-1.3ubuntu3.10_amd64.deb: c5a065f85c1e6f605741e365e40cad71c3ceb0e85e2791400bd35b8896e12ad1
-      pool/main/s/shared-mime-info/shared-mime-info_2.4-4_amd64.deb: 7a774ea291ab99bfa987866c6b68e825531eeea7c8a732dd47d14cf480453fda
-    aarch64-linux:
-      pool/main/d/desktop-file-utils/desktop-file-utils_0.27-2build1_arm64.deb: 673429d5d1a940e051f4b140d16ae6f88a35ff04cc6872a913db208da071b0c5
-      pool/main/g/glib2.0/libglib2.0-0t64_2.80.0-6ubuntu3.10_arm64.deb: 2bfe91a671013e938cdf228f87ea98123a93b328c0ab7654388c04a285e438b5
-      pool/main/i/icu/libicu74_74.2-1ubuntu3.3_arm64.deb: a5abce487148a526b674ada9f9e01506055d5f66ff3dcc540cb0c507d8cd1b73
-      pool/main/libx/libxml2/libxml2_2.9.14+dfsg-1.3ubuntu3.10_arm64.deb: a80d5bb7f41abae8cf3bd822672f732bd91eef8f2fabdadec3beab02acd1ca01
-      pool/main/s/shared-mime-info/shared-mime-info_2.4-4_arm64.deb: 8acca1a3c161f14b46ab61acdebb88c2497b342b9fd843d203a9dc1636af5166
-
-# The Debian 13 packages the .deb install check (ci.yml; checks
-# .github/scripts/deliver-deb.sh) installs into images.debian-trixie-slim
-# before it installs the app's .deb: desktop-file-utils and
-# shared-mime-info, each with the packages the image lacks that they need
-# (libglib2.0-0t64, libxml2, libatomic1, libffi8), as apt resolved them in
-# that image for amd64 on 2026-12-09, as for ubuntu-noble-desktop-tools
-# above; the arm64 files are the same packages' builds, which no arm64
-# apt resolved. They come from trixie alone, so the pins follow its point
-# releases: trixie-updates and trixie-security publish only .xz indexes,
-# the latter from a second archive, and a security build can be older than
-# trixie's. Each file comes from the pool of its platform's archive or
-# else from snapshot.debian.org's copy at a day (kept-pool), which keeps
-# every build under a dated path, so the fallback takes the file's pool
-# path, at a day that the pin watch moves with the set, to the end of the
-# day it moved it, since a snapshot holds no build published after its
-# day. These tools ship in no app. The pin watch moves the set as one
-# (runtime/upstreams.yml, debian-trixie-desktop-tools).
-debian-trixie-desktop-tools:
-  version: "2026-12-09"
-  archives:
-    x86_64-linux: https://deb.debian.org/debian
-    aarch64-linux: https://deb.debian.org/debian
-  kept-pool: https://snapshot.debian.org/archive/debian/20261201T000000Z
-  packages:
-    x86_64-linux:
-      pool/main/d/desktop-file-utils/desktop-file-utils_0.28-1_amd64.deb: a5c6e009dd7ad323c41b9e3fd15168877288b0a8c9e87469e51682321f4241ac
-      pool/main/g/gcc-14/libatomic1_14.2.0-19_amd64.deb: 212b399aae2f7299203d261a57e49372e09565a9a5ea971905f94a3960366c05
-      pool/main/g/glib2.0/libglib2.0-0t64_2.84.4-3~deb13u5_amd64.deb: e2baf92c57d1db1753e5781a61450d9a01e7833c7bd2dfe87776a6811c11ecc2
-      pool/main/libf/libffi/libffi8_3.4.8-2_amd64.deb: 0ebdc340de33333639c3c63874cd4b15ac2e83dfa1ef3053b7eefaf4919f4f68
-      pool/main/libx/libxml2/libxml2_2.12.7+dfsg+really2.9.14-2.1+deb13u3_amd64.deb: e0c6b63ce4602a036a526f60fe5e6c1586710688058d98fc1001b9b3147b7efd
-      pool/main/s/shared-mime-info/shared-mime-info_2.4-5+b2_amd64.deb: d7d061df29326b0ca6b273ac9332168659ff1562659f0a33609657a143dd7881
-    aarch64-linux:
-      pool/main/d/desktop-file-utils/desktop-file-utils_0.28-1_arm64.deb: 3d78d8418c90dfd1b07ef7941f032e398dacfd3766bbf7d99a79589610b4c5ab
-      pool/main/g/gcc-14/libatomic1_14.2.0-19_arm64.deb: 7ccff90234484bf21ae5ecb79d25b6a84b2f4038f65dd139085b2e3a937cd8dc
-      pool/main/g/glib2.0/libglib2.0-0t64_2.84.4-3~deb13u5_arm64.deb: d446f0ea85fb9dc411219ce861e59e5eabe1981c796918771a7d2aa97cc72481
-      pool/main/libf/libffi/libffi8_3.4.8-2_arm64.deb: d84a783b818f2386627604e64b793eb4ac5bb9ea1ba321a194a1c9c82fe09a01
-      pool/main/libx/libxml2/libxml2_2.12.7+dfsg+really2.9.14-2.1+deb13u3_arm64.deb: a66b9c960acef8ed9653223cbd00b155a92ebb758ea13a788c41609246c23bc7
-      pool/main/s/shared-mime-info/shared-mime-info_2.4-5+b2_arm64.deb: a68086d0fdffc32fa05b1768f67b83d06344b026a855e29daa7ff02d64deec59
-
-# The libpng each image's check of an app whose gem links the
-# distribution's libpng (ci.yml; .github/scripts/deliver-system-library.sh)
-# installs after it has seen the app name the library the image lacks, as
-# the two sets above are installed: files pinned by path below the
-# platform's archive and SHA-256, downloaded first, and installed by apt
-# with no index and no network. libpng16-16t64 needs only what the images
-# hold. These ship in no app. The pin watch moves each as one
-# (runtime/upstreams.yml).
-ubuntu-noble-libpng:
-  version: "2026-12-09"
-  archives:
-    x86_64-linux: https://archive.ubuntu.com/ubuntu
-    aarch64-linux: https://ports.ubuntu.com/ubuntu-ports
-  kept: https://launchpad.net/ubuntu/+archive/primary/+files
-  packages:
-    x86_64-linux:
-      pool/main/libp/libpng1.6/libpng16-16t64_1.6.43-5ubuntu0.7_amd64.deb: 863d6abb089b2820ceba98e6b18f06eaacc55f9b05827001e7b4021a9a7b246c
-    aarch64-linux:
-      pool/main/libp/libpng1.6/libpng16-16t64_1.6.43-5ubuntu0.7_arm64.deb: 6e724abe81e94ff73d9b28b545a13329c0b7e4ea6fd8022ecbcd2b3492d0117d
-
-debian-trixie-libpng:
-  version: "2026-12-09"
-  archives:
-    x86_64-linux: https://deb.debian.org/debian
-    aarch64-linux: https://deb.debian.org/debian
-  kept-pool: https://snapshot.debian.org/archive/debian/20261201T000000Z
-  packages:
-    x86_64-linux:
-      pool/main/libp/libpng1.6/libpng16-16t64_1.6.48-1+deb13u6_amd64.deb: 0f8034d1c2547760430c81e8d87e5d6acd533a3493c80cf76dbecd0343b6773c
-    aarch64-linux:
-      pool/main/libp/libpng1.6/libpng16-16t64_1.6.48-1+deb13u6_arm64.deb: 57177299a638e30032a7191cc32a1b25fe4de7565164d770685d6d7f56771317
-
-# Inputs that no runtime ships, used only by CI's proof that whoever
-# receives an app can replace its LGPL libraries (ci.yml: Replace
-# libcrypt): musl, whose crypt (MIT, BSD-3-Clause, and public domain)
-# stands in for libxcrypt.
-#
-# Each names mirrors, which .github/scripts/fetch_pin.rb (the only
-# reader of these pins) tries in order when the url does not serve the
-# file. Every download is checked against the one sha256, so a mirror
-# serves these exact bytes or is refused. musl's mirrors are Alpine's
-# distfiles for its 3.22 release and Debian's original tarball; each was
-# downloaded and matched against the sha256 on 2026-11-03, when
-# musl.libc.org had stopped answering.
-replaceability:
-  musl:
-    version: 1.2.5
-    url: https://musl.libc.org/releases/musl-1.2.5.tar.gz
-    sha256: a9a118bbe84d8764da0ea0d28b3ab3fae8477fc7e4085d90102b8596fc7c75e4
-    mirrors:
-      - https://distfiles.alpinelinux.org/distfiles/v3.22/musl-1.2.5.tar.gz
-      - https://deb.debian.org/debian/pool/main/m/musl/musl_1.2.5.orig.tar.gz
-
 # The mobile runtimes (ADR 099): CRuby built from its own source for
 # iOS and iPadOS and for Android, interpreter only, as a shared library
 # with its extensions as files, which no prebuilt Ruby offers. Each builds on its
@@ -729,23 +571,6 @@ mobile:
       arm64-darwin:
         url: https://dl.google.com/android/repository/android-ndk-r30-darwin.zip
         sha256: d125634de97b26deb1e1bb1a562f9d839aa5803d1784a1e414485f5ccbe6739f
-  gradle:
-    version: 9.9.3
-    url: https://services.gradle.org/distributions/gradle-9.9.3-bin.zip
-    sha256: 4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b
-    # Gradle's wrapper, which every project fledge android project writes
-    # carries (lib/fledge/templates/android/gradle/wrapper), as Gradle
-    # publishes its SHA-256 at the distribution's URL with -wrapper.jar.sha256.
-    wrapper_sha256: 3b8a25775a69158b5ad2b1d17a80a88dc7b40a352a73eb27d06c612a7ce68e98
-  agp: 9.4.1
-  xcodegen:
-    version: 2.49.0
-    url: https://github.com/yonaskolb/XcodeGen/releases/download/2.49.0/xcodegen.zip
-    sha256: ae5598b33a19ad1e23e775d6648f97375c3529c970905f489358a21055b65e53
-  bundletool:
-    version: 1.18.3
-    url: https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
-    sha256: a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29
 
 # The musl Linux runtimes (x86_64-linux-musl, aarch64-linux-musl):
 # CRuby built from its source on a computer of each, in

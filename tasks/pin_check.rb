@@ -38,20 +38,7 @@ class PinCheck
   # What is wrong with the move to +to+, as sentences; none when it
   # passes.
   def problems(to)
-    downloads + licenses(to).compact + verifications(to)
-  end
-
-  # Each component the entry's verified names that a verification
-  # metadata file lacks at +to+. Gradle refuses an artifact its file has
-  # no entry for, and a file records each system's artifacts, so only a
-  # run on each system can seed it (tasks/gradle_dependencies.rb), which
-  # a move on the watch's one runner can't.
-  private def verifications(to)
-    @entry.fetch("verified", {}).flat_map do |path, components|
-      text = @after.fetch(path)
-      components.reject { |component| text.include?(%(<component group="#{component.split(':').first}" name="#{component.split(':').last}" version="#{to}">)) }
-        .map { |component| "#{path} has no entry for #{component} #{to}: seed it on Linux, macOS, and Windows with `ruby tasks/gradle_dependencies.rb seed STORE --write`, and land that before the move" }
-    end
+    downloads + licenses(to).compact
   end
 
   # Each file new to runtime/sources.yml, downloaded and checked.

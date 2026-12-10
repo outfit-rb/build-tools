@@ -97,6 +97,16 @@ class PinMoveTest < Minitest::Test
     JSON.generate([{ "tag_name" => "v3.8.1", "assets" => [{ "browser_download_url" => LIBFFI_381, "digest" => digest }] }])
   end
 
+  # An upstream of no pin of Outfit's, the Android Gradle plugin's, whose
+  # recorded answers keep the watch's and the move's reading of a Maven
+  # repository's metadata, and of a plain value pin, under test.
+  AGP = {
+    "pins" => ["mobile.agp"],
+    "page" => "https://dl.google.com/android/maven2/com/android/tools/build/gradle/maven-metadata.xml",
+    "pattern" => "<version>(?<version>[^<]+)</version>",
+    "names" => ["Android Gradle plugin", "AGP"],
+  }.freeze
+
   def entries
     YAML.safe_load_file(File.join(ROOT, "runtime/upstreams.yml")).fetch("watched")
   end
@@ -281,19 +291,9 @@ class PinMoveTest < Minitest::Test
     assert_equal pinned, Digest::SHA256.file(File.join(ROOT, CA_FIXTURE)).hexdigest
   end
 
-  def test_gradle_moves_its_pin_and_keeps_the_wrapper
-    checkout({}) do |root|
-      new_url = "https://services.gradle.org/distributions/gradle-9.9.2-bin.zip"
-      move = mover(root, Answers.new("#{new_url}.sha256" => "ef" * 32))
-      move.call(finding("gradle", "9.8.2", "9.9.2"))
-
-      assert_includes move.read("runtime/sources.yml"), "sha256: #{'ef' * 32}\n    wrapper_sha256: 3b8a25775a69158b5ad2b1d17a80a88dc7b40a352a73eb27d06c612a7ce68e98\n"
-    end
-  end
-
   def test_a_plain_value_pin_and_a_file_whose_pattern_no_longer_matches
     path = "tasks/android_project.rb"
-    also = { "agp" => { "also" => { path => ['AGP = "(?<version>[^"]+)"'] } } }
+    also = { "agp" => AGP.merge("also" => { path => ['AGP = "(?<version>[^"]+)"'] }) }
     checkout(path => "      AGP = \"9.4.1\"\n") do |root|
       move = mover(root, Answers.new({}), also)
       move.call(finding("agp", "9.4.1", "9.5.2"))
@@ -739,8 +739,8 @@ class PinMoveTest < Minitest::Test
   end
 
   def test_a_second_move_before_a_release_keeps_the_version_the_changelog_moved_from
-    checkout("lib/fledge/mobile_project/android.rb" => "AGP = \"9.4.1\"\n") do |root|
-      move = mover(root, Answers.new({}))
+    checkout do |root|
+      move = mover(root, Answers.new({}), "agp" => AGP)
       move.call(finding("agp", "9.4.1", "9.5.0"))
       move.call(finding("agp", "9.5.0", "9.5.2"))
 

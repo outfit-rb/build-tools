@@ -59,6 +59,16 @@ class PinWatchTest < Minitest::Test
     "pattern" => '/NSIS%203/(?<version>3\.\d+(?:\.\d+)?)/',
   }.freeze
 
+  # An upstream of no pin of Outfit's, the Android Gradle plugin's, whose
+  # recorded answers keep the watch's and the move's reading of a Maven
+  # repository's metadata, and of a plain value pin, under test.
+  AGP = {
+    "pins" => ["mobile.agp"],
+    "page" => "https://dl.google.com/android/maven2/com/android/tools/build/gradle/maven-metadata.xml",
+    "pattern" => "<version>(?<version>[^<]+)</version>",
+    "names" => ["Android Gradle plugin", "AGP"],
+  }.freeze
+
   def watch(sources, upstreams)
     PinWatch.new(sources:, upstreams: upstreams.map { |name, entry| PinWatch::Upstream.from(name, entry) }, unwatched: {})
   end
@@ -76,7 +86,7 @@ class PinWatchTest < Minitest::Test
     named = watch.upstreams.flat_map(&:pins) + watch.unwatched.keys
 
     assert_includes watch.components, "mobile.xcode", "a plain value is a component"
-    assert_includes watch.components, "mobile.xcodegen", "a mapping of components is not one"
+    assert_includes watch.components, "mobile.ndk", "a mapping of components is not one"
     assert_empty watch.unaccounted, "runtime/upstreams.yml names neither where these are released nor why they are not watched"
     assert_empty named - watch.components, "runtime/upstreams.yml names what runtime/sources.yml does not pin"
   end
@@ -292,33 +302,6 @@ class PinWatchTest < Minitest::Test
     assert_match(%r{\A#{JAMMY}/dists/jammy/main/binary-amd64/Packages\.gz is no gzip-compressed index: }, found.error)
   end
 
-  # The set of Ubuntu 24.04's desktop tools is each package's file as the
-  # first suite listed that has it names it: noble-updates' builds of the
-  # libraries, and noble's of the two tools.
-  def test_the_pinned_desktop_tools_of_ubuntu_noble_are_the_builds_the_indexes_name
-    found = PinWatch.load(ROOT).run(Answers.new).find { |finding| finding.name == "ubuntu-noble-desktop-tools" }
-
-    assert_equal [:current, nil, nil], [found.status, found.error, found.newer]
-  end
-
-  # Debian trixie's set comes from trixie's index alone (its -updates and
-  # -security publish no .gz index, and the second is another archive).
-  def test_the_pinned_desktop_tools_of_debian_trixie_are_the_builds_the_index_names
-    found = PinWatch.load(ROOT).run(Answers.new).find { |finding| finding.name == "debian-trixie-desktop-tools" }
-
-    assert_equal [:current, nil, nil], [found.status, found.error, found.newer]
-  end
-
-  def test_the_pinned_libpng_of_each_check_image_is_the_build_the_indexes_name
-    report = PinWatch.load(ROOT).run(Answers.new)
-
-    %w[ubuntu-noble-libpng debian-trixie-libpng].each do |name|
-      found = report.find { |finding| finding.name == name }
-
-      assert_equal [:current, nil, nil], [found.status, found.error, found.newer], name
-    end
-  end
-
   def test_todays_pins_and_todays_answers_leave_no_upstream_unread
     report = PinWatch.load(ROOT).run(Answers.new)
 
@@ -355,7 +338,7 @@ class PinWatchTest < Minitest::Test
 
   def test_a_prerelease_counts_only_for_a_pin_that_is_one
     libyaml = finding({ "mobile" => { "libyaml" => { "version" => "0.2.5" } } }, "libyaml", entry("libyaml").merge("pins" => ["mobile.libyaml"]))
-    agp = finding({ "mobile" => { "agp" => "9.4.1" } }, "agp")
+    agp = finding({ "mobile" => { "agp" => "9.4.1" } }, "agp", AGP)
     preview = "ruby-4.1.0-preview2\thttps://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview2.tar.gz\tx\n"
     stamps = { "https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview2.tar.gz" => "Mon, 02 Nov 2026 10:00:00 GMT", "url.tar.gz" => "Mon, 02 Nov 2026 10:00:00 GMT" }
     ruby = -> (version, body) { finding({ "ruby" => { "version" => version } }, "ruby", entry("ruby").merge("pins" => ["ruby"]), Answers.new({ entry("ruby")["page"] => body }, stamps)) }

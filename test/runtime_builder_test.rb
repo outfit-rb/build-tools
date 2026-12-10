@@ -132,14 +132,12 @@ class RuntimeBuilderTest < Minitest::Test
   end
 
   # A pin names mirrors only where RuntimeBuilder#fetch_pin reads it, so
-  # that a mirror is tried: .github/scripts/fetch_pin.rb, which alone reads
-  # the replaceability pins, and RuntimeBuilder::Msys2, which reads
+  # that a mirror is tried: RuntimeBuilder::Msys2, which reads
   # MSYS2's base archive, its signature, and the keyring.
   def test_only_the_pins_fetch_pin_reads_name_mirrors_and_each_is_https
     mirrored = mirrored_pins(builder("x86_64-linux").sources)
 
-    assert_equal [%w[msys2 base], %w[msys2 base signature], %w[msys2 keyring], %w[replaceability musl]],
-      mirrored.keys.sort
+    assert_equal [%w[msys2 base], %w[msys2 base signature], %w[msys2 keyring]], mirrored.keys.sort
     mirrored.each_value do |urls|
       refute_empty urls
       urls.each { |url| assert_match(%r{\Ahttps://}, url) }

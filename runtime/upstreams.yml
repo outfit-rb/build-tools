@@ -193,32 +193,6 @@ watched:
     page: https://hub.docker.com/v2/namespaces/library/repositories/ruby/tags/4.1.0-preview1-alpine3.24
     pattern: '"tag_last_pushed": ?"(?<version>\d{4}-\d{2}-\d{2})'
     ships: false
-  alpine:
-    pins: [images.alpine]
-    page: https://hub.docker.com/v2/namespaces/library/repositories/alpine/tags?page_size=100
-    pattern: '"name": ?"(?<version>\d+\.\d+\.\d+)"'
-    line: 2
-    ships: false
-  debian-trixie-slim:
-    pins: [images.debian-trixie-slim]
-    page: https://hub.docker.com/v2/namespaces/library/repositories/debian/tags/trixie-slim
-    pattern: '"tag_last_pushed": ?"(?<version>\d{4}-\d{2}-\d{2})'
-    ships: false
-  ubuntu-noble:
-    pins: [images.ubuntu-noble]
-    page: https://hub.docker.com/v2/namespaces/library/repositories/ubuntu/tags/24.04
-    pattern: '"tag_last_pushed": ?"(?<version>\d{4}-\d{2}-\d{2})'
-    ships: false
-  almalinux-8:
-    pins: [images.almalinux-8]
-    page: https://hub.docker.com/v2/namespaces/library/repositories/almalinux/tags/8
-    pattern: '"tag_last_pushed": ?"(?<version>\d{4}-\d{2}-\d{2})'
-    ships: false
-  amazonlinux-2023:
-    pins: [images.amazonlinux-2023]
-    page: https://hub.docker.com/v2/namespaces/library/repositories/amazonlinux/tags/2023
-    pattern: '"tag_last_pushed": ?"(?<version>\d{4}-\d{2}-\d{2})'
-    ships: false
   ubuntu-jammy:
     pins: [images.ubuntu-jammy]
     page: https://hub.docker.com/v2/namespaces/library/repositories/ubuntu/tags/22.04
@@ -232,48 +206,6 @@ watched:
     suites: [jammy-updates, jammy-security, jammy]
     components: [main, universe]
     names: [Ubuntu 22.04's packages]
-    ships: false
-  # The Ubuntu 24.04 packages the .deb install check installs, read from
-  # the Packages index of each suite below each platform's archive in
-  # runtime/sources.yml.
-  ubuntu-noble-desktop-tools:
-    pins: [ubuntu-noble-desktop-tools]
-    suites: [noble-updates, noble-security, noble]
-    components: [main]
-    names: [Ubuntu 24.04's desktop tools]
-    ships: false
-  # The Debian 13 packages the .deb install check installs, read from
-  # trixie's Packages index below each platform's archive in
-  # runtime/sources.yml.
-  debian-trixie-desktop-tools:
-    pins: [debian-trixie-desktop-tools]
-    suites: [trixie]
-    components: [main]
-    names: [Debian 13's desktop tools]
-    ships: false
-  # The libpng the system-library check installs in each image, read from
-  # the same indexes as the desktop tools above.
-  ubuntu-noble-libpng:
-    pins: [ubuntu-noble-libpng]
-    suites: [noble-updates, noble-security, noble]
-    components: [main]
-    names: [Ubuntu 24.04's libpng]
-    ships: false
-  debian-trixie-libpng:
-    pins: [debian-trixie-libpng]
-    suites: [trixie]
-    components: [main]
-    names: [Debian 13's libpng]
-    ships: false
-  debian-bookworm-slim:
-    pins: [images.debian-bookworm-slim]
-    page: https://hub.docker.com/v2/namespaces/library/repositories/debian/tags/bookworm-slim
-    pattern: '"tag_last_pushed": ?"(?<version>\d{4}-\d{2}-\d{2})'
-    ships: false
-  archlinux-base-devel:
-    pins: [images.archlinux-base-devel]
-    page: https://hub.docker.com/v2/namespaces/library/repositories/archlinux/tags/base-devel
-    pattern: '"tag_last_pushed": ?"(?<version>\d{4}-\d{2}-\d{2})'
     ships: false
   # The Alpine packages CI installs, one upstream for each package of
   # the mapping alpine-packages, read from the branch's index for each
@@ -419,35 +351,6 @@ watched:
       licenses: [compiler-rt-ndk]
       also:
         mise.android.toml: ['\[tools\."http:android-ndk"\]\nversion = "(?<version>[^"]+)"']
-  gradle:
-    pins: [mobile.gradle]
-    page: https://services.gradle.org/versions/current
-    pattern: '"version" : "(?<version>[^"]+)"'
-    names: [Gradle]
-    checksum: beside
-    keep: [wrapper_sha256]
-    advisories:
-      git: https://github.com/gradle/gradle
-      tag: v{version}
-  agp:
-    pins: [mobile.agp]
-    page: https://dl.google.com/android/maven2/com/android/tools/build/gradle/maven-metadata.xml
-    pattern: '<version>(?<version>[^<]+)</version>'
-    names: [Android Gradle plugin, AGP]
-    verified:
-      runtime/mobile/android/gradle/verification-metadata.xml: [com.android.tools.build:gradle, com.android.library:com.android.library.gradle.plugin]
-      runtime/mobile/android-app-verification-metadata.xml: [com.android.tools.build:gradle, com.android.application:com.android.application.gradle.plugin]
-    advisories:
-      ecosystem: Maven
-      package: com.android.tools.build:gradle
-  xcodegen:
-    pins: [mobile.xcodegen]
-    github: yonaskolb/XcodeGen
-    tag: '\A(?<version>\d+\.\d+\.\d+)\z'
-    ships: false
-    names: [XcodeGen]
-    also:
-      mise.toml: ['\[tools\."http:xcodegen"\]\nversion = "(?<version>[^"]+)"']
   # The Xcode whose compilers build the macOS and iOS runtimes, which CI
   # selects by version on its macos-26 runners, since Apple publishes no
   # download to pin: the versions the readme of that image, in GitHub's
@@ -466,15 +369,9 @@ watched:
     named: [test/runtime_builder_ios_rubies_test.rb]
     advisories:
       none: OSV has no ecosystem for Xcode.
-  bundletool:
-    pins: [mobile.bundletool]
-    github: google/bundletool
-    tag: '\A(?<version>\d+\.\d+\.\d+)\z'
-    ships: false
 
 # Components that are not watched on their own, each with the reason.
 unwatched:
-  replaceability.musl: CI's stand-in for libxcrypt in the replaceability proof, which no runtime carries.
   msys2.base: Runs the build's shell and make, and ships nothing; the move cannot rewrite the mirrors and signature beside its URL, so a person moves it when the MSYS programs of msys2.packages (make, Perl) need a newer MSYS2 runtime than it holds.
   msys2.keyring: Checks the packages' signatures, and ships nothing; it moves when MSYS2 signs a package with a key it lacks.
   manylinux-ruby: Runs the glibc runtimes' builder and fledge build in the manylinux image, and ships nothing; a person moves it with the ruby pin.
