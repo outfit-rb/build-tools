@@ -400,8 +400,6 @@ class PinMoveTest < Minitest::Test
 
   RUST_FILES = {
     "mise.toml" => "# (channel-rust-1.99.1.toml).\nrust = { version = \"1.99.1\", profile = \"minimal\", os = [\"linux\", \"macos\"] }\n",
-    "mise.rust.toml" => "rust = [\n  { version = \"1.99.1\", profile = \"minimal\", os = [\"linux\", \"macos\"] },\n" \
-      "  { version = \"1.99.1-x86_64-pc-windows-gnu\", profile = \"minimal\", os = [\"windows/x64\"] },\n]\n",
   }.freeze
 
   # Rust compiles YJIT and ZJIT into the rubies' Ruby with its standard

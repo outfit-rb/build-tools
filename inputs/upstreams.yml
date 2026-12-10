@@ -131,8 +131,7 @@
 #   the records of what changed (CHANGELOG.md), and the files of named.
 # named: files that name the version for itself and not as the pin: a
 #   fact about that release, a source cited at it, a test's own data,
-#   another build's copy of the same input (mise.toml's MSYS2 zlib), or
-#   the same release used for another purpose (mise.rust.toml's LLVM). A
+#   another build's copy of the same input (mise.toml's MSYS2 zlib). A
 #   move leaves them as they are, and they stay true.
 #
 # A version that Ruby's Gem::Version calls a prerelease (one with a
@@ -289,7 +288,6 @@ watched:
       pattern: '\[pkg\.rustc\]\nversion = "[^"]*"\ngit_commit_hash = "(?<evidence>\h{40})"'
     also:
       mise.toml: ['^rust = \{ version = "(?<version>[\d.]+)"', 'channel-rust-(?<version>[\d.]+)\.toml']
-      mise.rust.toml: ['^  \{ version = "(?<version>[\d.]+)", profile', '^  \{ version = "(?<version>[\d.]+)-x86_64-pc-windows-gnu"']
   # OpenSSL's 3.5 line, its long-term support release, which it supports
 # until 2030-04-08 (https://openssl-library.org/policies/releasestrat/),
 # where a release after 3.5 is supported for 13 months. The pin stays in

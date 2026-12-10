@@ -20,12 +20,11 @@ min_version = "2026.10.11"
 fetch_remote_versions_timeout = "5m"
 
 [tools]
-# Fledge runs on Ruby's master until Ruby 4.1.0 is out, as its rubies'
-# Ruby is built from it (inputs/sources.yml's ruby-master). On macOS and
+# The build tasks run on Ruby's master until Ruby 4.1.0 is out, as the
+# rubies' Ruby is built from it (inputs/sources.yml's ruby-master). On macOS and
 # Linux, mise's ruby-dev compiles it, once, and keeps that build until
 # mise uninstall ruby@ruby-dev. Once Ruby 4.1.0 is out, ruby-dev becomes
-# "latest", Ruby's newest release, along with the Ruby that README.md and
-# docs/tutorial.md name. mise has no ruby-dev on Windows, so the
+# "latest", Ruby's newest release. mise has no ruby-dev on Windows, so the
 # rubyinstaller-head table below installs RubyInstaller's head build
 # there; the table goes once RubyInstaller publishes Ruby 4.1.0, and
 # mise's own ruby installs that release on Windows too.
@@ -63,37 +62,25 @@ uv = "0.13.4"
 # shellcheck checking each step's script.
 actionlint = "1.7.12"
 shellcheck = "0.11.0"
-# usage checks the command line's Usage spec, docs/reference/fledge.usage.kdl
-# (rake usage:lint, in the gate), and its explain command reads the spec in
-# test/integration/command_line_contract_test.rb.
-usage = "7.4.1"
 # jq runs in .github/scripts/pin-watch.sh, and a stock Windows computer
 # has none. From mise's aqua registry, where mise checks the SHA-256 in
 # the release's sha256sum.txt and the release's GitHub attestation; the
-# newest release, which has a build for every system Fledge's tests run
-# on.
+# newest release, which has a build for every system the tests run on.
 jq = "1.8.2"
-# Rust compiles the Rust gems of the examples and fixtures: rust_phone's
-# for each phone's targets, whose standard libraries rustup adds (the
-# iOS device and Simulator, and Android's arm64-v8a and x86_64), and
-# rust_lengths' for the desktop. The release CI's
-# RUST_TOOLCHAIN names, which the pin watch moves with ruby-build's
-# Rust (inputs/upstreams.yml, rust). mise
-# installs it with rustup, which checks every component it downloads
-# against the SHA-256 that release's manifest lists
-# (channel-rust-1.100.1.toml). x64 Windows's Rust is in mise.rust.toml,
-# with the LLVM that compiling a Rust gem needs there, and not here as
-# a second entry for Windows: mise 2026.10.11, the release CI pins,
-# installs every entry of a tool named on its command line whatever
-# its os, so CI's mise install ruby rust on Linux and macOS would try
-# Windows's toolchain and fail. Each tool here has one entry.
+# Rust compiles YJIT and ZJIT into the Android ruby: Ruby's configure
+# runs the rustc on PATH for each of Android's targets
+# (tasks/ruby_builder/android.rb), whose standard libraries rustup adds.
+# The pin watch moves it with ruby-build's Rust (inputs/upstreams.yml,
+# rust). mise installs it with rustup, which checks every component it
+# downloads against the SHA-256 that release's manifest lists
+# (channel-rust-1.100.1.toml).
 rust = { version = "1.100.1", profile = "minimal", targets = "aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-linux-android,x86_64-linux-android", os = ["linux", "macos"] }
 
 # Alibi fails the gate on a banned way of switching a check off, such as a
 # steep:ignore comment, that has no alibi (rake lint:alibi, .config/alibi/).
 # From setdef/Alibi's releases, which mise checks against the SHA-256 that
 # GitHub records for each asset. Each release carries its own Ruby, which
-# strip_components and bin_path keep off PATH, so that Fledge's Ruby stays
+# strip_components and bin_path keep off PATH, so that the Ruby above stays
 # first. The version is exact: mise holds "latest" back until a release is
 # a day old, and a gate that moves under a push is no gate. Alibi has no
 # build for an Intel Mac, so os leaves one out, where the entry would fail
@@ -154,8 +141,8 @@ platforms.windows-x64 = { url = "https://github.com/ip7z/7zip/releases/download/
 platforms.windows-arm64 = { url = "https://github.com/ip7z/7zip/releases/download/26.05/7z2605-extra.7z", checksum = "sha256:f27a8f103c84785026edcba1f67faf1357225df9d19ddb0b7760d55947141bc7", bin_path = "arm64" }
 
 # On Windows, RubyInstaller's head build, its own rolling build of Ruby's
-# master, which Fledge runs on there; no ruby is built from it, since
-# every ruby's Ruby is Fledge's own build. mise's http backend unpacks
+# master, which the build tasks run on there; no ruby is built from it,
+# since every ruby's Ruby is built from source. mise's http backend unpacks
 # the 7-Zip archive and puts its bin/ on PATH. The URL serves each day's
 # build in place of the last, so no SHA-256 can name it, and mise checks
 # neither the archive's PGP signature nor an attestation; mise installs
@@ -184,189 +171,18 @@ os = ["windows"]
 platforms.windows-x64 = { url = "https://github.com/ruby/setup-msys2-gcc/releases/download/v20261112.002116/msys2-ucrt64.7z", checksum = "sha256:2b1b2508f754bfed6e343b7a1f8211646c8df3bb7fb9cb5a42592929f11f1499", bin_path = "ucrt64/bin" }
 platforms.windows-arm64 = { url = "https://github.com/ruby/setup-msys2-gcc/releases/download/v20261112.002116/msys2-clangarm64.7z", checksum = "sha256:8c95e197ce13c53c48a0a3b13c0e73bdd7e7989579e2231b400dd19b559d74e7", bin_path = "clangarm64/bin" }
 
-# On Windows, Microsoft's MakeAppx, which fledge build runs to make an
-# MSIX package (Outfit::Msix), and signtool, from Microsoft's own
-# Microsoft.Windows.SDK.BuildTools package on nuget.org, by the SHA-256
-# of the package as downloaded when it was pinned, for a Windows
-# computer with no Windows SDK installed (GitHub's runners have one).
-# The package is a zip; bin_path puts its tools' folder for this
-# computer's architecture on PATH, where fledge build looks first
-# (Outfit::WindowsSdk). Installing it accepts the Windows SDK's license
-# terms (https://aka.ms/WinSDKLicenseURL). It runs at build time only,
-# and no ruby or app carries it.
-[tools."http:windows-sdk-buildtools"]
-version = "10.0.28000.2705"
-os = ["windows"]
-platforms.windows-x64 = { url = "https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.buildtools/10.0.28000.2705/microsoft.windows.sdk.buildtools.10.0.28000.2705.nupkg", checksum = "sha256:8bfdfb6ca2633f531cf80b5fa22512ba61a394d7988f0970db83baadc67929ed", format = "zip", bin_path = "bin/10.0.28000.0/x64" }
-platforms.windows-arm64 = { url = "https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.buildtools/10.0.28000.2705/microsoft.windows.sdk.buildtools.10.0.28000.2705.nupkg", checksum = "sha256:8bfdfb6ca2633f531cf80b5fa22512ba61a394d7988f0970db83baadc67929ed", format = "zip", bin_path = "bin/10.0.28000.0/arm64" }
-
-# On Windows, PowerShell 7, which runs the PowerShell scripts in
-# .github/scripts as CI runs them (pwsh -NoProfile -File SCRIPT), on a
-# Windows computer that has only Windows PowerShell, whose execution
-# policy may forbid scripts; pwsh's own default on Windows,
-# RemoteSigned, runs a local one. PowerShell's own release zips, by the
-# SHA-256 its hashes.sha256 and GitHub both record. It runs on a
-# contributor's computer only, and no ruby or app carries it.
-[tools."http:pwsh"]
-version = "7.6.9"
-os = ["windows"]
-platforms.windows-x64 = { url = "https://github.com/PowerShell/PowerShell/releases/download/v7.6.9/PowerShell-7.6.9-win-x64.zip", checksum = "sha256:ce7484804c0f0ad4dda10c958e71acdaf7eebfb22505c1b480f89e0e9f1da94d" }
-platforms.windows-arm64 = { url = "https://github.com/PowerShell/PowerShell/releases/download/v7.6.9/PowerShell-7.6.9-win-arm64.zip", checksum = "sha256:2157fb002178e606c2a5532c56647118d90d029742f04d4900a71e3b478c2363" }
-
-# On macOS, XcodeGen, which writes the Xcode project of fledge ios project
-# (Outfit::MobileProject::IOS) and so runs in the iOS integration tests
-# and test/mobile_build_test.rb. A developer installs it themselves, and
-# so does CI, from inputs/sources.yml's mobile pin; this is the same
-# release, by the same URL and SHA-256, which
-# test/contributor_tools_test.rb keeps equal to that pin. Its one zip
-# holds a universal binary for Apple silicon and Intel, in xcodegen/bin
-# beside the share/ folder it reads its presets from. It runs on a
-# contributor's computer only, and no ruby or app carries it.
-[tools."http:xcodegen"]
-version = "2.49.0"
-os = ["macos"]
-platforms.macos-arm64 = { url = "https://github.com/yonaskolb/XcodeGen/releases/download/2.49.0/xcodegen.zip", checksum = "sha256:ae5598b33a19ad1e23e775d6648f97375c3529c970905f489358a21055b65e53", bin_path = "xcodegen/bin" }
-platforms.macos-x64 = { url = "https://github.com/yonaskolb/XcodeGen/releases/download/2.49.0/xcodegen.zip", checksum = "sha256:ae5598b33a19ad1e23e775d6648f97375c3529c970905f489358a21055b65e53", bin_path = "xcodegen/bin" }
-
-# CMake, which test/fixtures/cmake_phone's extconf.rb runs for each of the
-# phone's targets, as a gem's own extconf.rb may: 3.21 or later reads
-# the toolchain file Fledge names in CMAKE_TOOLCHAIN_FILE from the
-# environment, and the iOS slice's toolchain is CMake's own iOS support.
-# A stock Mac and a stock Linux computer have no CMake, and GitHub's
-# runner images happen to; here every computer gets this one, first on
-# PATH under mise x. Kitware's release, whose SHA-256 is Kitware's own
-# (cmake-3.31.6-SHA-256.txt, published beside it). Each archive holds
-# one top-level folder, which strip_components takes off, so that
-# bin_path names a folder and a computer's own CMake does not come
-# first. The Mac's one archive is universal and holds CMake.app, whose
-# Contents/bin has the cmake that finds its modules in Contents/share.
-# It runs at build time only, and no ruby or app carries it. On
-# Windows it builds examples/lota_pop's Lota from source, whose
-# dependencies Lota's build configures with CMake and Ninja (below), in
-# Kitware's archive for Windows, which holds one top-level folder too.
-[tools."http:cmake"]
-version = "3.31.6"
-os = ["linux", "macos", "windows"]
-platforms.windows-x64 = { url = "https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-windows-x86_64.zip", checksum = "sha256:d163cd3ab4959b0a53fa8988f2ddbd2e6c501658201e6a154386bad9dbe4f836", bin_path = "bin", strip_components = 1 }
-platforms.windows-arm64 = { url = "https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-windows-arm64.zip", checksum = "sha256:fa648fd417f44e6cb08928964a480ade0d18df421f9b623639dba22f9b301e4e", bin_path = "bin", strip_components = 1 }
-platforms.linux-x64 = { url = "https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-linux-x86_64.tar.gz", checksum = "sha256:5a1133ff103c71eb5120e2cc3de922733e7d8a26a98ae716397e8676adb367bf", bin_path = "bin", strip_components = 1 }
-platforms.linux-arm64 = { url = "https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-linux-aarch64.tar.gz", checksum = "sha256:b4cc788d63112b2749b40627e719eb5d3b8ed8f00c36d77189f4019cfe64bc9e", bin_path = "bin", strip_components = 1 }
-platforms.macos-arm64 = { url = "https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-macos-universal.tar.gz", checksum = "sha256:330b9514f5112e5ed4fb08b8b05803b776fd9b539a6ae12927d14dcc0ee2ba8d", bin_path = "CMake.app/Contents/bin", strip_components = 1 }
-platforms.macos-x64 = { url = "https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-macos-universal.tar.gz", checksum = "sha256:330b9514f5112e5ed4fb08b8b05803b776fd9b539a6ae12927d14dcc0ee2ba8d", bin_path = "CMake.app/Contents/bin", strip_components = 1 }
-
-# Ninja, the generator Lota's build names for CMake on Windows, where
-# MSYS2 above has none, for examples/lota_pop. ninja-build's release,
-# whose SHA-256 is the one GitHub lists for each asset; each archive
-# holds ninja.exe alone. It runs at build time only.
-[tools."http:ninja"]
-version = "1.13.2"
-os = ["windows"]
-platforms.windows-x64 = { url = "https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-win.zip", checksum = "sha256:07fc8261b42b20e71d1720b39068c2e14ffcee6396b76fb7a795fb460b78dc65" }
-platforms.windows-arm64 = { url = "https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-winarm64.zip", checksum = "sha256:e52f0bdef9dfb1003229dbd6508a508c4073fd017247002adc66e5e806cb0391" }
-
-# ccache, which CI's legs put before the compiler for
-# examples/lota_pop, through CMAKE_C_COMPILER_LAUNCHER and
-# CMAKE_CXX_COMPILER_LAUNCHER, which Lota's extconf.rb passes to CMake:
-# fledge build compiles LÖVE's engine and Lota's extension afresh in
-# each build, and the cache keeps what a developer's computer keeps
-# between builds. ccache's release, whose SHA-256 is the one GitHub
-# lists for each asset; each archive holds one top-level folder, which
-# strip_components takes off. It runs at build time only.
-[tools."http:ccache"]
-version = "4.14.4"
-platforms.linux-x64 = { url = "https://github.com/ccache/ccache/releases/download/v4.14.4/ccache-4.14.4-linux-x86_64-glibc.tar.gz", checksum = "sha256:239cfd2344a3de92629c7a517fea55f6d81f72bfcfae16075e6415628a57202a", strip_components = 1 }
-platforms.linux-arm64 = { url = "https://github.com/ccache/ccache/releases/download/v4.14.4/ccache-4.14.4-linux-aarch64-glibc.tar.gz", checksum = "sha256:03e7145f444b74be668ab85b71810ab8b561fb48f12aa2e7703b090d2f3aed00", strip_components = 1 }
-platforms.macos-arm64 = { url = "https://github.com/ccache/ccache/releases/download/v4.14.4/ccache-4.14.4-darwin.tar.gz", checksum = "sha256:de1429cbcd37d761c5b01153aa99f6f7df7b9a6796d0bd6661bea72782954c72", strip_components = 1 }
-platforms.windows-x64 = { url = "https://github.com/ccache/ccache/releases/download/v4.14.4/ccache-4.14.4-windows-x86_64.zip", checksum = "sha256:e3084bd3660319dd27d561edb95e33a926b11ca1617985ea50ed8a2ec24fe80e", strip_components = 1 }
-platforms.windows-arm64 = { url = "https://github.com/ccache/ccache/releases/download/v4.14.4/ccache-4.14.4-windows-aarch64.zip", checksum = "sha256:e69a95ddc9772eb14dda60fd1e0cbb7b4b16f8a92f130654139f7f3edebc2b15", strip_components = 1 }
-
-# On macOS, the pkg-config and xzcat commands that compiling sqlite3 and
-# nokogiri from source runs, as they compile on the Ruby 4.1 above,
-# which their precompiled gems do not take (CONTRIBUTING.md): sqlite3's
-# extconf.rb and mini_portile2 run pkg-config by that name, and
-# mini_portile2 unpacks libxml2's .tar.xz with xzcat. A stock Mac has
-# neither; Homebrew's pkgconf and xz bring them, and CI's runners have
-# both. pkgconf comes from PyPI's pkgconf wheel (pypackaging-native/
-# pkgconf-pypi), a pkgconf built with no library but the system's, by
-# the SHA-256 PyPI records for each file, renamed pkg-config, the one
-# name mini_portile2 runs. xz comes from pkgx's build of it, whose
-# programs find their liblzma beside them, by the SHA-256 its
-# .sha256sum lists. Under mise x these come first on PATH even where
-# Homebrew has its own, so every Mac compiles the gems with the same
-# tools, and a pkg-config that knows only its own folders finds none of
-# Homebrew's libraries. They run at build time only, and no ruby or
-# app carries them.
-[tools."http:pkgconf"]
-version = "3.0.7.post0"
-os = ["macos"]
-platforms.macos-arm64 = { url = "https://files.pythonhosted.org/packages/bf/67/fcd20a9e78fd6bba952e982a86e98e0240a95a216143eab389cbef045d43/pkgconf-3.0.7.post0-py3-none-macosx_11_0_arm64.whl", checksum = "sha256:47cbf6889d84297b9a4e1741ae016daa4e198f3ec8bab7ce74554cc50b77cce4", format = "zip", bin_path = "pkgconf/.bin", rename_exe = "pkg-config" }
-platforms.macos-x64 = { url = "https://files.pythonhosted.org/packages/df/ea/3d7f83f95f53190d1b9abb9f67b5dfdc3ece092110a0bc1fc60115dcfad9/pkgconf-3.0.7.post0-py3-none-macosx_10_9_x86_64.whl", checksum = "sha256:3a688f02e12602b4a2be79d9a54ed598d5c44fc2fe042a7501aae53054e4688d", format = "zip", bin_path = "pkgconf/.bin", rename_exe = "pkg-config" }
-
-[tools."http:xz"]
-version = "5.8.4"
-os = ["macos"]
-platforms.macos-arm64 = { url = "https://dist.pkgx.dev/tukaani.org/xz/darwin/aarch64/v5.8.4.tar.xz", checksum = "sha256:45bac764305accc818c9cea5340361a120464a715d8022bd6293ef44f5d71120", bin_path = "tukaani.org/xz/v5.8.4/bin" }
-platforms.macos-x64 = { url = "https://dist.pkgx.dev/tukaani.org/xz/darwin/x86-64/v5.8.4.tar.xz", checksum = "sha256:d93afe9dbb1b19e4e60c336d6f0893e90be3815c025d482a42e6bdd72bb4b63f", bin_path = "tukaani.org/xz/v5.8.4/bin" }
-
-# On Linux, libclang, which bindgen loads to read Ruby's headers when
-# rb-sys builds a Rust gem. GitHub's
-# runners have one, a stock Linux computer does not. The libclang 18.1.1
-# wheel of PyPI's libclang package (LLVM's own build, which clang's
-# Python bindings load), by the SHA-256 PyPI records for each file. A
-# wheel is a zip, which mise unpacks as it is, so the library is in
-# libclang-18.1.1.data/platlib/clang/native, which the end of this file
-# names. It runs at build time only, and no ruby or app carries it.
-[tools."http:libclang"]
-version = "18.1.1"
-os = ["linux"]
-platforms.linux-x64 = { url = "https://files.pythonhosted.org/packages/1d/fc/716c1e62e512ef1c160e7984a73a5fc7df45166f2ff3f254e71c58076f7c/libclang-18.1.1-py2.py3-none-manylinux2010_x86_64.whl", checksum = "sha256:c533091d8a3bbf7460a00cb6c1a71da93bffe148f172c7d03b1c31fbf8aa2a0b", format = "zip" }
-platforms.linux-arm64 = { url = "https://files.pythonhosted.org/packages/3c/3d/f0ac1150280d8d20d059608cf2d5ff61b7c3b7f7bcf9c0f425ab92df769a/libclang-18.1.1-py2.py3-none-manylinux2014_aarch64.whl", checksum = "sha256:54dda940a4a0491a9d1532bf071ea3ef26e6dbaf03b5000ed94dd7174e8f9592", format = "zip" }
-
 [env]
-# Where the libclang wheel is installed, or on Windows the LLVM of
-# mise.rust.toml, bindgen loads its libclang: LIBCLANG_PATH, which
-# .config/mise/libclang.env sets from OUTFIT_LIBCLANG, names its folder,
-# with forward slashes, and clang-sys then searches that folder alone.
-# Where neither is, as on a Mac or in CI's legs that install only some
-# tools, mise
-# reads no such file and OUTFIT_LIBCLANG is empty, and clang-sys finds
-# the computer's own libclang as before. An empty LIBCLANG_PATH would
-# hide that one, and an empty LIBRARY_PATH, which clang-sys searches
-# too, puts the current folder first in GCC's search for libraries, so
-# neither is set at all there.
-OUTFIT_LIBCLANG = { value = '{% if tools["http:libclang"] is defined %}{{ tools["http:libclang"].path }}/libclang-18.1.1.data/platlib/clang/native{% elif tools["http:llvm"] is defined %}{{ tools["http:llvm"].path | replace(from="\\", to="/") }}/bin{% endif %}', tools = true }
-# On Windows, mise's data folder, where .config/mise/rust-homes.env puts
-# rustup's and cargo's homes, since they would otherwise ask Windows for
-# the account's profile folder and share one store with every workspace.
-# Elsewhere it is empty and no file reads it: an empty RUSTUP_HOME would
-# stop rustup.
-OUTFIT_RUST_HOMES = { value = '{% if os() == "windows" %}{{ env.MISE_DATA_DIR | default(value=xdg_data_home ~ "/mise") | replace(from="\\", to="/") }}{% endif %}' }
 # On Windows, the rest of what `ridk enable` sets, so a shell has what a
 # RubyInstaller user's has: RI_DEVKIT here, the variables that depend on
 # the architecture in .config/mise/windows-ARCH.env (no file exists for
 # another system, and mise reads none). PATH gets the compiler's folder
 # from the msys2 tool above; MSYS2's own usr/bin, which ridk puts on PATH
-# too, RubyInstaller adds itself whenever it installs a gem, as Fledge's
-# builds do (Outfit::NativeBuild). Elsewhere mise sets the two
+# too, RubyInstaller adds itself whenever it installs a gem. Elsewhere mise sets the two
 # variables below empty, and only RubyInstaller reads them. A leg that
-# installs only some of this file's tools (install_args in ci.yml's
-# matrix) has no path for the others, and mise cannot render a path
+# installs only some of this file's tools has no path for the others, and mise cannot render a path
 # it lacks, so each variable is empty there too.
 _.file = [
   { path = ".config/mise/{{ os() }}-{{ arch() }}.env", tools = true },
-  { path = '.config/mise/{% if tools["http:libclang"] is defined or tools["http:llvm"] is defined %}libclang{% else %}none{% endif %}.env', tools = true, expand = true },
-  { path = '.config/mise/{% if os() == "windows" %}rust-homes{% else %}none{% endif %}.env', expand = true },
 ]
 MSYS2_PATH = { value = '{% if os() == "windows" and tools["http:msys2"] is defined %}{{ tools["http:msys2"].path }}{% endif %}', tools = true }
 RI_DEVKIT = { value = '{% if os() == "windows" and tools["http:msys2"] is defined %}{{ tools["http:msys2"].path }}{% endif %}', tools = true }
-# The wheel carries libclang without clang's own headers (stddef.h,
-# stdbool.h), which bindgen's parse of Ruby's headers needs, so where it
-# is installed the C compiler's folder of the same headers is searched
-# after every other, ahead of whatever the environment already gives.
-# Where LLVM is, on Windows, clang gets MinGW's target and the MSYS2
-# above as its sysroot, with forward
-# slashes, since bindgen splits the variable as a shell would, and two
-# defines that keep it out of AVX-512 headers it cannot parse
-# (rust-bindgen #2500). Elsewhere the variable stays as the environment
-# has it, and an empty one adds nothing.
-BINDGEN_EXTRA_CLANG_ARGS = { value = '{% if tools["http:libclang"] is defined %}{% set include = exec(command="cc -print-file-name=include 2>/dev/null || true") %}{% if include %}-idirafter {{ include }} {% endif %}{% elif tools["http:llvm"] is defined %}--target=x86_64-pc-windows-gnu --sysroot={{ tools["http:msys2"].path | replace(from="\\", to="/") }}/ucrt64 -D__AVX512VLFP16INTRIN_H -D__AVX512FP16INTRIN_H {% endif %}{{ get_env(name="BINDGEN_EXTRA_CLANG_ARGS", default="") }}', tools = true }
