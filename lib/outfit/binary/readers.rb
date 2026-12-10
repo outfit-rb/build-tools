@@ -11,8 +11,8 @@ module Outfit
     # its own platform's format with that
     # platform's tool: on a Mac, Xcode's command line tools' objdump
     # (LLVM's), which compiling a gem needs anyway; on Linux, binutils'
-    # objdump; on Windows, the llvm-readobj the Windows ruby carries in
-    # its <tt>tools</tt> folder, since Windows has no such tool. The
+    # objdump; on Windows, the llvm-readobj of the llvm-mingw the build
+    # unpacks, since Windows has no such tool. The
     # license audit, which reads every format of every platform's ruby
     # on one Linux computer in CI, uses LLVM's own llvm-objdump and
     # llvm-readobj, from the llvm-mingw or Android NDK that
@@ -48,7 +48,7 @@ module Outfit
 
       # The readers a build uses on a computer whose
       # operating system is +os+ (Outfit::Platform#os): on Windows,
-      # +readobj+, the ruby's llvm-readobj.
+      # +readobj+, an llvm-readobj.
       #
       # === Example
       #
@@ -57,7 +57,7 @@ module Outfit
       # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
       # SPDX-License-Identifier: MIT-0
       #++
-      #   Outfit::Binary::Readers.local("windows", readobj: "tools/llvm-readobj.exe").reads?(:pe) # => true
+      #   Outfit::Binary::Readers.local("windows", readobj: "tmp/llvm-mingw/bin/llvm-readobj.exe").reads?(:pe) # => true
       #--
       # SPDX-SnippetEnd
       #++

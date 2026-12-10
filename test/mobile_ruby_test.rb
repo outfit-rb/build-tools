@@ -111,8 +111,8 @@ class MobileRubyTest < Minitest::Test
   # succeeds and with another raises EPERM, where the app would end or
   # NotImplementedError rise.
   # The Android ruby keeps the wrappers RubyGems wrote for its gems'
-  # commands in bin/, as a desktop ruby does, where fledge build finds
-  # them (RubyContents#binaries), and leaves out the ruby program
+  # commands in bin/, as a desktop ruby does, where RubyContents#binaries
+  # finds them, and leaves out the ruby program
   # make install put beside them: the ruby's is librubyexe.so,
   # and an app links bin/ruby to it as it starts.
   def test_android_keeps_its_gems_commands_but_not_make_installs_ruby

@@ -14,11 +14,11 @@ require "stringio"
 # and checked against the real inputs/licenses.yml. CI runs it against
 # the four real rubies and the whole trees they come from.
 class LicenseAuditTest < Minitest::Test
-  # The Rust and the OpenSSL that Fledge's build of Ruby, which the glibc
+  # The Rust and the OpenSSL that Outfit's build of Ruby, which the glibc
   # Linux rubies take, compiles in.
   RUST = LicenseEvidence.of("rust-std-macos-linux")
 
-  # The revision the license audit looks for in a Ruby Fledge built.
+  # The revision the license audit looks for in a Ruby Outfit built.
   REVISION = RubySourcePin.revision
   OPENSSL = YAML.safe_load_file(File.expand_path("../inputs/sources.yml", __dir__)).dig("musl-ruby", "openssl", "version")
   ZLIB = YAML.safe_load_file(File.expand_path("../inputs/sources.yml", __dir__)).dig("musl-ruby", "zlib", "version")
@@ -192,7 +192,7 @@ class LicenseAuditTest < Minitest::Test
     end
   end
 
-  # An LGPL library may be linked into a program that is not Fledge's
+  # An LGPL library may be linked into a program that is not Outfit's
   # own when its source and the program's are both published, so whoever
   # receives it can rebuild the program with another copy of the library.
   def test_an_lgpl_library_linked_into_a_component_whose_source_is_published_passes
@@ -203,7 +203,7 @@ class LicenseAuditTest < Minitest::Test
     assert_includes report.present.map(&:id), "linked-lgpl"
   end
 
-  # Fledge's build of Ruby has no GMP, so no entry owns a GNU MP DLL on
+  # Outfit's build of Ruby has no GMP, so no entry owns a GNU MP DLL on
   # either Windows.
   def test_no_entry_owns_a_gnu_mp_dll_on_either_windows
     TestReaders.need(self, :pe)
@@ -241,7 +241,7 @@ class LicenseAuditTest < Minitest::Test
     FileUtils.rm_rf(tree) if tree
   end
 
-  # An LGPL library linked into a component whose source Fledge does not
+  # An LGPL library linked into a component whose source Outfit does not
   # publish fails the policy.
   def test_an_lgpl_library_linked_into_a_component_whose_source_is_unpublished_fails
     write("tools/linked-program", Binaries.elf(payload: "linked-program 1.0 linked-lgpl 2.0"))
@@ -251,7 +251,7 @@ class LicenseAuditTest < Minitest::Test
   end
 
   # The Common Public License asks that a binary say where its source is:
-  # a component under it ships only with its source pinned, which Fledge
+  # a component under it ships only with its source pinned, which Outfit
   # publishes.
   def test_a_component_whose_license_asks_for_its_source_needs_its_source_published
     write("tools/offer/COPYING", "pretend license\n")
@@ -312,8 +312,8 @@ class LicenseAuditTest < Minitest::Test
 
   OUTFIT_RUST = LicenseEvidence.of("rust-std-macos-linux")
 
-  # Fledge's own Ruby archive (tasks/ruby_archive.rb) is a Ruby prefix:
-  # no launcher, no Fledge code in bin/ruby. The audit reads
+  # A Ruby archive (tasks/ruby_archive.rb) is a Ruby prefix, with no
+  # code of Outfit's in bin/ruby. The audit reads
   # it as that build, whatever the platform's Ruby pin names.
   def write_archive_tree
     pins = YAML.safe_load_file(File.expand_path("../inputs/sources.yml", __dir__)).fetch("musl-ruby")
@@ -376,8 +376,8 @@ class LicenseAuditTest < Minitest::Test
     end
   end
 
-  # The notices of the archive speak of the archive, name no app and no
-  # Fledge file, and point at the source inside the archive alone: the
+  # The notices of the archive speak of the archive, name no file of
+  # Outfit's, and point at the source inside the archive alone: the
   # pre-release that holds it carries no source bundle of a release.
   def test_the_notices_of_the_archive_speak_of_the_archive_and_point_at_its_own_sources
     write_archive_tree
@@ -480,8 +480,8 @@ class LicenseAuditTest < Minitest::Test
     assert_equal :forbidden, LicenseAudit.category("AGPL-3.0-or-later")
   end
 
-  # The macOS floor: every Mach-O in a macOS ruby, the launcher and bin/ruby
-  # among them, runs on Fledge's oldest macOS, and the audit refuses a
+  # The macOS floor: every Mach-O in a macOS ruby, bin/ruby among them,
+  # runs on Outfit's oldest macOS, and the audit refuses a
   # ruby with one that says otherwise.
   def macos_floors(files)
     Dir.mktmpdir("macos-floor") do |tree|
@@ -734,7 +734,7 @@ class LicenseAuditTest < Minitest::Test
   # The notices folder is audited too, but for the two files the audit
   # itself writes there: anything else in it belongs to a component.
   def test_a_file_in_the_notices_folder_that_no_component_owns_fails
-    write("notices/NOTICES.txt", "The Fledge runtime in this app\n")
+    write("notices/NOTICES.txt", "The ruby in this folder\n")
     write("notices/sbom.spdx.json", "{}\n")
     write("notices/sources/stray.txt", "hello\n")
     write("notices/extra.txt", "hello\n")

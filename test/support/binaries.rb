@@ -4,7 +4,7 @@ require "digest"
 
 # Compiled files for the tests, each a real shared object, bundle, or
 # DLL that LLVM's compiler and linker made (test/fixtures/binaries/
-# build.rb), so the tools Fledge reads them with (Outfit::Binary) read
+# build.rb), so the tools Outfit reads them with (Outfit::Binary) read
 # them as they read any compiler's output. Each names the libraries a
 # test asks for, and a test's payload, such as a version string a
 # license audit looks for, follows the file's last byte, where every
@@ -12,13 +12,9 @@ require "digest"
 # to a program.
 #
 # Each file is kept as base64 text, NAME.base64 (RFC 2045's encoding,
-# Ruby's pack("m")), and decoded here, so that no checkout of Fledge
-# holds a compiled file. An app whose Gemfile takes Fledge from git, as
-# the README says, carries the checkout, and in it these files would be
-# programs and libraries that need libraries on purpose: a macOS app
-# signs every Mach-O file it carries, and App Store Connect refuses an
-# iOS app that holds a Mach-O file outside a bundle's executable
-# (ITMS-90171). Each file's provenance is build.rb, run with the
+# Ruby's pack("m")), and decoded here, so that no checkout holds a
+# compiled file that a scanner or signing tool might take for a real
+# one. Each file's provenance is build.rb, run with the
 # llvm-mingw that inputs/sources.yml pins, and its licence is REUSE.toml's
 # for test/fixtures/binaries.
 module Binaries

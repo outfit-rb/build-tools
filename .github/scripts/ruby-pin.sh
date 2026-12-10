@@ -1,8 +1,7 @@
 #!/bin/sh
 
 # Prints the Ruby a job's ruby/setup-ruby installs: mise.toml's pin, the
-# Ruby every other job and every contributor runs, since fledge build
-# takes the ruby of the Ruby that runs it.
+# Ruby every other job and every contributor runs.
 #
 #   ruby-pin.sh
 #

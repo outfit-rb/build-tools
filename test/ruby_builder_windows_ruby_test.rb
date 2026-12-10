@@ -108,7 +108,7 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
   end
 
   # OpenSSL 3.5's Configure has no target for MinGW on ARM64, so that
-  # build is given a target of Fledge's, in a configuration file Configure
+  # build is given a target of Outfit's, in a configuration file Configure
   # reads, and x64 uses OpenSSL's own mingw64.
   def test_openssl_on_arm64_is_configured_with_a_target_of_fledges
     arm = build_options("aarch64-mingw-ucrt")

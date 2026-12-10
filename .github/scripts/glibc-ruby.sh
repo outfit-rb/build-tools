@@ -2,7 +2,7 @@
 
 # Builds a glibc Linux ruby (ruby tasks/ruby_builder.rb) in
 # manylinux_2_28, whose glibc 2.28 is the ruby's floor, so that
-# what the builder compiles there (the launcher, bin/ruby, libxcrypt,
+# what the builder compiles there (bin/ruby, libruby, libxcrypt,
 # and Ruby itself, where the platform's Ruby pin names no archive)
 # needs no newer glibc than that.
 #
@@ -22,7 +22,7 @@
 # as docker binds them. It first downloads the
 # Ruby that runs the build in the image, which has no Ruby of its own
 # (inputs/sources.yml's manylinux-ruby), and the AlmaLinux Perl
-# packages into the folder Fledge's builds keep downloads in
+# packages into the folder the builds keep downloads in
 # ($XDG_CACHE_HOME/outfit/downloads), each checked by its SHA-256, with
 # the computer's own Ruby.
 #
@@ -42,9 +42,8 @@
 # IPC::Cmd and Time::Piece, which OpenSSL's Configure loads; those
 # packages and the ones they need that the image lacks are pinned beside
 # the image (almalinux-perl). manylinux2014, whose
-# glibc is 2.17, would lower the floor further, but its GCC 10 analyzer
-# reports a double free in the launcher that is not there, and the
-# launcher's analysis stays a gate (rubies.md, "The glibc floor").
+# glibc is 2.17, would lower the floor further; Fledge, which chose
+# this image, kept manylinux_2_28 for its own compiled code.
 # Move the pins on purpose, and rebuild both platforms.
 
 set -euo pipefail
@@ -89,7 +88,7 @@ perl_packages() {
     end' "$platform"
 }
 
-# Fledge builds each platform on a computer of that platform, so a
+# Outfit builds each platform on a computer of that platform, so a
 # machine of another architecture is refused rather than emulated.
 same_machine() {
   local here

@@ -1,10 +1,10 @@
 # SPDX-FileComment: Adapted from inputs/licenses.yml on Fledge's spike/permissive
 #   branch (58edf27d27912d062ccfa5c4960533a220c9eb24).
 
-# What ships inside every app Fledge builds: the map the license audit
+# What ships inside every ruby Outfit builds: the map the license audit
 # checks every ruby against. tasks/license_audit.rb reads this file
-# and a ruby tree (a built ruby, or the Ruby prefix of Fledge's own
-# Ruby archive), and fails unless:
+# and a ruby tree (a built ruby, or the Ruby prefix of a Ruby archive,
+# tasks/ruby_archive.rb), and fails unless:
 #
 #   - every file in the tree belongs to a component below or to a gem
 #     whose specification the tree holds, and every compiled file is one
@@ -20,12 +20,12 @@
 #   - and every component's license meets the policy, which
 #     lib/outfit/license_policy.rb holds (Outfit::LicensePolicy).
 #
-# The rule: an
-# app's developer must owe nothing beyond notices for what Fledge copies
-# into the app, Fledge's own MIT files among them, except for LGPL libraries,
-# which may ship only as separate shared libraries the app's recipient can
-# replace, with their source (never the app's) in each ruby's
-# notices/sources/, so in every app, and published beside each ruby.
+# The rule: whoever takes a ruby into their software must owe nothing
+# beyond notices for what Outfit puts in the ruby, Outfit's own MIT-0
+# files among them, except for LGPL libraries, which may ship only as
+# separate shared libraries their recipient can replace, with their
+# source (never that of the software that takes the ruby) in each ruby's
+# notices/sources/, and published beside each ruby.
 # RubyBuilder runs the audit on every ruby it builds and
 # refuses to archive one that fails.
 #
@@ -145,7 +145,7 @@ components:
       - OutfittedRuby.xcframework/*/OutfittedRuby.framework/Info.plist
       - OutfittedRuby.aar!AndroidManifest.xml
 
-  # Fledge's own build of Ruby compiles YJIT and ZJIT with the Rust
+  # Outfit's build of Ruby compiles YJIT and ZJIT with the Rust
   # inputs/sources.yml pins under ruby-build, whose commit names it.
   - id: rust-std-macos-linux
     name: The Rust standard library, compiled into Ruby's YJIT and ZJIT
@@ -220,10 +220,10 @@ components:
     kind: program
     download: https://github.com/mingw-w64/mingw-w64/tree/v14.0.0
     notice: mingw-w64
-    ships: compiled into launcher.exe, launcherw.exe, ruby/bin/ruby.exe and rubyw.exe, and every DLL and extension in ruby/
+    ships: compiled into ruby/bin/ruby.exe and rubyw.exe, and every DLL and extension in ruby/
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     embedded:
-      - files: [launcher.exe, launcherw.exe, "{prefix}bin/*.{dll,exe}", "{prefix}lib/ruby/**/*.{dll,so}"]
+      - files: ["{prefix}bin/*.{dll,exe}", "{prefix}lib/ruby/**/*.{dll,so}"]
 
   - id: compiler-rt
     name: LLVM's compiler-rt builtins, linked into ruby.exe by llvm-mingw
@@ -231,10 +231,10 @@ components:
     license: Apache-2.0 WITH LLVM-exception
     kind: program
     download: https://github.com/mstorsjo/llvm-mingw/releases/tag/20261202
-    ships: compiled into launcher.exe, launcherw.exe, and ruby/bin/ruby.exe and rubyw.exe
+    ships: compiled into ruby/bin/ruby.exe and rubyw.exe
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     embedded:
-      - files: [launcher.exe, launcherw.exe, "{prefix}bin/{ruby,rubyw}.exe"]
+      - files: ["{prefix}bin/{ruby,rubyw}.exe"]
 
   - id: openssl-musl
     name: OpenSSL, compiled into Ruby's openssl extension, with its headers and static libraries for compiling gems
@@ -243,7 +243,7 @@ components:
     kind: program
     download: https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
     notice: openssl
-    ships: "compiled into lib/ruby/{abi}/{arch}/openssl.{so}, and as include/openssl/, lib/libssl.a, and lib/libcrypto.a for fledge build to compile gems against"
+    ships: "compiled into lib/ruby/{abi}/{arch}/openssl.{so}, and as include/openssl/, lib/libssl.a, and lib/libcrypto.a for compiling gems against"
     platforms: [x86_64-linux-musl, aarch64-linux-musl]
     files: ["{prefix}lib/lib{ssl,crypto}.a", "{prefix}include/openssl/*.h", "{prefix}lib/pkgconfig/{openssl,libssl,libcrypto}.pc"]
     binaries: ["{prefix}lib/lib{ssl,crypto}.a"]
@@ -251,10 +251,10 @@ components:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/openssl.{so}"]
         evidence: "OpenSSL 3.5.10 "
 
-  # Fledge's own build of Ruby takes its OpenSSL from musl-ruby's pin. A
+  # Outfit's build of Ruby takes its OpenSSL from musl-ruby's pin. A
   # ruby keeps its headers, static libraries, and pkg-config files for
-  # compiling gems (RubyBuilder::Unix::GEM_LIBRARIES), which Fledge's
-  # Ruby archive leaves out.
+  # compiling gems (RubyBuilder::Unix::GEM_LIBRARIES), which the Ruby
+  # archive leaves out.
   - id: openssl-macos-linux
     name: OpenSSL, compiled into Ruby's openssl extension, with its headers and static libraries for compiling gems
     version: 3.5.10
@@ -262,7 +262,7 @@ components:
     kind: program
     download: https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
     notice: openssl
-    ships: "compiled into lib/ruby/{abi}/{arch}/openssl.{so}, and in a runtime as include/openssl/, lib/libssl.a, and lib/libcrypto.a for fledge build to compile gems against"
+    ships: "compiled into lib/ruby/{abi}/{arch}/openssl.{so}, and as include/openssl/, lib/libssl.a, and lib/libcrypto.a for compiling gems against"
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
     files: ["{prefix}lib/lib{ssl,crypto}.a", "{prefix}include/openssl/*.h", "{prefix}lib/pkgconfig/{openssl,libssl,libcrypto}.pc"]
     binaries: ["{prefix}lib/lib{ssl,crypto}.a"]
@@ -284,10 +284,10 @@ components:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/openssl.{so}"]
         evidence: "OpenSSL 3.5.10 "
 
-  # libyaml as Fledge's own build of Ruby compiles it, from the pin the
+  # libyaml as Outfit's build of Ruby compiles it, from the pin the
   # musl rubies' Ruby takes. It links libyaml statically into psych; a
   # ruby keeps its header and static library for compiling gems, and
-  # Fledge's Ruby archive installs neither.
+  # the Ruby archive installs neither.
   - id: libyaml-macos-linux
     name: libyaml, compiled into Ruby's psych extension, with its header and static library for compiling gems
     version: 0.2.7
@@ -295,7 +295,7 @@ components:
     kind: program
     download: https://github.com/yaml/libyaml/releases/download/0.2.7/yaml-0.2.7.tar.gz
     notice: libyaml
-    ships: "compiled into lib/ruby/{abi}/{arch}/psych.{so}, and in a runtime as include/yaml.h and lib/libyaml.a for fledge build to compile gems against"
+    ships: "compiled into lib/ruby/{abi}/{arch}/psych.{so}, and as include/yaml.h and lib/libyaml.a for compiling gems against"
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
     files: ["{prefix}lib/libyaml.a", "{prefix}include/yaml.h", "{prefix}lib/pkgconfig/yaml-0.1.pc"]
     binaries: ["{prefix}lib/libyaml.a"]
@@ -310,7 +310,7 @@ components:
     kind: program
     download: https://github.com/yaml/libyaml/releases/download/0.2.7/yaml-0.2.7.tar.gz
     notice: libyaml
-    ships: "compiled into lib/ruby/{abi}/{arch}/psych.{so}, and as include/yaml.h and lib/libyaml.a for fledge build to compile gems against"
+    ships: "compiled into lib/ruby/{abi}/{arch}/psych.{so}, and as include/yaml.h and lib/libyaml.a for compiling gems against"
     platforms: [x86_64-linux-musl, aarch64-linux-musl]
     files: ["{prefix}lib/libyaml.a", "{prefix}include/yaml.h", "{prefix}lib/pkgconfig/yaml-0.1.pc"]
     binaries: ["{prefix}lib/libyaml.a"]
@@ -331,7 +331,7 @@ components:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/psych.{so}"]
         evidence: "0.2.7\0"
 
-  # zlib as Fledge's own build of Ruby compiles it, from the pin the musl
+  # zlib as Outfit's build of Ruby compiles it, from the pin the musl
   # rubies' Ruby takes.
   - id: zlib-macos-linux
     name: zlib, compiled into Ruby's zlib extension
@@ -381,7 +381,7 @@ components:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/digest/blake3.{so}"]
         evidence: "1.8.5\0"
 
-  # libffi as Fledge's own build of Ruby compiles it, from the pin the
+  # libffi as Outfit's build of Ruby compiles it, from the pin the
   # musl rubies' Ruby takes.
   - id: libffi-macos-linux
     name: libffi, compiled into the fiddle gem's extension
@@ -463,7 +463,7 @@ components:
     ships: lib/libcrypt.so.2, a shared library the launcher and bin/ruby load when they start
     platforms: [x86_64-linux, aarch64-linux]
     # lib/libcrypt.so is the link a gem's -lcrypt finds the library by,
-    # which Fledge's own Ruby archive holds and a ruby does not.
+    # which the Ruby archive holds and a ruby does not.
     files: [lib/libcrypt.so.2, lib/libcrypt.so]
     binaries: [lib/libcrypt.so.2]
     embedded:
@@ -497,8 +497,8 @@ components:
     sha256:
       "{prefix}libexec/cert.pem": e356a5219f234da64b8589947e3a6f1ed9fc0906358c8d354d804bf3c0ff2f12
 
-  # jdx/ruby's lookup of CA certificates, which Fledge's own build of
-  # Ruby takes (RubyBuilder::SystemCertificates): its lines of
+  # jdx/ruby's lookup of CA certificates, which Outfit's build of Ruby
+  # takes (RubyBuilder::SystemCertificates): its lines of
   # openssl.rb, and its OpenSSL's default certificate file and folder,
   # compiled into the openssl extension. Its version is the jdx/ruby
   # release whose commit the code was taken from.
@@ -532,7 +532,7 @@ components:
     platforms: [x86_64-linux, aarch64-linux]
     files: ["notices/sources/libxcrypt/**"]
 
-  # The snapshot of Ruby's master that Fledge builds, everywhere
+  # The snapshot of Ruby's master that Outfit builds, everywhere
   # (inputs/sources.yml, musl-ruby). tasks/ruby_snapshot.rb rewrites its
   # evidence for another day's snapshot.
   - id: ruby
@@ -611,7 +611,7 @@ components:
     kind: program
     download: https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
     notice: openssl
-    ships: "compiled into ruby/lib/ruby/{abi}/{arch}/openssl.so, and in a runtime as ruby/include/openssl/, ruby/lib/libssl.a, and ruby/lib/libcrypto.a, each again as a .dll.a file, for fledge build to compile gems against"
+    ships: "compiled into ruby/lib/ruby/{abi}/{arch}/openssl.so, and as ruby/include/openssl/, ruby/lib/libssl.a, and ruby/lib/libcrypto.a, each again as a .dll.a file, for compiling gems against"
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     files: ["{prefix}lib/lib{ssl,crypto}.{a,dll.a}", "{prefix}include/openssl/*.h", "{prefix}lib/pkgconfig/{openssl,libssl,libcrypto}.pc"]
     binaries: ["{prefix}lib/lib{ssl,crypto}.{a,dll.a}"]
@@ -626,7 +626,7 @@ components:
     kind: program
     download: https://github.com/yaml/libyaml/releases/download/0.2.7/yaml-0.2.7.tar.gz
     notice: libyaml
-    ships: "compiled into ruby/lib/ruby/{abi}/{arch}/psych.so, and in a runtime as ruby/include/yaml.h and ruby/lib/libyaml.a for fledge build to compile gems against"
+    ships: "compiled into ruby/lib/ruby/{abi}/{arch}/psych.so, and as ruby/include/yaml.h and ruby/lib/libyaml.a for compiling gems against"
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     files: ["{prefix}lib/libyaml.a", "{prefix}include/yaml.h", "{prefix}lib/pkgconfig/yaml-0.1.pc"]
     binaries: ["{prefix}lib/libyaml.a"]
@@ -667,7 +667,7 @@ components:
     kind: files
     download: https://curl.se/ca/cacert-2026-12-03.pem
     notice: ca-certificates
-    ships: ruby/lib/ruby/{abi}/etc/ssl/cert.pem, unmodified, where Fledge's Ruby looks for its bundle unless SSL_CERT_FILE names another
+    ships: ruby/lib/ruby/{abi}/etc/ssl/cert.pem, unmodified, where the ruby's Ruby looks for its bundle unless SSL_CERT_FILE names another
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     files: ["{prefix}lib/ruby/{abi}/etc/ssl/cert.pem"]
     sha256:
@@ -748,7 +748,7 @@ reviewed:
   - files: ["{prefix}lib/ruby/gems/{abi}/cache/nkf-*.gem!nkf.gemspec"]
     why: >-
       nkf's own gemspec adds EPL-2.0 and LGPL-2.1 to its licenses only when
-      it builds JRuby's java-platform gem, from ext/java, which runtimes
+      it builds JRuby's java-platform gem, from ext/java, which the rubies
       prune (RubyBuilder::Pruning.prune_jruby); the gem CRuby installs is Ruby OR
       BSD-2-Clause.
   - files: ["{prefix}lib/ruby/gems/{abi}/gems/rdoc-*/{LICENSE.rdoc,lib/rdoc/rd.rb}"]

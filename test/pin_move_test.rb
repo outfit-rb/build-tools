@@ -53,7 +53,7 @@ class PinMoveTest < Minitest::Test
         platforms: [x86_64-linux]
 
       - id: libffi-musl
-        name: libffi, as Fledge compiles it
+        name: libffi, as Outfit compiles it
         version: 3.5.2
         download: https://github.com/libffi/libffi/releases/download/v3.5.2/libffi-3.5.2.tar.gz
         evidence: "3.5.2\\0"

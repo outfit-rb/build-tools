@@ -7,7 +7,7 @@ require_relative "test_helper"
 require_relative "../tasks/ruby_snapshot"
 
 # The move of Ruby's master moves the pins of the Rubies
-# Fledge builds from source, and the license audit's evidence of Ruby's
+# Outfit builds from source, and the license audit's evidence of Ruby's
 # revision, to the day's snapshot, and leaves everything else as it is.
 class RubySnapshotTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
@@ -116,7 +116,7 @@ class RubySnapshotTest < Minitest::Test
   end
 
   # Ruby's win32/win32.c is compiled into the DLL of the Windows Ruby
-  # Fledge builds from the same snapshot, so its entry names that
+  # Outfit builds from the same snapshot, so its entry names that
   # snapshot too.
   def test_moves_the_version_and_download_of_the_entries_that_name_the_same_source
     before = File.read(File.join(ROOT, "inputs", "licenses.yml"))

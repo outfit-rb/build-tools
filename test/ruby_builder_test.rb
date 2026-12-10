@@ -69,7 +69,7 @@ class RubyBuilderTest < Minitest::Test
     assert_equal "4.1.0dev (master #{revision})", ruby.fetch("version")
   end
 
-  # The Ruby that Fledge's own archives for macOS, glibc Linux, and
+  # The Ruby that the Ruby archives for macOS, glibc Linux, and
   # Windows are built from is the snapshot musl Linux is built from, so
   # one revision of Ruby's source is in every ruby.
   def test_macos_and_glibc_linux_build_the_snapshot_musl_linux_builds
@@ -487,7 +487,7 @@ class RubyBuilderTest < Minitest::Test
     end
   end
 
-  # Stands in for Fledge's own Ruby, built from source in the ruby's
+  # Stands in for the Ruby built from source in the ruby's
   # build folder (RubyArchive): #ruby leaves a prefix and the libraries'
   # prefix there, and counts how often it built them.
   class Built
@@ -511,7 +511,7 @@ class RubyBuilderTest < Minitest::Test
     end
   end
 
-  # A ruby builds its Ruby from source in its own build, as Fledge's
+  # A ruby builds its Ruby from source in its own build, as Outfit's
   # Ruby archive is built,
   # and the ruby then keeps what that source bundles and the libraries
   # its extensions were built with, for gems to compile against.
@@ -559,7 +559,7 @@ class RubyBuilderTest < Minitest::Test
     end
   end
 
-  # Fledge's own build of OpenSSL and libyaml writes its folder into
+  # Outfit's build of OpenSSL and libyaml writes its folder into
   # their pkg-config files, which must name the ruby's own folder
   # wherever the ruby is unpacked, as jdx/ruby's do.
   def test_a_gem_librarys_pkg_config_file_names_the_folder_it_is_in
@@ -888,7 +888,7 @@ class RubyBuilderTest < Minitest::Test
   # and version.c), so the build reads it there, in every ruby's
   # layout, as far as the platform's name, which differs between an iOS
   # ruby's slices and an Android ruby's ABIs, and writes it into
-  # the ruby for fledge build (Outfit::RubyContents).
+  # the ruby, for whoever reads it (Outfit::RubyContents).
   def test_the_runtimes_ruby_description_is_read_from_its_ruby_and_written_beside_it
     preview = "ruby 4.1.0preview1 (2026-10-11 master 2d08b5f42f)"
     library = -> (description) { "\x7FELF\0#{description}\0ruby: %s\0".b }

@@ -3,7 +3,7 @@
 require_relative "test_helper"
 require_relative "../tasks/ruby_archive"
 
-# The pruning of Fledge's own Ruby archive (tasks/ruby_archive.rb): the
+# The pruning of a Ruby archive (tasks/ruby_archive.rb): the
 # archive is for compiling against and running a newer Ruby, and goes
 # through the pruning a ruby does before the license
 # audit reads it.

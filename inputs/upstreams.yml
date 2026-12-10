@@ -53,8 +53,8 @@
 #   none, or does not list, and reports each it passed over newer than
 #   the one it takes, with why, as withheld; a hold is for a person,
 #   and a withheld release needs none.
-# ships: false for an input no ruby or app carries and that compiles
-#   nothing they carry, which CI alone uses; true by default. A move of
+# ships: false for an input no ruby carries and that compiles
+#   nothing it carries, which CI alone uses; true by default. A move of
 #   one that ships adds a line to CHANGELOG.md.
 #
 # Where tasks/vulnerability_watch.rb asks about an input that ships;
@@ -140,7 +140,7 @@
 watched:
   # Ruby itself, from Ruby's own index of every release it has published,
   # which gives each tarball's SHA-256. Ruby's minor versions are lines:
-  # a move to the next one is a planned change. The Rubies Fledge builds
+  # a move to the next one is a planned change. The Rubies Outfit builds
   # from source are a snapshot of Ruby's master until Ruby 4.1.0
   # (ruby-master, below), so no ruby carries this pin's release.
   ruby:
@@ -151,8 +151,8 @@ watched:
     line: 2
     names: [Ruby]
     ships: false
-    hold: The step from Ruby 4.1's preview to 4.1.0 is the maintainer's to take, since it moves every ruby from the snapshot of Ruby's master (ruby-master) to the release, and mise.toml's Ruby with it; no code moves a runtime from this pin, so a patch of 4.1 after it is a person's move too.
-  # Ruby's master, which every Ruby Fledge builds from source pins until
+    hold: The step from Ruby 4.1's preview to 4.1.0 is the maintainer's to take, since it moves every ruby from the snapshot of Ruby's master (ruby-master) to the release, and mise.toml's Ruby with it; no code moves a ruby from this pin, so a patch of 4.1 after it is a person's move too.
+  # Ruby's master, which every Ruby Outfit builds from source pins until
   # Ruby 4.1.0: the snapshot Ruby's index names, which is a new one each
   # day. Ruby serves only the newest, so the move keeps it as a
   # pre-release of this repository named for its day and revision, and
@@ -221,7 +221,7 @@ watched:
           url: https://static.rust-lang.org/dist/channel-rust-{version}.toml
           pattern: '\[pkg\.rustc\]\nversion = "[^"]*"\ngit_commit_hash = "(?<evidence>\h{40})"'
   # MSYS2's packages, which compile a Windows ruby and give it
-  # the two DLLs every Windows app ships, libz-1.dll and libffi-8.dll,
+  # the two DLLs every Windows ruby ships, libz-1.dll and libffi-8.dll,
   # read from the database of each repository they come from. Each
   # file's SHA-256 is the one its database records; the move downloads
   # and hashes each new signature.

@@ -33,10 +33,9 @@ require_relative "../lib/outfit/platform"
 # Every input comes from inputs/sources.yml and is checked against its
 # SHA-256. The steps that differ by operating system (building Ruby,
 # compiling, stripping, libxcrypt) live in a recipe per OS: Darwin and
-# Linux, which share Unix, and Windows. The layout is the one the Unix and Windows
-# launcher spikes settled.
+# Linux, which share Unix, and Windows.
 #
-# What a ruby leaves out follows one rule: an app's Ruby
+# What a ruby leaves out follows one rule: a program's Ruby
 # code must run as it does under a standard Ruby 4.1, so a ruby
 # keeps everything such a Ruby installs that running Ruby code can
 # reach (every default and bundled gem, its executables, the gem cache,

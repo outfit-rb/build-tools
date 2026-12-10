@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Prints RUBY_PLATFORM as the ruby for PLATFORM, a Fledge target
+# Prints RUBY_PLATFORM as the ruby for PLATFORM, a platform of Outfit's
 # such as arm64-darwin, reports it: the arch inputs/licenses.yml's
 # platforms give it, which the license audit holds every ruby build
 # to. A macOS Ruby names its platform for the macOS it was built on

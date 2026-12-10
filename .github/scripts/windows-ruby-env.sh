@@ -8,7 +8,7 @@
 #   windows-ruby-env.sh
 #
 # - TMPDIR, HOME, and MSYS2_PATH_TYPE, as setup-ruby's envPreInstall
-#   exports them (index.js, at the v1.335.0 Fledge pinned). TMPDIR
+#   exports them (index.js, at v1.335.0). TMPDIR
 #   matters most: without it Ruby's Dir.tmpdir is TMP, which on a runner
 #   is C:\Users\RUNNER~1\..., and a build that hands such a path through
 #   Shellwords to cmd.exe gets RUNNER\~1, which names nothing
