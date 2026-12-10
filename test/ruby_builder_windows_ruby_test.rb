@@ -3,7 +3,7 @@
 require_relative "test_helper"
 require_relative "../tasks/ruby_builder"
 
-# The parts of a Windows runtime whose Ruby is built from source that
+# The parts of a Windows ruby whose Ruby is built from source that
 # need no Windows (RubyBuilder::WindowsRuby and what it shares with the
 # Windows recipe).
 class RubyBuilderWindowsRubyTest < Minitest::Test
@@ -159,7 +159,7 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
 
   # OpenSSL's and libyaml's headers, static libraries, and pkg-config files
   # come with the Ruby, for gems to compile against, as the other
-  # desktops' runtimes hold them. A gem's extconf.rb that links -lcrypto
+  # desktops' rubies hold them. A gem's extconf.rb that links -lcrypto
   # without asking pkg-config for the static link also needs the
   # libraries libcrypto.a needs on Windows, so libcrypto.pc lists them
   # beside its other libraries.
@@ -210,7 +210,7 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
     end
   end
 
-  # The runtime keeps the bundled gems the Ruby's own source lists, which
+  # The ruby keeps the bundled gems the Ruby's own source lists, which
   # may be newer than the list in inputs/sources.yml.
   def test_the_bundled_gems_are_the_sources_own
     Dir.mktmpdir do |dir|

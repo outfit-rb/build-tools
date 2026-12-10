@@ -8,13 +8,13 @@ class RubyBuilder
   # Android: Ruby for arm64-v8a and x86_64 phones and emulators, built
   # with the NDK's compilers after Termux's configure settings
   # (termux-packages, packages/ruby/build.sh; CONFIGURE) as a shared
-  # library, libruby.so, as a desktop Linux runtime's Ruby is, with Ruby's
+  # library, libruby.so, as a desktop Linux ruby is, with Ruby's
   # own main.c linked against it as the ruby program (#program), and each
   # of Ruby's extensions, encodings, and bundled gems' extensions a file
   # of its own beside it (#extension_files), all packed in an AAR,
   # OutfittedRuby.aar, as native libraries for each ABI.
   #
-  # Beside the AAR the runtime holds the Ruby both ABIs run: one lib/ruby
+  # Beside the AAR the ruby holds the Ruby both ABIs run: one lib/ruby
   # (Ruby names each ABI's folder for its own platform, so both fit in
   # one tree), the CA certificates in libexec/, and the headers in
   # include/ that native code linking libruby.so compiles against. An
@@ -36,7 +36,7 @@ class RubyBuilder
     # build follows, tells configure that setgroups, setreuid, and
     # setresuid are missing "to fix compilation on android"
     # (termux-packages, packages/ruby/build.sh, line 19 at 750b3fc), not
-    # for the filter; Fledge's build compiles with them. Without
+    # for the filter; Outfit's build compiles with them. Without
     # libcrypt, as for Termux, String#crypt uses Ruby's own
     # missing/crypt.c, and rb_cv_type_deprecated is Termux's fix for
     # clang.
@@ -54,7 +54,7 @@ class RubyBuilder
     # with its slashes as dots (#extension_files).
     EXTENSION = "liboutfittedrubyext"
 
-    # The file at the runtime's top that lists, for each ABI, each native
+    # The file at the ruby's top that lists, for each ABI, each native
     # library in the AAR that belongs at a path under the app's Ruby, and
     # that path: Ruby's library, and each of its extension files.
     LINKS = "outfit.links"
@@ -75,7 +75,7 @@ class RubyBuilder
     # every LOAD segment so by default, and the link says so anyway.
     PAGE = 16_384
 
-    # The runtime's ruby program in each ABI's folder of native
+    # The ruby's `ruby` program in each ABI's folder of native
     # libraries, named as the package installer extracts only lib*.so.
     PROGRAM = "librubyexe.so"
 
@@ -141,7 +141,7 @@ class RubyBuilder
       end
     end
 
-    # The NDK's own LLVM tools, which read the Android runtime's every
+    # The NDK's own LLVM tools, which read the Android ruby's every
     # file for the license audit.
     def readers
       Outfit::Binary::Readers.llvm(tools)
@@ -298,8 +298,8 @@ class RubyBuilder
     # Both ABIs' lib/ruby, include/, and bin/ in one tree: Ruby keeps
     # each ABI's files in a folder named for its platform, and every
     # other file must be the same for both. bin/ holds the wrappers
-    # RubyGems wrote for the gems' commands, as a desktop runtime's does,
-    # without the ruby program make install put there: the runtime's is
+    # RubyGems wrote for the gems' commands, as a desktop ruby's does,
+    # without the ruby program make install put there: the ruby's is
     # PROGRAM, in the AAR, and an app's Ruby links bin/ruby to it.
     private def merge_trees(stage)
       @roots.each_value do |root|

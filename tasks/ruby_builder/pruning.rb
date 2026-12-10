@@ -4,7 +4,7 @@ require "fileutils"
 require "rubygems"
 
 class RubyBuilder
-  # What a runtime leaves out of the Ruby it is made from: what
+  # What a ruby leaves out of the Ruby it is made from: what
   # no running Ruby code reads, and what a standard Ruby does not
   # install.
   module Pruning
@@ -78,7 +78,7 @@ class RubyBuilder
     # the Java sources of JRuby's nkf, which CRuby never compiles or loads
     # (nkf.gemspec builds them only for the java platform, and ext/nkf is
     # CRuby's). They are EPL-2.0 OR LGPL-2.1-or-later, the only copyleft
-    # text in a runtime besides license data (inputs/licenses.yml).
+    # text in a ruby besides license data (inputs/licenses.yml).
     JRUBY_ONLY = { "nkf" => "ext/java/" }.freeze
 
     # Removes JRUBY_ONLY's files from the gem folder +gems+: from each

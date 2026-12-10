@@ -117,7 +117,7 @@ class PinWatchTest < Minitest::Test
   # Xcode is chosen by version on GitHub's macos-26 runners, so the
   # watch reads the versions GitHub lists as installed on that image, and
   # takes only one for which the image build downloads an iOS Simulator
-  # runtime, which CI's iOS checks boot a device of. The image's toolset
+  # ruby, which CI's iOS checks boot a device of. The image's toolset
   # has Xcode 26.6 download none.
   def test_xcode_is_watched_by_the_versions_the_runner_image_installs_an_ios_runtime_for
     xcode = PinWatch.load(ROOT).run(Answers.new).find { |finding| finding.name == "xcode" }
@@ -163,7 +163,7 @@ class PinWatchTest < Minitest::Test
   end
 
   # The image build reads install_runtimes as Install-XcodeAdditionalSimulatorRuntimes
-  # does: "default" downloads every platform's runtimes, "none" none, and
+  # does: "default" downloads every platform's rubies, "none" none, and
   # a list those it names, an iOS entry of "skip" downloading none of iOS's.
   def test_xcode_takes_a_version_only_when_its_install_runtimes_download_ios
     ios = [{ "iOS" => ["26.7"] }, { "watchOS" => ["default"] }]
@@ -178,7 +178,7 @@ class PinWatchTest < Minitest::Test
 
   # An image whose readme lists an Xcode its toolset does not is built
   # from another toolset than the one the watch reads, so nothing says
-  # it has a runtime.
+  # it has a ruby.
   def test_xcode_holds_back_a_version_the_toolset_does_not_list
     found = xcode("26.5", %w[26.7 26.5], "26.5" => "default")
 
@@ -193,7 +193,7 @@ class PinWatchTest < Minitest::Test
   UCRT64_DB = "https://repo.msys2.org/mingw/ucrt64/ucrt64.db"
   MSYS_DB = "https://repo.msys2.org/msys/x86_64/msys.db"
 
-  # MSYS2's set as inputs/sources.yml pins it, of GCC, its runtime
+  # MSYS2's set as inputs/sources.yml pins it, of GCC, its ruby
   # library, and zlib, and MSYS2's make, whose desc names what MSYS2's
   # base system supplies.
   def msys2(gcc: "16.2.0-7", libgcc: { name: "mingw-w64-ucrt-x86_64-libgcc", version: "16.2.0-7" }, today: Date.new(2026, 12, 8))
@@ -324,7 +324,7 @@ class PinWatchTest < Minitest::Test
   # another first character of the version (deflate.c, my_version[0]),
   # and its soname is libz.so.1; libxcrypt keeps libcrypt.so.1 through
   # 4.x, and a new soname would be another major. So each takes any
-  # release of its major and reports the next major (runtimes.md,
+  # release of its major and reports the next major (rubies.md,
   # "Keeping the pins current").
   def test_zlib_and_libxcrypt_take_any_release_of_their_major_and_report_the_next_major
     releases = -> (*tags) { JSON.generate(tags.map { |tag| { "tag_name" => tag, "draft" => false, "prerelease" => false } }) }
@@ -541,7 +541,7 @@ class PinWatchTest < Minitest::Test
   end
 
   # The watch cannot read when an upstream stops a line, so it reads the
-  # days the upstream released on (runtimes.md, "A line that has ended").
+  # days the upstream released on (rubies.md, "A line that has ended").
   # OpenSSL never went more than 118 days between releases on the page,
   # so the floor of 180 days holds: 3.3's last release, 3.3.7, came out
   # on 2026-04-07, and newer lines released four times before 2026-10-04.
@@ -596,7 +596,7 @@ class PinWatchTest < Minitest::Test
     assert_empty undated.map(&:name), "the end of a line nothing dates would pass unheard"
   end
 
-  # runtimes.md, "The watch": releases GitHub marks as prereleases are
+  # rubies.md, "The watch": releases GitHub marks as prereleases are
   # left out unless the pin is a prerelease too.
   def test_a_github_prerelease_counts_when_the_pin_is_a_prerelease_and_not_when_it_is_a_release
     tool = HELD.except("hold").merge("tag" => '\Av(?<version>\d+\.\d+\.\d+(?:-rc\d+)?)\z')
@@ -728,10 +728,10 @@ class PinWatchTest < Minitest::Test
     assert_equal :current, alpine("2.88.4-r0", x86_64: nil, community: { "glib" => "2.88.4-r0" }).status, "a package may be in either repository"
   end
 
-  # An Alpine package whose code a runtime carries has entries in the
+  # An Alpine package whose code a ruby carries has entries in the
   # license map, which its move rewrites, and its move is news for an
   # app's developer; one that only builds or checks has neither. libgcc
-  # and Rust's standard library are compiled into the musl runtimes.
+  # and Rust's standard library are compiled into the musl rubies.
   def test_an_alpine_package_ships_when_the_license_map_records_what_it_compiles_in
     sources = YAML.safe_load_file(File.join(ROOT, "inputs/sources.yml"))
     packages = PinWatch.watched({ "alpine-packages" => entry("alpine-packages") }, sources)

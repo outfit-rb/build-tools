@@ -22,7 +22,7 @@ class LicenseAudit
     end
 
     # A component for each gem specification in the tree, owning the
-    # gem's files where RubyGems keeps them, in each of the runtime's Ruby
+    # gem's files where RubyGems keeps them, in each of the ruby
     # trees that holds it (LicenseAudit#prefixes).
     def gem_components
       specifications.map { |path, spec| component(spec, gem_root, path) }.uniq(&:id)

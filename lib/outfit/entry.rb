@@ -6,7 +6,7 @@ require_relative "error"
 module Outfit
   # One file, folder, or symbolic link on its way into a built app.
   #
-  # A build reads a runtime from an archive, reads your app from your
+  # A build reads a ruby from an archive, reads your app from your
   # disk, and writes both to a folder and to a new archive. The launcher
   # has to stay executable and a symlink has to stay a symlink through
   # every step, even on a computer whose disk keeps no executable bit.

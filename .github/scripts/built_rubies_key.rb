@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Prints the SHA-256 of the list of Rubies the computer's runtime builds
+# Prints the SHA-256 of the list of Rubies the computer's ruby builds
 # kept (RubyBuilder::BuiltRuby.folder), for CI to key a saved set by;
 # or nothing when it keeps none. A line holds one archive's name and the
 # SHA-256 its record beside it holds, sorted by name. The name holds the

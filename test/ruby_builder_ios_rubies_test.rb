@@ -3,7 +3,7 @@
 require_relative "test_helper"
 require_relative "../tasks/ruby_builder"
 
-# The Ruby an iOS runtime's build keeps by the digest of its inputs
+# The Ruby an iOS ruby's build keeps by the digest of its inputs
 # (BuiltRuby) and unpacks again instead of compiling it: which inputs its
 # key reads, and what a later build gets back, with no compiler.
 class RubyBuilderIOSRubiesTest < Minitest::Test

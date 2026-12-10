@@ -18,7 +18,7 @@ class PinMoveTest < Minitest::Test
   OLD_SHA256 = "f3a3082a23b37c293a4fcd1053147b371f2ff91fa7ea1b2a52e335676bac82dc"
 
   SOURCES = <<~YAML
-    # The phone runtimes' libraries.
+    # The phone rubies' libraries.
     mobile:
       # libffi, for fiddle.
       libffi:
@@ -252,7 +252,7 @@ class PinMoveTest < Minitest::Test
           "{prefix}libexec/cert.pem": b6e66569cc3d438dd5abe514d0df50005d570bfc96c14dca8f768d020cb96171
   YAML
 
-  # The audit tests write a CA bundle where a runtime holds
+  # The audit tests write a CA bundle where a ruby holds
   # libexec/cert.pem, and the audit holds each to the SHA-256 its entry
   # pins, so the bundle they write moves with the pin.
   def test_a_move_of_the_ca_certificates_leaves_every_sha256_that_names_the_file_the_new_files
@@ -338,7 +338,7 @@ class PinMoveTest < Minitest::Test
       "inputs/upstreams.yml" => File.read(File.join(ROOT, "inputs/upstreams.yml")), &)
   end
 
-  # GCC's libgcc is compiled into the musl runtimes, so its move
+  # GCC's libgcc is compiled into the musl rubies, so its move
   # rewrites what the license map says of it, by
   # GCC's own version, and is a change an app's developer reads of.
   def test_an_alpine_package_that_ships_moves_its_licenses_and_the_changelog
@@ -404,8 +404,8 @@ class PinMoveTest < Minitest::Test
       "  { version = \"1.99.1-x86_64-pc-windows-gnu\", profile = \"minimal\", os = [\"windows/x64\"] },\n]\n",
   }.freeze
 
-  # Rust compiles YJIT and ZJIT into the runtimes' Ruby with its standard
-  # library, and mise.toml's Rust builds the Android runtime's, so the
+  # Rust compiles YJIT and ZJIT into the rubies' Ruby with its standard
+  # library, and mise.toml's Rust builds the Android ruby's, so the
   # two move together, with the commit the license audit finds in the
   # standard library's paths and the SHA-256 Rust publishes beside each
   # tarball.
@@ -972,7 +972,7 @@ class PinMoveTest < Minitest::Test
 
   # That test reads the tree it runs in, and a move runs it on the tree
   # it moved, where the pin holds the new version. A file that names
-  # that version for another purpose, by chance (runtimes.md's table of
+  # that version for another purpose, by chance (rubies.md's table of
   # zlib's newest release, when zlib's pin moved to it), failed the move's
   # proof, with no person there to list it. So those files are listed,
   # and this holds the version that failed.

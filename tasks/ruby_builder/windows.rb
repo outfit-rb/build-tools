@@ -6,7 +6,7 @@ require_relative "recipe"
 require_relative "../../lib/outfit/binary"
 
 class RubyBuilder
-  # Windows: the Ruby WindowsRuby builds on Windows of the runtime's own
+  # Windows: the Ruby WindowsRuby builds on Windows of the ruby's own
   # architecture, where MSYS2's compilers run, in ruby\ with its shape
   # unchanged, with Ruby's own ruby.exe and rubyw.exe. llvm-mingw's LLVM
   # tools read its files for the license audit and Hardening.
@@ -35,7 +35,7 @@ class RubyBuilder
       ]
     end
 
-    # LLVM's own tools, which read the Windows runtime's every file for
+    # LLVM's own tools, which read the Windows ruby's every file for
     # the license audit (Outfit::Binary::Readers.llvm): llvm-mingw's.
     def readers
       Outfit::Binary::Readers.llvm(File.join(@toolchain, "bin"))

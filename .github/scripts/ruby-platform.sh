@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 
-# Prints RUBY_PLATFORM as the runtime for PLATFORM, a Fledge target
+# Prints RUBY_PLATFORM as the ruby for PLATFORM, a Fledge target
 # such as arm64-darwin, reports it: the arch inputs/licenses.yml's
-# platforms give it, which the license audit holds every runtime build
+# platforms give it, which the license audit holds every ruby build
 # to. A macOS Ruby names its platform for the macOS it was built on
 # (arm64-darwin25 on macOS 26), so a move of that Ruby's pin to a build
 # made on a newer macOS changes the name there, which the move rewrites,

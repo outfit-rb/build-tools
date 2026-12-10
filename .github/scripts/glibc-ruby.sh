@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
-# Builds a glibc Linux runtime (ruby tasks/ruby_builder.rb) in
-# manylinux_2_28, whose glibc 2.28 is the runtime's floor, so that
+# Builds a glibc Linux ruby (ruby tasks/ruby_builder.rb) in
+# manylinux_2_28, whose glibc 2.28 is the ruby's floor, so that
 # what the builder compiles there (the launcher, bin/ruby, libxcrypt,
 # and Ruby itself, where the platform's Ruby pin names no archive)
 # needs no newer glibc than that.
@@ -9,10 +9,10 @@
 #   .github/scripts/glibc-ruby.sh PLATFORM [copyleft]
 #
 # runs the build in the image, on a computer of PLATFORM's architecture
-# (x86_64-linux or aarch64-linux), and leaves the runtime where rake
-# runtime leaves it, in tmp/ruby/: PLATFORM's default runtime, or with
-# copyleft its copyleft runtime (ADR 108), which unpacks the Ruby the
-# default runtime's build kept (RubyBuilder::BuiltRuby). It runs the image with docker, as
+# (x86_64-linux or aarch64-linux), and leaves the ruby where rake
+# ruby leaves it, in tmp/ruby/: PLATFORM's default ruby, or with
+# copyleft its copyleft ruby (ADR 108 in setdef/Fledge), which unpacks the Ruby the
+# default ruby's build kept (RubyBuilder::BuiltRuby). It runs the image with docker, as
 # CI's runners have it (podman's docker command serves too). On a
 # computer without docker, and with no root to install it, it unpacks
 # the image with crane (go-containerregistry's, which mise.toml pins on
@@ -31,7 +31,7 @@
 # is what runs in the image: it checks ARCHIVE, that Ruby as the image
 # sees it, and each PACKAGE, inputs/sources.yml's almalinux-perl in its
 # order, by their SHA-256 again, installs the packages together, and
-# runs the builder with that Ruby, for the runtime KIND names, default
+# runs the builder with that Ruby, for the ruby KIND names, default
 # or copyleft. It is for this image only.
 #
 # The image is PyPA's, pinned by digest in inputs/sources.yml
@@ -44,7 +44,7 @@
 # the image (almalinux-perl). manylinux2014, whose
 # glibc is 2.17, would lower the floor further, but its GCC 10 analyzer
 # reports a double free in the launcher that is not there, and the
-# launcher's analysis stays a gate (runtimes.md, "The glibc floor").
+# launcher's analysis stays a gate (rubies.md, "The glibc floor").
 # Move the pins on purpose, and rebuild both platforms.
 
 set -euo pipefail
@@ -64,13 +64,13 @@ architecture() {
   esac
 }
 
-# Sets runtime, the words after tasks/ruby_builder.rb that build the
-# runtime KIND names: the platform's default runtime, or its copyleft
-# runtime.
+# Sets ruby, the words after tasks/ruby_builder.rb that build the
+# ruby KIND names: the platform's default ruby, or its copyleft
+# ruby.
 runtime_kind() {
   case $1 in
-    default) runtime=("$platform") ;;
-    copyleft) runtime=("$platform" copyleft) ;;
+    default) build=("$platform") ;;
+    copyleft) build=("$platform" copyleft) ;;
     *) usage ;;
   esac
 }
@@ -126,7 +126,7 @@ in_image() {
   ldd --version | sed -n 1p
 
   local status=0
-  ruby tasks/ruby_builder.rb "${runtime[@]}" || status=$?
+  ruby tasks/ruby_builder.rb "${build[@]}" || status=$?
   # The checkout, the downloads, and the built Rubies are the caller's:
   # hand back what the build wrote there, tmp, which the build may have
   # made, included, since the runner's next step writes beside tmp/ruby.
@@ -158,7 +158,7 @@ on_host() {
   image=$(pin manylinux images "$platform")
   set -- .github/scripts/glibc-ruby.sh --in-image "$platform" "$kind" "/cache/outfit/downloads/${archive#"$cache"/}" \
     "${packages[@]/#"$cache"//cache/outfit/downloads}"
-  # The runtime's notices name the commit that built it, which git in the
+  # The ruby's notices name the commit that built it, which git in the
   # image may not read from a checkout another user owns.
   OUTFIT_COMMIT=$(git rev-parse HEAD)
   export OUTFIT_COMMIT

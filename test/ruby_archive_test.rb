@@ -36,7 +36,7 @@ class RubyArchiveTest < Minitest::Test
   end
 
   # The archive's Ruby is ruby-build's source, built with the libraries
-  # and certificates the musl runtimes' Ruby takes.
+  # and certificates the musl rubies' Ruby takes.
   def test_ruby_builds_from_its_own_source_pin_and_musl_rubys_libraries
     pins = archive("x86_64-linux", "work").pins
 
@@ -135,7 +135,7 @@ class RubyArchiveTest < Minitest::Test
     end
   end
 
-  # What the archive carries is what a runtime carries: NOTICES.txt and the SBOM
+  # What the archive carries is what a ruby carries: NOTICES.txt and the SBOM
   # in notices/, and the source of its LGPL library in notices/sources/, made by
   # the license audit, which refuses an archive holding a file nothing
   # accounts for.

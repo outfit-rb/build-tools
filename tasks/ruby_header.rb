@@ -3,7 +3,7 @@
 require_relative "lint_files"
 
 # The rules that give the SPDX header a Ruby file carries its shape. A file
-# needs no header: Fledge's own code is MIT, which REUSE.toml covers, and
+# needs no header: REUSE.toml declares the license of Outfit's own code, and
 # only content under a copyleft, share-alike, or other party's license
 # carries one (CONTRIBUTING.md, "Copyright and licenses"). In a file that
 # has one, frozen_string_literal comes first, then an empty line, then the

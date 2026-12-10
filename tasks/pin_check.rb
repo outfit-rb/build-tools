@@ -18,7 +18,7 @@ require_relative "pin_watch"
 # to match its SHA-256, as every build that fetches it will require; and
 # each entry of inputs/licenses.yml that inputs/upstreams.yml names for
 # the pin (licenses, and release's licenses) has to name the release the
-# pin moved to, as the license audit of every runtime built from it will
+# pin moved to, as the license audit of every ruby built from it will
 # require.
 #
 #   PinCheck.new(before:, after:, entry:, cache: DownloadCache.new(dir)).problems("3.8.1")

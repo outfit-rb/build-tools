@@ -3,7 +3,7 @@
 # Installs, in an Alpine 3.24 container, the packages each musl Linux job
 # needs, pinned by version as the Ubuntu jobs pin theirs:
 #
-#   alpine-packages.sh build    what builds a musl runtime: a C toolchain,
+#   alpine-packages.sh build    what builds a musl ruby: a C toolchain,
 #                               Rust for YJIT, Perl for OpenSSL's build,
 #                               binutils, whose objdump the license
 #                               audit reads compiled files with

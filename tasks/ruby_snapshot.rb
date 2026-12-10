@@ -7,19 +7,19 @@ require "zlib"
 
 # A day's snapshot of Ruby's master, as cache.ruby-lang.org publishes it.
 #
-# Fledge's releases pin one Ruby, and nothing a runtime builds would
-# meet a change in Ruby's master until the day the next Ruby is
-# released. Ruby's release tooling (tool/make-snapshot) publishes a
+# A release of Ruby comes a few times a year, and nothing built from
+# one would meet a change in Ruby's master until the day the next Ruby
+# is released. Ruby's release tooling (tool/make-snapshot) publishes a
 # tarball of master every day, in the shape of a release's, beside an
 # index that gives its SHA-256.
 #
-# This moves the pins of the Rubies Fledge builds from source, every
-# runtime's but Windows', to that tarball, and the license audit's
+# This moves the pins of the Rubies Outfit builds from source, every
+# ruby's but Windows', to that tarball, and the license audit's
 # entry for Ruby with them. The SHA-256 is the index's, so the build
 # still checks the download.
 #
 # Ruby serves only the newest snapshot at that URL, so the pin watch
-# keeps the tarball as a pre-release of Fledge's repository, named for
+# keeps the tarball as a pre-release of a repository, named for
 # its day and revision (RubySnapshot.tag), and pins that copy (+kept+),
 # as tasks/pin_move.rb moves Ruby's master.
 #
@@ -37,9 +37,9 @@ class RubySnapshot < Data.define(:date, :url, :sha256)
   # The index of master's snapshot.
   INDEX = "#{BASE}snapshot-master.json".freeze
 
-  # The pins of inputs/sources.yml of the Rubies Fledge builds from a
-  # tarball, as paths: each phone's, musl's, and the Rubies Fledge
-  # publishes for glibc Linux and macOS (ruby-build).
+  # The pins of inputs/sources.yml of the Rubies Outfit builds from a
+  # tarball, as paths: each phone's, musl's, and the Ruby of glibc Linux,
+  # macOS, and Windows (ruby-build).
   FROM_SOURCE = [%w[mobile ruby-ios], %w[mobile ruby-android], %w[musl-ruby ruby], %w[ruby-build ruby]].freeze
 
   # The component of inputs/licenses.yml that describes those Rubies.
@@ -67,7 +67,7 @@ class RubySnapshot < Data.define(:date, :url, :sha256)
     raise Error, "#{path} has no revision.h"
   end
 
-  # The name of the pre-release of Fledge's repository that keeps the
+  # The name of the pre-release that keeps the
   # snapshot of +date+ whose Ruby is at +revision+.
   def self.tag(date, revision)
     "inputs-ruby-master-#{date.delete('-')}-#{revision}"
@@ -82,7 +82,7 @@ class RubySnapshot < Data.define(:date, :url, :sha256)
 
   # The components of inputs/licenses.yml that name the same source by
   # its version and download alone: Ruby's win32/win32.c, compiled into
-  # the DLL of the Windows Ruby that Fledge builds from it.
+  # the DLL of the Windows Ruby that Outfit builds from it.
   SAME_SOURCE = %w[ruby-win32].freeze
 
   # The text of inputs/licenses.yml +text+ with the version, download,

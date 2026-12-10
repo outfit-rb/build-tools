@@ -8,8 +8,8 @@ class RubyBuilder
   # ruby programs are built with, the flags that ask for those Ruby's own
   # build does not, and the check that a built program has them.
   #
-  # A program that lacks one is refused before the runtime is archived,
-  # whatever the compiler's own defaults were: Fledge asks for each
+  # A program that lacks one is refused before the ruby is archived,
+  # whatever the compiler's own defaults were: the build asks for each
   # protection (COMPILE, LINK), and then reads the built file for it
   # (#missing), with the readers the license audit reads the same file
   # with (Outfit::Binary::Readers), so a change of the build image's

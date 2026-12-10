@@ -5,21 +5,21 @@ require "open3"
 require_relative "ruby_builder"
 
 # Builds the relocatable CRuby for glibc Linux and macOS, which a
-# runtime's build runs and the Unix recipe copies a runtime from, and
+# ruby's build runs and the Unix recipe copies a ruby from, and
 # which a developer can install as their Ruby. The archive holds one
 # folder, ruby/VERSION/, a prefix of Ruby's own layout: bin/, include/,
 # lib/ with the shared libruby and lib/ruby, and libexec/cert.pem.
 #
-# The Ruby is built as the musl runtimes' is (RubyBuilder::RubyBuild),
+# The Ruby is built as the musl rubies' is (RubyBuilder::RubyBuild),
 # from ruby-build's ruby pin and musl-ruby's library pins, with YJIT and
 # ZJIT, by the Rust compiler ruby-build pins. On glibc Linux, bin/ruby
-# links libxcrypt, built from its pin as a runtime builds it, from
+# links libxcrypt, built from its pin as a ruby builds it, from
 # lib/libcrypt.so.2 beside it, and every compiled file must run on
 # GLIBC_FLOOR; on macOS, on the macOS floor (Outfit::Platform).
 class RubyArchive
   # The oldest glibc the archive runs on: Ubuntu 22.04's, where Lota's CI
   # installs its development Ruby. Apps' floor stays
-  # Outfit::Platform::GLIBC_MINIMUM, which Fledge's own programs set.
+  # Outfit::Platform::GLIBC_MINIMUM.
   GLIBC_FLOOR = "2.35"
 
   # OpenSSL's Configure target for each platform.
@@ -46,7 +46,7 @@ class RubyArchive
   end
 
   # Builds, prunes, and checks the Ruby, and returns its prefix, which a
-  # macOS or glibc Linux runtime copies its Ruby from, as it would from
+  # macOS or glibc Linux ruby copies its Ruby from, as it would from
   # an unpacked archive (RubyBuilder::Unix).
   def ruby
     FileUtils.rm_rf(build_dir)
@@ -62,7 +62,7 @@ class RubyArchive
     File.join(build_dir, "ruby", version)
   end
 
-  # What #ruby leaves in the build folder that a runtime copies from, as
+  # What #ruby leaves in the build folder that a ruby copies from, as
   # paths relative to it: Ruby's prefix, #deps, #xcrypt on Linux, and the
   # source's list of bundled gems (#bundled_gems).
   def outputs
@@ -76,20 +76,20 @@ class RubyArchive
 
   # The prefix the libraries Ruby's extensions link statically were
   # built into, with their headers, static libraries, and pkg-config
-  # files, which a runtime keeps for gems to compile against
+  # files, which a ruby keeps for gems to compile against
   # (RubyBuilder::Unix::GEM_LIBRARIES) and the archive leaves out.
   def deps
     File.join(build_dir, "deps")
   end
 
   # The prefix libxcrypt was built into on glibc Linux, whose library a
-  # runtime's launcher links too.
+  # ruby's launcher links too.
   def xcrypt
     File.join(build_dir, "libxcrypt-prefix")
   end
 
-  # Removes from +prefix+ what a runtime removes from the Ruby it copies,
-  # with the code the runtimes use (RubyBuilder::Pruning), since no
+  # Removes from +prefix+ what a ruby removes from the Ruby it copies,
+  # with the code the rubies use (RubyBuilder::Pruning), since no
   # program reads it and the license audit then need not account for it:
   # debug symbols, the static libraries and headers of gems under
   # lib/ruby, documentation, the Java sources of JRuby's nkf, and a gem
@@ -109,13 +109,13 @@ class RubyArchive
 
   # The bundled gems of the Ruby this archive is built from, as its own
   # source lists them (gems/bundled_gems), and not as inputs/sources.yml
-  # lists those of the Ruby a runtime copies: the archive's Ruby may be
+  # lists those of the Ruby a ruby copies: the archive's Ruby may be
   # newer, and pruning by the older list would remove a gem it bundles.
   def bundled_gems
     RubyBuilder::Pruning.bundled_gems(File.join(build_dir, "sources", "ruby"))
   end
 
-  # Audits +prefix+ against the license policy as the runtimes are, and
+  # Audits +prefix+ against the license policy as the rubies are, and
   # writes into it notices/NOTICES.txt, notices/sbom.spdx.json, and the
   # source of each component whose license asks for it,
   # notices/sources/ (LicenseAudit::SourceBundle), so that the archive,
@@ -147,7 +147,7 @@ class RubyArchive
   # read compressed debug sections, which pruning strips anyway), and the
   # manylinux image has one, so bin/ruby and the launcher would need
   # libz.so.1; the cached answer no keeps them to the C library, as the
-  # musl runtimes' Ruby is. On Linux too, LIBS gives every extension
+  # musl rubies' Ruby is. On Linux too, LIBS gives every extension
   # libdl: with a shared libruby an extension links only LIBS beside it,
   # and the static libcrypto that openssl.so links calls dlopen, which
   # glibc keeps in libdl before 2.34, so without it the extension's

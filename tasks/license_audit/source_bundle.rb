@@ -11,28 +11,27 @@ require_relative "../download_cache"
 class LicenseAudit
   # The complete corresponding source of a platform's LGPL libraries, of
   # the program an LGPL library is linked into, and of a component whose
-  # license asks that its source be available, in the runtime's own
+  # license asks that its source be available, in the ruby's own
   # notices/sources/, which every
   # app copies, and as one .tar.gz that each release publishes beside
-  # that platform's runtime. The runtime's NOTICES names both.
+  # that platform's ruby. The ruby's NOTICES names both.
   #
   # For each component of inputs/licenses.yml that has a source pin and
   # ships on the platform, a folder holds the pinned source exactly as
   # downloaded (checked against its SHA-256), the license texts, and a
-  # BUILD.txt that says how the runtime's copy was built from it and how
-  # to replace that copy. The LGPL asks for the library's source, not the
-  # app's: nothing of the app or of Fledge's launcher goes in. The source
-  # travels with the app, so that whoever conveys the app conveys the
-  # source with it (LGPL-2.1, section 6(a)) whatever becomes of the
-  # release's host.
+  # BUILD.txt that says how the ruby's copy was built from it and how
+  # to replace that copy. The LGPL asks for the library's source, not
+  # that of the software that takes the ruby. The source travels with the
+  # ruby, so that whoever conveys the ruby conveys the source with it
+  # (LGPL-2.1, section 6(a)) whatever becomes of the release's host.
   class SourceBundle
-    # Where in a runtime, and so in an app, the sources are.
+    # Where in a ruby the sources are.
     FOLDER = "notices/sources"
 
-    # What a runtime carries names no version of Fledge's, so that every
-    # release whose runtime is built from the same files publishes it
+    # What a ruby carries names no release of Outfit's, so that every
+    # release whose ruby is built from the same files publishes it
     # unchanged: the bundle takes none until #write names its file. With
-    # +copyleft+, the bundle is the platform's copyleft runtime's (ADR
+    # +copyleft+, the bundle is the platform's copyleft ruby's (ADR
     # 108), and named for it.
     def initialize(platform:, map: MAP, sources: SOURCES, downloads: DownloadCache.folder, archive: false, copyleft: false)
       @platform = platform
@@ -48,13 +47,13 @@ class LicenseAudit
       LicenseAudit.entries(@map, @platform, archive: @archive).select { |entry| entry["source"] && entry.fetch("kind") != "source" }
     end
 
-    # Writes each component's folder into the runtime folder +runtime+,
+    # Writes each component's folder into the ruby folder +ruby+,
     # under FOLDER, and returns FOLDER's path there, or nil when the
-    # platform ships nothing whose source Fledge publishes.
-    def copy_into(runtime)
+    # platform ships nothing whose source Outfit publishes.
+    def copy_into(ruby)
       return nil if components.empty?
 
-      folder = File.join(runtime, FOLDER)
+      folder = File.join(ruby, FOLDER)
       FileUtils.mkdir_p(folder)
       components.each { |entry| add_component(folder, entry) }
       folder
@@ -97,20 +96,19 @@ class LicenseAudit
 
     private def readme
       <<~README
-        The complete corresponding source code of what Fledge's
-        #{@platform}#{' copyleft' if @copyleft} runtime ships, and so every app or installer built with it,
-        under a license that asks for its source: its libraries under the GNU
-        Lesser General Public License, any program it ships that such a
-        library is linked into, and any component under a license that asks
-        that its source be available, such as NSIS's LZMA module, under the
-        Common Public License. Each folder holds one component's source exactly
-        as its publisher released it, its license, and BUILD.txt, which says
-        how the runtime's copy was built and how to replace it. Every app
-        built with this runtime carries the same folders in #{FOLDER}/.
+        The complete corresponding source code of what Outfit's
+        #{@platform}#{' copyleft' if @copyleft} ruby ships under a license that asks for its source:
+        its libraries under the GNU Lesser General Public License, any
+        program it ships that such a library is linked into, and any
+        component under a license that asks that its source be available.
+        Each folder holds one component's source exactly as its publisher
+        released it, its license, and BUILD.txt, which says how the ruby's
+        copy was built and how to replace it. The ruby carries the same
+        folders in #{FOLDER}/.
 
         #{components.map { |entry| "  #{entry.fetch('source')}/  #{entry.fetch('name')} #{entry.fetch('version')} (#{entry.fetch('license')})" }.join("\n")}
 
-        Fledge: https://github.com/setdef/Fledge (#{commit})
+        Outfit: https://github.com/outfit-rb/builds (#{commit})
       README
     end
 
@@ -126,10 +124,10 @@ class LicenseAudit
       require_relative "../ruby_builder"
       tarball = File.basename(pin.fetch("url"))
       <<~BUILD
-        lib/libcrypt.so.2 in Fledge's #{@platform} runtime is libxcrypt
+        lib/libcrypt.so.2 in Outfit's #{@platform} ruby is libxcrypt
         #{pin.fetch('version')}, built from #{tarball} (SHA-256 #{pin.fetch('sha256')},
         from #{pin.fetch('url')}) by tasks/ruby_builder.rb
-        (RubyBuilder::Linux#build_libxcrypt) at Fledge commit #{commit}, on
+        (RubyBuilder::Linux#build_libxcrypt) at Outfit's commit #{commit}, on
         Ubuntu 24.04 with its gcc:
 
           tar -xJf #{tarball}

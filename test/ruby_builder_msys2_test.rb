@@ -3,7 +3,7 @@
 require_relative "test_helper"
 require_relative "../tasks/ruby_builder"
 
-# A Windows runtime whose Ruby pin names no archive builds that Ruby
+# A Windows ruby whose Ruby pin names no archive builds that Ruby
 # from source, in an MSYS2 of its own unpacked from pinned, signed files
 # (RubyBuilder::Msys2). These tests need no Windows.
 class RubyBuilderMsys2Test < Minitest::Test
@@ -136,7 +136,7 @@ class RubyBuilderMsys2Test < Minitest::Test
     end
   end
 
-  # Each environment has the packages of the DLLs a runtime takes from
+  # Each environment has the packages of the DLLs a ruby takes from
   # it for gems compiled against MSYS2's libraries, and every pin a
   # signature.
   def test_each_environment_pins_the_packages_of_the_dlls_gems_import
@@ -148,7 +148,7 @@ class RubyBuilderMsys2Test < Minitest::Test
     end
   end
 
-  # A Windows runtime builds on Windows of its own architecture, where
+  # A Windows ruby builds on Windows of its own architecture, where
   # MSYS2's compilers run.
   def test_a_windows_runtime_builds_on_windows_itself
     %w[x64-mingw-ucrt aarch64-mingw-ucrt].each do |name|

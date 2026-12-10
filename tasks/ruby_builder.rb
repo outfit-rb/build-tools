@@ -13,25 +13,22 @@ require_relative "release_name"
 require_relative "../lib/outfit/download"
 require_relative "../lib/outfit/platform"
 
-# Builds a runtime (ADR 109).
+# Builds a ruby.
 #
-# On macOS and Linux, a runtime is the launcher in runtime/launcher/,
-# compiled against the static libruby of the Ruby the runtime's build
-# compiles from source, beside Ruby's own program (bin/ruby, built
-# from the same libruby), that Ruby's standard library,
-# default gems, and bundled gems, its CA bundle, and the license notices
-# of everything it carries. Those launchers link Ruby itself, so each builds
-# on its own platform's runner. On Windows, a runtime is the launcher,
-# compiled with llvm-mingw, beside Ruby in ruby\, which MSYS2 builds
-# from source on Windows, with the notices. Then fledge build, on any
-# computer, copies apps into the results.
+# On macOS and Linux, a ruby is the Ruby its build compiles from source:
+# Ruby's program (bin/ruby) and its shared libruby, Ruby's standard
+# library, default gems, and bundled gems, its CA bundle, and the license
+# notices of everything it carries. Each builds on its own platform's
+# computer. On Windows, a ruby is Ruby built from source in MSYS2, on
+# Windows, with the notices. On the phones, a ruby is Ruby alone, as
+# OutfittedRuby.xcframework for iOS and OutfittedRuby.aar for Android.
 #
-# Before it archives a runtime, the builder audits it (LicenseAudit,
+# Before it archives a ruby, the builder audits it (LicenseAudit,
 # against inputs/licenses.yml) and refuses to archive one that breaks
-# Fledge's license policy. The audit's findings become the
-# runtime's notices/NOTICES.txt and notices/sbom.spdx.json, and, beside
+# Outfit's license policy. The audit's findings become the
+# ruby's notices/NOTICES.txt and notices/sbom.spdx.json, and, beside
 # the archive, the release assets that go with it: the SBOM, the
-# NOTICES, and the source of the runtime's LGPL libraries.
+# NOTICES, and the source of the ruby's LGPL libraries.
 #
 # Every input comes from inputs/sources.yml and is checked against its
 # SHA-256. The steps that differ by operating system (building Ruby,
@@ -39,8 +36,8 @@ require_relative "../lib/outfit/platform"
 # Linux, which share Unix, and Windows. The layout is the one the Unix and Windows
 # launcher spikes settled.
 #
-# What a runtime leaves out follows one rule: an app's Ruby
-# code must run as it does under a standard Ruby 4.1, so a runtime
+# What a ruby leaves out follows one rule: an app's Ruby
+# code must run as it does under a standard Ruby 4.1, so a ruby
 # keeps everything such a Ruby installs that running Ruby code can
 # reach (every default and bundled gem, its executables, the gem cache,
 # the C extensions, RbConfig.ruby) and prunes only what no running Ruby
@@ -49,33 +46,33 @@ require_relative "../lib/outfit/platform"
 # stay, since require "mkmf" reads them. Size matters less than that
 # rule.
 #
-# A Linux or Windows platform also has a copyleft runtime (ADR 108),
+# A Linux or Windows platform also has a copyleft ruby (ADR 108 in setdef/Fledge),
 # which a release publishes under names of its own, and which a
 # builder made with +copyleft+ builds and audits whole, in a work folder
 # of its own.
 #
 # Run it as rake ruby (or rake "ruby[x64-mingw-ucrt]", and
-# rake "ruby[x64-mingw-ucrt,copyleft]" for its copyleft runtime), or
+# rake "ruby[x64-mingw-ucrt,copyleft]" for its copyleft ruby), or
 # as ruby tasks/ruby_builder.rb [PLATFORM [copyleft]] in a container
 # that has a C toolchain and any Ruby. ruby tasks/ruby_builder.rb name PLATFORM
-# FOLDER renames PLATFORM's runtimes in FOLDER for this version
+# FOLDER renames PLATFORM's rubies in FOLDER for this version
 # (#name_assets, RubyBuilder.released).
 class RubyBuilder
   ROOT = File.expand_path("..", __dir__)
 
-  # The systems whose platforms have a copyleft runtime (ADR 108).
+  # The systems whose platforms have a copyleft ruby (ADR 108 in setdef/Fledge).
   COPYLEFT_SYSTEMS = %w[linux windows].freeze
 
   attr_reader :platform, :host, :sources, :downloads
 
-  # A builder of +platform+'s runtime, or with +copyleft+ of its copyleft
-  # runtime, which only the platforms of COPYLEFT_SYSTEMS have: any
+  # A builder of +platform+'s ruby, or with +copyleft+ of its copyleft
+  # ruby, which only the platforms of COPYLEFT_SYSTEMS have: any
   # other's raises Outfit::UsageError.
   def initialize(platform: Outfit::Platform.local, host: Outfit::Platform.local, work: File.join(ROOT, "tmp", "ruby"),
     downloads: DownloadCache.folder, sources: File.join(ROOT, "inputs", "sources.yml"), rubies: BuiltRuby.folder, copyleft: false
   )
     if copyleft && !(platform.is_a?(Outfit::Platform) && COPYLEFT_SYSTEMS.include?(platform.os))
-      raise Outfit::UsageError, "#{platform} has no copyleft runtime: only the platforms of #{COPYLEFT_SYSTEMS.join(' and ')} have one"
+      raise Outfit::UsageError, "#{platform} has no copyleft ruby: only the platforms of #{COPYLEFT_SYSTEMS.join(' and ')} have one"
     end
 
     @platform = platform
@@ -88,56 +85,56 @@ class RubyBuilder
   end
 
   # Whether +word+, the word after a platform's name in the task's
-  # arguments, asks for the platform's copyleft runtime: +copyleft+ does,
-  # and no word asks for its default runtime. Raises Outfit::UsageError
+  # arguments, asks for the platform's copyleft ruby: +copyleft+ does,
+  # and no word asks for its default ruby. Raises Outfit::UsageError
   # for any other word.
   def self.copyleft?(word)
     return false if word.nil?
     return true if word == "copyleft"
 
-    raise Outfit::UsageError, "#{word} is not a kind of runtime: write copyleft for the platform's copyleft runtime, or nothing for its default runtime"
+    raise Outfit::UsageError, "#{word} is not a kind of ruby: write copyleft for the platform's copyleft ruby, or nothing for its default ruby"
   end
 
-  # A builder of each runtime a release publishes for the platform named
-  # +name+: its default runtime, and on glibc Linux its copyleft runtime
+  # A builder of each ruby a release publishes for the platform named
+  # +name+: its default ruby, and on glibc Linux its copyleft ruby
   # too, which travels in the same artifact of a CI run, since the two
   # have the same inputs. Only a glibc Linux build unpacks the Ruby an
   # earlier build kept (BuiltRuby); a musl Linux or Windows build compiles
   # its Ruby each time, and CI compiles no platform's Ruby twice for two
-  # runtimes whose Rubies are the same (#270).
+  # rubies whose Rubies are the same (#270).
   def self.released(name)
     platform = platform(name)
     copyleft = platform.is_a?(Outfit::Platform) && platform.os == "linux" && !platform.musl?
     [new(platform:), *(new(platform:, copyleft: true) if copyleft)]
   end
 
-  # Whether this builder builds its platform's copyleft runtime.
+  # Whether this builder builds its platform's copyleft ruby.
   def copyleft?
     @copyleft
   end
 
-  # The Rubies this computer's builds of this platform's runtime compiled
+  # The Rubies this computer's builds of this platform's ruby compiled
   # and kept, in the folder +rubies+ named (BuiltRuby).
   def built_rubies
     BuiltRuby.new(self, folder: @rubies)
   end
 
-  # The names of the platforms whose computers can build this runtime
+  # The names of the platforms whose computers can build this ruby
   # (Recipe#hosts).
   def hosts
     recipe_class.new(builder: self, build_dir:).hosts
   end
 
-  # Builds the runtime, audits it, and returns the path of its archive,
+  # Builds the ruby, audits it, and returns the path of its archive,
   # with the release assets that go with it beside it (#assets). A
-  # runtime already in the work folder, built from the very inputs this
+  # ruby already in the work folder, built from the very inputs this
   # one would be (#key), is returned as it is, and any other is built
   # again, and the output says which and why. Raises LicenseAudit::Failure,
-  # and archives nothing, when the runtime breaks the license policy.
+  # and archives nothing, when the ruby breaks the license policy.
   def call
     recipe = recipe_class.new(builder: self, build_dir:)
     hosts = recipe.hosts
-    raise "#{platform} runtimes build on #{hosts.join(', ')} only; this is #{host}" unless hosts.include?(host.name)
+    raise "#{platform} rubies build on #{hosts.join(', ')} only; this is #{host}" unless hosts.include?(host.name)
 
     key = self.key
     reason = rebuild_reason(key)
@@ -161,26 +158,26 @@ class RubyBuilder
     path
   end
 
-  # What this runtime is built from (Key).
+  # What this ruby is built from (Key).
   def key
-    Key.new(root: ROOT, describing: "#{@copyleft ? "#{platform.name}'s copyleft runtime" : platform.name} on #{host.name}", toolchain:)
+    Key.new(root: ROOT, describing: "#{@copyleft ? "#{platform.name}'s copyleft ruby" : platform.name} on #{host.name}", toolchain:)
   end
 
-  # What the Ruby this runtime compiles from source is built from
-  # (BuiltRuby): fewer inputs than the runtime's.
+  # What the Ruby this ruby compiles from source is built from
+  # (BuiltRuby): fewer inputs than the ruby's.
   def ruby_key
     Key.new(root: ROOT, describing: "#{platform.name}'s Ruby on #{host.name}", toolchain:,
       inputs: BuiltRuby.inputs(platform), left_out: {}, values: { "pins" => BuiltRuby.pins(sources, platform) })
   end
 
-  # The versions of the compilers this runtime's build runs (Key.toolchain).
+  # The versions of the compilers this ruby's build runs (Key.toolchain).
   def toolchain
     cc = ENV.fetch("CC", platform.name.end_with?("-darwin") ? "clang" : "cc")
     Key.toolchain(Key.probes(platform, cc:))
   end
 
-  # Why the runtime in the work folder must be built again, as a clause
-  # that follows "because", or nil when it is the runtime +key+ names and
+  # Why the ruby in the work folder must be built again, as a clause
+  # that follows "because", or nil when it is the ruby +key+ names and
   # every file of it is there.
   def rebuild_reason(key)
     absent = [archive_path, *assets.values.map { |name| File.join(@work, name) }].reject { |file| File.file?(file) }
@@ -189,7 +186,7 @@ class RubyBuilder
     key.mismatch(File.file?(key_path) ? File.read(key_path) : nil)
   end
 
-  # The file beside the archive that records the key the runtime was
+  # The file beside the archive that records the key the ruby was
   # built from.
   def key_path
     File.join(@work, "#{File.basename(archive_path, '.tar.gz')}.key.json")
@@ -197,17 +194,17 @@ class RubyBuilder
 
   # The archive's path in the work folder.
   def archive_path
-    File.join(@work, assets.fetch(:runtime))
+    File.join(@work, assets.fetch(:archive))
   end
 
-  # The runtime named +name+: a desktop platform's (Outfit::Platform), or
-  # a mobile one's (Mobile::PLATFORMS, ADR 099), which fledge build does
-  # not build apps for yet. Raises Outfit::UsageError for any other name.
+  # The ruby named +name+: a desktop platform's (Outfit::Platform), or
+  # a phone's (Mobile::PLATFORMS). Raises Outfit::UsageError for any
+  # other name.
   def self.platform(name)
     Mobile::PLATFORMS.fetch(name) { Outfit::Platform.find(name) }
   end
 
-  # Whether this is a mobile runtime (ADR 099).
+  # Whether this is a mobile ruby (ADR 099 in setdef/Fledge).
   def mobile?
     platform.is_a?(Mobile::Platform)
   end
@@ -239,14 +236,14 @@ class RubyBuilder
     end.sort
   end
 
-  # Audits the runtime folder +stage+ against inputs/licenses.yml and
+  # Audits the ruby folder +stage+ against inputs/licenses.yml and
   # writes what it found into +stage+/notices: NOTICES.txt, which names
   # every component and its license and holds every license text, and
   # sbom.spdx.json, reading compiled files with +readers+
-  # (Outfit::Binary::Readers). Raises LicenseAudit::Failure when the runtime breaks
+  # (Outfit::Binary::Readers). Raises LicenseAudit::Failure when the ruby breaks
   # the policy or a component's license text is nowhere, so that no such
-  # runtime is ever archived. Returns the audit's Report. With +archive+,
-  # +stage+ is the Ruby prefix of Fledge's own Ruby archive
+  # ruby is ever archived. Returns the audit's Report. With +archive+,
+  # +stage+ is the Ruby prefix of a Ruby archive
   # (RubyArchive), audited and described as that.
   def license(stage, readers: LicenseAudit.readers, archive: false)
     commit = LicenseAudit.commit
@@ -264,7 +261,7 @@ class RubyBuilder
   end
 
   # Writes the release assets beside the archive: copies of the SBOM and
-  # NOTICES the runtime carries, and the LGPL source bundle.
+  # NOTICES the ruby carries, and the LGPL source bundle.
   private def publish(stage)
     FileUtils.cp(File.join(stage, "notices", "sbom.spdx.json"), File.join(@work, assets.fetch(:sbom)))
     FileUtils.cp(File.join(stage, "notices", "NOTICES.txt"), File.join(@work, assets.fetch(:notices)))
@@ -272,19 +269,19 @@ class RubyBuilder
     puts "Wrote #{bundle}" if bundle
   end
 
-  # The source of this runtime's components whose licenses ask for it
+  # The source of this ruby's components whose licenses ask for it
   # (LicenseAudit::SourceBundle).
   private def source_bundle
     LicenseAudit::SourceBundle.new(platform: platform.name, downloads: @downloads, copyleft: @copyleft)
   end
 
-  # What the build's output calls this runtime: its platform, or its
-  # platform's copyleft runtime.
+  # What the build's output calls this ruby: its platform, or its
+  # platform's copyleft ruby.
   private def label
-    @copyleft ? "#{platform}'s copyleft runtime" : platform.to_s
+    @copyleft ? "#{platform}'s copyleft ruby" : platform.to_s
   end
 
-  # The folder that becomes the runtime archive's top folder.
+  # The folder that becomes the ruby archive's top folder.
   def stage
     File.join(build_dir, "stage", top)
   end
@@ -297,8 +294,8 @@ class RubyBuilder
     ReleaseName.folder(platform, copyleft: @copyleft)
   end
 
-  # The folder this runtime is built in, which a platform's default and
-  # copyleft runtimes each have to themselves.
+  # The folder this ruby is built in, which a platform's default and
+  # copyleft rubies each have to themselves.
   def build_dir
     File.join(@work, @copyleft ? "#{platform.name}-copyleft" : platform.name)
   end

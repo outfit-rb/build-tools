@@ -4,37 +4,37 @@ require "open3"
 require_relative "../../lib/outfit/ruby_contents"
 
 class RubyBuilder
-  # The RUBY_DESCRIPTION of the Ruby a runtime carries, read out of that
-  # Ruby and written into the runtime as Outfit::RubyContents::DESCRIPTION,
-  # so that fledge build compares a Gemfile's ruby and each gem's
-  # required_ruby_version with the version RubyGems reports on the
-  # runtime (Gem.ruby_version): 4.1.0.preview1 for a preview, 4.1.0.dev
+  # The RUBY_DESCRIPTION of the Ruby a ruby carries, read out of that
+  # Ruby and written into the ruby as Outfit::RubyContents::DESCRIPTION,
+  # so that whoever takes the ruby can compare a Gemfile's ruby and each
+  # gem's required_ruby_version with the version RubyGems reports on the
+  # ruby (Gem.ruby_version), without running it: 4.1.0.preview1 for a preview, 4.1.0.dev
   # for a build of Ruby's master.
   #
   # Ruby names a preview or a development build only in the string its
   # version.c compiles from version.h, "ruby ", RUBY_VERSION, that name,
   # the release date and revision, and the platform; rbconfig.rb records
   # only a PATCHLEVEL of -1. So the build reads the string out of the
-  # program or library Ruby compiled it into, in each runtime's layout,
-  # as far as the platform, which differs between an iOS runtime's slices
-  # and an Android runtime's ABIs.
+  # program or library Ruby compiled it into, in each ruby's layout,
+  # as far as the platform, which differs between an iOS ruby's slices
+  # and an Android ruby's ABIs.
   module RubyDescription
-    # Where a runtime keeps the Ruby it carries: its shared libruby on
+    # Where a ruby keeps the Ruby it carries: its shared libruby on
     # macOS and Linux, its DLL on Windows, and each iOS slice's framework.
     FILES = %w[lib/libruby.so.* lib/libruby.*.dylib ruby/bin/*-ruby*.dll OutfittedRuby.xcframework/*/OutfittedRuby.framework/OutfittedRuby].freeze
-    # Android's library for each ABI, in the runtime's AAR, a zip.
+    # Android's library for each ABI, in the ruby's AAR, a zip.
     AAR = "OutfittedRuby.aar"
     AAR_FILES = "jni/*/libruby.so"
     # ruby_description, from Ruby's version.c, without its platform.
     LITERAL = /(ruby \d+\.\d+\.\d+\S* \(\d{4}-\d\d-\d\d[^)\0]*\)) \[[^\]\0]+\]/n
 
-    # Writes the description of the Ruby in the runtime folder +stage+
+    # Writes the description of the Ruby in the ruby folder +stage+
     # into its Outfit::RubyContents::DESCRIPTION.
     def self.write(stage)
       File.write(File.join(stage, Outfit::RubyContents::DESCRIPTION), "#{read(stage)}\n")
     end
 
-    # The description of the Ruby in the runtime folder +stage+, such as
+    # The description of the Ruby in the ruby folder +stage+, such as
     # <tt>ruby 4.1.0preview1 (2026-10-11 master 2d08b5f42f)</tt>. Raises
     # when it holds no Ruby that describes itself, or Rubies that
     # describe themselves differently.

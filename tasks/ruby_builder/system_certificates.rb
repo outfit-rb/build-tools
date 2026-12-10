@@ -17,10 +17,10 @@ class RubyBuilder
   #   where jdx/ruby's inreplace would when the text an edit replaces
   #   is gone.
   #++
-  # How the Ruby Fledge builds for macOS and glibc Linux finds CA
+  # How the Ruby Outfit builds for macOS and glibc Linux finds CA
   # certificates: the computer's own first, as a native program does,
   # and the bundle it carries only on a computer with none, as jdx/ruby's
-  # Ruby finds them, which those runtimes took until Fledge built their
+  # Ruby finds them, which Fledge's rubies took until Fledge built their
   # Ruby. OpenSSL's default file is the first of the computer's bundle
   # files it can read, and its default folder the first of its
   # certificate folders, each at the moment a program asks; and

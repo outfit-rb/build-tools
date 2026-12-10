@@ -34,7 +34,7 @@ class RubyBuilder
 
     # Builds Ruby, and the libraries its extensions link statically, from
     # their musl-ruby pins (RubyBuild), and returns the prefix, which the
-    # Unix recipe copies a runtime from.
+    # Unix recipe copies a ruby from.
     private def unpack_ruby
       RubyBuild.new(builder: @builder, build_dir: @build_dir, pins: @builder.sources.fetch("musl-ruby"),
         openssl_target: "linux-#{ARCHES.fetch(@builder.platform.name)}",
@@ -50,7 +50,7 @@ class RubyBuilder
 
     # The prefix RubyBuild built OpenSSL and libyaml into, whose headers,
     # static libraries, and pkg-config files gems compile against, as
-    # the macOS and glibc Linux runtimes hold them (Unix::GEM_LIBRARIES).
+    # the macOS and glibc Linux rubies hold them (Unix::GEM_LIBRARIES).
     private def gem_libraries
       File.join(@build_dir, "deps")
     end

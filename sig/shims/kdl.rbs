@@ -1,4 +1,4 @@
-# The part of the kdl gem's public interface that Fledge uses.
+# The part of the kdl gem's public interface that Outfit uses.
 module KDL
   class Error < StandardError
     attr_reader line: Integer?

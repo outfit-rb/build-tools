@@ -5,8 +5,8 @@ require "stringio"
 # The files the gate's checks read (tasks/lint.rake, the Rakefile's RDoc
 # task, and the Steepfile), each a list of paths relative to the
 # repository's +root+ that git tracks, and never a file a build left in
-# the working copy, such as the gems examples/lota_pop unpacks into its
-# vendor/cache: a check judges Fledge's code, and what it passes on a
+# the working copy, such as a ruby a build leaves in tmp/: a check
+# judges Outfit's code, and what it passes on a
 # clean clone it passes on one where a task has run. The fast check
 # (tasks/check.rake) narrows the lints to those a change touches. Also
 # how both find a tool on PATH.

@@ -1,19 +1,19 @@
 # frozen_string_literal: true
 
 class LicenseAudit
-  # Judges each component a tree ships by Fledge's license policy
+  # Judges each component a tree ships by Outfit's license policy
   # (Outfit::LicensePolicy): a notice-only license anywhere, a
   # file-level one only for unmodified files, and an LGPL one either as
   # its own shared library with a source pin, or linked into another
-  # component that is not Fledge's own and whose source Fledge publishes
+  # component that is not Outfit's own and whose source Outfit publishes
   # beside the LGPL library's, so whoever receives an app can rebuild
   # that component with
   # another copy of the library (LGPL-2.1, section 6(a)). An LGPL library
   # is never allowed linked into the program an app's developer ships as
   # their own, the launcher. A license that asks only that a binary say
   # where its source is (CPL-1.0) is allowed when
-  # Fledge publishes the component's source. That source itself, which
-  # the runtime carries in notices/sources/, is allowed under its own
+  # Outfit publishes the component's source. That source itself, which
+  # the ruby carries in notices/sources/, is allowed under its own
   # license, since carrying source asks nothing of the app.
   class Policy
     # A policy that reads source pins from +sources+ (inputs/sources.yml)
@@ -68,7 +68,7 @@ class LicenseAudit
 
     # Whether the symbolic link +path+ points at a file +component+ owns.
     # A link holds no code, so a library may own one, such as the
-    # libcrypt.so that Fledge's own Ruby archive has beside libcrypt.so.2,
+    # libcrypt.so that a Ruby archive has beside libcrypt.so.2,
     # for a gem's -lcrypt; a link to another component's file is not the
     # library's.
     private def link_to_own_file?(component, path, report)
@@ -78,23 +78,23 @@ class LicenseAudit
     end
 
     # An LGPL library linked into other files: each must be owned by a
-    # component whose own source Fledge publishes and which is not
-    # Fledge's, and the library's source must be published too.
+    # component whose own source Outfit publishes and which is not
+    # Outfit's, and the library's source must be published too.
     private def check_linked(component, report, where)
       @violate.call("policy", where, "#{component.id} is #{component.license} and needs a source pin in inputs/sources.yml") unless published?(component)
       report.embedded_in(component).each do |path|
         owner = report.owners[path]
         next if owner && !owner.first_party && published?(owner)
 
-        @violate.call("policy", path, "#{component.id} is #{component.license}, linked into a file whose own source Fledge does not publish")
+        @violate.call("policy", path, "#{component.id} is #{component.license}, linked into a file whose own source Outfit does not publish")
       end
     end
 
     # A component's source, carried so that the app passes it on with the
     # component's object code (LGPL-2.1, section 6(a)): its license is the
     # component's, which asks nothing of the app for carrying it, but it
-    # must be the source of a pin Fledge publishes, and lie in the
-    # runtime's notices/sources/, where no program loads it.
+    # must be the source of a pin Outfit publishes, and lie in the
+    # ruby's notices/sources/, where no program loads it.
     private def check_source(component, report, where)
       @violate.call("policy", where, "#{component.id} is the source of nothing inputs/sources.yml pins") unless published?(component)
       report.owned(component).each do |path|
@@ -104,7 +104,7 @@ class LicenseAudit
       end
     end
 
-    # Whether Fledge publishes +component+'s source beside the runtime.
+    # Whether Outfit publishes +component+'s source beside the ruby.
     def published?(component)
       @sources.key?(component.source.to_s)
     end

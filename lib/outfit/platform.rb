@@ -4,22 +4,20 @@ require_relative "archive"
 require_relative "error"
 
 module Outfit
-  # A platform Fledge builds apps for, named as RubyGems names it.
+  # A desktop platform Outfit builds rubies for, named as RubyGems names it.
   #
   # You already meet RubyGems' platform names in a Gemfile.lock and in
   # precompiled gems: +arm64-darwin+, +x86_64-linux+. The same names say
-  # which precompiled gem fits a runtime, so Fledge names its targets
-  # with them. But RubyGems also knows platforms
-  # Fledge has no runtime for, and names the computer you are on in more
-  # detail (<tt>arm64-darwin-25</tt>) than a target needs.
+  # which precompiled gem fits a ruby, so Outfit names its platforms with
+  # them. But RubyGems also knows platforms Outfit builds no ruby for, and
+  # names the computer you are on in more detail (<tt>arm64-darwin-25</tt>)
+  # than a ruby's platform needs.
   #
-  # This class holds the platforms Fledge has runtimes for, finds one by
+  # This class holds the platforms Outfit builds rubies for, finds one by
   # name, maps the computer you are on to one, and knows what differs
-  # between them: the archive a built app ships in (a .zip on Windows,
-  # where a person double-clicks one, and a .tar.gz elsewhere, which
-  # keeps executable bits and symlinks) and the name of its executable.
+  # between them, such as the oldest macOS or glibc a ruby runs on.
   #
-  # Use it to name the computer a build is for, and the runtime it uses.
+  # Use it to name the computer a build is for, and the ruby it uses.
   #
   # === Examples
   #
@@ -41,27 +39,26 @@ module Outfit
   # SPDX-SnippetEnd
   #++
   class Platform < Data.define(:name)
-    # The names of the platforms Fledge has runtimes for, in the order
+    # The names of the platforms Outfit builds rubies for, in the order
     # it lists them.
     NAMES = %w[arm64-darwin x86_64-linux aarch64-linux x86_64-linux-musl aarch64-linux-musl x64-mingw-ucrt aarch64-mingw-ucrt].freeze
 
-    # The oldest macOS an arm64-darwin app runs on: the launcher and
-    # bin/ruby are built for it, a Mac app's Info.plist names it, and no
-    # file in the runtime may need a newer one (the build of Ruby sets it).
+    # The oldest macOS an arm64-darwin ruby runs on: bin/ruby and
+    # libruby are built for it, and no file in the ruby may need a newer
+    # one (the build of Ruby sets it). Fledge chose it, before Outfit
+    # built its rubies (setdef/Fledge, lib/fledge/platform.rb).
     MACOS_MINIMUM = "26.0"
 
-    # The oldest glibc a Linux runtime runs on: manylinux_2_28's, the
-    # image Fledge's own compiled parts are built in, as low as a
-    # maintained upstream gives it. A
-    # runtime's build fails if any of its files needs a newer one. An app
-    # whose gems need a newer one needs that (Outfit::Deb).
+    # The oldest glibc a Linux ruby runs on: manylinux_2_28's, the image
+    # a glibc ruby is built in, as low as a maintained upstream gives it.
+    # A ruby's build fails if any of its files needs a newer one.
     GLIBC_MINIMUM = "2.28"
 
     ##
     # :attr_reader: name
     # The RubyGems platform name, such as <tt>"x86_64-linux"</tt>.
 
-    # The names of every platform Fledge has runtimes for.
+    # The names of every platform Outfit builds rubies for.
     #
     # === Example
     #
@@ -79,7 +76,7 @@ module Outfit
     end
 
     # The platform named +name+. Raises Outfit::UsageError, listing the
-    # platforms Fledge knows, for any other name.
+    # platforms Outfit knows, for any other name.
     #
     # === Example
     #
@@ -95,16 +92,16 @@ module Outfit
     def self.find(name)
       return new(name:) if NAMES.include?(name)
 
-      raise UsageError, "'#{name}' is not a platform Fledge has runtimes for. Platforms: #{NAMES.join(', ')}."
+      raise UsageError, "'#{name}' is not a platform Outfit builds rubies for. Platforms: #{NAMES.join(', ')}."
     end
 
     # The platform of the computer described by +gem_platform+ (default:
-    # this one). Raises Outfit::Error when Fledge has no runtime for it.
+    # this one). Raises Outfit::Error when Outfit builds no ruby for it.
     #
     # RubyGems names a Mac with its Darwin version and a Linux computer
     # with its C library, when that is not glibc. A target needs neither:
-    # one macOS runtime serves every supported version, and only glibc
-    # Linux has runtimes. RubyInstaller's Ruby names Windows exactly as
+    # one macOS ruby serves every supported version, and only glibc
+    # Linux has rubies. RubyInstaller's Ruby names Windows exactly as
     # the target is named, +x64-mingw-ucrt+.
     #
     # [gem_platform] A Gem::Platform (default: Gem::Platform.local).
@@ -124,7 +121,7 @@ module Outfit
       name = target_name(gem_platform)
       return new(name:) if NAMES.include?(name)
 
-      raise Error, "Fledge has no runtime for this computer's platform (#{gem_platform}). " \
+      raise Error, "Outfit builds no ruby for this computer's platform (#{gem_platform}). " \
         "Build on one it has: #{NAMES.join(', ')}."
     end
 
@@ -277,7 +274,7 @@ module Outfit
     # glibc name too, which RubyGems treats as the same platform
     # (Gem::Platform#=== normalizes +gnu+ away). A macOS lockfile
     # platform with a Darwin version, such as <tt>arm64-darwin-25</tt>,
-    # is not among them: it fits a runtime of another Darwin version only
+    # is not among them: it fits a ruby of another Darwin version only
     # through the lockfile Outfit::Bundle ships in its place.
     #
     # === Example

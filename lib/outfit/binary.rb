@@ -7,15 +7,15 @@ module Outfit
   # What a compiled file links and what system it was built for, as the
   # system's own tools read it from the file.
   #
-  # Fledge copies compiled code into every app: the runtime's, and the
-  # native gems an app's Gemfile.lock locks. What a file links decides
-  # whether it loads on the computer the app goes to, and, for Fledge's
-  # own runtime, what a license asks of the app's developer, since an LGPL
-  # library may ship in a runtime only as a separate shared library that
-  # another file loads, never compiled into it. The oldest macOS or glibc a
+  # A ruby is compiled code: Ruby's program, its library, its
+  # extensions, and the libraries they link. What a file links decides
+  # whether it loads on the computer the ruby goes to, and what a license
+  # asks of whoever passes the ruby on, since an LGPL library may ship in
+  # a ruby only as a separate shared library that another file loads,
+  # never compiled into it. The oldest macOS or glibc a
   # file names decides the oldest system it loads on.
   #
-  # Fledge reads none of these formats itself. An objdump reads
+  # Outfit reads none of these formats itself. An objdump reads
   # ELF and Mach-O (<tt>objdump -p</tt>: an ELF file's dynamic section and
   # version references, a Mach-O file's load commands), GNU's on Linux and
   # LLVM's, which Xcode's command line tools install as objdump, on a Mac;
@@ -31,7 +31,7 @@ module Outfit
   # (ar) is code that links nothing, since what matters about it is that
   # its code would be copied into whatever links it; no tool is asked.
   #
-  # Use it to audit a runtime, to check that an app's native
+  # Use it to audit a ruby, to check that an app's native
   # gems will load (Outfit::Linkage), and to check a compiled gem against
   # its platform's oldest system (Outfit::NativeBuild).
   #
@@ -112,7 +112,7 @@ module Outfit
     # The processors the file holds code for, once each, by the names
     # Outfit::Platform#cpu gives them (<tt>x86_64</tt>,
     # <tt>aarch64</tt>), and <tt>i386</tt> or <tt>arm</tt>, or by the
-    # tool's own name for one Fledge does not name: one for most files,
+    # tool's own name for one Outfit does not name: one for most files,
     # one for each slice of a universal Mach-O file, and none for a static
     # archive. A file's code runs only in a process of one of them.
 
@@ -203,7 +203,7 @@ module Outfit
       compiled = files.select { |_, bytes| format_of(bytes.byteslice(0, 8).to_s) }
       return {} if compiled.empty?
 
-      Dir.mktmpdir("fledge-binary") do |dir|
+      Dir.mktmpdir("outfit-binary") do |dir|
         names = compiled.keys.each_with_index.to_h { |name, index| [File.join(dir, index.to_s), name] }
         names.each { |path, name| File.binwrite(path, compiled.fetch(name)) }
         read(names.keys, readers:).transform_keys { |path| names.fetch(path) }

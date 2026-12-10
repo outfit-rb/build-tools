@@ -46,7 +46,7 @@ module ReleaseName
   def self.assets(version, platform, copyleft: false)
     base = "ruby-#{version}.#{platform(platform, copyleft:)}"
     {
-      runtime: "#{base}.tar.gz",
+      archive: "#{base}.tar.gz",
       sbom: "#{base}.spdx.json",
       notices: "#{base}.notices.txt",
       sources: "#{base}.lgpl-sources.tar.gz",

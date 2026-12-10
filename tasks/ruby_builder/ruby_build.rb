@@ -11,10 +11,10 @@ class RubyBuilder
   # extension a shared object, and OpenSSL, libyaml, libffi, and zlib
   # built from their pins and linked statically into the extensions that
   # use them, with Mozilla's CA certificates as libexec/cert.pem, found
-  # as rv-ruby's Ruby finds them (Certificates) or as the computer's own
+  # as rv-ruby finds them (Certificates) or as the computer's own
   # programs do (SystemCertificates). The musl recipe builds its Ruby
   # with it, and RubyArchive the Ruby of the macOS and glibc Linux
-  # runtimes, which Fledge also publishes for developers. On Windows it
+  # rubies. On Windows it
   # builds Ruby's DLL instead (Shared), in an MSYS2 of the build's own
   # (Msys2).
   #
@@ -84,7 +84,7 @@ class RubyBuilder
     # sets variables of every step's environment (the Rust compiler's
     # PATH, say). +certificates+ edits OpenSSL's source and Ruby's
     # openssl.rb for how the Ruby finds CA certificates: Certificates, as
-    # rv-ruby's Ruby finds them, or SystemCertificates. +library+ is how
+    # rv-ruby finds them, or SystemCertificates. +library+ is how
     # Ruby is built, Relocatable or Shared, and +runner+ runs each step and
     # gives each path as its programs read it: the builder itself
     # (RubyBuilder#run and #path), or an Msys2. +make_options+ are
@@ -202,7 +202,7 @@ class RubyBuilder
       FileUtils.rm_rf(folder)
       FileUtils.mkdir_p(folder)
       # The build owns what it unpacks: as root of a user namespace (the
-      # glibc runtimes' image, entered with bubblewrap), tar otherwise
+      # glibc rubies' image, entered with bubblewrap), tar otherwise
       # keeps the archive's owners, which the namespace cannot map.
       @runner.run("tar", "-xzf", @runner.path(tarball), "-C", @runner.path(folder), "--strip-components=1", "--no-same-owner",
         chdir: folder)

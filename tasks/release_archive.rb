@@ -2,7 +2,7 @@
 
 require_relative "../lib/outfit/archive"
 
-# How the build tasks pack a runtime, as a release publishes it: a
+# How the build tasks pack a ruby, as a release publishes it: a
 # .tar.gz, written by the computer's own tar, that unpacks into one top
 # folder.
 module ReleaseArchive

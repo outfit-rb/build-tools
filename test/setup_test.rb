@@ -57,7 +57,7 @@ class SetupTest < Minitest::Test
     FileUtils.rm_rf([@cache, File.dirname(@root)])
   end
 
-  def lock_path = File.join(@cache, "mise", "fledge-setup.lock")
+  def lock_path = File.join(@cache, "mise", "outfit-setup.lock")
 
   def run_setup(env: {}, runner: Recorder.new)
     Setup.new(root: @root, env: { "XDG_CACHE_HOME" => @cache }.merge(env), runner:, out: @out, err: @err).run
@@ -195,7 +195,7 @@ class SetupTest < Minitest::Test
     }.each do |(env, platform), folder|
       setup = Setup.new(root: @root, env:, platform:, home: "/home/someone", runner: nil, out: @out, err: @err)
 
-      assert_equal File.join(folder, "mise", "fledge-setup.lock"), setup.lock_path, [env, platform].inspect
+      assert_equal File.join(folder, "mise", "outfit-setup.lock"), setup.lock_path, [env, platform].inspect
     end
   end
 

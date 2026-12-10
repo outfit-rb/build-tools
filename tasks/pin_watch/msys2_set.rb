@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class PinWatch
-  # The MSYS2 packages that build a Windows runtime (msys2.packages in
+  # The MSYS2 packages that build a Windows ruby (msys2.packages in
   # inputs/sources.yml), read from the package database of each
   # repository they come from (databases in inputs/upstreams.yml).
   #

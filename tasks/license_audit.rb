@@ -14,12 +14,12 @@ require_relative "release_name"
 require_relative "../lib/outfit/license_policy"
 require_relative "../lib/outfit/platform"
 
-# Accounts for everything in a runtime tree and checks it against
-# Fledge's license policy (Outfit::LicensePolicy) and the map of what
+# Accounts for everything in a ruby tree and checks it against
+# Outfit's license policy (Outfit::LicensePolicy) and the map of what
 # ships (inputs/licenses.yml).
 #
-# A Fledge runtime is copied whole into every app built with it, so
-# whatever it carries, the app's developer distributes. The audit derives
+# A ruby is copied whole into the software that takes it, so whatever
+# it carries, whoever passes that software on distributes. The audit derives
 # the inventory from the tree itself rather than from what the build
 # meant to put there: it walks every file, reads every compiled file's
 # links (LicenseAudit::Binaries, with LLVM's tools or the computer's
@@ -30,13 +30,13 @@ require_relative "../lib/outfit/platform"
 # come from the map, which names a string that proves each is still
 # there at the version it names, so the map cannot quietly go stale.
 #
-# Then it writes what the runtime ships with: an SPDX 2.3 SBOM
+# Then it writes what the ruby ships with: an SPDX 2.3 SBOM
 # (LicenseAudit::Spdx) and a NOTICES file (LicenseAudit::Notices), and,
 # for the LGPL libraries, a source bundle (LicenseAudit::SourceBundle).
 #
 # Run it as
 #   ruby tasks/license_audit.rb --platform x86_64-linux --tree DIR
-# against an unpacked runtime. It exits 1 when the tree breaks the policy. With OUTFIT_LLVM
+# against an unpacked ruby. It exits 1 when the tree breaks the policy. With OUTFIT_LLVM
 # naming the bin folder of an LLVM, such as the llvm-mingw
 # inputs/sources.yml pins, it reads every platform's compiled files with
 # LLVM's llvm-objdump and llvm-readobj; without, with this computer's
@@ -62,14 +62,15 @@ class LicenseAudit
     ReleaseName.ruby_version(@sources, @platform)
   end
 
-  # With +archive+, +tree+ is the Ruby prefix of Fledge's own Ruby archive
+  # With +archive+, +tree+ is the Ruby prefix of a Ruby archive
   # (tasks/ruby_archive.rb), which the audit reads as that build of Ruby
   # whatever the platform's Ruby pin names, and without the files only a
-  # runtime holds (LicenseAudit.entries). With +copyleft+, +tree+ is the
-  # platform's copyleft runtime (ADR 108), which its notices and SBOM name
+  # ruby holds (LicenseAudit.entries). With +copyleft+, +tree+ is the
+  # platform's copyleft ruby (ADR 108 in setdef/Fledge), which its notices
+  # and SBOM name
   # (ReleaseName.folder).
   #
-  # +fledge+ names the Fledge that built +tree+, for the entries of
+  # +outfit+ names the commit of Outfit's that built +tree+, for the entries of
   # inputs/licenses.yml whose version is {outfit}: by default the commit
   # that builds (LicenseAudit.commit).
   def initialize(platform:, tree:, map: MAP, sources: SOURCES, outfit: nil, readers: LicenseAudit.readers, archive: false, copyleft: false)
@@ -145,9 +146,9 @@ class LicenseAudit
     Outfit::LicensePolicy.category(expression)
   end
 
-  # Where each of Ruby's own trees in the runtime starts: ruby/ in a
-  # Windows runtime, the folder itself on macOS and Linux, and each
-  # slice of an iOS runtime's XCFramework, which carries the Ruby that
+  # Where each of Ruby's own trees in the ruby starts: ruby/ in a
+  # Windows ruby, the folder itself on macOS and Linux, and each
+  # slice of an iOS ruby's XCFramework, which carries the Ruby that
   # slice runs (inputs/licenses.yml, the platform's prefixes).
   def prefixes
     @prefixes ||= @facts.fetch("prefixes") { [File.directory?(File.join(tree, "ruby", "lib", "ruby")) ? "ruby/" : ""] }
@@ -189,8 +190,8 @@ class LicenseAudit
 
   # The platform's facts, as the tree holds them. Ruby names its
   # architecture folder for the Darwin of the Mac that built it
-  # (arm64-darwin25 for one built on macOS 26), and Fledge builds the
-  # Mac's Ruby on whichever Mac builds the runtime or the archive, so a
+  # (arm64-darwin25 for one built on macOS 26), and Outfit builds the
+  # Mac's Ruby on whichever Mac builds the ruby or the archive, so a
   # Mac's tree says its own arch and gem_arch, where it holds one; the
   # map's are the ones CI's Mac gives.
   private def tree_facts(facts)
@@ -240,27 +241,27 @@ class LicenseAudit
     File.fnmatch(expand(pattern), path, File::FNM_PATHNAME | File::FNM_EXTGLOB | File::FNM_DOTMATCH)
   end
 
-  # The commit of Fledge that builds: OUTFIT_COMMIT in +env+, which the
+  # The commit of Outfit's builds that builds: OUTFIT_COMMIT in +env+, which the
   # scripts that build in a container pass in, since the build there runs
   # as another user than the checkout's owner, and git from 2.35.2
   # refuses such a checkout (its safe.directory); or else the HEAD of the
-  # checkout at +root+. A runtime names it, and no version of Fledge's,
-  # so that the release of any version whose runtime is built from the
-  # same files publishes the same runtime (issue 300). Raises when
+  # checkout at +root+. A ruby names it, and no release, so that any
+  # release whose ruby is built from the same files publishes the same
+  # ruby. Raises when
   # neither tells.
   def self.commit(env: ENV, root: ROOT)
     given = env["OUTFIT_COMMIT"].to_s
     return given unless given.empty?
 
     out, status = Open3.capture2("git", "-C", root, "rev-parse", "HEAD", err: File::NULL)
-    raise "can't tell which commit of Fledge builds: git rev-parse HEAD failed in #{root}, and OUTFIT_COMMIT is not set" unless status.success?
+    raise "can't tell which commit of Outfit's builds builds: git rev-parse HEAD failed in #{root}, and OUTFIT_COMMIT is not set" unless status.success?
 
     out.strip
   rescue SystemCallError => e
-    raise "can't tell which commit of Fledge builds: #{e.message}, and OUTFIT_COMMIT is not set"
+    raise "can't tell which commit of Outfit's builds builds: #{e.message}, and OUTFIT_COMMIT is not set"
   end
 
-  # The files this audit writes into a runtime's notices/, which it does
+  # The files this audit writes into a ruby's notices/, which it does
   # not audit. Everything else there, the sources SourceBundle copies in
   # among it, belongs to a component like any other file.
   WRITTEN = %w[notices/NOTICES.txt notices/sbom.spdx.json].freeze
@@ -297,14 +298,14 @@ class LicenseAudit
     end
   end
 
-  # Each native library the Android runtime's outfit.links lists, by its
+  # Each native library the Android ruby's outfit.links lists, by its
   # entry in the AAR, jni/ABI/NAME, with the first path in the app's Ruby
   # it is linked from as the app starts, lib/ruby/...: Ruby's own
   # extensions, its encodings, and its bundled gems' extensions, which
   # the audit then reads where the app's Ruby has them, so that each
   # belongs to Ruby or to its gem as on a desktop. Ruby's library, which the
   # file links from libdir, is read in the AAR. Empty for every other
-  # runtime.
+  # ruby.
   private def linked
     @linked ||= begin
       links = File.join(tree, "outfit.links")
@@ -357,7 +358,7 @@ class LicenseAudit
         next [library, :system] if system.any? { |pattern| pattern.match?(library) }
 
         local = by_name[fold(File.basename(library.sub(%r{\A@(?:rpath|loader_path|executable_path)/}, "")))]
-        violate("unresolved", path, "needs #{library}, which neither the operating system nor the runtime provides") unless local
+        violate("unresolved", path, "needs #{library}, which neither the operating system nor the ruby provides") unless local
         [library, local&.first]
       end
       check_assemblies(path, binary, files)
@@ -369,7 +370,7 @@ class LicenseAudit
     binary.assemblies.each do |assembly|
       directory = File.dirname(path)
       manifest = ["#{directory}/#{assembly}/#{assembly}.manifest", "#{directory}/#{assembly}.manifest"].map { |candidate| candidate.delete_prefix("./") }
-      violate("unresolved", path, "names the side-by-side assembly #{assembly}, whose manifest is not in the runtime") if (manifest & files).empty?
+      violate("unresolved", path, "names the side-by-side assembly #{assembly}, whose manifest is not in the ruby") if (manifest & files).empty?
     end
   end
 
@@ -394,7 +395,7 @@ class LicenseAudit
   # Checks that every component the map says is compiled into a file is
   # still there, by its evidence string, and returns, for each file, the
   # components compiled into it. A file the tree lacks is skipped: a
-  # runtime leaves things out that a whole tree holds.
+  # ruby leaves things out that a whole tree holds.
   private def check_embedded(components, files)
     embeds = Hash.new { |hash, key| hash[key] = [] }
     components.each do |component|
@@ -426,7 +427,7 @@ class LicenseAudit
   # A copyleft library's code may appear only in its own shared library,
   # or in a file the map says it is linked into (its embedded files),
   # which the policy then judges (LicenseAudit::Policy).
-  # Refuses a Mach-O that a macOS runtime holds and Fledge's oldest macOS
+  # Refuses a Mach-O that a macOS ruby holds and Outfit's oldest macOS
   # would not load: a pin that raises the deployment target would
   # otherwise raise a floor only a major version may raise.
   private def check_macos_floor(binaries)

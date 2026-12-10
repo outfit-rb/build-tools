@@ -3,7 +3,7 @@
 require_relative "test_helper"
 require_relative "../tasks/ruby_builder"
 
-# The parts of the mobile runtimes (ADR 099) that need no Xcode or NDK:
+# The parts of the mobile rubies (ADR 099 in setdef/Fledge) that need no Xcode or NDK:
 # their names and targets, their pins, their release assets, the edits
 # they make to Ruby's source, and how Ruby's bundled gems with C
 # extensions stay gems. CI's macOS and x86_64 Linux legs build the real
@@ -55,13 +55,13 @@ class MobileRubyTest < Minitest::Test
     assert_equal %w[x86_64 x86_64-linux-android android-x86_64], [intel.abi, intel.triple, intel.openssl]
   end
 
-  # Each mobile runtime builds on the system that has its tools: iOS on a
+  # Each mobile ruby builds on the system that has its tools: iOS on a
   # Mac, with Xcode, and Android on Linux, or a Mac, with the NDK.
   def test_each_mobile_runtime_builds_where_its_tools_run
     assert_equal %w[arm64-darwin], mobile("ios").hosts
     assert_equal %w[x86_64-linux arm64-darwin], mobile("android").hosts
     error = assert_raises(RuntimeError) { RubyBuilder.new(platform: mobile("ios"), host: Outfit::Platform.find("x86_64-linux")).call }
-    assert_equal "ios runtimes build on arm64-darwin only; this is x86_64-linux", error.message
+    assert_equal "ios rubies build on arm64-darwin only; this is x86_64-linux", error.message
   end
 
   def test_every_mobile_input_is_pinned_by_sha256
@@ -85,8 +85,8 @@ class MobileRubyTest < Minitest::Test
     end
   end
 
-  # A mobile runtime ships no LGPL library, so its release carries the
-  # runtime, its SBOM, and its NOTICES.
+  # A mobile ruby ships no LGPL library, so its release carries the
+  # ruby, its SBOM, and its NOTICES.
   def test_a_release_publishes_each_mobile_runtime_with_its_sbom_and_notices
     assets = RubyBuilder.release_assets
 
@@ -97,7 +97,7 @@ class MobileRubyTest < Minitest::Test
       assert_includes assets, "#{ruby}.notices.txt"
       refute_includes assets, "#{ruby}.lgpl-sources.tar.gz"
     end
-    ios = { runtime: "ruby-1.2.3.ios.tar.gz", sbom: "ruby-1.2.3.ios.spdx.json", notices: "ruby-1.2.3.ios.notices.txt" }
+    ios = { archive: "ruby-1.2.3.ios.tar.gz", sbom: "ruby-1.2.3.ios.spdx.json", notices: "ruby-1.2.3.ios.notices.txt" }
     assert_equal ios, RubyBuilder.new(platform: mobile("ios")).assets(version: "1.2.3")
   end
 
@@ -110,10 +110,10 @@ class MobileRubyTest < Minitest::Test
   # CAP_SETGID or CAP_SETUID: Process.egid= with the current group ID
   # succeeds and with another raises EPERM, where the app would end or
   # NotImplementedError rise.
-  # The Android runtime keeps the wrappers RubyGems wrote for its gems'
-  # commands in bin/, as a desktop runtime does, where fledge build finds
+  # The Android ruby keeps the wrappers RubyGems wrote for its gems'
+  # commands in bin/, as a desktop ruby does, where fledge build finds
   # them (RubyContents#binaries), and leaves out the ruby program
-  # make install put beside them: the runtime's is librubyexe.so,
+  # make install put beside them: the ruby's is librubyexe.so,
   # and an app links bin/ruby to it as it starts.
   def test_android_keeps_its_gems_commands_but_not_make_installs_ruby
     Dir.mktmpdir do |dir|
@@ -200,8 +200,8 @@ class MobileRubyTest < Minitest::Test
     end
   end
 
-  # A phone's runtime keeps the bundled gems its own Ruby's source
-  # bundles, as a musl runtime does, which a later snapshot of Ruby's
+  # A phone's ruby keeps the bundled gems its own Ruby's source
+  # bundles, as a musl ruby does, which a later snapshot of Ruby's
   # master may add to, and not inputs/sources.yml's list of the
   # bundled gems of a preview.
   def test_a_phone_runtime_keeps_the_bundled_gems_of_the_source_it_built
@@ -209,7 +209,7 @@ class MobileRubyTest < Minitest::Test
       FileUtils.mkdir_p(File.join(source, "gems"))
       File.write(File.join(source, "gems", "bundled_gems"), "# gem-name version-to-bundle repository-url\n" \
         "minitest 6.1.0 https://example.test/minitest\nnewer 1.0.0 https://example.test/newer\n\n")
-      ios = RubyBuilder::IOS.allocate.tap { |runtime| runtime.instance_variable_set(:@source, source) }
+      ios = RubyBuilder::IOS.allocate.tap { |ruby| ruby.instance_variable_set(:@source, source) }
 
       assert_equal %w[minitest newer], ios.__send__(:bundled_gems)
     end

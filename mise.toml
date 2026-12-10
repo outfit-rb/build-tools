@@ -20,7 +20,7 @@ min_version = "2026.10.11"
 fetch_remote_versions_timeout = "5m"
 
 [tools]
-# Fledge runs on Ruby's master until Ruby 4.1.0 is out, as its runtimes'
+# Fledge runs on Ruby's master until Ruby 4.1.0 is out, as its rubies'
 # Ruby is built from it (inputs/sources.yml's ruby-master). On macOS and
 # Linux, mise's ruby-dev compiles it, once, and keeps that build until
 # mise uninstall ruby@ruby-dev. Once Ruby 4.1.0 is out, ruby-dev becomes
@@ -116,24 +116,24 @@ windows-x64 = { asset_pattern = "alibi-x64-mingw-ucrt.zip" }
 windows-arm64 = { asset_pattern = "alibi-aarch64-mingw-ucrt.zip" }
 
 # patchelf removes the RUNPATH of the build's deps folder from openssl.so,
-# zlib.so, and fiddle.so when rake ruby builds a Linux runtime
+# zlib.so, and fiddle.so when rake ruby builds a Linux ruby
 # (tasks/ruby_builder/linux.rb), and sets bin/ruby's RUNPATH
 # (tasks/ruby_archive.rb). The same release as CI's Ubuntu package, 0.18.0, from
 # NixOS/patchelf's own static builds, by the SHA-256 of each asset as
 # downloaded when it was pinned; the release publishes no checksums. It
-# runs at build time only, and no runtime carries it.
+# runs at build time only, and no ruby carries it.
 [tools."http:patchelf"]
 version = "0.18.0"
 os = ["linux"]
 platforms.linux-x64 = { url = "https://github.com/NixOS/patchelf/releases/download/0.18.0/patchelf-0.18.0-x86_64.tar.gz", checksum = "sha256:ce84f2447fb7a8679e58bc54a20dc2b01b37b5802e12c57eece772a6f14bf3f0", bin_path = "bin" }
 platforms.linux-arm64 = { url = "https://github.com/NixOS/patchelf/releases/download/0.18.0/patchelf-0.18.0-aarch64.tar.gz", checksum = "sha256:ae13e2effe077e829be759182396b931d8f85cfb9cfe9d49385516ea367ef7b2", bin_path = "bin" }
 
-# crane, go-containerregistry's, unpacks the image a glibc Linux runtime
+# crane, go-containerregistry's, unpacks the image a glibc Linux ruby
 # is built in, by the digest inputs/sources.yml pins (manylinux), on a
 # computer without docker, for bubblewrap to enter
 # (.github/scripts/glibc-ruby.sh). By the SHA-256 the release's
 # checksums.txt lists for each asset. It runs at build time only, and no
-# runtime carries it.
+# ruby carries it.
 [tools."http:crane"]
 version = "0.22.1"
 os = ["linux"]
@@ -141,13 +141,13 @@ platforms.linux-x64 = { url = "https://github.com/google/go-containerregistry/re
 platforms.linux-arm64 = { url = "https://github.com/google/go-containerregistry/releases/download/v0.22.1/go-containerregistry_Linux_arm64.tar.gz", checksum = "sha256:898c0cff975f898a33e8c4580bdafb0e7c02c7faa33374e946762f97c4ab7110" }
 
 # 7-Zip unpacks the zip files of NSIS and llvm-mingw when rake ruby
-# builds a Windows runtime (tasks/ruby_builder/windows.rb, extract_7z),
+# builds a Windows ruby (tasks/ruby_builder/windows.rb, extract_7z),
 # which finds the 7za of 7-Zip's extra package, and Zstandard tarballs
 # where no zstd is (tasks/ruby_builder.rb, extract_tar_zst, and
 # tasks/pin_watch.rb), which find its 7zz on Linux.
 # GitHub's runners have 7-Zip already, a stock computer does not. 26.05,
 # from ip7z/7zip's own builds, by the SHA-256 GitHub records for each
-# asset. It runs at build and check time only, and no runtime carries it.
+# asset. It runs at build and check time only, and no ruby carries it.
 [tools."http:7zip"]
 version = "26.05"
 os = ["linux", "windows"]
@@ -157,8 +157,8 @@ platforms.windows-x64 = { url = "https://github.com/ip7z/7zip/releases/download/
 platforms.windows-arm64 = { url = "https://github.com/ip7z/7zip/releases/download/26.05/7z2605-extra.7z", checksum = "sha256:f27a8f103c84785026edcba1f67faf1357225df9d19ddb0b7760d55947141bc7", bin_path = "arm64" }
 
 # On Windows, RubyInstaller's head build, its own rolling build of Ruby's
-# master, which Fledge runs on there; no runtime is built from it, since
-# every runtime's Ruby is Fledge's own build. mise's http backend unpacks
+# master, which Fledge runs on there; no ruby is built from it, since
+# every ruby's Ruby is Fledge's own build. mise's http backend unpacks
 # the 7-Zip archive and puts its bin/ on PATH. The URL serves each day's
 # build in place of the last, so no SHA-256 can name it, and mise checks
 # neither the archive's PGP signature nor an attestation; mise installs
@@ -178,7 +178,7 @@ platforms.windows-arm64 = { url = "https://github.com/oneclick/rubyinstaller2/re
 # head build, pinned to that day's release and the SHA-256 GitHub
 # records for it, where setup-ruby takes whichever release is newest.
 # MSYS2_PATH points RubyInstaller at it before any other MSYS2
-# (RubyInstaller::Runtime::Msys2Installation), and its compiler's folder
+# (RubyInstaller::Ruby::Msys2Installation), and its compiler's folder
 # is on PATH, as setup-ruby puts it there. The packages it holds are
 # listed in the release's msys2-ucrt64.packages.txt.
 [tools."http:msys2"]
@@ -196,7 +196,7 @@ platforms.windows-arm64 = { url = "https://github.com/ruby/setup-msys2-gcc/relea
 # computer's architecture on PATH, where fledge build looks first
 # (Outfit::WindowsSdk). Installing it accepts the Windows SDK's license
 # terms (https://aka.ms/WinSDKLicenseURL). It runs at build time only,
-# and no runtime or app carries it.
+# and no ruby or app carries it.
 [tools."http:windows-sdk-buildtools"]
 version = "10.0.28000.2705"
 os = ["windows"]
@@ -209,7 +209,7 @@ platforms.windows-arm64 = { url = "https://api.nuget.org/v3-flatcontainer/micros
 # policy may forbid scripts; pwsh's own default on Windows,
 # RemoteSigned, runs a local one. PowerShell's own release zips, by the
 # SHA-256 its hashes.sha256 and GitHub both record. It runs on a
-# contributor's computer only, and no runtime or app carries it.
+# contributor's computer only, and no ruby or app carries it.
 [tools."http:pwsh"]
 version = "7.6.9"
 os = ["windows"]
@@ -224,7 +224,7 @@ platforms.windows-arm64 = { url = "https://github.com/PowerShell/PowerShell/rele
 # test/contributor_tools_test.rb keeps equal to that pin. Its one zip
 # holds a universal binary for Apple silicon and Intel, in xcodegen/bin
 # beside the share/ folder it reads its presets from. It runs on a
-# contributor's computer only, and no runtime or app carries it.
+# contributor's computer only, and no ruby or app carries it.
 [tools."http:xcodegen"]
 version = "2.49.0"
 os = ["macos"]
@@ -243,7 +243,7 @@ platforms.macos-x64 = { url = "https://github.com/yonaskolb/XcodeGen/releases/do
 # bin_path names a folder and a computer's own CMake does not come
 # first. The Mac's one archive is universal and holds CMake.app, whose
 # Contents/bin has the cmake that finds its modules in Contents/share.
-# It runs at build time only, and no runtime or app carries it. On
+# It runs at build time only, and no ruby or app carries it. On
 # Windows it builds examples/lota_pop's Lota from source, whose
 # dependencies Lota's build configures with CMake and Ninja (below), in
 # Kitware's archive for Windows, which holds one top-level folder too.
@@ -297,7 +297,7 @@ platforms.windows-arm64 = { url = "https://github.com/ccache/ccache/releases/dow
 # .sha256sum lists. Under mise x these come first on PATH even where
 # Homebrew has its own, so every Mac compiles the gems with the same
 # tools, and a pkg-config that knows only its own folders finds none of
-# Homebrew's libraries. They run at build time only, and no runtime or
+# Homebrew's libraries. They run at build time only, and no ruby or
 # app carries them.
 [tools."http:pkgconf"]
 version = "3.0.7.post0"
@@ -318,7 +318,7 @@ platforms.macos-x64 = { url = "https://dist.pkgx.dev/tukaani.org/xz/darwin/x86-6
 # Python bindings load), by the SHA-256 PyPI records for each file. A
 # wheel is a zip, which mise unpacks as it is, so the library is in
 # libclang-18.1.1.data/platlib/clang/native, which the end of this file
-# names. It runs at build time only, and no runtime or app carries it.
+# names. It runs at build time only, and no ruby or app carries it.
 [tools."http:libclang"]
 version = "18.1.1"
 os = ["linux"]

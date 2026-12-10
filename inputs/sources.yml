@@ -28,16 +28,16 @@ ruby:
 
 # llvm-mingw, the compiler that builds the Windows launcher, release
 # 20261020, its UCRT flavor, one asset per computer that builds a
-# Windows runtime, or reads a runtime's compiled files with its tools
+# Windows ruby, or reads a ruby's compiled files with its tools
 # (Outfit::Binary::Readers.llvm), as CI's x86_64 Linux leg does for every
 # platform. The launcher needs only Ruby's headers, never a library to
 # link (windows.c loads Ruby's DLL at run time). The UCRT flavor
-# matters: the launcher must share Ruby's C runtime, so that removing a
+# matters: the launcher must share Ruby's C ruby, so that removing a
 # variable from its environment removes it from Ruby's, and Ubuntu's own
 # mingw-w64 targets the older msvcrt. Pinned by version and SHA-256 like
 # everything else here, which MSYS2's rolling gcc on a Windows runner
 # could not be. The SHA-256s are those GitHub records for each asset; the
-# Windows launcher spike verified the x86_64-linux one. A Windows runtime
+# Windows launcher spike verified the x86_64-linux one. A Windows ruby
 # builds on Windows itself, where MSYS2 compiles Ruby (msys2, below), and
 # compiles its launchers with llvm-mingw's build for Windows of the same
 # release, x64 or ARM64.
@@ -60,7 +60,7 @@ llvm-mingw:
       url: https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/llvm-mingw-20261202-ucrt-aarch64.zip
       sha256: cd0f47fbc4ce22b9b584fc57e0b9a0107fca4230c462c26302415834fa880d0a
 
-# MSYS2, which compiles the Ruby of a Windows runtime
+# MSYS2, which compiles the Ruby of a Windows ruby
 # (RubyBuilder::Msys2): its base system, which runs
 # the build's shell, make, and configure scripts, and the packages of
 # its UCRT64 environment (GCC) for x64 and its CLANGARM64 environment
@@ -150,16 +150,16 @@ msys2:
       msys/x86_64/perl-5.44.0-1-x86_64.pkg.tar.zst: {sha256: ac867944ae3ba31d50893acf8e77d03584cd8756a61d89778b8c8db8835e420b, signature: c68b35d480794d2f474eaeb0e7fffb0169bdd6d85f702d054d8ecc613ac2a45e}
 
 # libxcrypt, which libruby calls for String#crypt on Linux. It is
-# LGPL-2.1-or-later, so the runtime builds it as a shared library, from
+# LGPL-2.1-or-later, so the ruby builds it as a shared library, from
 # the pinned release, and the launcher loads it
-# from the runtime's lib/ folder, where whoever receives an app can
+# from the ruby's lib/ folder, where whoever receives an app can
 # replace it.
 libxcrypt:
   version: 4.5.2
   url: https://github.com/besser82/libxcrypt/releases/download/v4.5.2/libxcrypt-4.5.2.tar.xz
   sha256: 71513a31c01a428bccd5367a32fd95f115d6dac50fb5b60c779d5c7942aec071
 
-# The image the glibc Linux runtimes are built in
+# The image the glibc Linux rubies are built in
 # (.github/scripts/glibc-ruby.sh): PyPA's manylinux_2_28, AlmaLinux 8
 # with glibc 2.28 and a newer GCC, one image a week, by the digest of each
 # processor's image of the release (version), each from quay.io's API.
@@ -188,7 +188,7 @@ manylinux-ruby:
 
 # The image's Perl, 5.26.3, lacks modules AlmaLinux 8 ships apart: open,
 # which libxcrypt's configure loads, and IPC::Cmd and Time::Piece, which
-# OpenSSL's Configure loads when a runtime builds its Ruby (ruby-build).
+# OpenSSL's Configure loads when a ruby builds its Ruby (ruby-build).
 # So the build installs AlmaLinux 8.10's perl-open, perl-IPC-Cmd, and
 # perl-Time-Piece, and the packages they need that the image lacks, as
 # dnf resolved them in the image (perl-open's on 2026-11-22, the others'
@@ -287,7 +287,7 @@ almalinux-perl:
 # The Docker Hub images CI runs in, each by tag and by the digest of the
 # tag's multi-platform index, from Docker Hub's record of the tag, which
 # a workflow reads with .github/scripts/pinned-images.sh: alpine-ruby,
-# the Alpine with Ruby that builds the musl runtimes and the apps a
+# the Alpine with Ruby that builds the musl rubies and the apps a
 # developer on Alpine builds; alpine, the bare Alpine installed.yml's delivery runs
 # them on; the glibc Linux distributions it runs those apps on;
 # and Arch Linux with its build tools, which builds the AUR recipe.
@@ -305,7 +305,7 @@ images:
 
 # The Alpine 3.24 packages CI installs in images.alpine-ruby and
 # images.alpine, by version as apk names them: what builds a musl
-# runtime, what a developer on
+# ruby, what a developer on
 # Alpine builds apps with, and what installed.yml's delivery and the
 # parity check run there. Each is the build last proven, and CI
 # installs its upstream version, the pin without its -rN, as NAME~VERSION,
@@ -497,25 +497,25 @@ ubuntu-jammy-packages:
       pool/main/x/xz-utils/xz-utils_5.2.5-2ubuntu1.2_arm64.deb: 806ea04bd800f0442b34ad5f0fa9c9d476ff4d50105e6bb74a836b12a2062488
       pool/universe/p/patchelf/patchelf_0.14.3-1_arm64.deb: 204df63ac111e340792a14ca351a7ec38ef4adfa09af50f2209616c19df7685b
 
-# The mobile runtimes (ADR 099): CRuby built from its own source for
+# The mobile rubies (ADR 099 in setdef/Fledge): CRuby built from its own source for
 # iOS and iPadOS and for Android, interpreter only, as a shared library
 # with its extensions as files, which no prebuilt Ruby offers. Each builds on its
 # own system: iOS on a Mac with the Xcode below, Android on
 # Linux with the NDK below. Their Ruby's source is the snapshot of Ruby's
-# master that the macOS and Linux runtimes build (musl-ruby, below), one
+# master that the macOS and Linux rubies build (musl-ruby, below), one
 # pin for each phone (ruby-ios, ruby-android), since each phone's checks
 # compare it with a desktop's Ruby (iOS's with the Mac's, Android's
 # with glibc Linux's) and it moves with that desktop; OpenSSL 3.5, the long-term
 # support line, which OpenSSL supports until 2030-04-08; libyaml 0.2.5, as every desktop
-# runtime has; libffi 3.5.2, for fiddle; and Mozilla's CA
+# ruby has; libffi 3.5.2, for fiddle; and Mozilla's CA
 # certificates as curl publishes them, the very file the desktop
-# runtimes carry as libexec/cert.pem. The NDK is pinned for each computer that
-# runs it, and Gradle, which packs the Android runtime's AAR with the
+# rubies carry as libexec/cert.pem. The NDK is pinned for each computer that
+# runs it, and Gradle, which packs the Android ruby's AAR with the
 # Android Gradle plugin at agp, by its distribution's SHA-256. Xcode is
 # chosen by version on the runner (ci.yml), since Apple publishes no
 # download to pin; XcodeGen, which fledge ios project runs to write an
 # app's Xcode project, is pinned for CI's macOS leg, and
-# no runtime holds it; so is bundletool, Google's jar that makes the APKs
+# no ruby holds it; so is bundletool, Google's jar that makes the APKs
 # Google Play would serve from an app's bundle, which the legs check
 # and install, as Google publishes it on GitHub.
 mobile:
@@ -555,7 +555,7 @@ mobile:
         url: https://dl.google.com/android/repository/android-ndk-r30-darwin.zip
         sha256: d125634de97b26deb1e1bb1a562f9d839aa5803d1784a1e414485f5ccbe6739f
 
-# The musl Linux runtimes (x86_64-linux-musl, aarch64-linux-musl):
+# The musl Linux rubies (x86_64-linux-musl, aarch64-linux-musl):
 # CRuby built from its source on a computer of each, in
 # Alpine, because a build that links the standard library's extensions
 # into its own bin/ruby leaves them where Fledge's launcher cannot reach
@@ -563,10 +563,10 @@ mobile:
 # --enable-load-relative, YJIT), with every extension a shared object,
 # and OpenSSL, libyaml, libffi, and zlib built from these sources and
 # linked statically into the extensions that use them: the OpenSSL 3.5
-# the mobile runtimes link (above), the libyaml and libffi every
-# other runtime has, the zlib the glibc and macOS runtimes compile in, and
+# the mobile rubies link (above), the libyaml and libffi every
+# other ruby has, the zlib the glibc and macOS rubies compile in, and
 # Mozilla's CA certificates as curl publishes them, the file those
-# runtimes carry as libexec/cert.pem. CI builds them in images.alpine-ruby and
+# rubies carry as libexec/cert.pem. CI builds them in images.alpine-ruby and
 # delivers them on images.alpine, and installs the packages that build
 # them by version (alpine-packages, above).
 #
@@ -586,7 +586,7 @@ mobile:
 # which a later snapshot keeps; the snapshot's day and revision are in
 # the URL. The phones' Ruby (mobile) and Fledge's Ruby for macOS and
 # glibc Linux (ruby-build) take the same snapshot, since a phone's
-# parity and ruby/spec checks compare it with a desktop runtime's Ruby
+# parity and ruby/spec checks compare it with a desktop ruby
 # of the same revision.
 musl-ruby:
   ruby:
@@ -615,7 +615,7 @@ musl-ruby:
     sha256: e356a5219f234da64b8589947e3a6f1ed9fc0906358c8d354d804bf3c0ff2f12
 
 # The relocatable CRuby Fledge builds for glibc Linux and macOS
-# (tasks/ruby_archive.rb), which every glibc Linux and macOS runtime
+# (tasks/ruby_archive.rb), which every glibc Linux and macOS ruby
 # builds in its own build, and which a developer may install as their
 # Ruby: ruby names the source it builds
 # from, the snapshot of Ruby's master that musl-ruby pins, with
@@ -653,6 +653,6 @@ ruby-build:
           url: https://static.rust-lang.org/dist/rust-std-1.100.1-aarch64-apple-darwin.tar.xz
           sha256: 8095a1b29a4ea8cc9233515a47aacc7708c2ff79a5b9b914242ce4dff1627b84
 
-# What each runtime ships, under which license, and with which notice,
+# What each ruby ships, under which license, and with which notice,
 # is inputs/licenses.yml's: the license audit derives it from each built
-# runtime and writes its notices/NOTICES.txt and SBOM.
+# ruby and writes its notices/NOTICES.txt and SBOM.

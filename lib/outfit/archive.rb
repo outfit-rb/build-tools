@@ -7,19 +7,18 @@ module Outfit
   # Packs a folder into the archive it ships in, and unpacks one, with
   # the computer's own tools.
   #
-  # A runtime arrives as a <tt>.tar.gz</tt>, and a built app leaves as
+  # A ruby arrives as a <tt>.tar.gz</tt>, and a built app leaves as
   # one, or as a <tt>.zip</tt> on Windows, where a person opens one with
-  # a double-click. Every computer that builds an app has a tar that
+  # a double-click. Every computer that builds a ruby has a tar that
   # reads and writes a <tt>.tar.gz</tt> without losing an executable bit
   # or a symbolic link: GNU tar on Linux, bsdtar (libarchive) on macOS,
   # and on Windows 11 the bsdtar Windows ships as
-  # <tt>System32\\tar.exe</tt>. Fledge wrote its own tar and ZIP formats
-  # only so that one computer could build every platform.
+  # <tt>System32\\tar.exe</tt>.
   #
   # This module runs that tar. It packs a folder under its own name, so
   # the archive unpacks into one folder; it unpacks an archive into a
   # folder; and it lists an archive's paths and reads one file from it,
-  # which is how Fledge reads what a runtime holds before it unpacks it.
+  # which is how a build reads what a ruby holds before it unpacks it.
   # It records a neutral owner, id 0 with no name, as an archive meant
   # to be passed on does, not the account that built it. On macOS it
   # asks bsdtar for no AppleDouble files (+COPYFILE_DISABLE+),
@@ -35,7 +34,7 @@ module Outfit
   # built app's <tt>.zip</tt> is written by .NET's +ZipFile+, through
   # Windows PowerShell, instead.
   #
-  # Use it to unpack a runtime and to pack a built app.
+  # Use it to unpack a ruby and to pack a built app.
   #
   # === Example
   #
@@ -64,9 +63,8 @@ module Outfit
     # ZIP, says which, under +folder+'s own name, and returns +to+.
     # Raises Outfit::Error when tar fails.
     #
-    # On Windows nothing Fledge builds is a TAR_GZ: an app there ships
-    # as a ZIP, and runtimes are built on Linux and macOS. Its tar.exe
-    # packs one there only for ArchiveTest, which unpacks it, so the
+    # On Windows, Windows' tar.exe packs a TAR_GZ for a Windows ruby and
+    # for ArchiveTest, which unpacks it, so the
     # folder's name, and +to+'s path when it is not beside the folder,
     # must be in the ANSI code page, and so must every name inside.
     #
@@ -148,7 +146,7 @@ module Outfit
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   Outfit::Archive.unpack("fledge-runtime-0.0.1-x86_64-linux.tar.gz", into: "/tmp/ruby")
+    #   Outfit::Archive.unpack("ruby-4.1.0.x86_64_linux.tar.gz", into: "/tmp/ruby")
     #--
     # SPDX-SnippetEnd
     #++

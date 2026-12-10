@@ -157,7 +157,7 @@ class RubyBuilder
     # carries, its identifier under IDENTIFIER, the platform of +target+'s
     # slice, the iOS floor, and Ruby's version (#bundle_version).
     private def info(target, framework)
-      Dir.mktmpdir("fledge-info") do |work|
+      Dir.mktmpdir("outfit-info") do |work|
         json = File.join(work, "Info.json")
         File.write(json, JSON.generate(IOS.info(FRAMEWORK, version: bundle_version, platform: SLICE_PLATFORMS.fetch(target.slice))))
         @builder.run("plutil", "-convert", "xml1", "-o", File.join(framework, "Info.plist"), json)

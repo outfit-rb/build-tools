@@ -11,8 +11,8 @@ class RubyBuilder
   # ZJIT where the phone lets an app run code it writes (Android;
   # jit_options).
   #
-  # No prebuilt Ruby exists for a phone, so a mobile runtime is built as
-  # xord/cruby (the runtime behind RubySketch on the App Store) and
+  # No prebuilt Ruby exists for a phone, so a mobile ruby is built as
+  # xord/cruby (the ruby behind RubySketch on the App Store) and
   # Termux build theirs, after the mobile spike (branch spike/mobile,
   # spike/mobile/FINDINGS.txt): Ruby's own configure and make, cross-
   # compiling for each target with Xcode's or the NDK's compiler, against
@@ -23,7 +23,7 @@ class RubyBuilder
   # packs what they built: an XCFramework for iOS (IOS), an AAR for
   # Android (Android).
   class Mobile < Recipe
-    # One slice of a mobile runtime: the target name Outfit gives it, what
+    # One slice of a mobile ruby: the target name Outfit gives it, what
     # Ruby calls its platform there, its
     # compiler's target triple, OpenSSL's name for it, and for iOS the
     # SDK and XCFramework slice, or for Android the ABI.
@@ -33,7 +33,7 @@ class RubyBuilder
       end
     end
 
-    # A mobile runtime: its name, which its release assets carry, the
+    # A mobile ruby: its name, which its release assets carry, the
     # platforms whose computers build it, and its targets.
     class Platform < Data.define(:name, :hosts, :targets)
       def windows?
@@ -51,7 +51,7 @@ class RubyBuilder
     # only compiling reads.
     Rubies = Data.define(:build_dir, :outputs)
 
-    # The oldest iOS a runtime runs on, xord/cruby's floor and the spike's.
+    # The oldest iOS a ruby runs on, xord/cruby's floor and the spike's.
     IOS_MINIMUM = "15.0"
 
     # The oldest Android: API 26, Android 8.0, the first whose C library
@@ -211,7 +211,7 @@ class RubyBuilder
     # include/ among it, as make leaves it (#finish_tree).
     #
     # Ruby is configured in its own source folder, as rv-ruby configures
-    # the Ruby a desktop runtime is (Abstract/rv-ruby.rb, lines 157 to
+    # the Ruby a desktop ruby is (Abstract/rv-ruby.rb, lines 157 to
     # 174, at spinel-coop/rv-ruby f57186e). tool/rbinstall.rb evaluates
     # each default gem's gemspec in the folder make runs in, and its
     # load_gemspec (lines 921 to 928 at 4.1.0-preview1) puts lib/ before
@@ -240,7 +240,7 @@ class RubyBuilder
       root
     end
 
-    # Prunes the Ruby installed in +root+ as a desktop runtime prunes
+    # Prunes the Ruby installed in +root+ as a desktop ruby prunes
     # Ruby, and has its openssl.rb point OpenSSL at the ruby's CA
     # certificates (Certificates).
     private def finish_tree(root)
@@ -372,7 +372,7 @@ class RubyBuilder
     end
 
     # The static libruby Ruby's build made for the target beside its
-    # shared one, which the subclass links into the runtime's library.
+    # shared one, which the subclass links into the ruby's library.
     # The JITs' static library, which rustc writes under target/, is
     # left out: libruby already holds it, as the one object defs/jit.mk
     # partly links it into (RUST_LIBOBJ).
@@ -422,7 +422,7 @@ class RubyBuilder
     end
 
     # Copies the pinned CA certificates into the folder +libexec+ as
-    # cert.pem, where a desktop runtime keeps rv-ruby's copy of the same
+    # cert.pem, where a desktop ruby keeps rv-ruby's copy of the same
     # file and openssl.rb points OpenSSL (Certificates).
     private def copy_certificates(libexec)
       certificates = pin("ca-certificates")

@@ -12,8 +12,8 @@ class RubyBuilder
   # inputs/ (the notices, the license records, and OpenSSL's
   # configuration), the build tasks and
   # the parts of lib/ they use, the platform, the computer that builds, and
-  # the toolchain's versions. Fledge's version is none of them: nothing a
-  # ruby holds names it.
+  # the toolchain's versions. No version of Outfit's is among them:
+  # nothing a ruby holds names one.
   class Key
     # The files of each input of a ruby, as globs under the
     # repository's root.
@@ -77,8 +77,8 @@ class RubyBuilder
       end
     end
 
-    # +describing+ is a String naming the platform, the computer, and
-    # Fledge's version; +toolchain+ is what .toolchain returned. +inputs+
+    # +describing+ is a String naming the platform and the computer;
+    # +toolchain+ is what .toolchain returned. +inputs+
     # names the files of each input, as globs under +root+, and +left_out+
     # the files an input's globs match that are not part of it (by
     # default a ruby's, INPUTS and LEFT_OUT); +values+ names inputs that

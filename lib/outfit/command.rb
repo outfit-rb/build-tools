@@ -19,7 +19,7 @@ module Outfit
   # Outfit::Error it raises carries the tool's own output; when it is not
   # on this computer, the error says what to install.
   #
-  # Use it for every external tool <tt>fledge build</tt> runs.
+  # Use it for every external tool a build runs.
   #
   # === Example
   #
@@ -73,7 +73,7 @@ module Outfit
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   Outfit::Command.read("tar", "-xOf", "runtime.tar.gz", "runtime/lib/rbconfig.rb", install: "Install tar.")
+    #   Outfit::Command.read("tar", "-xOf", "ruby.tar.gz", "ruby/lib/rbconfig.rb", install: "Install tar.")
     #--
     # SPDX-SnippetEnd
     #++
@@ -90,7 +90,7 @@ module Outfit
     # +error+, the SystemCallError Ruby raised, as the reason, and +install+,
     # which says how to get the tool, when it is given.
     def self.missing(command, error, install: nil)
-      Error.new(["fledge could not run #{File.basename(command.first.to_s)} (#{error.message}).", install].compact.join(" "))
+      Error.new(["Could not run #{File.basename(command.first.to_s)} (#{error.message}).", install].compact.join(" "))
     end
 
     # +output+, a tool's, as text: a tool writes in the encoding of its

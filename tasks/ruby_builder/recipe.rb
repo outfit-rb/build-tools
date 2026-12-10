@@ -5,8 +5,8 @@ require "fileutils"
 class RubyBuilder
   # What every recipe shares: the builder and the folder it works in.
   class Recipe
-    # What a gem fledge build compiles finds of OpenSSL and libyaml, the
-    # libraries the runtime's Ruby linked into its openssl and psych
+    # What a gem compiled against the ruby finds of OpenSSL and libyaml, the
+    # libraries the ruby linked into its openssl and psych
     # extensions, which no computer an app goes to can be counted on to
     # have: their headers, static libraries, and pkg-config files. No app
     # holds them (Outfit::Assembly::RuntimeFolder).
@@ -25,7 +25,7 @@ class RubyBuilder
     # Copies GEM_LIBRARIES from the prefix +from+ into +stage+, each that
     # +from+ holds, with each pkg-config file naming the folder it is in
     # (<tt>${pcfiledir}/../..</tt>) wherever it named +named+, so that it
-    # holds wherever the runtime is unpacked. +named+ is the spelling of
+    # holds wherever the ruby is unpacked. +named+ is the spelling of
     # +from+ that the libraries' build wrote into those files, which is
     # +from+ itself unless the build's programs spell paths another way
     # (MSYS2's /c/work for C:/work).
@@ -47,7 +47,7 @@ class RubyBuilder
       @build_dir = build_dir
     end
 
-    # The platforms whose computers can build this recipe's runtime.
+    # The platforms whose computers can build this recipe's ruby.
     def hosts
       [@builder.platform.name]
     end
@@ -65,13 +65,13 @@ class RubyBuilder
     end
 
     # Raises, naming what each program lacks, when one lacks a protection
-    # Hardening asks for (+stage+ is the runtime's folder).
+    # Hardening asks for (+stage+ is the ruby's folder).
     def verify_hardening(stage)
       kind = hardening_kind or return
       Hardening.new(kind:, readers:).check(programs(stage))
     end
 
-    # The tools the license audit reads the runtime's compiled files with
+    # The tools the license audit reads the ruby's compiled files with
     # (LicenseAudit.readers): the building computer's own, or LLVM's in
     # OUTFIT_LLVM.
     def readers

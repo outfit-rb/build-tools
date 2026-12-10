@@ -17,7 +17,7 @@ require "zlib"
 # Finds the pins of inputs/sources.yml that upstream has released a
 # newer version of.
 #
-# Every input a runtime is built from is pinned, so a security fix
+# Every input a ruby is built from is pinned, so a security fix
 # upstream, in OpenSSL or in Ruby itself, reaches no app until the pin
 # moves. Nothing in the pins says when upstream has moved, and a person
 # who has to remember to look will not, every day, for every input.
@@ -196,18 +196,18 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
 
   # The toolset file of a GitHub-hosted runner image (actions/runner-images,
   # images/macos/toolsets), which the image's build reads to install each
-  # Xcode, and so tells which Xcodes the build gives the Simulator runtimes
+  # Xcode, and so tells which Xcodes the build gives the Simulator rubies
   # CI's iOS checks boot a device of (tasks/mobile_parity/ios.rb takes the
-  # newest iOS runtime, and an iPhone and an iPad of it). The readme beside
+  # newest iOS ruby, and an iPhone and an iPad of it). The readme beside
   # the image lists what is installed, but its Simulators table lists each
-  # runtime by its iOS version, and none by the Xcode whose installation
+  # ruby by its iOS version, and none by the Xcode whose installation
   # downloaded it, which only the toolset says.
   class ImageToolset < Data.define(:url, :arch)
     # The versions of +versions+ for which the image build downloads no
-    # iOS runtime, each with the reason, reading the file +body+. The
+    # iOS ruby, each with the reason, reading the file +body+. The
     # build (images/macos/scripts/helpers/Xcode.Installer.psm1,
     # Install-XcodeAdditionalSimulatorRuntimes) reads an Xcode's
-    # install_runtimes as "default" for every platform's runtimes,
+    # install_runtimes as "default" for every platform's rubies,
     # "none" for none, and a list of platforms for each one's, where an
     # iOS entry of "skip" downloads none of iOS's.
     def withheld(versions, body)
@@ -466,7 +466,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
 
     private def request(uri, verb, body = nil)
       request = verb.new(uri)
-      request["User-Agent"] = "Fledge pin watch (https://github.com/setdef/Fledge)"
+      request["User-Agent"] = "Outfit pin watch (https://github.com/outfit-rb/builds)"
       if body
         request["Content-Type"] = "application/json"
         request.body = body
@@ -588,7 +588,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
   end
 
   # The versions of +newer+ that the upstream's toolset gives no iOS
-  # runtime, each with why, asking +asked+ for the toolset.
+  # ruby, each with why, asking +asked+ for the toolset.
   private def toolset_withheld(upstream, newer, asked)
     upstream.toolset ? upstream.toolset.withheld(newer, asked.bodies[upstream.toolset.url]) : {}
   end

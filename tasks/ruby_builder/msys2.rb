@@ -9,7 +9,7 @@ class RubyBuilder
   # x64, CLANGARM64 for ARM64), unpacked into the build folder from the
   # files inputs/sources.yml pins (msys2), each checked against its
   # SHA-256 and its detached signature. Nothing of it ships: the
-  # runtime holds only what its compilers built.
+  # ruby holds only what its compilers built.
   #
   # Nothing of the computer's own MSYS2 takes part, and pacman never
   # runs, so no package comes from a repository's newest state: the

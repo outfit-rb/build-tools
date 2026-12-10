@@ -6,12 +6,12 @@ require "json"
 require "securerandom"
 
 class RubyBuilder
-  # The Rubies that runtimes' builds compiled from source, each kept as
+  # The Rubies that rubies' builds compiled from source, each kept as
   # an archive named for the digest of its inputs (BuiltRuby.key), so
   # that a later build whose Ruby has the same inputs unpacks it instead
-  # of compiling it again. Compiling Ruby takes most of a runtime's build,
-  # and a Ruby has far fewer inputs than its runtime: a change to the
-  # launcher, the license records, or how a runtime is put together
+  # of compiling it again. Compiling Ruby takes most of a ruby's build,
+  # and a Ruby has far fewer inputs than its ruby: a change to the
+  # launcher, the license records, or how a ruby is put together
   # leaves the Ruby's key as it was.
   #
   # The archives are in a folder beside the downloads
@@ -102,14 +102,14 @@ class RubyBuilder
       File.join(File.dirname(DownloadCache.folder(env)), "rubies")
     end
 
-    # The files the Ruby of +platform+'s runtime is built from, as globs
+    # The files the Ruby of +platform+'s ruby is built from, as globs
     # under the repository's root, by input.
     def self.inputs(platform)
       (platform.name == "ios") ? IOS_INPUTS : INPUTS
     end
 
     # The pins of +sources+ (inputs/sources.yml) the Ruby of +platform+'s
-    # runtime is built from. musl-ruby's own Ruby is left out: the build
+    # ruby is built from. musl-ruby's own Ruby is left out: the build
     # takes ruby-build's.
     def self.pins(sources, platform)
       return sources.fetch("mobile").slice("ruby-ios", *IOS_LIBRARIES) if platform.name == "ios"
@@ -198,7 +198,7 @@ class RubyBuilder
       FileUtils.rm_rf(archive.build_dir)
       FileUtils.mkdir_p(archive.build_dir)
       # The build owns what it unpacks: as root of a user namespace (the
-      # glibc runtimes' image, entered with bubblewrap), tar otherwise
+      # glibc rubies' image, entered with bubblewrap), tar otherwise
       # keeps the archive's owners, which the namespace cannot map
       # (RubyBuild#unpack). The archive is named by its file name, from
       # its own folder: GNU tar reads "C:" in the path of C:/x.tar.gz as a

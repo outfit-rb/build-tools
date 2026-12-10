@@ -6,23 +6,23 @@ require "digest"
 require "time"
 
 class LicenseAudit
-  # An SPDX 2.3 software bill of materials for a runtime, as a Hash ready
+  # An SPDX 2.3 software bill of materials for a ruby, as a Hash ready
   # for JSON (https://spdx.github.io/spdx-spec/v2.3/).
   #
-  # The runtime is one package, which contains a package per component
+  # The ruby is one package, which contains a package per component
   # and every file, each with its SHA-1 (which SPDX 2.3 requires) and
   # SHA-256. Each component package CONTAINS the files it owns, and the
   # links the audit read become relationships between files and
   # packages: a file STATIC_LINKs each component compiled into it, and
-  # DYNAMIC_LINKs each file in the runtime it loads.
+  # DYNAMIC_LINKs each file in the ruby it loads.
   #
-  # It names the runtime by its platform, and Fledge by the +commit+ that
-  # built it, never by a version of Fledge's, as Notices does, so that
-  # every release whose runtime is built from the same files publishes it
+  # It names the ruby by its platform, and Outfit by the +commit+ that
+  # built it, never by a release of Outfit's, as Notices does, so that
+  # every release whose ruby is built from the same files publishes it
   # unchanged.
   class Spdx
-    # Where Fledge's releases are, any of which may publish the runtime.
-    RELEASES = "https://github.com/setdef/Fledge/releases"
+    # Where Outfit's releases are, any of which may publish the ruby.
+    RELEASES = "https://github.com/outfit-rb/builds/releases"
 
     def initialize(report, commit:, created: Time.at(Integer(ENV.fetch("SOURCE_DATE_EPOCH", Time.now.to_i.to_s))).utc)
       @report = report
@@ -38,7 +38,7 @@ class LicenseAudit
         "dataLicense" => "CC0-1.0",
         "SPDXID" => "SPDXRef-DOCUMENT",
         "name" => name,
-        "documentNamespace" => "https://github.com/setdef/Fledge/spdx/#{name}-#{@commit}-#{digest}",
+        "documentNamespace" => "https://github.com/outfit-rb/builds/spdx/#{name}-#{@commit}-#{digest}",
         "creationInfo" => { "created" => @created.iso8601, "creators" => ["Tool: outfit-license-audit-#{@commit}"] },
         "packages" => [runtime_package(name), *present.map { |component| package(component) }],
         "files" => @report.owners.keys.sort.map { |path| file(path) },
@@ -49,7 +49,7 @@ class LicenseAudit
 
     private def runtime_package(name)
       {
-        "SPDXID" => "SPDXRef-Package-runtime",
+        "SPDXID" => "SPDXRef-Package-ruby",
         "name" => name,
         "versionInfo" => @commit,
         "supplier" => "Organization: setdef",
@@ -103,14 +103,14 @@ class LicenseAudit
         {
           "licenseId" => id,
           "name" => id.delete_prefix("LicenseRef-"),
-          "extractedText" => "See notices/ in the runtime, which holds this license's text.",
+          "extractedText" => "See notices/ in the ruby, which holds this license's text.",
         }
       end
     end
 
     private def relationships(present)
-      describes = [{ "spdxElementId" => "SPDXRef-DOCUMENT", "relationshipType" => "DESCRIBES", "relatedSpdxElement" => "SPDXRef-Package-runtime" }]
-      contains = present.map { |component| relationship("SPDXRef-Package-runtime", "CONTAINS", package_id(component)) }
+      describes = [{ "spdxElementId" => "SPDXRef-DOCUMENT", "relationshipType" => "DESCRIBES", "relatedSpdxElement" => "SPDXRef-Package-ruby" }]
+      contains = present.map { |component| relationship("SPDXRef-Package-ruby", "CONTAINS", package_id(component)) }
       owns = @report.owners.sort.map { |path, owner| relationship(package_id(owner), "CONTAINS", file_id(path)) }
       static = @report.embeds.sort.flat_map do |path, ids|
         ids.uniq.filter_map do |id|

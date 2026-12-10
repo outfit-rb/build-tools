@@ -11,14 +11,14 @@ class ReleaseNameTest < Minitest::Test
   # with _musl after a musl Linux's word.
   def test_a_ruby_is_named_for_its_ruby_and_its_platform_as_jdx_rubys_are
     assert_equal({
-      runtime: "ruby-4.1.0.x86_64_linux.tar.gz",
+      archive: "ruby-4.1.0.x86_64_linux.tar.gz",
       sbom: "ruby-4.1.0.x86_64_linux.spdx.json",
       notices: "ruby-4.1.0.x86_64_linux.notices.txt",
       sources: "ruby-4.1.0.x86_64_linux.lgpl-sources.tar.gz",
     }, ReleaseName.assets("4.1.0", "x86_64-linux"))
-    assert_equal "ruby-4.1.0.macos.tar.gz", ReleaseName.assets("4.1.0", "arm64-darwin").fetch(:runtime)
-    assert_equal "ruby-4.1.0.arm64_linux.tar.gz", ReleaseName.assets("4.1.0", "aarch64-linux").fetch(:runtime)
-    assert_equal "ruby-4.1.0-dev.arm64_linux_musl.tar.gz", ReleaseName.assets("4.1.0-dev", "aarch64-linux-musl").fetch(:runtime)
+    assert_equal "ruby-4.1.0.macos.tar.gz", ReleaseName.assets("4.1.0", "arm64-darwin").fetch(:archive)
+    assert_equal "ruby-4.1.0.arm64_linux.tar.gz", ReleaseName.assets("4.1.0", "aarch64-linux").fetch(:archive)
+    assert_equal "ruby-4.1.0-dev.arm64_linux_musl.tar.gz", ReleaseName.assets("4.1.0-dev", "aarch64-linux-musl").fetch(:archive)
   end
 
   # mise's github backend takes only win, windows, win32, win64, or
@@ -30,7 +30,7 @@ class ReleaseNameTest < Minitest::Test
   end
 
   def test_a_copyleft_ruby_is_named_apart_from_its_platforms_default
-    assert_equal "ruby-4.1.0.x86_64_linux_copyleft.tar.gz", ReleaseName.assets("4.1.0", "x86_64-linux", copyleft: true).fetch(:runtime)
+    assert_equal "ruby-4.1.0.x86_64_linux_copyleft.tar.gz", ReleaseName.assets("4.1.0", "x86_64-linux", copyleft: true).fetch(:archive)
     assert_equal "ruby-x86_64_linux_copyleft", ReleaseName.folder("x86_64-linux", copyleft: true)
   end
 

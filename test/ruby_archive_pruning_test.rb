@@ -5,7 +5,7 @@ require_relative "../tasks/ruby_archive"
 
 # The pruning of Fledge's own Ruby archive (tasks/ruby_archive.rb): the
 # archive is for compiling against and running a newer Ruby, and goes
-# through the pruning a runtime does before the license
+# through the pruning a ruby does before the license
 # audit reads it.
 class RubyArchivePruningTest < Minitest::Test
   SOURCES = YAML.safe_load_file(File.join(RubyBuilder::ROOT, "inputs", "sources.yml"))
@@ -29,7 +29,7 @@ class RubyArchivePruningTest < Minitest::Test
     end
   end
 
-  # An installed prefix, with something of each kind: what a runtime
+  # An installed prefix, with something of each kind: what a ruby
   # removes, and what mkmf, Lota's CMake, and libruby read.
   def write_prefix(prefix, arch)
     files = %W[
@@ -86,7 +86,7 @@ class RubyArchivePruningTest < Minitest::Test
 
   # The bundled gems of the Ruby the archive is built from, as its own
   # source lists them. They need not be those inputs/sources.yml lists
-  # for the Ruby a runtime copies: an archive of a newer Ruby may bundle
+  # for the Ruby a ruby copies: an archive of a newer Ruby may bundle
   # a gem that list lacks (newer, here), and pruning by that list would
   # remove it.
   def write_bundled_gems(work, platform)
@@ -114,7 +114,7 @@ class RubyArchivePruningTest < Minitest::Test
     end
   end
 
-  # What a runtime keeps and an archive too: Ruby's headers, the
+  # What a ruby keeps and an archive too: Ruby's headers, the
   # libraries, the pkg-config file Lota's CMake reads, and
   # the CA bundle. What goes is what no program reads: debug symbols,
   # static libraries, and gems' headers in lib/ruby, documentation, the
@@ -169,7 +169,7 @@ class RubyArchivePruningTest < Minitest::Test
 
   # A Mac's extensions carry their debug information in .dSYM folders,
   # which go, and libruby is stripped of its debug map; a Mac's
-  # extensions are not stripped, as a runtime's are not.
+  # extensions are not stripped, as a ruby's are not.
   def test_a_macs_archive_loses_its_dsym_folders_and_the_debug_map_of_its_libruby
     prune("arm64-darwin", "arm64-darwin") do |prefix, files, ran|
       assert_equal [*KEPT, "#{RUBY}/arm64-darwin/zlib.so", "lib/libruby.4.1.dylib", "lib/libruby.dylib"].sort, files

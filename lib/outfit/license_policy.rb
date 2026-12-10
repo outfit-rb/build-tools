@@ -1,23 +1,22 @@
 # frozen_string_literal: true
 
 module Outfit
-  # Which licenses may ship inside a Fledge runtime.
+  # Which licenses may ship inside one of Outfit's rubies.
   #
-  # Everything Fledge itself copies into an app, its runtime, the app's
-  # developer gives to whoever receives the app. The rule is
-  # that a developer must be able to ship an app with no copyleft
-  # obligation beyond keeping notices: permissive licenses ship
-  # freely, Fledge's own files among them, which are MIT; the LGPL ships only as
-  # a separate shared library whose source Fledge publishes; and the GPL and the
-  # AGPL do not ship at all. The rule is for what Fledge puts in an app, not for
-  # the app's own gems, whose licenses are the developer's choice and
-  # responsibility.
+  # Whoever takes a ruby into their software gives it to whoever receives
+  # that software. The rule is that they must be able to do so with no
+  # copyleft obligation beyond keeping notices: permissive licenses ship
+  # freely, Outfit's own files among them, which are MIT-0; the LGPL ships
+  # only as a separate shared library whose source Outfit publishes; and
+  # the GPL and the AGPL do not ship at all. The rule is for what Outfit
+  # puts in a ruby, not for the gems installed into it later, whose
+  # licenses are for whoever installs them.
   #
   # This module holds that policy and judges an SPDX license expression
   # against it, as SPDX 2.3, annex D, reads one: +OR+ takes the least
   # restrictive alternative, +AND+ the most restrictive part, and +WITH+
   # an allowed exception makes the license it follows notice-only. The
-  # license audit judges every runtime with it.
+  # license audit judges every ruby with it.
   #
   # Use it to ask whether a license may ship.
   #
@@ -81,21 +80,21 @@ module Outfit
     ].freeze
 
     # Licenses whose copyleft reaches only the files they cover: allowed
-    # for runtime components that ship as unmodified files, such as the CA
+    # for ruby components that ship as unmodified files, such as the CA
     # bundle, whose source form is the file itself.
     FILE_LEVEL = %w[EPL-2.0 MPL-2.0].freeze
 
-    # Allowed only for a runtime component that ships as its own shared
+    # Allowed only for a ruby component that ships as its own shared
     # library, with its source published, or that is linked into another
-    # component whose source Fledge publishes too.
+    # component whose source Outfit publishes too.
     SHARED_LIBRARY = %w[LGPL-2.1-only LGPL-2.1-or-later LGPL-3.0-only LGPL-3.0-or-later].freeze
     # Licenses that ask whoever distributes a binary to say where its
-    # source is: allowed for a runtime component whose source Fledge
-    # publishes beside the runtime and names in its notices, as NSIS's
-    # LZMA module's Common Public License asks (CPL-1.0, section 3).
+    # source is: allowed for a ruby component whose source Outfit
+    # publishes beside the ruby and names in its notices, as the Common
+    # Public License asks (CPL-1.0, section 3).
     SOURCE_OFFER = %w[CPL-1.0].freeze
 
-    # Exceptions that make a GPL runtime library's code notice-only, or
+    # Exceptions that make a GPL ruby library's code notice-only, or
     # less, inside a program compiled with it.
     EXCEPTIONS = %w[Bison-exception-2.2 GCC-exception-3.1 LLVM-exception].freeze
 

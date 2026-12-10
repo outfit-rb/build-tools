@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-# The two tiers of Fledge's tests. Every test
+# The two tiers of Outfit's tests. Every test
 # file under test/integration is an integration test: it builds or
-# runs a real runtime or app, compiles code, starts Ruby or a script, or
+# runs a real ruby or app, compiles code, starts Ruby or a script, or
 # reaches past this computer, and may take seconds. Every other test
 # file under test is a unit test, which takes milliseconds anywhere.
 # Rails draws the same line by folder: "rails test" runs every test but

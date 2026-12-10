@@ -10,12 +10,12 @@ class RubyBuilder
   #   spinel-coop/rv-ruby 7a0e584a71246aaaf5572547b53670267935aaed.
   #++
   # How a Ruby built from source finds the CA certificates it carries,
-  # as rv-ruby's Ruby, the desktops' reference, finds them. OpenSSL bakes
+  # as rv-ruby, the desktops' reference, finds them. OpenSSL bakes
   # its certificate folder in when it is built, so a Ruby that moves
   # finds no certificates. rv-ruby renames the variable OpenSSL reads
   # them from, so that no other program's OpenSSL takes it, and has
   # Ruby's openssl.rb point it at libexec/cert.pem beside the Ruby,
-  # unless SSL_CERT_FILE names others. The musl runtimes and the phones'
+  # unless SSL_CERT_FILE names others. The musl rubies and the phones'
   # carry the same two edits, so a program's ENV gains the same variable
   # at require "openssl" as under rv-ruby's ruby main.rb, and holds none
   # before.

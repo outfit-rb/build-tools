@@ -19,7 +19,7 @@ class RubyBuilder
     # to a char *, which libxcrypt fixed after 4.5.2, in commit
     # 174c24d6e8. The LGPL source bundle
     # (tasks/license_audit/source_bundle.rb) prints these options as the
-    # way the runtime's copy was built.
+    # way the ruby's copy was built.
     LIBXCRYPT_CONFIGURE = %w[
       --enable-shared
       --disable-static
@@ -38,7 +38,7 @@ class RubyBuilder
     # that Ruby's build leaves in openssl.so, zlib.so, and fiddle.so: the
     # build's deps folder, which --with-openssl-dir, --with-zlib-dir, and
     # --with-libffi-dir name. No extension then looks for libraries
-    # outside the runtime.
+    # outside the ruby.
     def finish(stage)
       Pruning.strip_extensions(@builder, File.join(stage, "lib", "ruby"))
       Dir.glob(File.join(stage, "lib", "ruby", "**", "*.so")).each do |extension|

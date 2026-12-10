@@ -6,8 +6,8 @@ require_relative "../lib/outfit/download"
 # The folder the build tasks download their pinned inputs into, each
 # checked against the SHA-256 inputs/sources.yml pins it to, and kept
 # under that SHA-256, so no build downloads what one before it already
-# has. By default it is the computer's, beside the runtimes and gems
-# fledge build keeps, and builds running at once share it: each file is
+# has. By default it is the computer's, beside the rubies the builds
+# keep (RubyBuilder::BuiltRuby), and builds running at once share it: each file is
 # fetched once, while the others wait for it (Outfit::Download.save), and
 # a file once there never changes.
 class DownloadCache

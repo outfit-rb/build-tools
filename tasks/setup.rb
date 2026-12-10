@@ -36,7 +36,7 @@ class Setup
   end
 
   # The file whose lock keeps two setups from installing at once.
-  LOCK_NAME = "fledge-setup.lock"
+  LOCK_NAME = "outfit-setup.lock"
 
   attr_reader :root
 

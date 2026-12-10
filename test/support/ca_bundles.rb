@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
-# The CA bundle a runtime carries, byte for byte, which the license audit
+# The CA bundle a ruby carries, byte for byte, which the license audit
 # pins by SHA-256 (inputs/licenses.yml): the one Fledge pins for its
-# runtimes (+curl+). A test that audits a runtime writes it where its
-# platform's runtime holds libexec/cert.pem.
+# rubies (+curl+). A test that audits a ruby writes it where its
+# platform's ruby holds libexec/cert.pem.
 module CaBundles
   DIR = File.expand_path("../fixtures", __dir__)
 

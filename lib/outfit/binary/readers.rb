@@ -7,13 +7,13 @@ module Outfit
     # Which tool reads which format of compiled file on this computer,
     # and how to get them.
     #
-    # Each platform's app is built on that platform, so
-    # <tt>fledge build</tt> reads its own platform's format with that
+    # Each platform's ruby is built on that platform, so a build reads
+    # its own platform's format with that
     # platform's tool: on a Mac, Xcode's command line tools' objdump
     # (LLVM's), which compiling a gem needs anyway; on Linux, binutils'
-    # objdump; on Windows, the llvm-readobj the Windows runtime carries in
+    # objdump; on Windows, the llvm-readobj the Windows ruby carries in
     # its <tt>tools</tt> folder, since Windows has no such tool. The
-    # license audit, which reads every format of every platform's runtime
+    # license audit, which reads every format of every platform's ruby
     # on one Linux computer in CI, uses LLVM's own llvm-objdump and
     # llvm-readobj, from the llvm-mingw or Android NDK that
     # <tt>inputs/sources.yml</tt> pins (#llvm).
@@ -39,16 +39,16 @@ module Outfit
       # :attr_reader: install
       # What to install when a tool is missing.
 
-      # How each format's tool prints what Fledge reads.
+      # How each format's tool prints what a build reads.
       DIALECTS = { elf: Objdump, macho: Objdump, pe: Readobj }.freeze
 
       # How many files to hand a tool at once, well inside Windows' limit
       # on the length of a command line.
       BATCH = 64
 
-      # The readers <tt>fledge build</tt> uses on a computer whose
+      # The readers a build uses on a computer whose
       # operating system is +os+ (Outfit::Platform#os): on Windows,
-      # +readobj+, the runtime's llvm-readobj.
+      # +readobj+, the ruby's llvm-readobj.
       #
       # === Example
       #
@@ -70,7 +70,7 @@ module Outfit
           new(commands: { elf: "objdump" },
             install: "Install binutils, whose objdump reads compiled files (sudo apt install binutils, sudo dnf install binutils).")
         else
-          new(commands: readobj ? { pe: readobj } : {}, install: "Windows runtimes from Fledge 0.0.1.pre.11 on carry tools/llvm-readobj.exe.")
+          new(commands: readobj ? { pe: readobj } : {}, install: "Install llvm-mingw, whose llvm-readobj reads compiled files (inputs/sources.yml pins it).")
         end
       end
 

@@ -8,7 +8,7 @@ require_relative "../tasks/ruby_builder"
 
 # The parts of rake ruby that need no compiler: the pins it reads, the
 # pruning it does, and the license audit it runs before it archives. CI's legs build real
-# runtimes, and test/integration/built_app_test.rb runs them.
+# rubies, and test/integration/built_app_test.rb runs them.
 class RubyBuilderTest < Minitest::Test
   LEAKED = { "RUBYOPT" => "-rbundler/setup", "BUNDLE_GEMFILE" => "/nowhere/Gemfile", "RUBYLIB" => "/nowhere/lib" }.freeze
 
@@ -51,7 +51,7 @@ class RubyBuilderTest < Minitest::Test
   # own: Ruby's source, and what its extensions link statically. Ruby's
   # source is a snapshot of Ruby's master, kept as a pre-release named
   # for its day and revision, whose revision the license audit looks
-  # for in the runtime's programs (inputs/licenses.yml, ruby).
+  # for in the ruby's programs (inputs/licenses.yml, ruby).
   def test_musl_pins_the_sources_its_ruby_builds_from
     pins = builder("x86_64-linux").sources.fetch("musl-ruby")
     ruby = YAML.safe_load_file(LicenseAudit::MAP).fetch("components").find { |entry| entry.fetch("id") == "ruby" }
@@ -71,7 +71,7 @@ class RubyBuilderTest < Minitest::Test
 
   # The Ruby that Fledge's own archives for macOS, glibc Linux, and
   # Windows are built from is the snapshot musl Linux is built from, so
-  # one revision of Ruby's source is in every runtime.
+  # one revision of Ruby's source is in every ruby.
   def test_macos_and_glibc_linux_build_the_snapshot_musl_linux_builds
     sources = builder("x86_64-linux").sources
 
@@ -79,7 +79,7 @@ class RubyBuilderTest < Minitest::Test
   end
 
   # llvm-mingw is pinned for each platform that builds the Windows
-  # runtime, on Windows itself, and for each that reads a runtime's
+  # ruby, on Windows itself, and for each that reads a ruby's
   # compiled files with its tools.
   def test_llvm_mingw_is_pinned_for_every_platform_that_builds_the_windows_runtime
     pin = builder("x64-mingw-ucrt").sources.fetch("llvm-mingw")
@@ -145,52 +145,52 @@ class RubyBuilderTest < Minitest::Test
   # precompiled Rubies are (ReleaseName).
   def test_the_assets_are_named_for_the_version_and_platform
     assert_equal({
-      runtime: "ruby-1.2.3.x86_64_linux.tar.gz",
+      archive: "ruby-1.2.3.x86_64_linux.tar.gz",
       sbom: "ruby-1.2.3.x86_64_linux.spdx.json",
       notices: "ruby-1.2.3.x86_64_linux.notices.txt",
       sources: "ruby-1.2.3.x86_64_linux.lgpl-sources.tar.gz",
     }, builder("x86_64-linux").assets(version: "1.2.3"))
     windows = builder("x64-mingw-ucrt")
-    assert_equal "ruby-#{windows.ruby_version}.x86_64_windows.tar.gz", windows.assets.fetch(:runtime)
+    assert_equal "ruby-#{windows.ruby_version}.x86_64_windows.tar.gz", windows.assets.fetch(:archive)
   end
 
-  # ADR 108: a Linux or Windows platform's copyleft runtime is built
+  # ADR 108 in setdef/Fledge: a Linux or Windows platform's copyleft ruby is built
   # whole, in a folder of its own, and published beside the default
-  # runtime under names of its own.
+  # ruby under names of its own.
   def test_a_copyleft_runtime_is_built_apart_and_named_for_its_platform_and_marked_copyleft
     linux = Outfit::Platform.find("x86_64-linux")
     copyleft = RubyBuilder.new(platform: linux, copyleft: true)
     default = builder("x86_64-linux")
 
     assert_equal({
-      runtime: "ruby-1.2.3.x86_64_linux_copyleft.tar.gz",
+      archive: "ruby-1.2.3.x86_64_linux_copyleft.tar.gz",
       sbom: "ruby-1.2.3.x86_64_linux_copyleft.spdx.json",
       notices: "ruby-1.2.3.x86_64_linux_copyleft.notices.txt",
       sources: "ruby-1.2.3.x86_64_linux_copyleft.lgpl-sources.tar.gz",
     }, copyleft.assets(version: "1.2.3"))
-    assert_equal copyleft.assets.fetch(:runtime), File.basename(copyleft.archive_path)
+    assert_equal copyleft.assets.fetch(:archive), File.basename(copyleft.archive_path)
     assert_equal ["ruby-x86_64_linux_copyleft", "ruby-x86_64_linux"], [copyleft.top, default.top]
     assert_equal "#{default.build_dir}-copyleft", copyleft.build_dir
     refute_equal default.key_path, copyleft.key_path
     windows = RubyBuilder.new(platform: Outfit::Platform.find("aarch64-mingw-ucrt"), copyleft: true)
-    assert_equal "ruby-1.2.3.arm64_windows_copyleft.tar.gz", windows.assets(version: "1.2.3").fetch(:runtime)
+    assert_equal "ruby-1.2.3.arm64_windows_copyleft.tar.gz", windows.assets(version: "1.2.3").fetch(:archive)
   end
 
-  # Only the platforms of Linux and Windows have a copyleft runtime.
+  # Only the platforms of Linux and Windows have a copyleft ruby.
   def test_a_platform_with_no_copyleft_runtime_has_none_to_build
     [Outfit::Platform.find("arm64-darwin"), RubyBuilder.platform("ios")].each do |platform|
       error = assert_raises(Outfit::UsageError) { RubyBuilder.new(platform:, copyleft: true) }
-      assert_equal "#{platform} has no copyleft runtime: only the platforms of linux and windows have one", error.message
+      assert_equal "#{platform} has no copyleft ruby: only the platforms of linux and windows have one", error.message
     end
   end
 
   # rake "ruby[PLATFORM,copyleft]" and ruby tasks/ruby_builder.rb
-  # PLATFORM copyleft build the copyleft runtime, and nothing after the
+  # PLATFORM copyleft build the copyleft ruby, and nothing after the
   # platform its default one.
   def test_the_word_after_the_platform_chooses_the_copyleft_runtime
     assert_equal [true, false], [RubyBuilder.copyleft?("copyleft"), RubyBuilder.copyleft?(nil)]
     error = assert_raises(Outfit::UsageError) { RubyBuilder.copyleft?("gpl") }
-    assert_equal "gpl is not a kind of runtime: write copyleft for the platform's copyleft runtime, or nothing for its default runtime", error.message
+    assert_equal "gpl is not a kind of ruby: write copyleft for the platform's copyleft ruby, or nothing for its default ruby", error.message
   end
 
   # glibc Linux ships an LGPL library, libxcrypt, so its releases carry
@@ -215,9 +215,9 @@ class RubyBuilderTest < Minitest::Test
     refute_includes assets, "#{ruby}.x86_64_windows_copyleft.tar.gz"
   end
 
-  # ADR 108's copyleft runtime of each glibc Linux platform is published
-  # beside its default runtime. musl Linux's and Windows' are not: their
-  # builds compile Ruby again, which CI may not do for a runtime whose
+  # The copyleft ruby (ADR 108 in setdef/Fledge) of each glibc Linux platform is published
+  # beside its default ruby. musl Linux's and Windows' are not: their
+  # builds compile Ruby again, which CI may not do for a ruby whose
   # Ruby is the default's (#270).
   def test_a_release_publishes_a_glibc_linux_platforms_copyleft_runtime_beside_its_default
     linux = RubyBuilder.released("aarch64-linux")
@@ -232,7 +232,7 @@ class RubyBuilderTest < Minitest::Test
     Dir.glob("**/*", base: root).select { |path| File.file?(File.join(root, path)) }.sort
   end
 
-  # A small Linux runtime made of real (small) ELF files, shaped like
+  # A small Linux ruby made of real (small) ELF files, shaped like
   # the one the Linux recipe stages, which a tool here must read.
   def linux_stage(root)
     TestReaders.need(self, :elf)
@@ -273,8 +273,8 @@ class RubyBuilderTest < Minitest::Test
     end
   end
 
-  # A copyleft runtime's notices send its recipient to its own source
-  # bundle, and its SBOM names it, not the default runtime beside it.
+  # A copyleft ruby's notices send its recipient to its own source
+  # bundle, and its SBOM names it, not the default ruby beside it.
   def test_license_names_the_copyleft_runtime_in_its_notices_and_sbom
     Dir.mktmpdir do |stage|
       copyleft = RubyBuilder.new(platform: Outfit::Platform.find("x86_64-linux"), copyleft: true)
@@ -287,7 +287,7 @@ class RubyBuilderTest < Minitest::Test
     end
   end
 
-  # The build's gate: a runtime that breaks the policy is never archived.
+  # The build's gate: a ruby that breaks the policy is never archived.
   def test_license_refuses_a_runtime_with_libxcrypt_linked_into_bin_ruby_or_a_gpl_gem
     Dir.mktmpdir do |stage|
       linux_stage(stage)
@@ -418,13 +418,13 @@ class RubyBuilderTest < Minitest::Test
 
   # mkmf links the test program of every have_func and have_library
   # against libruby in $(libdir), and bin/ruby and the extensions load it,
-  # so a runtime keeps it beside lib/ruby, with libxcrypt, which it links,
+  # so a ruby keeps it beside lib/ruby, with libxcrypt, which it links,
   # and the links that name each as its users were linked with;
   # libxcrypt's static library and crypt.h stay out, and so do zlib's,
   # whose shared library every Linux provides. OpenSSL's and libyaml's
   # headers, static libraries, and pkg-config files come, from the prefix
   # the Ruby's libraries were built into, so that a gem compiled against
-  # the runtime links the OpenSSL its Ruby has.
+  # the ruby links the OpenSSL its Ruby has.
   def test_a_unix_runtime_keeps_the_shared_libruby_and_the_libraries_gems_compile_against
     Dir.mktmpdir do |dir|
       prefix = File.join(dir, "prefix")
@@ -476,7 +476,7 @@ class RubyBuilderTest < Minitest::Test
     end
   end
 
-  # A builder for +name+, whose runtime builds Ruby from source.
+  # A builder for +name+, whose ruby builds Ruby from source.
   def from_source(name, dir)
     sources = YAML.safe_load_file(File.join(RubyBuilder::ROOT, "inputs", "sources.yml"))
     File.write(File.join(dir, "sources.yml"), YAML.dump(sources))
@@ -487,7 +487,7 @@ class RubyBuilderTest < Minitest::Test
     end
   end
 
-  # Stands in for Fledge's own Ruby, built from source in the runtime's
+  # Stands in for Fledge's own Ruby, built from source in the ruby's
   # build folder (RubyArchive): #ruby leaves a prefix and the libraries'
   # prefix there, and counts how often it built them.
   class Built
@@ -511,9 +511,9 @@ class RubyBuilderTest < Minitest::Test
     end
   end
 
-  # A runtime builds its Ruby from source in its own build, as Fledge's
+  # A ruby builds its Ruby from source in its own build, as Fledge's
   # Ruby archive is built,
-  # and the runtime then keeps what that source bundles and the libraries
+  # and the ruby then keeps what that source bundles and the libraries
   # its extensions were built with, for gems to compile against.
   def test_a_unix_runtime_builds_its_ruby_from_source
     Dir.mktmpdir do |dir|
@@ -534,9 +534,9 @@ class RubyBuilderTest < Minitest::Test
     end
   end
 
-  # A runtime whose Ruby has the inputs an earlier build's had unpacks the
+  # A ruby whose Ruby has the inputs an earlier build's had unpacks the
   # Ruby that build kept, and compiles none, however much else of the
-  # runtime changed; another Ruby is compiled, and kept beside it.
+  # ruby changed; another Ruby is compiled, and kept beside it.
   def test_a_unix_runtime_reuses_the_ruby_an_earlier_build_compiled_from_the_same_inputs
     Dir.mktmpdir do |dir|
       builder = from_source("x86_64-linux", dir)
@@ -560,8 +560,8 @@ class RubyBuilderTest < Minitest::Test
   end
 
   # Fledge's own build of OpenSSL and libyaml writes its folder into
-  # their pkg-config files, which must name the runtime's own folder
-  # wherever the runtime is unpacked, as jdx/ruby's do.
+  # their pkg-config files, which must name the ruby's own folder
+  # wherever the ruby is unpacked, as jdx/ruby's do.
   def test_a_gem_librarys_pkg_config_file_names_the_folder_it_is_in
     Dir.mktmpdir do |dir|
       deps = File.join(dir, "deps")
@@ -579,7 +579,7 @@ class RubyBuilderTest < Minitest::Test
 
   # A build whose programs spell a path another way than Ruby does (MSYS2
   # writes C:/work/deps as /c/work/deps) leaves that spelling in the files,
-  # and the runtime's copy names the folder it is in all the same.
+  # and the ruby's copy names the folder it is in all the same.
   def test_a_gem_librarys_pkg_config_file_names_the_folder_it_is_in_whatever_the_builds_spelling
     Dir.mktmpdir do |dir|
       deps = File.join(dir, "deps")
@@ -729,7 +729,7 @@ class RubyBuilderTest < Minitest::Test
     linux = Outfit::Platform.find("x86_64-linux")
 
     error = assert_raises(RuntimeError) { RubyBuilder.new(platform: darwin, host: linux).call }
-    assert_equal "arm64-darwin runtimes build on arm64-darwin only; this is x86_64-linux", error.message
+    assert_equal "arm64-darwin rubies build on arm64-darwin only; this is x86_64-linux", error.message
   end
 
   # Stands in for the builder where a recipe compiles, keeping the
@@ -793,7 +793,7 @@ class RubyBuilderTest < Minitest::Test
     end
   end
 
-  # The musl runtime's Ruby is built from its source as Ruby wrote it:
+  # The musl ruby is built from its source as Ruby wrote it:
   # Thread#name= on a thread that has ended crashed Ruby on musl until
   # ruby/ruby 6fdd452087, which the pinned snapshot of Ruby's master
   # holds, and the recipe edits no line of it.
@@ -809,7 +809,7 @@ class RubyBuilderTest < Minitest::Test
     end
   end
 
-  # A musl runtime keeps the bundled gems its own Ruby's source bundles,
+  # A musl ruby keeps the bundled gems its own Ruby's source bundles,
   # which a later snapshot of Ruby's master may add to, and not
   # inputs/sources.yml's list of those of the prebuilt Rubies.
   def test_a_musl_runtime_keeps_the_bundled_gems_of_the_source_it_built
@@ -826,7 +826,7 @@ class RubyBuilderTest < Minitest::Test
 
   # Ruby's psych extension asks pkg-config for libyaml before it looks
   # where configure says, so Ruby is configured with pkg-config's path
-  # naming only the libraries built for it: under jdx/ruby's Ruby, which
+  # naming only the libraries built for it: under jdx/ruby, which
   # puts its own lib/pkgconfig in PKG_CONFIG_PATH, a Mac's psych once
   # linked that Ruby's libyaml 0.2.5 in place of the pinned one.
   def test_ruby_is_configured_with_only_its_own_libraries_on_pkg_configs_path
@@ -842,7 +842,7 @@ class RubyBuilderTest < Minitest::Test
     end
   end
 
-  # A glibc runtime's every ELF file is held to the platform's glibc
+  # A glibc ruby's every ELF file is held to the platform's glibc
   # floor, the programs the builder compiles as much as the Ruby's own
   # extensions, so a build machine's newer glibc cannot raise it unseen.
   def test_a_glibc_runtime_names_each_file_that_needs_a_newer_glibc_than_its_floor
@@ -872,23 +872,23 @@ class RubyBuilderTest < Minitest::Test
     commands.find { |command| command.include?("-Wl,-pie") }.each_cons(2).select { |flag, _| flag == "-framework" }.map(&:last)
   end
 
-  # A Windows runtime builds only on Windows of its own architecture,
+  # A Windows ruby builds only on Windows of its own architecture,
   # where MSYS2's compilers run.
   def test_a_windows_runtime_builds_where_its_ruby_can_be_made
     linux = Outfit::Platform.find("x86_64-linux")
 
     %w[x64-mingw-ucrt aarch64-mingw-ucrt].each do |name|
       error = assert_raises(RuntimeError) { RubyBuilder.new(platform: Outfit::Platform.find(name), host: linux).call }
-      assert_equal "#{name} runtimes build on #{name} only; this is x86_64-linux", error.message
+      assert_equal "#{name} rubies build on #{name} only; this is x86_64-linux", error.message
     end
   end
 
   # A Ruby names a preview or a development build only in the
   # RUBY_DESCRIPTION it compiles into its program or library (version.h
-  # and version.c), so the build reads it there, in every runtime's
+  # and version.c), so the build reads it there, in every ruby's
   # layout, as far as the platform's name, which differs between an iOS
-  # runtime's slices and an Android runtime's ABIs, and writes it into
-  # the runtime for fledge build (Outfit::RubyContents).
+  # ruby's slices and an Android ruby's ABIs, and writes it into
+  # the ruby for fledge build (Outfit::RubyContents).
   def test_the_runtimes_ruby_description_is_read_from_its_ruby_and_written_beside_it
     preview = "ruby 4.1.0preview1 (2026-10-11 master 2d08b5f42f)"
     library = -> (description) { "\x7FELF\0#{description}\0ruby: %s\0".b }
@@ -911,7 +911,7 @@ class RubyBuilderTest < Minitest::Test
     end
   end
 
-  # A runtime whose Ruby names no version, or two, is not built.
+  # A ruby whose Ruby names no version, or two, is not built.
   def test_a_runtime_whose_ruby_names_no_one_description_is_refused
     Dir.mktmpdir do |stage|
       FileUtils.mkdir_p(File.join(stage, "lib"))

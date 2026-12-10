@@ -215,7 +215,7 @@ class PinMove
   end
 
   private def keep(day, path, revision)
-    notes = "Pinned input, not a Fledge release.\n\nRuby's master of #{day.date}, revision `#{revision}`, as " \
+    notes = "Pinned input, not a release of Outfit's.\n\nRuby's master of #{day.date}, revision `#{revision}`, as " \
       "cache.ruby-lang.org served it, unchanged, with the SHA-256 `#{day.sha256}`. Ruby serves only the newest " \
       "snapshot there, so this release keeps it for the pins of `inputs/sources.yml` that name it.\n"
     {
@@ -247,7 +247,7 @@ class PinMove
   # it: a subject in Conventional Commits' form; a body that says what
   # moved and why, wrapped at 72; the Pin-moved trailer, which names the
   # upstream and the release, for the hold a revert of the commit calls
-  # for (tasks/pin_hold.rb); and the trailer every commit of Fledge's
+  # for (tasks/pin_hold.rb); and the trailer every agent's commit
   # carries (CONTRIBUTING.md).
   def message(finding)
     finding = finding.to_h
@@ -309,7 +309,7 @@ class PinMove
   end
 
   # Replaces each file of the entry's fixtures with the file its pin now
-  # names, which a test writes where a runtime holds that file, and the
+  # names, which a test writes where a ruby holds that file, and the
   # license audit holds to the SHA-256 the pin records. The bytes must be
   # those the pin's SHA-256 records, which the move has just taken from
   # upstream.

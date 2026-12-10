@@ -9,13 +9,13 @@ require_relative "support/ruby_source_pin"
 require_relative "../tasks/license_audit"
 require "stringio"
 
-# The license audit against small runtime trees shaped like a Linux
-# runtime, built from real (minimal) ELF files and gem specifications,
+# The license audit against small ruby trees shaped like a Linux
+# ruby, built from real (minimal) ELF files and gem specifications,
 # and checked against the real inputs/licenses.yml. CI runs it against
-# the four real runtimes and the whole trees they come from.
+# the four real rubies and the whole trees they come from.
 class LicenseAuditTest < Minitest::Test
   # The Rust and the OpenSSL that Fledge's build of Ruby, which the glibc
-  # Linux runtimes take, compiles in.
+  # Linux rubies take, compiles in.
   RUST = LicenseEvidence.of("rust-std-macos-linux")
 
   # The revision the license audit looks for in a Ruby Fledge built.
@@ -133,7 +133,7 @@ class LicenseAuditTest < Minitest::Test
     assert_includes rules(audit), ["static-copyleft", "bin/ruby"]
   end
 
-  # Components no runtime holds, which keep the policy's rules for a
+  # Components no ruby holds, which keep the policy's rules for a
   # program an LGPL library is linked into and for a license that asks
   # for its source (LicenseAudit::Policy) under test: a program whose
   # source is pinned, with an LGPL library compiled into it, and files
@@ -219,7 +219,7 @@ class LicenseAuditTest < Minitest::Test
     FileUtils.rm_rf(tree) if tree
   end
 
-  # MSYS2's recipes build the two DLLs a Windows runtime copies from its
+  # MSYS2's recipes build the two DLLs a Windows ruby copies from its
   # environment, and the recipes' repository is under its own BSD-3-Clause
   # notice, which the DLLs' notices carry beside zlib's and libffi's.
   def test_the_notices_of_the_dlls_copied_from_msys2_carry_msys2s_notice
@@ -269,7 +269,7 @@ class LicenseAuditTest < Minitest::Test
   end
 
   # Mozilla's CA bundle is a file, not code, so no evidence string says
-  # which one a runtime carries: each entry pins the SHA-256 of the
+  # which one a ruby carries: each entry pins the SHA-256 of the
   # extract its version names, and the audit refuses any other bytes.
   def test_a_ca_bundle_that_is_not_the_one_its_entry_names_fails
     write("libexec/cert.pem", "## Bundle of CA Root Certificates\n")
@@ -472,7 +472,7 @@ class LicenseAuditTest < Minitest::Test
     assert_includes rules(audit), ["copyleft-text", "lib/ruby/4.1.0+5/borrowed.rb"]
   end
 
-  # The audit judges every component of a runtime by
+  # The audit judges every component of a ruby by
   # Outfit::LicensePolicy (test/license_policy_test.rb).
   def test_the_audit_judges_licenses_by_fledges_policy
     assert_equal :notice_only, LicenseAudit.category("Ruby OR BSD-2-Clause")
@@ -480,9 +480,9 @@ class LicenseAuditTest < Minitest::Test
     assert_equal :forbidden, LicenseAudit.category("AGPL-3.0-or-later")
   end
 
-  # The macOS floor: every Mach-O in a macOS runtime, the launcher and bin/ruby
+  # The macOS floor: every Mach-O in a macOS ruby, the launcher and bin/ruby
   # among them, runs on Fledge's oldest macOS, and the audit refuses a
-  # runtime with one that says otherwise.
+  # ruby with one that says otherwise.
   def macos_floors(files)
     Dir.mktmpdir("macos-floor") do |tree|
       files.each do |path, bytes|
@@ -641,7 +641,7 @@ class LicenseAuditTest < Minitest::Test
     end
   end
 
-  # Each Linux runtime's bundle holds libxcrypt's source, with its
+  # Each Linux ruby's bundle holds libxcrypt's source, with its
   # license and how it was built.
   # Puts +content+ in the download cache +downloads+ as the file +name+,
   # where DownloadCache keeps it, under its SHA-256.
@@ -654,8 +654,8 @@ class LicenseAuditTest < Minitest::Test
   # A sources.yml in +directory+ that pins libxcrypt to a small file
   # already in its download cache, and the
   # SourceBundle for x86_64-linux that reads it.
-  # A copyleft runtime's source bundle (ADR 108) is named for that
-  # runtime, beside the default runtime's.
+  # A copyleft ruby's source bundle (ADR 108 in setdef/Fledge) is named for that
+  # ruby, beside the default ruby's.
   def test_a_copyleft_runtimes_source_bundle_is_named_for_it
     Dir.mktmpdir do |directory|
       path = linux_bundle(directory, copyleft: true).write(directory, version: "0.0.0")
@@ -664,7 +664,7 @@ class LicenseAuditTest < Minitest::Test
       unpacked = Outfit::Archive.unpack(path, into: File.join(directory, "unpacked"))
       assert_equal ["ruby-x86_64_linux_copyleft-lgpl-sources"], Dir.children(unpacked)
       readme = File.read(File.join(unpacked, "ruby-x86_64_linux_copyleft-lgpl-sources", "README.txt"))
-      assert_includes readme, "Fledge's\nx86_64-linux copyleft runtime ships"
+      assert_includes readme, "Outfit's\nx86_64-linux copyleft ruby ships"
     end
   end
 
@@ -682,7 +682,7 @@ class LicenseAuditTest < Minitest::Test
   end
 
   # The app carries the source of each component whose license asks for
-  # it, in notices/sources/, which it copies from the runtime, so the
+  # it, in notices/sources/, which it copies from the ruby, so the
   # source offer does not depend on any host. The audit
   # accounts for every file there as that component's source, the SBOM
   # lists them, and NOTICES.txt says where they are.
@@ -719,7 +719,7 @@ class LicenseAuditTest < Minitest::Test
     assert_equal "ruby", report.owners.fetch("RUBY_DESCRIPTION").id
   end
 
-  # Every platform's runtime holds the file, and on each it is Ruby's.
+  # Every platform's ruby holds the file, and on each it is Ruby's.
   def test_every_platforms_ruby_owns_its_description
     Dir.mktmpdir do |tree|
       File.write(File.join(tree, "RUBY_DESCRIPTION"), DESCRIPTION)
@@ -776,7 +776,7 @@ class LicenseAuditTest < Minitest::Test
     FileUtils.rm_f(expect)
   end
 
-  # The bytes each mobile runtime's one library holds of what is linked
+  # The bytes each mobile ruby's one library holds of what is linked
   # into it, as inputs/licenses.yml's evidence says: Ruby's revision,
   # OpenSSL's version string, libyaml's, BLAKE3's, and libffi's, which
   # move with their pins.
@@ -785,7 +785,7 @@ class LicenseAuditTest < Minitest::Test
     .flat_map { |component| Array(component["embedded"]).map { |embedded| embedded["evidence"] } }.compact.join(" ")
 
   # What inputs/licenses.yml says marks the library +id+ in a phone's
-  # runtime, which moves with its pin.
+  # ruby, which moves with its pin.
   def mobile_evidence(id)
     YAML.safe_load_file(File.expand_path("../inputs/licenses.yml", __dir__)).fetch("components")
       .find { |component| component["id"] == id }.fetch("embedded").first.fetch("evidence")
@@ -795,9 +795,9 @@ class LicenseAuditTest < Minitest::Test
   # into Android's libruby.so.
   ANDROID_RUST = "#{LicenseEvidence.of('rust-std-android')}library/core/src/panicking.rs\0".freeze
 
-  # An iOS runtime: an XCFramework whose two slices each carry Ruby's
+  # An iOS ruby: an XCFramework whose two slices each carry Ruby's
   # framework and the Ruby it runs, its extensions files there, as
-  # CPython's iOS XCFramework does, audited as one runtime with a Ruby tree
+  # CPython's iOS XCFramework does, audited as one ruby with a Ruby tree
   # per slice, each gem one component, and OpenSSL's privacy manifest
   # OpenSSL's.
   def test_an_ios_runtime_accounts_for_the_ruby_of_each_slice
@@ -841,10 +841,10 @@ class LicenseAuditTest < Minitest::Test
     end
   end
 
-  # An Android runtime's AAR is a zip; the app ships what it holds, so
+  # An Android ruby's AAR is a zip; the app ships what it holds, so
   # the audit reads each entry as AAR!ENTRY, and finds a copyleft
   # library's code in one as it would in a file. One of Ruby's own
-  # extensions there, which the runtime's outfit.links names, is read as
+  # extensions there, which the ruby's outfit.links names, is read as
   # the file the app's Ruby has it as, and belongs to Ruby; Ruby's own
   # library, which it links from libdir, is read in the AAR.
   def test_an_aar_is_audited_by_what_it_holds

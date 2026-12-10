@@ -9,7 +9,7 @@ class LicenseAudit
   # that begins as compiled code of a format no tool here reads is still
   # compiled code, which the audit must account for, so it is kept, with
   # nothing it can say it needs, and reported to +violate+: the audit is
-  # then run where a tool reads it, as CI reads every runtime with LLVM's.
+  # then run where a tool reads it, as CI reads every ruby with LLVM's.
   class Binaries
     def initialize(readers, violate)
       @readers = readers

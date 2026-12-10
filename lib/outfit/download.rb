@@ -10,10 +10,10 @@ require_relative "error"
 module Outfit
   # Downloads a file and proves it is the file you expected.
   #
-  # Everything a built app carries came from somewhere else: its runtime
-  # from Fledge's releases. A download that changed on
-  # the way, or a release replaced after the fact, would ship to everyone
-  # who builds with it. A size or a status code cannot tell.
+  # Everything a ruby is built from comes from somewhere else: Ruby's
+  # source, its libraries, the compilers. A download that changed on the
+  # way, or a release replaced after the fact, would ship in every ruby
+  # built from it. A size or a status code cannot tell.
   #
   # This module streams a download to a temporary file beside its
   # destination, checks its SHA-256 against the one you pinned, and only
@@ -25,7 +25,7 @@ module Outfit
   # asked again a few times, as Bundler asks again for a gem; a missing
   # file, a refusal, or a mismatch fails at once.
   #
-  # Use it to fetch anything Fledge pins by SHA-256.
+  # Use it to fetch anything Outfit pins by SHA-256.
   #
   # === Examples
   #
@@ -98,7 +98,7 @@ module Outfit
     # The pace every download keeps: 10 kB a second over 30 seconds, and
     # a report every 15 seconds. curl's window is 30 seconds once it is
     # asked for a floor, and Cargo's floor is 10 bytes a second over 30;
-    # Fledge's files are tens to hundreds of megabytes, where 10 kB a
+    # a build's downloads are tens to hundreds of megabytes, where 10 kB a
     # second already means hours, and a new connection usually reaches a
     # faster server.
     PACE = Pace.new(bytes: 10_000, seconds: 30, report: 15)
@@ -135,7 +135,7 @@ module Outfit
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   Outfit::Download.read("https://github.com/setdef/Fledge/releases/download/v0.1.0/SHA256SUMS")
+    #   Outfit::Download.read("https://github.com/outfit-rb/builds/releases/download/4.1.0-1/SHA256SUMS")
     #--
     # SPDX-SnippetEnd
     #++

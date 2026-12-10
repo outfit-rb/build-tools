@@ -23,10 +23,9 @@ class RubyBuilder
       [[File.join(stage, "bin", "ruby"), *libruby]]
     end
 
-    # The prefix of the Ruby the runtime is made from: Ruby built from
+    # The prefix of the Ruby the ruby is made from: Ruby built from
     # inputs/sources.yml's ruby-build pin, with musl-ruby's libraries, as
-    # RubyArchive builds the Ruby Fledge publishes for developers, in the
-    # job that builds the runtime, so that a move of any of those pins
+    # RubyArchive builds it, in the job that builds the ruby, so that a move of any of those pins
     # needs no archive published first; or the Ruby an earlier build
     # compiled from the same inputs (BuiltRuby), unpacked, since each Ruby
     # it compiles is kept for later builds.
@@ -41,8 +40,8 @@ class RubyBuilder
       prefix
     end
 
-    # Fledge's own Ruby for this platform, built in the runtime's build
-    # folder with the runtime's builder.
+    # The Ruby for this platform, built in the ruby's build
+    # folder with the ruby's builder.
     private def ruby_archive
       require_relative "../ruby_archive"
       RubyArchive.new(platform: @builder.platform, work: File.join(@build_dir, "ruby-build"), builder: @builder)
@@ -75,7 +74,7 @@ class RubyBuilder
       @built.deps
     end
 
-    # The bundled gems the runtime keeps: those of the source the Ruby
+    # The bundled gems the ruby keeps: those of the source the Ruby
     # came from.
     private def bundled_gems
       @built.bundled_gems

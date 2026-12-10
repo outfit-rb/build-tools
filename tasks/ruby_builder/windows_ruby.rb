@@ -4,9 +4,9 @@ require "fileutils"
 require_relative "../../lib/outfit/binary"
 
 class RubyBuilder
-  # The Ruby of a Windows runtime: Ruby's DLL and its extensions, built
+  # The Ruby of a Windows ruby: Ruby's DLL and its extensions, built
   # from ruby-build's Ruby pin and musl-ruby's library pins, as
-  # RubyArchive builds the Ruby of the macOS and glibc Linux runtimes, in
+  # RubyArchive builds the Ruby of the macOS and glibc Linux rubies, in
   # an MSYS2 of the build's own (Msys2). Ruby's own extensions link
   # OpenSSL, libyaml, libffi, and zlib statically, and GCC's helpers
   # statically too, so that every file of the tree imports only Windows'
@@ -21,7 +21,7 @@ class RubyBuilder
     # The DLLs a gem compiled from source against MSYS2's libraries
     # imports, as rugged's extension imports zlib's and ffi's imports
     # libffi's, which this Ruby holds none of, since its own extensions
-    # link both statically. The runtime takes them from the pinned MSYS2
+    # link both statically. The ruby takes them from the pinned MSYS2
     # that built it, the same environment's builds a developer's gem
     # compiled against, into ruby\bin\ruby_builtin_dlls, which the
     # launcher and ruby.exe add to the folders Windows looks in for an
@@ -65,7 +65,7 @@ class RubyBuilder
 
     # The prefix the libraries Ruby's extensions link statically were
     # built into, with their headers, static libraries, and pkg-config
-    # files, which a runtime keeps for gems to compile against
+    # files, which a ruby keeps for gems to compile against
     # (Recipe::GEM_LIBRARIES).
     def deps
       File.join(ruby_build_dir, "deps")
@@ -76,7 +76,7 @@ class RubyBuilder
     # does for the macOS and Linux Rubies. mkmf reads configure_args back
     # for every extension's <tt>dir_config</tt>, so a gem built from the
     # shipped Ruby would otherwise look in a folder only the computer that
-    # built the runtime has. Raises when one of those options remains.
+    # built the ruby has. Raises when one of those options remains.
     private def forget_libraries(prefix)
       folder = Regexp.escape(deps)
       Dir.glob(File.join(prefix, "lib", "ruby", "*", "*", "rbconfig.rb")).each do |path|
@@ -99,7 +99,7 @@ class RubyBuilder
       @msys2.run("strip", "--strip-debug", *files, chdir: prefix)
     end
 
-    # The bundled gems the runtime keeps: those of the source the Ruby
+    # The bundled gems the ruby keeps: those of the source the Ruby
     # came from (gems/bundled_gems), which may be newer than the Ruby
     # inputs/sources.yml lists them for.
     def bundled_gems
@@ -123,7 +123,7 @@ class RubyBuilder
     # import library. MSYS2's linker takes -llibcrypto, which Puma's
     # extconf.rb asks for before -lcrypto, as libcrypto.dll.a, and a
     # computer whose MSYS2 has OpenSSL has one in its library folder, so
-    # a gem would link that DLL unless the runtime's folder, which the
+    # a gem would link that DLL unless the ruby's folder, which the
     # linker searches first, has a file by that name. MSYS2 wrote the
     # folder of the build into the pkg-config files in its own spelling.
     def add_gem_libraries(ruby)
