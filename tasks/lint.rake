@@ -51,7 +51,7 @@ namespace :lint do
   task docs: %w[safe_rdoc_coverage rubycritic reuse:lint]
   task code: %w[rubocop rubycritic]
   task licenses: %w[reuse:lint]
-  task all: %w[docs code licenses rbs workflows shell c alibi]
+  task all: %w[docs code licenses rbs workflows shell alibi]
 
   # actionlint runs shellcheck over each step's script only when it finds
   # it, and passes without a word when it does not, so a missing shellcheck
@@ -73,12 +73,6 @@ namespace :lint do
   # The compiler checks the launcher's warnings, and runs its static
   # analyzer, when rake ruby builds it, which needs Ruby's headers;
   # formatting needs nothing, so it runs in the gate.
-  desc "Check the launcher's and the mobile embedding API's C formatting with clang-format"
-  task :c do
-    sources = LintFiles.c(Dir.pwd)
-    sh "clang-format", "--dry-run", "--Werror", *sources unless sources.empty?
-  end
-
   # Alibi fails on each match of a pattern an alibi file bans that has no
   # alibi of its own: the ways to switch a check off, which CONTRIBUTING.md
   # and AGENTS.md forbid. It checks nothing without alibi, so a missing

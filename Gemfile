@@ -2,10 +2,6 @@
 
 source "https://rubygems.org"
 
-# The phone builds read Fledge's KDL configuration until their packaging
-# is Outfit's own.
-gem "kdl", "~> 2.2"
-
 # The tools that test, lint, and document Outfit's builds.
 group :development do
   gem "irb"

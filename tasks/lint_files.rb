@@ -31,12 +31,6 @@ module LintFiles
     tracked(root, ".github/workflows").grep(/\.ya?ml\z/)
   end
 
-  # The C and its headers of the launcher and the mobile embedding API,
-  # which clang-format checks.
-  def c(root)
-    tracked(root, "runtime/launcher", "runtime/mobile").grep(/\.[ch]\z/)
-  end
-
   # The files RDoc documents and its coverage counts.
   def documented(root)
     tracked(root, "lib", "examples", "README.rdoc").grep(DOCUMENTED)

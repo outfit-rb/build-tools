@@ -31,10 +31,6 @@ module Outfit
   #
   #   # On an Apple Silicon Mac:
   #   Outfit::Platform.local.name # => "arm64-darwin"
-  #
-  #   Outfit::Platform.find("x86_64-linux").archive_extension # => ".tar.gz"
-  #   Outfit::Platform.find("x64-mingw-ucrt").archive_extension # => ".zip"
-  #   Outfit::Platform.find("x64-mingw-ucrt").executable("hello") # => "hello.exe"
   #--
   # SPDX-SnippetEnd
   #++
@@ -228,29 +224,6 @@ module Outfit
       name.end_with?("-linux-musl")
     end
 
-    # Which system's libraries an app's compiled gems may assume on the
-    # platform (Outfit::Linkage): "linux-musl" on musl Linux, which has
-    # none of glibc's, "windows-arm64" on ARM64 Windows, whose System32
-    # holds ARM64 DLLs, not x64's, and otherwise the platform's #os.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   Outfit::Platform.find("aarch64-linux-musl").libraries # => "linux-musl"
-    #--
-    # SPDX-SnippetEnd
-    #++
-    def libraries
-      return "linux-musl" if musl?
-      return "windows-arm64" if name == "aarch64-mingw-ucrt"
-
-      os
-    end
-
     # The oldest glibc the platform's apps run on (GLIBC_MINIMUM), or +nil+
     # for a platform that is not Linux with glibc.
     #
@@ -267,86 +240,6 @@ module Outfit
     #++
     def glibc_minimum
       (os == "linux" && !musl?) ? GLIBC_MINIMUM : nil
-    end
-
-    # The names a Gemfile.lock's PLATFORMS section gives this platform,
-    # any of which locks gems for it: the name itself, and on Linux its
-    # glibc name too, which RubyGems treats as the same platform
-    # (Gem::Platform#=== normalizes +gnu+ away). A macOS lockfile
-    # platform with a Darwin version, such as <tt>arm64-darwin-25</tt>,
-    # is not among them: it fits a ruby of another Darwin version only
-    # through the lockfile Outfit::Bundle ships in its place.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   Outfit::Platform.find("x86_64-linux").lockfile_names # => ["x86_64-linux", "x86_64-linux-gnu"]
-    #   Outfit::Platform.find("arm64-darwin").lockfile_names # => ["arm64-darwin"]
-    #--
-    # SPDX-SnippetEnd
-    #++
-    def lockfile_names
-      name.end_with?("-linux") ? [name, "#{name}-gnu"] : [name]
-    end
-
-    # Whether the app's Bundler takes only +ruby+ gems: never on a
-    # desktop, whose gems' builds for it Bundler picks
-    # (Outfit::MobilePlatform#force_ruby_platform?).
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   Outfit::Platform.find("x86_64-linux").force_ruby_platform? # => false
-    #--
-    # SPDX-SnippetEnd
-    #++
-    def force_ruby_platform?
-      false
-    end
-
-    # The extension of the archive a built app ships in.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   Outfit::Platform.find("arm64-darwin").archive_extension # => ".tar.gz"
-    #--
-    # SPDX-SnippetEnd
-    #++
-    def archive_extension
-      windows? ? Archive::ZIP : Archive::TAR_GZ
-    end
-
-    # The file name an executable called +name+ has on this platform:
-    # +name+ on macOS and Linux, and <tt>name.exe</tt> on Windows, which
-    # runs only files named so.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   Outfit::Platform.find("x86_64-linux").executable("hello")   # => "hello"
-    #   Outfit::Platform.find("x64-mingw-ucrt").executable("hello") # => "hello.exe"
-    #--
-    # SPDX-SnippetEnd
-    #++
-    def executable(name)
-      windows? ? "#{name}.exe" : name
     end
 
     # The platform's name.

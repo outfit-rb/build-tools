@@ -19,12 +19,6 @@ class LintFilesTest < Minitest::Test
     refute_includes scripts, "bin/check"
   end
 
-  def test_the_c_is_the_launchers_and_the_mobile_embedding_apis
-    sources = LintFiles.c(ROOT)
-
-    assert(sources.all? { |path| path.match?(%r{\Aruntime/(?:launcher|mobile)/.*\.[ch]\z}) })
-  end
-
   def test_the_workflows_are_the_yaml_files_git_tracks_in_github_workflows
     in_repository(
       tracked: %w[.github/workflows/a.yml .github/workflows/b.yaml .github/workflows/README.md .github/scripts/c.yml],

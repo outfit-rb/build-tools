@@ -6,8 +6,7 @@
 # the gate's that reads a file they change, over the files it changes
 # where the lint can be narrowed so: RuboCop (on every file when its
 # configuration or version changes), the shape of a Ruby file's header
-# (tasks/ruby_header.rb), shellcheck, actionlint, and
-# clang-format; then usage lint when the Usage spec changes, REUSE, Alibi, Steep
+# (tasks/ruby_header.rb), shellcheck, and actionlint; then usage lint when the Usage spec changes, REUSE, Alibi, Steep
 # and the RBS checks when typed code changes, RDoc's coverage when
 # documented code changes, the unit tests, and the package check
 # (tasks/package.rake), which loads Fledge as an installed gem with only
@@ -48,7 +47,6 @@ task :check, [:base] do |_task, arguments|
   {
     LintFiles.shell(root) => (shellcheck && [shellcheck]),
     LintFiles.workflows(root) => (shellcheck && ["actionlint", "-shellcheck=#{shellcheck}"]),
-    LintFiles.c(root) => %w[clang-format --dry-run --Werror],
   }.each do |files, command|
     changed = check.among(files)
     next if changed.empty?
