@@ -204,20 +204,19 @@ class RuntimeBuilderTest < Minitest::Test
     assert_equal "gpl is not a kind of runtime: write copyleft for the platform's copyleft runtime, or nothing for its default runtime", error.message
   end
 
-  # Linux, musl Linux too, ships an LGPL library, and Windows NSIS, whose
-  # license asks for its source, so their releases carry the source; macOS
-  # ships neither. The mobile runtimes carry three each
+  # glibc Linux ships an LGPL library, libxcrypt, so its releases carry
+  # its source; macOS, musl Linux, and Windows ship none. The mobile
+  # runtimes carry three each
   # (test/mobile_runtime_test.rb).
   def test_a_release_publishes_every_platforms_assets_and_the_lgpl_sources_where_they_ship
     assets = RuntimeBuilder.release_assets(version: "1.2.3")
 
-    assert_equal 41, assets.size
+    assert_equal 37, assets.size
     assert_equal assets.sort, assets
     Fledge::Platform.names.each { |name| refute_includes assets, "fledge-runtime-1.2.3-#{name}-dev.tar.gz" }
-    assert_includes assets, "fledge-runtime-1.2.3-x64-mingw-ucrt-lgpl-sources.tar.gz"
-    assert_includes assets, "fledge-runtime-1.2.3-aarch64-mingw-ucrt-lgpl-sources.tar.gz"
     assert_includes assets, "fledge-runtime-1.2.3-aarch64-linux-lgpl-sources.tar.gz"
-    assert_includes assets, "fledge-runtime-1.2.3-x86_64-linux-musl-lgpl-sources.tar.gz"
+    refute_includes assets, "fledge-runtime-1.2.3-x64-mingw-ucrt-lgpl-sources.tar.gz"
+    refute_includes assets, "fledge-runtime-1.2.3-x86_64-linux-musl-lgpl-sources.tar.gz"
     refute_includes assets, "fledge-runtime-1.2.3-arm64-darwin-lgpl-sources.tar.gz"
     assert_includes assets, "fledge-runtime-1.2.3-arm64-darwin.spdx.json"
     %w[x86_64-linux aarch64-linux].each do |name|
@@ -909,7 +908,6 @@ class RuntimeBuilderTest < Minitest::Test
         "lib/libcrypt.so.2" => Binaries.elf(needed: %w[libc.so.6]),
         "lib/ruby/4.1.0+5/x86_64-linux/socket.so" => Binaries.elf(needed: %w[libc.so.6], versions: %w[GLIBC_2.2.5 GLIBC_2.41]),
         "lib/ruby/4.1.0+5/set.rb" => "class Set; end\n",
-        "tools/appimage-runtime" => Binaries.elf,
       }.each do |path, bytes|
         FileUtils.mkdir_p(File.dirname(File.join(stage, path)))
         File.binwrite(File.join(stage, path), bytes)

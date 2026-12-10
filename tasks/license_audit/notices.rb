@@ -280,11 +280,8 @@ class LicenseAudit
 
     # The components, but LGPL shared libraries, whose source Fledge
     # publishes because their licenses ask for it: an LGPL library linked
-    # into another component, that component, and NSIS, whose LZMA module
-    # is under the Common Public License. Each is in an
-    # installer, never in the app's own folder: AppImage's runtime and
-    # what it links, or NSIS's stub, at the front of the app's setup
-    # program.
+    # into another component, that component, and a component under a
+    # license that asks for its source, such as the Common Public License.
     private def published(present)
       components = present.select { |component| component.source && !%w[shared_library source].include?(component.kind) }
       return [] if components.empty?

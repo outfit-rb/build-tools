@@ -403,28 +403,9 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
       end
     end
 
-    # The SHA-256 of the file +member+ of the Zstandard-compressed
-    # tarball at +url+, which is downloaded into a folder of its own and
-    # removed. LLVM's archive is compressed with a 2 GB window, which
-    # zstd reads only with --long=31, as tasks/runtime_builder/windows.rb
-    # unpacks it; where no zstd is, 7-Zip's 7zz, which mise.toml pins.
-    def member_sha256(url, member)
-      Dir.mktmpdir("pin-move") do |folder|
-        archive = download(url, folder)
-        digest = Digest::SHA256.new
-        Open3.pipeline_r(decompress(archive), ["tar", "-xOf", "-", member]) do |out, threads|
-          while (chunk = out.read(1 << 16))
-            digest << chunk
-          end
-          raise Error, "#{url} holds no #{member}" unless threads.map(&:value).all?(&:success?)
-        end
-        digest.hexdigest
-      end
-    end
-
     # The bytes the Zstandard-compressed file at +url+ holds, as MSYS2
-    # serves its package databases, unpacked by the zstd or 7-Zip that
-    # member_sha256 unpacks with.
+    # serves its package databases, unpacked by zstd, or where no zstd
+    # is, by 7-Zip's 7zz, which mise.toml pins.
     def zstd(url)
       Dir.mktmpdir("pin-watch") do |folder|
         bytes, status = Open3.capture2(*decompress(download(url, folder)), binmode: true)

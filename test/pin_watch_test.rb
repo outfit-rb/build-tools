@@ -49,6 +49,16 @@ class PinWatchTest < Minitest::Test
     def zstd(url) = call(url)
   end
 
+  # Upstreams of no pin of Outfit's, whose recorded answers keep the
+  # watch's reading of GitHub releases and of an RSS page under test.
+  LLVM = { "pins" => ["llvm"], "github" => "llvm/llvm-project", "tag" => '\Allvmorg-(?<version>\d+\.\d+\.\d+)\z' }.freeze
+  RCEDIT = { "pins" => ["rcedit"], "github" => "electron/rcedit", "tag" => '\Av(?<version>\d+\.\d+\.\d+)\z' }.freeze
+  NSIS = {
+    "pins" => ["nsis"],
+    "page" => "https://sourceforge.net/projects/nsis/rss?path=/NSIS%203",
+    "pattern" => '/NSIS%203/(?<version>3\.\d+(?:\.\d+)?)/',
+  }.freeze
+
   def watch(sources, upstreams)
     PinWatch.new(sources:, upstreams: upstreams.map { |name, entry| PinWatch::Upstream.from(name, entry) }, unwatched: {})
   end
@@ -359,7 +369,7 @@ class PinWatchTest < Minitest::Test
   def test_versions_are_compared_as_numbers_dates_included
     found = finding({ "mobile" => { "ca-certificates" => { "version" => "cacert-2026-03-19" } } }, "ca-certificates",
       entry("ca-certificates").merge("pins" => ["mobile.ca-certificates"]))
-    llvm = finding({ "llvm-readobj" => { "version" => "23.1.4" } }, "llvm-readobj")
+    llvm = finding({ "llvm" => { "version" => "23.1.4" } }, "llvm", LLVM)
 
     assert_equal ["2026-03-19", "2026-11-05"], [found.current, found.newer]
     assert_equal "23.1.6", llvm.newer, "23.1.10 would be newer still, not older"
@@ -389,9 +399,9 @@ class PinWatchTest < Minitest::Test
 
   def test_an_upstream_that_cannot_be_read_is_an_error_and_the_rest_are_still_asked
     sources = { "libxcrypt" => { "version" => "4.5.1" }, "rcedit" => { "version" => "2.0.0" }, "nsis" => { "version" => "3.13" } }
-    upstreams = %w[libxcrypt rcedit nsis].to_h { |name| [name, entry(name)] }
+    upstreams = { "libxcrypt" => entry("libxcrypt"), "rcedit" => RCEDIT, "nsis" => NSIS }
     answers = Answers.new(PinWatch::Upstream.from("libxcrypt", entry("libxcrypt")).url => PinWatch::Error.new("answered 503"),
-      entry("nsis")["page"] => "<rss>nothing</rss>")
+      NSIS["page"] => "<rss>nothing</rss>")
     report = watch(sources, upstreams).run(answers)
 
     assert_equal %i[error current error], report.map(&:status)
@@ -737,14 +747,13 @@ class PinWatchTest < Minitest::Test
 
   # An Alpine package whose code a runtime carries has entries in the
   # license map, which its move rewrites, and its move is news for an
-  # app's developer; one that only builds or checks has neither. musl,
-  # zstd, mimalloc, and libgcc are linked into AppImage's runtime, and
-  # libgcc and Rust's standard library into the musl runtimes.
+  # app's developer; one that only builds or checks has neither. libgcc
+  # and Rust's standard library are compiled into the musl runtimes.
   def test_an_alpine_package_ships_when_the_license_map_records_what_it_compiles_in
     sources = YAML.safe_load_file(File.join(ROOT, "runtime/sources.yml"))
     packages = PinWatch.watched({ "alpine-packages" => entry("alpine-packages") }, sources)
 
-    assert_equal(%w[gcc mimalloc2-dev musl-dev rust zstd-static], packages.select { |_, upstream| upstream.fetch("ships", true) }.map { |_, upstream| upstream.fetch("package") }.sort)
+    assert_equal(%w[gcc rust], packages.select { |_, upstream| upstream.fetch("ships", true) }.map { |_, upstream| upstream.fetch("package") }.sort)
     packages.each_value do |upstream|
       assert_equal upstream.fetch("ships", true), upstream.key?("licenses"), "alpine-packages.#{upstream.fetch('package')} ships only with entries in the license map"
     end

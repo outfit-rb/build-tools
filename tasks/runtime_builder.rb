@@ -60,9 +60,7 @@ require_relative "../lib/fledge/version"
 # as ruby tasks/runtime_builder.rb [PLATFORM [copyleft]] in a container
 # that has a C toolchain and any Ruby. ruby tasks/runtime_builder.rb name PLATFORM
 # FOLDER renames PLATFORM's runtimes in FOLDER for this version
-# (#name_assets, RuntimeBuilder.released), and ruby tasks/runtime_builder.rb appimage-runtime FILE
-# builds AppImage's runtime into FILE, in Alpine (AppImageRuntime), for
-# .github/scripts/glibc-runtime.sh to give a glibc Linux runtime.
+# (#name_assets, RuntimeBuilder.released).
 class RuntimeBuilder
   ROOT = File.expand_path("..", __dir__)
 
@@ -477,7 +475,6 @@ require_relative "runtime_builder/unix"
 require_relative "runtime_builder/darwin"
 require_relative "runtime_builder/linux"
 require_relative "runtime_builder/ruby_build"
-require_relative "runtime_builder/appimage_runtime"
 require_relative "runtime_builder/musl"
 require_relative "runtime_builder/msys2"
 require_relative "runtime_builder/windows_ruby"
@@ -492,12 +489,6 @@ if $PROGRAM_NAME == __FILE__
     _, name, folder = ARGV
     abort "usage: ruby tasks/runtime_builder.rb name PLATFORM FOLDER" unless folder
     RuntimeBuilder.released(name).flat_map { |builder| builder.name_assets(folder) }.each { |file| puts "Named #{file}" }
-    exit
-  end
-  if ARGV.first == "appimage-runtime"
-    file = ARGV[1] or abort "usage: ruby tasks/runtime_builder.rb appimage-runtime FILE"
-    builder = RuntimeBuilder.new
-    puts RuntimeBuilder::AppImageRuntime.new(builder:, build_dir: File.join(builder.build_dir, "appimage-runtime")).call(File.expand_path(file))
     exit
   end
   platform = ARGV.first ? RuntimeBuilder.platform(ARGV.first) : Fledge::Platform.local

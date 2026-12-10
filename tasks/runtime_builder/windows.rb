@@ -49,9 +49,6 @@ class RuntimeBuilder
       @built.add_gem_libraries(ruby)
       compile_ruby(tree, File.join(ruby, "bin"))
       @builder.install_rubygems_defaults(File.join(ruby, "lib", "ruby"))
-      copy_nsis(File.join(stage, "tools", "nsis"))
-      copy_rcedit(File.join(stage, "tools", "rcedit.exe"))
-      copy_readobj(File.join(stage, "tools", "llvm-readobj.exe"))
     end
 
     def hardening_kind
@@ -73,80 +70,6 @@ class RuntimeBuilder
     # the license audit (Fledge::Binary::Readers.llvm): llvm-mingw's.
     def readers
       Fledge::Binary::Readers.llvm(File.join(@toolchain, "bin"))
-    end
-
-    # llvm-readobj, which fledge build runs on Windows to read what an
-    # app's compiled gems import: the one file of LLVM's own release,
-    # which zstd or 7-Zip unpacks from its long-window archive, pinned by
-    # its archive's SHA-256 and its own.
-    private def copy_readobj(to)
-      pin = @builder.sources.fetch("llvm-readobj")
-      archive = @builder.fetch(pin.fetch("url"), pin.fetch("sha256"))
-      unpacked = File.join(@build_dir, "llvm-readobj")
-      FileUtils.rm_rf(unpacked)
-      FileUtils.mkdir_p(unpacked)
-      @builder.extract_tar_zst(archive, unpacked, pin.fetch("path"))
-
-      file = File.join(unpacked, pin.fetch("path"))
-      actual = Digest::SHA256.file(file).hexdigest
-      raise "#{file} has SHA-256 #{actual}, not #{pin.fetch('file_sha256')}" unless actual == pin.fetch("file_sha256")
-
-      FileUtils.mkdir_p(File.dirname(to))
-      FileUtils.cp(file, to)
-      FileUtils.chmod(0o755, to)
-    end
-
-    # rcedit, which fledge build runs on Windows to write an app's
-    # version information and icon into its program: Electron's
-    # release of it, as electron-builder downloads it, pinned by SHA-256.
-    private def copy_rcedit(to)
-      pin = @builder.sources.fetch("rcedit")
-      FileUtils.mkdir_p(File.dirname(to))
-      FileUtils.cp(@builder.fetch(pin.fetch("url"), pin.fetch("sha256")), to)
-      FileUtils.chmod(0o755, to)
-    end
-
-    # What of NSIS's release fledge build compiles an installer with:
-    # its license; makensis, the release's own Windows
-    # program, and the zlib1.dll it loads; the stub of solid LZMA
-    # compression, NSIS's default and Tauri's, the zlib stub makensis
-    # loads as it starts, before a script chooses its compressor, and the
-    # uninstaller's icon;
-    # the System plug-in, which sets the Start menu shortcut's
-    # AppUserModelID, and nsDialogs, which Modern UI's pages use; the
-    # script headers; and Modern UI 2 with its dialogs, graphics, and
-    # language files. NSIS's source, which LZMA's license (CPL-1.0) asks
-    # be available, is in each Windows release's source bundle.
-    NSIS = [
-      "COPYING",
-      "Bin/makensis.exe",
-      "Bin/zlib1.dll",
-      "Stubs/lzma_solid-x86-unicode",
-      "Stubs/zlib-x86-unicode",
-      "Stubs/uninst",
-      "Plugins/x86-unicode/System.dll",
-      "Plugins/x86-unicode/nsDialogs.dll",
-      "Include",
-      "Contrib/Modern UI 2",
-      "Contrib/UIs/modern.exe",
-      "Contrib/Graphics",
-      "Contrib/Language files",
-    ].freeze
-
-    private def copy_nsis(into)
-      pin = @builder.sources.fetch("nsis").fetch("binary")
-      archive = @builder.fetch(pin.fetch("url"), pin.fetch("sha256"))
-      unpacked = File.join(@build_dir, "nsis")
-      FileUtils.rm_rf(unpacked)
-      FileUtils.mkdir_p(unpacked)
-      extract_7z(archive, unpacked)
-      release = File.join(unpacked, "nsis-#{@builder.sources.fetch('nsis').fetch('version')}")
-      NSIS.each do |path|
-        target = File.join(into, path)
-        FileUtils.mkdir_p(File.dirname(target))
-        FileUtils.cp_r(File.join(release, path), target)
-      end
-      FileUtils.chmod_R("u+w,go-w", into)
     end
 
     # Compiles the console launcher to +output+, and the windowed one, a

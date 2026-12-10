@@ -91,11 +91,6 @@ class PinMoveTest < Minitest::Test
       @downloaded << url
       @sums.fetch(url)
     end
-
-    def member_sha256(url, member)
-      @downloaded << url
-      @sums.fetch([url, member])
-    end
   end
 
   def libffi_releases(digest: "sha256:#{LIBFFI_381_SHA256}")
@@ -336,10 +331,6 @@ class PinMoveTest < Minitest::Test
         version: 15.2.0
         evidence: "GCC: (Alpine 15.2.0) 15.2.0"
 
-      - id: gcc-runtime-alpine
-        version: 15.2.0
-        evidence: "GCC: (Alpine 15.2.0) 15.2.0"
-
       - id: rust-std-musl
         version: 1.96.1
         download: https://github.com/rust-lang/rust/tree/1.96.1
@@ -352,8 +343,8 @@ class PinMoveTest < Minitest::Test
       "runtime/upstreams.yml" => File.read(File.join(ROOT, "runtime/upstreams.yml")), &)
   end
 
-  # GCC's libgcc is compiled into the musl runtimes and AppImage's
-  # runtime, so its move rewrites what the license map says of both, by
+  # GCC's libgcc is compiled into the musl runtimes, so its move
+  # rewrites what the license map says of it, by
   # GCC's own version, and is a change an app's developer reads of.
   def test_an_alpine_package_that_ships_moves_its_licenses_and_the_changelog
     alpine_checkout do |root|
@@ -742,51 +733,6 @@ class PinMoveTest < Minitest::Test
     end
   end
 
-  LLVM = "https://api.github.com/repos/llvm/llvm-project/releases?per_page=100"
-  LLVM_OLD = "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.4/clang+llvm-23.1.4-x86_64-pc-windows-msvc.tar.zst"
-  LLVM_NEW = "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.5/clang+llvm-23.1.5-x86_64-pc-windows-msvc.tar.zst"
-  LLVM_SCRIPT = "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.5/llvm/utils/release/build_llvm_release.bat"
-
-  # llvm-readobj is one file of LLVM's archive: the move hashes that
-  # file, and reads the zlib and Zstandard it links from LLVM's release
-  # script at the new tag, whose lines end in CR LF. GitHub lists the
-  # asset with its + escaped, as %2B.
-  def test_llvm_readobj_moves_the_file_it_takes_from_the_archive_and_the_libraries_it_links
-    sources = "llvm-readobj:\n  version: 23.1.4\n  url: #{LLVM_OLD}\n  sha256: #{OLD_SHA256}\n" \
-      "  path: clang+llvm-23.1.4-x86_64-pc-windows-msvc/bin/llvm-readobj.exe\n  file_sha256: #{'0f' * 32}\n"
-    licenses = <<~YAML
-      components:
-        - id: llvm-readobj
-          version: 23.1.4
-          download: https://github.com/llvm/llvm-project/releases/tag/llvmorg-23.1.4
-          sha256:
-            tools/llvm-readobj.exe: #{'0f' * 32}
-
-        - id: zlib-llvm-readobj
-          version: 1.3.2
-          download: https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz
-          embedded:
-            - evidence: "deflate 1.3.2 "
-
-        - id: zstd-llvm-readobj
-          version: 1.5.7
-          download: https://github.com/facebook/zstd/releases/tag/v1.5.7
-    YAML
-    releases = JSON.generate([{ "tag_name" => "llvmorg-23.1.5", "assets" => [{ "browser_download_url" => LLVM_NEW.sub("clang+llvm", "clang%2Bllvm"), "digest" => "sha256:#{'ab' * 32}" }] }])
-    answers = Answers.new({ LLVM => releases, LLVM_SCRIPT => "set zlib_version=1.3.3\r\nset zstd_version=1.5.7\r\n" },
-      [LLVM_NEW, "clang+llvm-23.1.5-x86_64-pc-windows-msvc/bin/llvm-readobj.exe"] => "cd" * 32)
-    checkout("runtime/sources.yml" => sources, "runtime/licenses.yml" => licenses) do |root|
-      move = PinMove.new(root, entries, answers)
-      move.call(finding("llvm-readobj", "23.1.4", "23.1.5"))
-
-      assert_equal "llvm-readobj:\n  version: 23.1.5\n  url: #{LLVM_NEW}\n  sha256: #{'ab' * 32}\n" \
-        "  path: clang+llvm-23.1.5-x86_64-pc-windows-msvc/bin/llvm-readobj.exe\n  file_sha256: #{'cd' * 32}\n", move.read("runtime/sources.yml")
-      assert_equal licenses.gsub("23.1.4", "23.1.5").gsub("0f" * 32, "cd" * 32).gsub("1.3.2", "1.3.3"), move.read("runtime/licenses.yml")
-      assert_equal [LLVM_NEW], answers.downloaded, "the archive is downloaded once, for its file; GitHub records its own SHA-256"
-      assert_includes move.read("CHANGELOG.md"), "- llvm-readobj 23.1.5, from 23.1.4.\n"
-    end
-  end
-
   def test_a_held_upstream_is_refused_with_its_reason
     checkout do |root|
       move = mover(root, Answers.new({}))
@@ -1033,16 +979,13 @@ class PinMoveTest < Minitest::Test
 
   # That test reads the tree it runs in, and a move runs it on the tree
   # it moved, where the pin holds the new version. A file that names
-  # that version for another purpose, by chance (mise.rust.toml's LLVM,
-  # for bindgen's libclang, when llvm-readobj moved to that release, and
-  # runtimes.md's table of zlib's newest release, when zlib's pin moved
-  # to it), failed the move's proof, with no person there to list it. So
-  # those files are listed, and this holds the two versions that failed.
+  # that version for another purpose, by chance (runtimes.md's table of
+  # zlib's newest release, when zlib's pin moved to it), failed the move's
+  # proof, with no person there to list it. So those files are listed,
+  # and this holds the version that failed.
   def test_a_pin_may_move_to_a_version_the_checkout_names_for_itself
     entries = YAML.safe_load_file(File.join(ROOT, "runtime/upstreams.yml")).fetch("watched")
-    { "llvm-readobj" => "23.1.6", "zlib" => "1.4" }.each do |name, version|
-      assert_empty named_where_a_move_leaves_it(name, entries.fetch(name), version), "#{name} #{version}"
-    end
+    assert_empty named_where_a_move_leaves_it("zlib", entries.fetch("zlib"), "1.4")
   end
 
   # The lines outside the files a move rewrites that name +version+

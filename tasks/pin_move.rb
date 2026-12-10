@@ -121,7 +121,6 @@ class PinMove
       part.fetch("also", {}).each { |path, patterns| write(path, also(read(path), path, patterns, swaps, old, new), changed) }
       from, to = old, new
     end
-    write("runtime/licenses.yml", linked(read("runtime/licenses.yml"), entry["linked"], to), changed) if entry["linked"]
     write("CHANGELOG.md", changelog(read("CHANGELOG.md"), title(name), from, to), changed) if entry.fetch("ships", true)
   end
 
@@ -381,16 +380,11 @@ class PinMove
     url = mapping.fetch("url")
     return {} unless url.include?(from)
 
-    member = entry["member"]
-    stray = mapping.keys - MOVED - [upstream.field, "version"] - entry.fetch("keep", []) - (member ? [member, "file_sha256"] : [])
+    stray = mapping.keys - MOVED - [upstream.field, "version"] - entry.fetch("keep", [])
     raise Error, "#{url} stands beside #{stray.join(', ')}, which a move cannot know" unless stray.empty?
 
     new_url = url.gsub(from, to)
-    swaps = { url => new_url, mapping.fetch("sha256") => sha256(new_url, entry, upstream) }
-    return swaps unless member
-
-    path = mapping.fetch(member).gsub(from, to)
-    swaps.merge(mapping.fetch(member) => path, mapping.fetch("file_sha256") => @fetch.member_sha256(new_url, path))
+    { url => new_url, mapping.fetch("sha256") => sha256(new_url, entry, upstream) }
   end
 
   # The SHA-256 of +url+, from upstream's record where it keeps one.
@@ -500,19 +494,6 @@ class PinMove
     raise Error, "runtime/licenses.yml has no entry #{id} that names #{from}" if moved == entries
 
     moved.join
-  end
-
-  # +text+, runtime/licenses.yml, with each entry +linked+ names moved to
-  # the version of the library its pattern finds in the upstream's build
-  # script at +to+.
-  private def linked(text, linked, to)
-    script = @fetch.call(linked.fetch("url").gsub("{version}", to))
-    entries = YAML.safe_load(text).fetch("components")
-    linked.except("url").reduce(text) do |result, (id, pattern)|
-      found = script[Regexp.new(pattern), "version"] or raise Error, "#{linked.fetch('url')} names no version #{pattern} finds, at #{to}"
-      old = entries.find { |entry| entry.fetch("id") == id }&.fetch("version")&.to_s or raise Error, "runtime/licenses.yml has no entry #{id}"
-      (old == found) ? result : license(result, id, old, found)
-    end
   end
 
   # +text+ of +path+ with each URL and SHA-256 the move replaced, and the

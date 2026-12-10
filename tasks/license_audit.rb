@@ -213,7 +213,7 @@ class LicenseAudit
   # build of Ruby the platform's Ruby pin names (upstream, unless the pin
   # says build: fledge), or, with +archive+, Fledge's own,
   # without the entries marked archive: false, which describe what only
-  # a runtime holds (the launcher, AppImage). So a runtime must hold
+  # a runtime holds (the launcher). So a runtime must hold
   # what its build of Ruby compiled in, by that build's own evidence, and
   # a pin that moves from one build to another moves the audit with it.
   # Each entry has an id of

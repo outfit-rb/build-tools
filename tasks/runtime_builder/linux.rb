@@ -63,13 +63,11 @@ class RuntimeBuilder
     # build's deps folder, which --with-openssl-dir, --with-zlib-dir, and
     # --with-libffi-dir name. No extension then looks for libraries
     # outside the runtime.
-    # Then puts AppImage's runtime into tools/.
     def finish(stage)
       Pruning.strip_extensions(@builder, File.join(stage, "lib", "ruby"))
       Dir.glob(File.join(stage, "lib", "ruby", "**", "*.so")).each do |extension|
         @builder.run("patchelf", "--remove-rpath", extension) unless @builder.capture("patchelf", "--print-rpath", extension).strip.empty?
       end
-      copy_appimage_runtime(File.join(stage, "tools", "appimage-runtime"))
       floor = @builder.platform.glibc_minimum.to_s
       late = Linux.above_glibc_floor(stage, floor, readers: Fledge::Binary::Readers.local("linux"))
       raise "these need a glibc newer than #{floor}, the floor of #{@builder.platform} apps: #{late.join(', ')}" unless late.empty?
@@ -85,22 +83,6 @@ class RuntimeBuilder
         found = binary.glibc_minimum
         "#{path.delete_prefix("#{stage}/")} (#{found})" if found && Gem::Version.new(found) > Gem::Version.new(floor)
       end
-    end
-
-    # AppImage's type 2 runtime, the program at the front of every
-    # AppImage, as AppImageRuntime builds it in Alpine, since it links
-    # musl statically: the glibc image has no musl, so
-    # .github/scripts/glibc-runtime.sh builds it in Alpine first and names
-    # the file in FLEDGE_APPIMAGE_RUNTIME.
-    private def copy_appimage_runtime(to, built = ENV.fetch("FLEDGE_APPIMAGE_RUNTIME", nil))
-      unless built && File.file?(built)
-        raise "a glibc Linux runtime takes AppImage's runtime that .github/scripts/glibc-runtime.sh builds in Alpine " \
-          "and names in FLEDGE_APPIMAGE_RUNTIME; build the runtime with that script"
-      end
-
-      FileUtils.mkdir_p(File.dirname(to))
-      FileUtils.cp(built, to)
-      FileUtils.chmod(0o755, to)
     end
 
     # Builds libxcrypt from its pin, shared, with LIBXCRYPT_CONFIGURE,

@@ -40,8 +40,6 @@
 # the audit reads from the tree (LicenseAudit#abi).
 
 # What the operating system provides, which a runtime need not ship.
-# MSVCP60.dll, which NSIS's makensis.exe needs, is Windows' own, in
-# System32 on every Windows Fledge supports.
 system_libraries:
   linux:
     - /\A(?:libc\.so\.6|libm\.so\.6|libdl\.so\.2|libpthread\.so\.0|librt\.so\.1|libgcc_s\.so\.1|ld-linux[-\w.]*\.so\.\d)\z/
@@ -65,7 +63,7 @@ system_libraries:
     - /\A(?:libc|libm|libdl|liblog|libz)\.so\z/
   windows:
     - /\Aapi-ms-win-[a-z0-9-]+\.dll\z/i
-    - /\A(?:advapi32|bcrypt|comctl32|comdlg32|crypt32|dbghelp|gdi32|imagehlp|iphlpapi|kernel32|msvcp60|msvcrt|ncrypt|ntdll|ole32|oleaut32|rpcrt4|secur32|shell32|shlwapi|user32|userenv|uxtheme|version|winmm|ws2_32|wsock32)\.dll\z/i
+    - /\A(?:advapi32|bcrypt|comctl32|comdlg32|crypt32|dbghelp|gdi32|imagehlp|iphlpapi|kernel32|msvcrt|ncrypt|ntdll|ole32|oleaut32|rpcrt4|secur32|shell32|shlwapi|user32|userenv|uxtheme|version|winmm|ws2_32|wsock32)\.dll\z/i
 
 platforms:
   arm64-darwin: {os: darwin, arch: arm64-darwin25, gem_arch: arm64-darwin-25, so: bundle}
@@ -95,9 +93,7 @@ signatures:
     bytes: ["yescrypt-ROMhash", "$sm3y$"]
   - component: gmp
     bytes: ["GNU MP: Cannot allocate memory"]
-  # libfuse's low-level library, which AppImage's runtime links
-  # statically: allowed there only because Fledge publishes the
-  # runtime's own source and libfuse's beside each Linux runtime.
+  # libfuse's low-level library.
   - component: libfuse
     bytes: ["fuse: unsupported protocol version: ", "fuse: failed to allocate fuse object"]
 
@@ -122,7 +118,7 @@ signatures:
 # LGPL library may be              linked
 #   archive:   false for an entry that describes only what a runtime
 #              holds and Fledge's own Ruby archive (tasks/ruby_archive.rb)
-#              does not: the launcher, AppImage, Fledge's extensions
+#              does not: the launcher, Fledge's extensions
 #   ruby_build: which build of Ruby the entry describes, or a list of
 #              them: upstream (the build of a platform whose Ruby pin
 #              in runtime/sources.yml has no build key, as musl Linux's
@@ -455,218 +451,6 @@ components:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/digest/blake3.{so}"]
         evidence: "1.8.5\0"
 
-  # AppImage's type 2 runtime, built from the source of AppImage's release
-  # (runtime/sources.yml; RuntimeBuilder::AppImageRuntime), and what it
-  # links statically: libfuse, which is LGPL and allowed linked into the
-  # runtime only because the runtime's source and libfuse's are both
-  # published (source), so the runtime can be rebuilt with another
-  # libfuse (LGPL-2.1, section 6(a)); and permissive libraries, squashfuse
-  # and zlib from their pins, and musl, zstd, and mimalloc from the
-  # alpine-packages the build installs. zstd's version string is not
-  # linked, so its evidence is the runtime's own notice of it, as musl's
-  # is; their versions, and mimalloc's, are those of alpine-packages' pins.
-  - id: appimage-runtime
-    name: AppImage's type 2 runtime, the program at the front of an app's AppImage
-    version: "20251108"
-    license: MIT
-    kind: program
-    archive: false
-    download: https://github.com/AppImage/type2-runtime/tree/dd6cebedcbddde9c82f89b011e8e1d40b6e43868
-    notice: appimage-runtime
-    source: appimage-runtime
-    ships: tools/appimage-runtime, which fledge build puts at the front of the app's AppImage, and in its folder and archive only when fledge.kdl sets build-tools
-    platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
-    files: [tools/appimage-runtime]
-    binaries: [tools/appimage-runtime]
-    embedded:
-      - files: [tools/appimage-runtime]
-        evidence: "https://github.com/AppImage/type2-runtime/commit/dd6cebe"
-
-  - id: libfuse
-    name: libfuse, which mounts the AppImage's file system, linked into the AppImage runtime
-    version: 3.18.3
-    license: LGPL-2.1-only
-    kind: program
-    archive: false
-    download: https://github.com/libfuse/libfuse/releases/download/fuse-3.18.3/fuse-3.18.3.tar.gz
-    notice: libfuse
-    source: libfuse
-    ships: linked into tools/appimage-runtime, whose own source Fledge publishes with libfuse's, so it can be rebuilt with another libfuse
-    platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
-    embedded:
-      - files: [tools/appimage-runtime]
-        evidence: "3.18.3"
-
-  - id: squashfuse
-    name: squashfuse, which reads the AppImage's file system, linked into the AppImage runtime
-    version: 0.6.5
-    license: BSD-2-Clause
-    kind: program
-    archive: false
-    download: https://github.com/vasi/squashfuse/releases/download/0.6.5/squashfuse-0.6.5.tar.gz
-    notice: squashfuse
-    ships: linked into tools/appimage-runtime
-    platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
-    embedded:
-      - files: [tools/appimage-runtime]
-        evidence: "squashfuse 0.6.5"
-
-  - id: zstd
-    name: Zstandard (libzstd), which decompresses the AppImage's file system, linked into the AppImage runtime
-    version: 1.6.0
-    license: BSD-3-Clause OR GPL-2.0-only
-    kind: program
-    archive: false
-    download: https://github.com/facebook/zstd/releases/tag/v1.6.0
-    notice: zstd
-    ships: linked into tools/appimage-runtime
-    platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
-    embedded:
-      - files: [tools/appimage-runtime]
-        evidence: "libzstd, licensed under the terms of"
-
-  - id: zlib-appimage
-    name: zlib, linked into the AppImage runtime
-    version: 1.4
-    license: Zlib
-    kind: program
-    archive: false
-    download: https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz
-    notice: zlib
-    ships: linked into tools/appimage-runtime
-    platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
-    embedded:
-      - files: [tools/appimage-runtime]
-        evidence: "inflate 1.4 "
-
-  - id: musl
-    name: musl, the C library the AppImage runtime is linked with
-    version: 1.2.6
-    license: MIT
-    kind: program
-    archive: false
-    download: https://musl.libc.org/releases/musl-1.2.6.tar.gz
-    notice: musl
-    ships: linked into tools/appimage-runtime
-    platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
-    embedded:
-      - files: [tools/appimage-runtime]
-        evidence: "musl libc, licensed under the terms of"
-
-  - id: mimalloc
-    name: mimalloc, the memory allocator linked into the AppImage runtime
-    version: 2.2.7
-    license: MIT
-    kind: program
-    archive: false
-    download: https://github.com/microsoft/mimalloc/tree/v2.2.7
-    notice: mimalloc
-    ships: linked into tools/appimage-runtime
-    platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
-    embedded:
-      - files: [tools/appimage-runtime]
-        evidence: "mimalloc: "
-
-  - id: gcc-runtime-alpine
-    name: GCC's runtime library (libgcc), linked statically by Alpine's compiler into the AppImage runtime
-    version: 15.2.0
-    license: GPL-3.0-or-later WITH GCC-exception-3.1
-    kind: program
-    archive: false
-    download: https://gcc.gnu.org/
-    ships: linked into tools/appimage-runtime
-    platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
-    embedded:
-      - files: [tools/appimage-runtime]
-        evidence: "GCC: (Alpine 15.2.0) 15.2.0"
-
-  # NSIS: zlib-licensed, but for its compressors' modules, bzip2's in
-  # makensis and LZMA's, under the Common Public License, in makensis and
-  # the stub every installer begins with. The CPL asks that a binary say
-  # where its source is; Fledge publishes NSIS's source (source).
-  - id: nsis
-    name: NSIS, whose makensis, stubs, plug-ins, and Modern UI make an app's setup program
-    version: "3.13"
-    license: Zlib AND bzip2-1.0.6 AND CPL-1.0
-    kind: program
-    download: https://downloads.sourceforge.net/project/nsis/NSIS%203/3.13/nsis-3.13-src.tar.bz2
-    notice: nsis
-    source: nsis
-    ships: tools/nsis/, which fledge build compiles the app's setup program with, and in its folder and archive only when fledge.kdl sets build-tools
-    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    files: ["tools/nsis/**"]
-    binaries: ["tools/nsis/Bin/{makensis.exe,zlib1.dll}", "tools/nsis/Stubs/{lzma_solid,zlib}-x86-unicode", "tools/nsis/Plugins/x86-unicode/*.dll",
-      "tools/nsis/Contrib/UIs/*.exe"]
-
-  - id: rcedit
-    name: rcedit, which fledge build runs to write an app's version information and icon into its program
-    version: 2.0.0
-    license: MIT
-    kind: program
-    download: https://github.com/electron/rcedit/releases/tag/v2.0.0
-    notice: rcedit
-    ships: tools/rcedit.exe, which fledge build runs on the app's program, and in its folder and archive only when fledge.kdl sets build-tools
-    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    files: [tools/rcedit.exe]
-    binaries: [tools/rcedit.exe]
-    sha256:
-      tools/rcedit.exe: 3e7801db1a5edbec91b49a24a094aad776cb4515488ea5a4ca2289c400eade2a
-
-  # llvm-readobj, which fledge build runs on Windows to read what an
-  # app's compiled gems import: the one file of LLVM's release
-  # runtime/sources.yml pins, with zlib and Zstandard linked in, as LLVM's
-  # build_llvm_release.bat builds it.
-  - id: llvm-readobj
-    name: llvm-readobj, which fledge build runs to read the DLLs an app's compiled gems import
-    version: 23.1.7
-    license: Apache-2.0 WITH LLVM-exception
-    kind: program
-    download: https://github.com/llvm/llvm-project/releases/tag/llvmorg-23.1.7
-    notice: llvm
-    ships: tools/llvm-readobj.exe, which fledge build runs on the app's gems, and never in its folder or archive
-    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    files: [tools/llvm-readobj.exe]
-    binaries: [tools/llvm-readobj.exe]
-    sha256:
-      tools/llvm-readobj.exe: 343b50e99a7b5364174339469b47bfc75c77e3c4dcdd49768adac06b4e883aed
-
-  # zlib 1.3.2 is the version LLVM's build_llvm_release.bat names at
-  # llvmorg-23.1.7, and at its newest release, llvmorg-23.1.7. zlib 1.3.2
-  # has CVE-2026-85091, a heap overflow in gz_write after a failed write
-  # (zlib 1.2.11 through 1.3.2; fixed in 1.4), which does not reach
-  # llvm-readobj. Its file holds none of the strings of zlib's gz-file
-  # code (gzlib.c, gzread.c, gzwrite.c), and llvm/lib/Support/Compression.cpp
-  # at llvmorg-23.1.7 calls only ::compress2 and ::uncompress. The file has
-  # no symbol table, so the absence is read from its bytes (2026-12-08),
-  # not from its imports; other callers of zlib in LLVM were not read.
-  - id: zlib-llvm-readobj
-    name: zlib, linked into llvm-readobj
-    version: 1.3.2
-    license: Zlib
-    kind: program
-    download: https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz
-    notice: zlib
-    ships: linked into tools/llvm-readobj.exe
-    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    embedded:
-      - files: [tools/llvm-readobj.exe]
-        evidence: "deflate 1.3.2 "
-
-  # Zstandard names no version in its code, so its evidence is one of its
-  # own messages; LLVM's build script names its version.
-  - id: zstd-llvm-readobj
-    name: Zstandard (libzstd), linked into llvm-readobj
-    version: 1.5.7
-    license: BSD-3-Clause OR GPL-2.0-only
-    kind: program
-    download: https://github.com/facebook/zstd/releases/tag/v1.5.7
-    notice: zstd
-    ships: linked into tools/llvm-readobj.exe
-    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    embedded:
-      - files: [tools/llvm-readobj.exe]
-        evidence: "Unknown frame descriptor"
-
   # libffi as Fledge's own build of Ruby compiles it, from the pin the
   # musl runtimes' Ruby takes.
   - id: libffi-fledge
@@ -821,44 +605,6 @@ components:
     ships: notices/sources/libxcrypt/, in every app
     platforms: [x86_64-linux, aarch64-linux]
     files: ["notices/sources/libxcrypt/**"]
-
-  - id: appimage-runtime-source
-    name: AppImage's type 2 runtime's source code, at the commit AppImage built it from, and how it was built
-    version: "20251108"
-    license: MIT
-    kind: source
-    archive: false
-    download: https://github.com/AppImage/type2-runtime/tree/dd6cebedcbddde9c82f89b011e8e1d40b6e43868
-    notice: appimage-runtime
-    source: appimage-runtime
-    ships: notices/sources/appimage-runtime/, in every app
-    platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
-    files: ["notices/sources/appimage-runtime/**"]
-
-  - id: libfuse-source
-    name: libfuse's source code, as its authors released it
-    version: 3.18.3
-    license: LGPL-2.1-only
-    kind: source
-    archive: false
-    download: https://github.com/libfuse/libfuse/releases/download/fuse-3.18.3/fuse-3.18.3.tar.gz
-    notice: libfuse
-    source: libfuse
-    ships: notices/sources/libfuse/, in every app
-    platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
-    files: ["notices/sources/libfuse/**"]
-
-  - id: nsis-source
-    name: NSIS's source code, as its authors released it
-    version: "3.13"
-    license: Zlib AND bzip2-1.0.6 AND CPL-1.0
-    kind: source
-    download: https://downloads.sourceforge.net/project/nsis/NSIS%203/3.13/nsis-3.13-src.tar.bz2
-    notice: nsis
-    source: nsis
-    ships: notices/sources/nsis/, in every app
-    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    files: ["notices/sources/nsis/**"]
 
   # The snapshot of Ruby's master that Fledge builds, everywhere
   # (runtime/sources.yml, musl-ruby). tasks/ruby_snapshot.rb rewrites its
@@ -1071,11 +817,6 @@ gems:
 # Text files whose words name a copyleft license, reviewed by a person.
 # Each names why the file meets the policy anyway.
 reviewed:
-  - files: ["notices/sources/appimage-runtime/{BUILD.txt,LICENSE}"]
-    why: >-
-      AppImage's runtime is MIT; its LICENSE names the LGPL of the libfuse
-      linked into it, and BUILD.txt says how to rebuild it with another
-      libfuse, as LGPL-2.1, section 6(a), asks.
   - files: ["{prefix}lib/ruby/{abi}/net/{http,protocol}.rb", "{prefix}lib/ruby/{abi}/rubygems/vendor/net-{http,protocol}/lib/net/*.rb"]
     why: The old header offers the Ruby license or the GPL; Ruby's license applies.
   - files: ["{prefix}lib/ruby/{abi}/rubygems/{specification,util/licenses}.rb", "{prefix}lib/ruby/{abi}/bundler/**/*.rb"]

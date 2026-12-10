@@ -343,7 +343,7 @@ class LicensingPage
 
   private def obligation(platform, summary)
     libraries = summary.lgpl.map do |row|
-      where = row.files.empty? ? "linked into AppImage's runtime" : row.files.map { |file| "`#{file}`" }.join(", ")
+      where = row.files.map { |file| "`#{file}`" }.join(", ")
       "#{row.name.sub(/,.*/, '')} (#{where})"
     end
     "keep the notices, and meet the LGPL for #{libraries.join(' and for ')}, as " \
@@ -361,7 +361,7 @@ class LicensingPage
     <<~LGPL
       ## Libraries under the LGPL
 
-      Two libraries are under the GNU Lesser General Public License: libxcrypt, in Linux apps, as `lib/libcrypt.so.2`, its own shared library, which the app loads when it starts, and which CI proves can be replaced with another build each time it builds that runtime (`ci.yml`'s step Replace libcrypt); and libfuse, linked into AppImage's runtime, the program at the front of a Linux app's AppImage, which mounts the app's files and starts the app, never into the app itself. The LGPL asks nothing of your app's own source or object files used either way. It does ask the following of whoever gives the app to others. Fledge does the parts marked as Fledge's; the rest are yours.
+      One library is under the GNU Lesser General Public License: libxcrypt, in Linux apps, as `lib/libcrypt.so.2`, its own shared library, which the app loads when it starts, and which CI proves can be replaced with another build each time it builds that runtime (`ci.yml`'s step Replace libcrypt). The LGPL asks nothing of your app's own source or object files used that way. It does ask the following of whoever gives the app to others. Fledge does the parts marked as Fledge's; the rest are yours.
 
       ### libxcrypt (LGPL-2.1-or-later)
 
@@ -371,13 +371,6 @@ class LicensingPage
       - Make the library's source available, in one of the ways section 6 lists: accompany the app with it (6(a)), offer access to it from the same place you offer the app (6(d)), or include a written offer, valid for at least three years, to give it (6(c)). Fledge puts the exact source, and how its copy was built, into every app, in `notices/sources/libxcrypt/`, so an app that keeps its `notices/` folder is accompanied by the source wherever it goes, as section 6(a) describes, whatever becomes of any server. Fledge also publishes the same folders as the release asset `fledge-runtime-VERSION-PLATFORM-lgpl-sources.tar.gz`, and keeps every release published. Because the license is "or later", you may instead take LGPL-3.0's terms, which convey source by GNU GPL version 3, section 6; its section 6(d) allows the source to be "on a different server (operated by you or a third party)" with "clear directions next to the object code", while you "remain obligated to ensure that it is available for as long as needed".
       - Your app's terms must permit modification of the work for the customer's own use and reverse engineering for debugging such modifications (section 6, first paragraph). This falls on your license agreement, if your app has one.
 
-      ### libfuse (LGPL-2.1-only), in a Linux app's AppImage
-
-      libfuse is linked into AppImage's runtime (MIT), a program of its own that is not your app and not Fledge's launcher; the app inside the AppImage is started by it, and links nothing of libfuse. The LGPL's terms for a work linked with the library apply to that runtime, and Fledge meets the ones that ask for source:
-
-      - A prominent notice that the library is used and is covered by the LGPL, and a copy of the license (LGPL-2.1, section 6). Fledge's `notices/NOTICES.txt`, which the AppImage holds, does this, and so does the runtime's own `--appimage-help`.
-      - The complete machine-readable source of the library, and of the runtime it is linked into, so that whoever receives the AppImage can modify libfuse and relink the runtime with it (section 6(a)). Fledge puts both into every Linux app, and so into its AppImage, in `notices/sources/appimage-runtime/` (AppImage's runtime at the commit Fledge built it from, with its build scripts and its patch to libfuse, and how Fledge built it) and `notices/sources/libfuse/` (libfuse's release), which is section 6(a)'s way, and publishes the same folders in `fledge-runtime-VERSION-PLATFORM-lgpl-sources.tar.gz` beside each Linux runtime.
-      - Terms that permit modification of the runtime for the customer's own use and reverse engineering for debugging such modifications (section 6, first paragraph) concern the runtime, which is MIT and permits both; your app's own terms need say nothing of it.
     LGPL
   end
 

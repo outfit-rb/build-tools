@@ -43,12 +43,9 @@ class RuntimeBuilder
       check_dynamic_section(output)
     end
 
-    # Strips the extensions, and builds AppImage's runtime into tools/,
-    # since a musl runtime builds in Alpine, where it builds.
+    # Strips the extensions.
     def finish(stage)
       Pruning.strip_extensions(@builder, File.join(stage, "lib", "ruby"))
-      AppImageRuntime.new(builder: @builder, build_dir: File.join(@build_dir, "appimage-runtime"))
-        .call(File.join(stage, "tools", "appimage-runtime"))
     end
 
     # Builds Ruby, and the libraries its extensions link statically, from

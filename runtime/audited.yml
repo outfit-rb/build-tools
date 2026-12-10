@@ -106,7 +106,6 @@ x86_64-linux:
     fledge:
     - launcher
     - lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb
-    libfuse: []
     libxcrypt:
     - lib/libcrypt.so.2
   embedded:
@@ -201,7 +200,6 @@ aarch64-linux:
   absent:
   - libxcrypt-static
   files:
-    libfuse: []
     libxcrypt:
     - lib/libcrypt.so.2
   embedded: {}
@@ -292,8 +290,7 @@ x86_64-linux-musl:
   prefix: ''
   abi: 4.1.0+8
   absent: []
-  files:
-    libfuse: []
+  files: {}
   embedded: {}
   gems:
     abbrev: Ruby OR BSD-2-Clause
@@ -382,8 +379,7 @@ aarch64-linux-musl:
   prefix: ''
   abi: 4.1.0+8
   absent: []
-  files:
-    libfuse: []
+  files: {}
   embedded: {}
   gems:
     abbrev: Ruby OR BSD-2-Clause

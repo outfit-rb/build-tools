@@ -6,12 +6,12 @@ class LicenseAudit
   # file-level one only for unmodified files, and an LGPL one either as
   # its own shared library with a source pin, or linked into another
   # component that is not Fledge's own and whose source Fledge publishes
-  # beside the LGPL library's (the AppImage runtime and its
-  # libfuse), so whoever receives an app can rebuild that component with
+  # beside the LGPL library's, so whoever receives an app can rebuild
+  # that component with
   # another copy of the library (LGPL-2.1, section 6(a)). An LGPL library
   # is never allowed linked into the program an app's developer ships as
   # their own, the launcher. A license that asks only that a binary say
-  # where its source is (CPL-1.0, NSIS's LZMA module's) is allowed when
+  # where its source is (CPL-1.0) is allowed when
   # Fledge publishes the component's source. That source itself, which
   # the runtime carries in notices/sources/, is allowed under its own
   # license, since carrying source asks nothing of the app.

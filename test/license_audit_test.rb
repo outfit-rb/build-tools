@@ -135,32 +135,74 @@ class LicenseAuditTest < Minitest::Test
     assert_includes rules(audit), ["static-copyleft", "bin/ruby"]
   end
 
-  # AppImage's runtime as Fledge builds it: static, with libfuse (LGPL)
-  # and permissive libraries linked in, each proven by its own string.
-  SQUASHFUSE = YAML.safe_load_file(File.expand_path("../runtime/sources.yml", __dir__)).dig("squashfuse", "version")
-  APPIMAGE_RUNTIME = "#{LicenseEvidence.of('appimage-runtime')} #{LicenseEvidence.of('libfuse')} squashfuse #{SQUASHFUSE} " \
-    "libzstd, licensed under the terms of inflate #{ZLIB} musl libc, licensed under the terms of mimalloc: " \
-    "#{LicenseEvidence.of('gcc-runtime-alpine')} fuse: unsupported protocol version: ".freeze
+  # Components no runtime holds, which keep the policy's rules for a
+  # program an LGPL library is linked into and for a license that asks
+  # for its source (LicenseAudit::Policy) under test: a program whose
+  # source is pinned, with an LGPL library compiled into it, and files
+  # under the Common Public License.
+  LINKED = {
+    "id" => "linked-program",
+    "name" => "A program",
+    "version" => "1.0",
+    "license" => "MIT",
+    "kind" => "program",
+    "download" => "https://example.com/linked-program",
+    "source" => "linked-program",
+    "ships" => "tools/linked-program",
+    "platforms" => ["x86_64-linux"],
+    "files" => ["tools/linked-program"],
+    "binaries" => ["tools/linked-program"],
+    "embedded" => [{ "files" => ["tools/linked-program"], "evidence" => "linked-program 1.0" }],
+  }.freeze
+  LINKED_LGPL = {
+    "id" => "linked-lgpl",
+    "name" => "An LGPL library",
+    "version" => "2.0",
+    "license" => "LGPL-2.1-only",
+    "kind" => "program",
+    "download" => "https://example.com/linked-lgpl",
+    "source" => "linked-lgpl",
+    "ships" => "linked into tools/linked-program",
+    "platforms" => ["x86_64-linux"],
+    "embedded" => [{ "files" => ["tools/linked-program"], "evidence" => "linked-lgpl 2.0" }],
+  }.freeze
+  OFFER = {
+    "id" => "offer",
+    "name" => "Files under the Common Public License",
+    "version" => "3.0",
+    "license" => "Zlib AND CPL-1.0",
+    "kind" => "program",
+    "download" => "https://example.com/offer",
+    "source" => "offer",
+    "ships" => "tools/offer/",
+    "platforms" => ["x86_64-linux"],
+    "files" => ["tools/offer/**"],
+  }.freeze
+  PINS = %w[linked-program linked-lgpl offer].to_h do |name|
+    [name, { "version" => "1.0", "url" => "https://example.com/#{name}.tar.gz", "sha256" => "3" * 64 }]
+  end.freeze
 
-  # libfuse may be linked into AppImage's runtime, which is not Fledge's
-  # own, because Fledge publishes the runtime's source and libfuse's;
-  # the audit finds every library it says is linked in.
-  def test_libfuse_linked_into_the_appimage_runtime_whose_source_is_published_passes
-    write("tools/appimage-runtime", Binaries.elf(payload: APPIMAGE_RUNTIME))
-
-    report = audit
-    assert_empty report.violations.map(&:to_s)
-    present = report.present.map(&:id)
-    %w[appimage-runtime libfuse squashfuse zstd zlib-appimage musl mimalloc gcc-runtime-alpine].each { |id| assert_includes present, id }
+  # The audit of the tree with +components+ added to runtime/licenses.yml
+  # and PINS to runtime/sources.yml.
+  def audit_with(components)
+    Dir.mktmpdir do |directory|
+      map = YAML.safe_load_file(LicenseAudit::MAP)
+      map.fetch("components").concat(components)
+      File.write(map_path = File.join(directory, "map.yml"), map.to_yaml)
+      File.write(sources = File.join(directory, "sources.yml"), YAML.safe_load_file(LicenseAudit::SOURCES).merge(PINS).to_yaml)
+      LicenseAudit.new(platform: "x86_64-linux", tree: @tree, map: map_path, sources:, fledge: "0.0.0").call
+    end
   end
 
-  # The same code in the launcher, the program an app's developer ships
-  # as their own, fails.
-  def test_libfuse_linked_into_the_launcher_fails
-    write("launcher", Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "ruby 4.1.0preview1 (revision #{REVISION}) #{RUST} GCC: (Ubuntu 13.3.0) " \
-                                                                          "fuse: unsupported protocol version: "))
+  # An LGPL library may be linked into a program that is not Fledge's
+  # own when its source and the program's are both published, so whoever
+  # receives it can rebuild the program with another copy of the library.
+  def test_an_lgpl_library_linked_into_a_component_whose_source_is_published_passes
+    write("tools/linked-program", Binaries.elf(payload: "linked-program 1.0 linked-lgpl 2.0"))
+    report = audit_with([LINKED, LINKED_LGPL])
 
-    assert_includes rules(audit), ["static-copyleft", "launcher"]
+    assert_empty report.violations.map(&:to_s)
+    assert_includes report.present.map(&:id), "linked-lgpl"
   end
 
   # Fledge's build of Ruby has no GMP, so no entry owns a GNU MP DLL on
@@ -204,37 +246,22 @@ class LicenseAuditTest < Minitest::Test
   # An LGPL library linked into a component whose source Fledge does not
   # publish fails the policy.
   def test_an_lgpl_library_linked_into_a_component_whose_source_is_unpublished_fails
-    map = YAML.safe_load_file(LicenseAudit::MAP)
-    map.fetch("components").find { |entry| entry.fetch("id") == "appimage-runtime" }.delete("source")
-    path = File.join(@tree, "..", "#{File.basename(@tree)}-map.yml")
-    File.write(path, map.to_yaml)
-    write("tools/appimage-runtime", Binaries.elf(payload: APPIMAGE_RUNTIME))
+    write("tools/linked-program", Binaries.elf(payload: "linked-program 1.0 linked-lgpl 2.0"))
+    report = audit_with([LINKED.except("source"), LINKED_LGPL])
 
-    report = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, map: path, fledge: "0.0.0").call
-    assert_includes report.violations.map { |violation| [violation.rule, violation.path] }, ["policy", "tools/appimage-runtime"]
-  ensure
-    FileUtils.rm_f(path) if path
+    assert_includes report.violations.map { |violation| [violation.rule, violation.path] }, ["policy", "tools/linked-program"]
   end
 
-  # NSIS's LZMA module is under the Common Public License, which asks that
-  # a binary say where its source is: NSIS ships only with its source
-  # pinned, which Fledge publishes.
+  # The Common Public License asks that a binary say where its source is:
+  # a component under it ships only with its source pinned, which Fledge
+  # publishes.
   def test_a_component_whose_license_asks_for_its_source_needs_its_source_published
-    write("tools/nsis/COPYING", "NSIS is under the zlib/libpng license\n")
-    map = YAML.safe_load_file(LicenseAudit::MAP)
-    nsis = map.fetch("components").find { |entry| entry.fetch("id") == "nsis" }
-    nsis["platforms"] << "x86_64-linux"
-    path = File.join(@tree, "..", "#{File.basename(@tree)}-map.yml")
-    File.write(path, map.to_yaml)
-    published = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, map: path, fledge: "0.0.0").call
-    assert_empty published.violations.map(&:to_s)
+    write("tools/offer/COPYING", "pretend license\n")
+    published = audit_with([OFFER])
+    unpublished = audit_with([OFFER.except("source")])
 
-    nsis.delete("source")
-    File.write(path, map.to_yaml)
-    unpublished = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, map: path, fledge: "0.0.0").call
-    assert_includes unpublished.violations.map { |violation| [violation.rule, violation.path] }, ["policy", "tools/nsis/COPYING"]
-  ensure
-    FileUtils.rm_f(path) if path
+    assert_empty published.violations.map(&:to_s)
+    assert_includes unpublished.violations.map { |violation| [violation.rule, violation.path] }, ["policy", "tools/offer/COPYING"]
   end
 
   def test_a_library_neither_the_system_nor_the_runtime_provides_fails
@@ -306,7 +333,7 @@ class LicenseAuditTest < Minitest::Test
   FLEDGE_RUST = LicenseEvidence.of("rust-std-fledge")
 
   # Fledge's own Ruby archive (tasks/ruby_archive.rb) is a Ruby prefix:
-  # no launcher, no Fledge code in bin/ruby, no AppImage. The audit reads
+  # no launcher, no Fledge code in bin/ruby. The audit reads
   # it as that build, whatever the platform's Ruby pin names.
   def write_archive_tree
     pins = YAML.safe_load_file(File.expand_path("../runtime/sources.yml", __dir__)).fetch("musl-ruby")
@@ -374,11 +401,9 @@ class LicenseAuditTest < Minitest::Test
   def test_the_audit_of_the_archive_refuses_a_runtimes_files
     write_archive_tree
     write("launcher", Binaries.elf(needed: %w[libc.so.6], payload: "#{FLEDGE_RUST} GCC: (Ubuntu 11.4.0)"))
-    write("tools/appimage-runtime", Binaries.elf(payload: APPIMAGE_RUNTIME))
     _run, report = archive_audit
 
     assert_includes rules(report), ["unaccounted", "launcher"]
-    assert_includes rules(report), ["unaccounted", "tools/appimage-runtime"]
   end
 
   # The notices of the archive speak of the archive, name no app and no
@@ -712,10 +737,8 @@ class LicenseAuditTest < Minitest::Test
     end
   end
 
-  # Each Linux runtime's bundle holds libxcrypt's source, and, since
-  # libfuse is linked into AppImage's runtime, the runtime's own source
-  # and libfuse's (LGPL-2.1, section 6(a)), each with its license and how
-  # it was built.
+  # Each Linux runtime's bundle holds libxcrypt's source, with its
+  # license and how it was built.
   # Puts +content+ in the download cache +downloads+ as the file +name+,
   # where DownloadCache keeps it, under its SHA-256.
   def in_download_cache(downloads, name, content)
@@ -724,8 +747,8 @@ class LicenseAuditTest < Minitest::Test
     File.binwrite(File.join(folder, name), content)
   end
 
-  # A sources.yml in +directory+ that pins libxcrypt, AppImage's runtime,
-  # and libfuse to small files already in its download cache, and the
+  # A sources.yml in +directory+ that pins libxcrypt to a small file
+  # already in its download cache, and the
   # SourceBundle for x86_64-linux that reads it.
   # A copyleft runtime's source bundle (ADR 108) is named for that
   # runtime, beside the default runtime's.
@@ -750,15 +773,6 @@ class LicenseAuditTest < Minitest::Test
     sources = File.join(directory, "sources.yml")
     File.write(sources, {
       "libxcrypt" => { "version" => "4.5.2", **pin.call("libxcrypt-4.5.2.tar.xz") },
-      "appimage-runtime" => {
-        "version" => "20251108",
-        "commit" => "dd6cebedcbddde9c82f89b011e8e1d40b6e43868",
-        "source" => pin.call("type2-runtime.tar.gz"),
-      },
-      "libfuse" => { "version" => "3.15.0", **pin.call("fuse-3.15.0.tar.xz") },
-      "squashfuse" => { "version" => "9.9.9", "url" => "https://example.com/squashfuse-9.9.9.tar.gz", "sha256" => "1" * 64 },
-      "musl-ruby" => { "zlib" => { "version" => "9.9", "url" => "https://example.com/zlib-9.9.tar.gz", "sha256" => "2" * 64 } },
-      "alpine-packages" => %w[gcc musl-dev zstd-static mimalloc2-dev meson samurai].to_h { |name| [name, "1.0-r0"] },
     }.to_yaml)
     LicenseAudit::SourceBundle.new(platform: "x86_64-linux", sources:, downloads:, archive:, copyleft:)
   end
@@ -772,7 +786,6 @@ class LicenseAuditTest < Minitest::Test
     Dir.mktmpdir do |directory|
       assert_equal File.join(@tree, "notices/sources"), linux_bundle(directory).copy_into(@tree)
     end
-    write("tools/appimage-runtime", Binaries.elf(payload: APPIMAGE_RUNTIME))
     run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0")
     report = run.call
     owners = report.owners.transform_values(&:id)
@@ -780,19 +793,13 @@ class LicenseAuditTest < Minitest::Test
     assert_empty report.violations.map(&:to_s)
     assert_equal "libxcrypt-source", owners.fetch("notices/sources/libxcrypt/libxcrypt-4.5.2.tar.xz")
     assert_equal "libxcrypt-source", owners.fetch("notices/sources/libxcrypt/BUILD.txt")
-    assert_equal "appimage-runtime-source", owners.fetch("notices/sources/appimage-runtime/type2-runtime.tar.gz")
-    assert_equal "libfuse-source", owners.fetch("notices/sources/libfuse/LGPL2.txt")
     sbom = LicenseAudit::Spdx.new(report, commit: "5d14416a", created: Time.utc(2026, 11, 4)).to_h
-    assert_includes sbom.fetch("files").map { |file| file.fetch("fileName") }, "./notices/sources/libfuse/fuse-3.15.0.tar.xz"
+    assert_includes sbom.fetch("files").map { |file| file.fetch("fileName") }, "./notices/sources/libxcrypt/libxcrypt-4.5.2.tar.xz"
     text = LicenseAudit::Notices.new(report, commit: "5d14416a", map: run.map).text
     lgpl = text[/^LIBRARIES UNDER THE GNU LESSER.*?(?=^SOURCE THAT)/m].to_s
     assert_includes lgpl, "in this app, in\n\n  notices/sources/libxcrypt/\n"
     assert_includes lgpl, "\n  https://github.com/setdef/Fledge/releases/download/vVERSION/fledge-runtime-VERSION-x86_64-linux-lgpl-sources.tar.gz\n"
     refute_includes lgpl, "  notices/sources/libxcrypt/BUILD.txt"
-    published = text[/^SOURCE THAT FLEDGE PUBLISHES.*?(?=^LICENSE TEXTS)/m].to_s
-    assert_includes published, "  notices/sources/appimage-runtime/\n"
-    assert_includes published, "  notices/sources/libfuse/\n"
-    refute_includes published, "source code, as"
   end
 
   DESCRIPTION = "ruby 4.1.0preview1 (2026-10-11 master 2d08b5f42f)\n"
@@ -852,30 +859,8 @@ class LicenseAuditTest < Minitest::Test
       assert_equal "pretend libxcrypt-4.5.2.tar.xz", File.read(File.join(top, "libxcrypt/libxcrypt-4.5.2.tar.xz"))
       assert_includes File.read(File.join(top, "libxcrypt/BUILD.txt")), "--enable-shared --disable-static --disable-obsolete-api"
       assert_path_exists File.join(top, "libxcrypt/COPYING.LIB")
-      assert_equal "pretend type2-runtime.tar.gz", File.read(File.join(top, "appimage-runtime/type2-runtime.tar.gz"))
-      assert_includes File.read(File.join(top, "appimage-runtime/BUILD.txt")), "section 6(a)"
-      assert_path_exists File.join(top, "appimage-runtime/LICENSE")
-      assert_equal "pretend fuse-3.15.0.tar.xz", File.read(File.join(top, "libfuse/fuse-3.15.0.tar.xz"))
-      assert_path_exists File.join(top, "libfuse/LGPL2.txt")
       readme = File.read(File.join(top, "README.txt"))
-      %w[libxcrypt appimage-runtime libfuse].each { |id| assert_includes readme, "  #{id}/" }
-    end
-  end
-
-  # Whoever rebuilds the AppImage's runtime with another libfuse follows
-  # BUILD.txt, so it builds libfuse as the runtime's build does: as
-  # libfuse released it, with no patch, looking for fusermount3 in
-  # /usr/bin.
-  def test_the_source_bundle_builds_libfuse_as_its_authors_released_it
-    Dir.mktmpdir do |directory|
-      top = File.join(Fledge::Archive.unpack(linux_bundle(directory).write(directory, version: "0.0.0"), into: File.join(directory, "unpacked")),
-        "fledge-runtime-x86_64-linux-lgpl-sources")
-      runtime = File.read(File.join(top, "appimage-runtime/BUILD.txt"))
-      libfuse = File.read(File.join(top, "libfuse/BUILD.txt"))
-
-      refute_includes runtime, "patch -p1"
-      assert_includes runtime, "--bindir=/usr/bin"
-      refute_includes libfuse, "patch"
+      assert_includes readme, "  libxcrypt/"
     end
   end
 
