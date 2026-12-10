@@ -70,9 +70,9 @@ class LicenseAudit
   # (ReleaseName.folder).
   #
   # +fledge+ names the Fledge that built +tree+, for the entries of
-  # inputs/licenses.yml whose version is {fledge}: by default the commit
+  # inputs/licenses.yml whose version is {outfit}: by default the commit
   # that builds (LicenseAudit.commit).
-  def initialize(platform:, tree:, map: MAP, sources: SOURCES, fledge: nil, readers: LicenseAudit.readers, archive: false, copyleft: false)
+  def initialize(platform:, tree:, map: MAP, sources: SOURCES, outfit: nil, readers: LicenseAudit.readers, archive: false, copyleft: false)
     @platform = platform
     @archive = archive
     @copyleft = copyleft
@@ -80,7 +80,7 @@ class LicenseAudit
     @tree = File.expand_path(tree)
     @map = YAML.safe_load_file(map)
     @sources = YAML.safe_load_file(sources)
-    @fledge = fledge || LicenseAudit.commit
+    @outfit = outfit || LicenseAudit.commit
     @facts = @map.fetch("platforms").fetch(platform) { raise ArgumentError, "no platform #{platform} in #{map}" }
     @facts = tree_facts(@facts)
     @violations = []
@@ -203,29 +203,21 @@ class LicenseAudit
   end
 
   def expand(pattern)
-    LicenseAudit.expand(pattern, @facts, prefix: -> { prefix }, abi: -> { abi }, fledge: @fledge)
+    LicenseAudit.expand(pattern, @facts, prefix: -> { prefix }, abi: -> { abi }, outfit: @outfit)
   end
 
-  # The entries of +map+'s components that describe +platform+'s
-  # runtime, given +sources+, the pins of inputs/sources.yml: those whose
-  # platforms name it and whose ruby_build, if any, is or lists the
-  # build of Ruby the platform's Ruby pin names (upstream, unless the pin
-  # says build: fledge), or, with +archive+, Fledge's own,
-  # without the entries marked archive: false, which describe what only
-  # a runtime holds (the launcher). So a runtime must hold
-  # what its build of Ruby compiled in, by that build's own evidence, and
-  # a pin that moves from one build to another moves the audit with it.
-  # Each entry has an id of
-  # its own, since a pin's move finds the entries it rewrites by id
+  # The entries of +map+'s components that describe +platform+'s ruby:
+  # those whose platforms name it, without, for +archive+, the entries
+  # marked archive: false, which describe what only a finished ruby holds
+  # and a Ruby archive (tasks/ruby_archive.rb) does not. Each entry has an
+  # id of its own, since a pin's move finds the entries it rewrites by id
   # (tasks/pin_move.rb): a map that gives two entries one id is refused.
-  def self.entries(map, sources, platform, archive: false)
+  def self.entries(map, platform, archive: false)
     shared = map.fetch("components").map { |entry| entry.fetch("id") }.tally.select { |_id, count| count > 1 }.keys
     raise ArgumentError, "inputs/licenses.yml gives more than one entry the id #{shared.join(', ')}" if shared.any?
 
-    build = archive ? "fledge" : (sources.dig("ruby", "platforms", platform, "build") || "upstream")
     map.fetch("components").select do |entry|
-      entry.fetch("platforms").include?(platform) && Array(entry.fetch("ruby_build", build)).include?(build) &&
-        !(archive && entry["archive"] == false)
+      entry.fetch("platforms").include?(platform) && !(archive && entry["archive"] == false)
     end
   end
 
@@ -233,11 +225,11 @@ class LicenseAudit
   # replaced: {arch}, {gem_arch}, and {so} from +facts+, the platform's
   # entry in the map's platforms; {prefix} and {abi}, which a tree
   # decides, from +prefix+ and +abi+, each called only when the pattern
-  # holds it; and {fledge}, from +fledge+. A pattern that ends in /**
+  # holds it; and {outfit}, from +outfit+. A pattern that ends in /**
   # matches the files under that folder.
-  def self.expand(pattern, facts, prefix:, abi:, fledge:)
-    tokens = { "prefix" => prefix, "abi" => abi, "fledge" => -> { fledge } }
-    expanded = pattern.gsub(/\{(prefix|arch|gem_arch|so|fledge|abi)\}/) do
+  def self.expand(pattern, facts, prefix:, abi:, outfit:)
+    tokens = { "prefix" => prefix, "abi" => abi, "outfit" => -> { outfit } }
+    expanded = pattern.gsub(/\{(prefix|arch|gem_arch|so|outfit|abi)\}/) do
       name = Regexp.last_match(1).to_s
       tokens.key?(name) ? tokens.fetch(name).call : facts.fetch(name)
     end

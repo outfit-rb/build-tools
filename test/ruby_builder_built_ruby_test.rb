@@ -9,7 +9,6 @@ require_relative "../tasks/ruby_archive"
 # what a kept Ruby gives back, with no compiler.
 class RubyBuilderBuiltRubyTest < Minitest::Test
   SOURCES = {
-    "ruby" => { "version" => "4.1.0", "platforms" => { "x86_64-linux" => { "build" => "fledge" } } },
     "ruby-build" => { "ruby" => { "version" => "4.1.0", "sha256" => "a" * 64 } },
     "musl-ruby" => { "ruby" => { "version" => "4.1.0-dev" }, "openssl" => { "version" => "1.1.1" } },
     "libxcrypt" => { "version" => "1.2.3" },

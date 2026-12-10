@@ -112,7 +112,7 @@ class RubySnapshotTest < Minitest::Test
     revision = YAML.safe_load(before).fetch("components").find { |c| c.fetch("id") == "ruby" }.fetch("embedded").first.fetch("evidence")
     twice = before.sub("  - id: ruby\n", "  - id: ruby\n    # evidence: \"#{revision}\"\n")
     assert_raises(RubySnapshot::Error) { snapshot.licenses(twice, "21ee43fb1e") }
-    assert_raises(RubySnapshot::Error) { snapshot.licenses(before.sub("  - id: ruby-win32-fledge\n", "  - id: ruby-elsewhere\n"), "21ee43fb1e") }
+    assert_raises(RubySnapshot::Error) { snapshot.licenses(before.sub("  - id: ruby-win32\n", "  - id: ruby-elsewhere\n"), "21ee43fb1e") }
   end
 
   # Ruby's win32/win32.c is compiled into the DLL of the Windows Ruby

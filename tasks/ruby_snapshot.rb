@@ -83,7 +83,7 @@ class RubySnapshot < Data.define(:date, :url, :sha256)
   # The components of inputs/licenses.yml that name the same source by
   # its version and download alone: Ruby's win32/win32.c, compiled into
   # the DLL of the Windows Ruby that Fledge builds from it.
-  SAME_SOURCE = %w[ruby-win32-fledge].freeze
+  SAME_SOURCE = %w[ruby-win32].freeze
 
   # The text of inputs/licenses.yml +text+ with the version, download,
   # and evidence of Ruby's revision in the from-source Rubies' COMPONENT

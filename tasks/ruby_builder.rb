@@ -250,7 +250,7 @@ class RubyBuilder
   # (RubyArchive), audited and described as that.
   def license(stage, readers: LicenseAudit.readers, archive: false)
     commit = LicenseAudit.commit
-    audit = LicenseAudit.new(platform: platform.name, tree: stage, fledge: commit, readers:, archive:, copyleft: @copyleft)
+    audit = LicenseAudit.new(platform: platform.name, tree: stage, outfit: commit, readers:, archive:, copyleft: @copyleft)
     report = audit.call
     notices = LicenseAudit::Notices.new(report, commit:, map: audit.map, version: audit.ruby_version, archive:)
     problems = LicenseAudit.problems(report, notices)

@@ -58,7 +58,7 @@ class LicenseAudit
     private def audit
       tree = @options.fetch(:tree) { raise OptionParser::MissingArgument, "--tree" }
       commit = LicenseAudit.commit
-      audit = LicenseAudit.new(platform: @options.fetch(:platform), tree:, fledge: commit)
+      audit = LicenseAudit.new(platform: @options.fetch(:platform), tree:, outfit: commit)
       report = audit.call
       notices = Notices.new(report, commit:, map: audit.map, version: audit.ruby_version)
       outputs = { "sbom.spdx.json" => "#{JSON.pretty_generate(Spdx.new(report, commit:).to_h)}\n", "NOTICES.txt" => notices.text }

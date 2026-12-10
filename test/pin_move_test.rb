@@ -387,7 +387,7 @@ class PinMoveTest < Minitest::Test
 
   RUST_LICENSES = <<~YAML
     components:
-      - id: rust-std-fledge
+      - id: rust-std-macos-linux
         version: 1.99.1
         download: https://github.com/rust-lang/rust/tree/1.99.1
         evidence: /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/
@@ -824,7 +824,7 @@ class PinMoveTest < Minitest::Test
     sources = "mobile:\n  ruby-ios:\n#{pin}  ruby-android:\n#{pin}musl-ruby:\n  ruby:\n#{pin}ruby-build:\n  ruby:\n#{pin}"
     licenses = "components:\n  - id: ruby\n    version: 4.1.0dev (master 9edafa91ca)\n    download: #{OLD_SNAPSHOT}\n" \
       "    embedded:\n      - files: [launcher]\n        evidence: \"9edafa91ca\"\n" \
-      "  - id: ruby-win32-fledge\n    version: 4.1.0dev (master 9edafa91ca)\n    download: #{OLD_SNAPSHOT}\n"
+      "  - id: ruby-win32\n    version: 4.1.0dev (master 9edafa91ca)\n    download: #{OLD_SNAPSHOT}\n"
     checkout("inputs/sources.yml" => sources, "inputs/licenses.yml" => licenses) do |root|
       tarball = File.join(root, "snapshot-master.tar.gz")
       File.open(tarball, "wb") do |file|

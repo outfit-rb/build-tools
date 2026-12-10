@@ -47,16 +47,6 @@ class RubyBuilderTest < Minitest::Test
     variables.each_key { |name| saved.key?(name) ? ENV[name] = saved[name] : ENV.delete(name) }
   end
 
-  # Every desktop builds its Ruby from source, so its pin names no
-  # archive and says so by its build key, so that the license audit asks
-  # for what that build holds; musl Linux's Ruby has pins of its own.
-  def test_every_platform_builds_its_ruby_from_source
-    pins = builder("x86_64-linux").sources.fetch("ruby").fetch("platforms")
-
-    assert_equal Outfit::Platform.names.reject { |name| name.end_with?("-musl") }.sort, pins.keys.sort
-    pins.each { |name, pin| assert_equal({ "build" => "fledge" }, pin, name) }
-  end
-
   # musl Linux builds its Ruby from source, from pins of its
   # own: Ruby's source, and what its extensions link statically. Ruby's
   # source is a snapshot of Ruby's master, kept as a pre-release named
@@ -246,7 +236,7 @@ class RubyBuilderTest < Minitest::Test
   # the one the Linux recipe stages, which a tool here must read.
   def linux_stage(root)
     TestReaders.need(self, :elf)
-    rust = LicenseEvidence.of("rust-std-fledge")
+    rust = LicenseEvidence.of("rust-std-macos-linux")
     {
       "lib/libruby.so.4.1.0" => Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "#{RubySourcePin.revision} #{rust} GCC: ("),
       "bin/ruby" => Binaries.elf(needed: %w[libc.so.6], payload: "GCC: ("),
@@ -277,7 +267,7 @@ class RubyBuilderTest < Minitest::Test
       sbom = JSON.parse(File.read(File.join(stage, "notices/sbom.spdx.json")))
       commit = LicenseAudit.commit
       assert_equal "ruby-x86_64_linux", sbom.fetch("name")
-      assert_equal ["Tool: fledge-license-audit-#{commit}"], sbom.dig("creationInfo", "creators")
+      assert_equal ["Tool: outfit-license-audit-#{commit}"], sbom.dig("creationInfo", "creators")
       assert_equal %w[./bin/ruby ./lib/libcrypt.so.2 ./lib/libruby.so.4.1 ./lib/libruby.so.4.1.0 ./lib/ruby/4.0.0/set.rb ./libexec/cert.pem],
         sbom.fetch("files").map { |file| file.fetch("fileName") }
     end
@@ -489,7 +479,6 @@ class RubyBuilderTest < Minitest::Test
   # A builder for +name+, whose runtime builds Ruby from source.
   def from_source(name, dir)
     sources = YAML.safe_load_file(File.join(RubyBuilder::ROOT, "inputs", "sources.yml"))
-    sources.dig("ruby", "platforms")[name] = { "build" => "fledge" }
     File.write(File.join(dir, "sources.yml"), YAML.dump(sources))
     RubyBuilder.new(platform: Outfit::Platform.find(name), sources: File.join(dir, "sources.yml"), rubies: File.join(dir, "rubies")).tap do |builder|
       # Asking the computer's compilers for their versions (Key.toolchain)

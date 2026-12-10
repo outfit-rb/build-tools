@@ -16,7 +16,7 @@ require "stringio"
 class LicenseAuditTest < Minitest::Test
   # The Rust and the OpenSSL that Fledge's build of Ruby, which the glibc
   # Linux runtimes take, compiles in.
-  RUST = LicenseEvidence.of("rust-std-fledge")
+  RUST = LicenseEvidence.of("rust-std-macos-linux")
 
   # The revision the license audit looks for in a Ruby Fledge built.
   REVISION = RubySourcePin.revision
@@ -71,7 +71,7 @@ class LicenseAuditTest < Minitest::Test
   end
 
   def audit
-    LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0").call
+    LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0").call
   end
 
   def rules(report)
@@ -82,7 +82,7 @@ class LicenseAuditTest < Minitest::Test
     report = audit
 
     assert_empty report.violations.map(&:to_s)
-    assert_equal %w[gem-csv-3.3.5 libxcrypt openssl-fledge jdx-ruby-certificates ruby rust-std-fledge ca-certificates gcc-runtime].sort,
+    assert_equal %w[gem-csv-3.3.5 libxcrypt openssl-macos-linux jdx-ruby-certificates ruby rust-std-macos-linux ca-certificates gcc-runtime].sort,
       report.present.map(&:id).sort
     assert_equal "lib/libcrypt.so.2", report.links.fetch("lib/libruby.so.4.1.0").fetch("libcrypt.so.2")
     assert_equal :system, report.links.fetch("lib/libruby.so.4.1.0").fetch("libc.so.6")
@@ -188,7 +188,7 @@ class LicenseAuditTest < Minitest::Test
       map.fetch("components").concat(components)
       File.write(map_path = File.join(directory, "map.yml"), map.to_yaml)
       File.write(sources = File.join(directory, "sources.yml"), YAML.safe_load_file(LicenseAudit::SOURCES).merge(PINS).to_yaml)
-      LicenseAudit.new(platform: "x86_64-linux", tree: @tree, map: map_path, sources:, fledge: "0.0.0").call
+      LicenseAudit.new(platform: "x86_64-linux", tree: @tree, map: map_path, sources:, outfit: "0.0.0").call
     end
   end
 
@@ -213,7 +213,7 @@ class LicenseAuditTest < Minitest::Test
     FileUtils.mkdir_p(File.join(tree, File.dirname(dll)))
     File.binwrite(File.join(tree, dll), Binaries.pe(needed: %w[KERNEL32.dll], payload: "GNU MP: Cannot allocate memory"))
     %w[x64-mingw-ucrt aarch64-mingw-ucrt].each do |platform|
-      refute LicenseAudit.new(platform:, tree:, fledge: "0.0.0", readers: TestReaders.all).call.owners.key?(dll), platform
+      refute LicenseAudit.new(platform:, tree:, outfit: "0.0.0", readers: TestReaders.all).call.owners.key?(dll), platform
     end
   ensure
     FileUtils.rm_rf(tree) if tree
@@ -229,7 +229,7 @@ class LicenseAuditTest < Minitest::Test
     FileUtils.mkdir_p(File.join(tree, "ruby/bin/ruby_builtin_dlls"))
     File.binwrite(File.join(tree, "ruby/bin/ruby_builtin_dlls/libz-1.dll"), Binaries.pe(needed: %w[KERNEL32.dll], payload: LicenseEvidence.of("zlib-msys2-dll")))
     File.binwrite(File.join(tree, "ruby/bin/ruby_builtin_dlls/libffi-8.dll"), Binaries.pe(needed: %w[KERNEL32.dll], payload: LicenseEvidence.of("libffi-msys2-dll")))
-    audit_run = LicenseAudit.new(platform: "x64-mingw-ucrt", tree:, fledge: "0.0.0", readers: TestReaders.all)
+    audit_run = LicenseAudit.new(platform: "x64-mingw-ucrt", tree:, outfit: "0.0.0", readers: TestReaders.all)
     notices = LicenseAudit::Notices.new(audit_run.call, commit: "5d14416a", map: audit_run.map, version: audit_run.ruby_version)
     text = notices.text
 
@@ -284,7 +284,7 @@ class LicenseAuditTest < Minitest::Test
     FileUtils.mkdir_p(File.join(tree, File.dirname(cert)))
     File.write(File.join(tree, cert), "## Bundle of CA Root Certificates\n")
 
-    report = LicenseAudit.new(platform: "x64-mingw-ucrt", tree:, fledge: "0.0.0", readers: TestReaders.all).call
+    report = LicenseAudit.new(platform: "x64-mingw-ucrt", tree:, outfit: "0.0.0", readers: TestReaders.all).call
 
     assert_includes rules(report), ["stale", cert]
   ensure
@@ -310,25 +310,7 @@ class LicenseAuditTest < Minitest::Test
     assert_includes rules(audit), ["stale", "#{ARCH}/openssl.so"]
   end
 
-  # A runtime holds what the build of Ruby its platform's pin names
-  # compiled in: Fledge's own build's libyaml is asked for and passes
-  # under today's pin, and under a pin that names no build it is not
-  # asked for.
-  def test_the_build_of_ruby_a_pin_names_decides_what_the_runtime_must_hold
-    libyaml = YAML.safe_load_file(LicenseAudit::SOURCES).dig("musl-ruby", "libyaml", "version")
-    write("#{ARCH}/psych.so", Binaries.elf(needed: %w[libc.so.6], payload: "#{libyaml}\0"))
-
-    assert_empty rules(audit)
-    map = YAML.safe_load_file(LicenseAudit::MAP)
-    sources = YAML.safe_load_file(LicenseAudit::SOURCES)
-    asked = -> { LicenseAudit.entries(map, sources, "x86_64-linux").map { |entry| entry.fetch("id") } }
-
-    assert_includes asked.call, "libyaml-fledge"
-    sources.dig("ruby", "platforms", "x86_64-linux").delete("build")
-    refute_includes asked.call, "libyaml-fledge"
-  end
-
-  OUTFIT_RUST = LicenseEvidence.of("rust-std-fledge")
+  OUTFIT_RUST = LicenseEvidence.of("rust-std-macos-linux")
 
   # Fledge's own Ruby archive (tasks/ruby_archive.rb) is a Ruby prefix:
   # no launcher, no Fledge code in bin/ruby. The audit reads
@@ -345,7 +327,7 @@ class LicenseAuditTest < Minitest::Test
   end
 
   def archive_audit(**)
-    run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0", archive: true, **)
+    run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0", archive: true, **)
     [run, run.call]
   end
 
@@ -354,7 +336,7 @@ class LicenseAuditTest < Minitest::Test
     _run, report = archive_audit
 
     assert_empty report.violations.map(&:to_s)
-    assert_equal %w[ca-certificates gcc-runtime gem-csv-3.3.5 jdx-ruby-certificates libxcrypt libyaml-fledge openssl-fledge ruby rust-std-fledge],
+    assert_equal %w[ca-certificates gcc-runtime gem-csv-3.3.5 jdx-ruby-certificates libxcrypt libyaml-macos-linux openssl-macos-linux ruby rust-std-macos-linux],
       report.present.map(&:id).sort
   end
 
@@ -387,9 +369,9 @@ class LicenseAuditTest < Minitest::Test
         FileUtils.mkdir_p(File.join(tree, "lib/ruby/4.1.0+5/arm64-darwin27"))
         File.binwrite(File.join(tree, "lib/ruby/4.1.0+5/arm64-darwin27", name), Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib], payload: "deflate #{ZLIB} "))
       end
-      report = LicenseAudit.new(platform: "arm64-darwin", tree:, fledge: "0.0.0", archive: true).call
+      report = LicenseAudit.new(platform: "arm64-darwin", tree:, outfit: "0.0.0", archive: true).call
 
-      assert_includes report.present.map(&:id), "zlib-fledge"
+      assert_includes report.present.map(&:id), "zlib-macos-linux"
       assert_empty rules(report).select { |rule, _path| rule == "unlisted-binary" }
     end
   end
@@ -417,25 +399,6 @@ class LicenseAuditTest < Minitest::Test
     assert_equal %w[libxcrypt], Dir.children(File.join(@tree, "notices/sources"))
   end
 
-  # An entry may describe several builds of Ruby but not every one, as
-  # an OpenSSL that the upstream and Fledge's builds share and another
-  # build does not.
-  def test_an_entry_may_name_the_builds_of_ruby_it_describes
-    components = [
-      { "id" => "any", "platforms" => ["x86_64-linux"] },
-      { "id" => "two", "platforms" => ["x86_64-linux"], "ruby_build" => %w[upstream fledge] },
-      { "id" => "other", "platforms" => ["x86_64-linux"], "ruby_build" => "other" },
-    ]
-    map = { "components" => components }
-    ids = %w[upstream fledge other].to_h do |build|
-      pin = (build == "upstream") ? {} : { "build" => build }
-      sources = { "ruby" => { "platforms" => { "x86_64-linux" => pin } } }
-      [build, LicenseAudit.entries(map, sources, "x86_64-linux").map { |entry| entry.fetch("id") }]
-    end
-
-    assert_equal({ "upstream" => %w[any two], "fledge" => %w[any two], "other" => %w[any other] }, ids)
-  end
-
   # A pin's move rewrites the entries inputs/upstreams.yml names by id,
   # so an id names one entry: two builds of one component are two ids,
   # and a move of one cannot rewrite the other.
@@ -445,7 +408,7 @@ class LicenseAuditTest < Minitest::Test
       { "id" => "openssl", "platforms" => ["x86_64-linux-musl"] },
     ]
 
-    error = assert_raises(ArgumentError) { LicenseAudit.entries({ "components" => components }, {}, "x86_64-linux") }
+    error = assert_raises(ArgumentError) { LicenseAudit.entries({ "components" => components }, "x86_64-linux") }
     assert_includes error.message, "openssl"
   end
 
@@ -526,7 +489,7 @@ class LicenseAuditTest < Minitest::Test
         FileUtils.mkdir_p(File.dirname(File.join(tree, path)))
         File.binwrite(File.join(tree, path), bytes)
       end
-      LicenseAudit.new(platform: "arm64-darwin", tree:, fledge: "0.0.0", readers: TestReaders.all).call
+      LicenseAudit.new(platform: "arm64-darwin", tree:, outfit: "0.0.0", readers: TestReaders.all).call
         .violations.select { |violation| violation.rule == "macos-floor" }.map(&:to_s)
     end
   end
@@ -551,7 +514,7 @@ class LicenseAuditTest < Minitest::Test
 
   def test_reads_the_libraries_elf_pe_and_mach_o_files_need
     TestReaders.need(self, :elf, :macho, :pe)
-    audit = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0", readers: TestReaders.all)
+    audit = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0", readers: TestReaders.all)
     found = audit.compiled({
       "a.so" => Binaries.elf(needed: %w[libc.so.6 libcrypt.so.2]),
       "b.dll" => Binaries.pe(needed: %w[libgmp-10.dll KERNEL32.dll],
@@ -578,7 +541,7 @@ class LicenseAuditTest < Minitest::Test
     readers = Outfit::Binary::Readers.new(commands: TestReaders.all.commands.slice(:elf), install: "Set OUTFIT_LLVM.")
     write("#{ARCH}/stray.bundle", Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib]))
 
-    report = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0", readers:).call
+    report = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0", readers:).call
 
     assert_includes rules(report), ["unreadable", "#{ARCH}/stray.bundle"]
   end
@@ -594,7 +557,7 @@ class LicenseAuditTest < Minitest::Test
     assert_equal report.owners.keys.sort.map { |path| "./#{path}" }, files.keys
     assert(files.each_value.all? { |file| file.fetch("checksums").map { |checksum| checksum.fetch("algorithm") } == %w[SHA1 SHA256] })
     assert_includes relationships, [libruby, "DYNAMIC_LINK", files.fetch("./lib/libcrypt.so.2").fetch("SPDXID")]
-    assert_includes relationships, [libruby, "STATIC_LINK", "SPDXRef-Package-rust-std-fledge"]
+    assert_includes relationships, [libruby, "STATIC_LINK", "SPDXRef-Package-rust-std-macos-linux"]
     assert_equal "LGPL-2.1-or-later", sbom.fetch("packages").find { |package| package["name"].start_with?("libxcrypt") }.fetch("licenseConcluded")
   end
 
@@ -603,7 +566,7 @@ class LicenseAuditTest < Minitest::Test
   # licenses are for others to give. So the heading names the ruby, and
   # the opening says what is not listed.
   def test_notices_say_they_list_the_ruby_and_not_what_is_added_to_it
-    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0")
+    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0")
     text = LicenseAudit::Notices.new(audit_run.call, commit: "5d14416a", map: audit_run.map, version: audit_run.ruby_version).text
 
     assert_equal "The ruby in this folder", text.lines.first.chomp
@@ -618,7 +581,7 @@ class LicenseAuditTest < Minitest::Test
   def test_notices_read_license_texts_as_utf8_whatever_the_default_encoding
     write_gem("ghost", "1.0.0", ["MIT"])
     File.delete(File.join(@tree, "lib/ruby/gems/4.1.0+5/gems/ghost-1.0.0/LICENSE.txt"))
-    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0")
+    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0")
     report = audit_run.call
     default = Encoding.default_external
     verbose = $VERBOSE
@@ -638,7 +601,7 @@ class LicenseAuditTest < Minitest::Test
   end
 
   def test_notices_tell_the_recipient_how_to_replace_the_lgpl_library_and_where_its_source_is
-    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0")
+    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0")
     notices = LicenseAudit::Notices.new(audit_run.call, commit: "5d14416a", map: audit_run.map, version: audit_run.ruby_version)
     text = notices.text
 
@@ -656,12 +619,12 @@ class LicenseAuditTest < Minitest::Test
   # is named: a phone's ruby ships nothing whose source a license asks
   # for.
   def test_only_notices_that_name_a_source_bundle_say_how_to_read_its_version
-    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "5d14416a")
+    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "5d14416a")
     linux = LicenseAudit::Notices.new(audit_run.call, commit: "5d14416a", map: audit_run.map, version: audit_run.ruby_version).text
     Dir.mktmpdir do |tree|
       FileUtils.mkdir_p(File.join(tree, "lib/ruby/4.1.0+5"))
       File.write(File.join(tree, "lib/ruby/4.1.0+5/set.rb"), "class Set; end\n")
-      phone = LicenseAudit.new(platform: "android", tree:, fledge: "5d14416a")
+      phone = LicenseAudit.new(platform: "android", tree:, outfit: "5d14416a")
       android = LicenseAudit::Notices.new(phone.call, commit: "5d14416a", map: phone.map, version: phone.ruby_version).text
 
       assert_includes linux, "Where an address below says TAG, read it as the tag of an Outfit\nrelease that publishes this ruby."
@@ -727,7 +690,7 @@ class LicenseAuditTest < Minitest::Test
     Dir.mktmpdir do |directory|
       assert_equal File.join(@tree, "notices/sources"), linux_bundle(directory).copy_into(@tree)
     end
-    run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0")
+    run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0")
     report = run.call
     owners = report.owners.transform_values(&:id)
 
@@ -749,7 +712,7 @@ class LicenseAuditTest < Minitest::Test
   # Ruby's file.
   def test_the_rubys_description_is_rubys
     write("RUBY_DESCRIPTION", DESCRIPTION)
-    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0")
+    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0")
     report = audit_run.call
 
     assert_empty report.violations.map(&:to_s)
@@ -761,7 +724,7 @@ class LicenseAuditTest < Minitest::Test
     Dir.mktmpdir do |tree|
       File.write(File.join(tree, "RUBY_DESCRIPTION"), DESCRIPTION)
       [*Outfit::Platform.names, *RubyBuilder::Mobile::PLATFORMS.keys].each do |platform|
-        report = LicenseAudit.new(platform:, tree:, fledge: "0.0.0").call
+        report = LicenseAudit.new(platform:, tree:, outfit: "0.0.0").call
 
         assert_equal ["ruby", false], report.owners.fetch("RUBY_DESCRIPTION").then { |owner| [owner.id, owner.first_party] }, platform
       end
@@ -863,7 +826,7 @@ class LicenseAuditTest < Minitest::Test
       end
 
       TestReaders.need(self, :macho)
-      report = LicenseAudit.new(platform: "ios", tree:, fledge: "0.0.0").call
+      report = LicenseAudit.new(platform: "ios", tree:, outfit: "0.0.0").call
 
       assert_empty report.violations.map(&:to_s)
       assert_equal 1, report.present.count { |component| component.id == "gem-csv-3.3.5" }
@@ -906,7 +869,7 @@ class LicenseAuditTest < Minitest::Test
         "x86_64\t#{openssl}\tlib/ruby/4.1.0+5/x86_64-linux-android/openssl.so\n" \
         "x86_64\t#{psych}\tlib/ruby/4.1.0+5/x86_64-linux-android/psych.so\n")
 
-      report = LicenseAudit.new(platform: "android", tree:, fledge: "0.0.0").call
+      report = LicenseAudit.new(platform: "android", tree:, outfit: "0.0.0").call
 
       assert_empty report.violations.map(&:to_s)
       assert_equal "ruby", report.owners.fetch("OutfittedRuby.aar!jni/x86_64/libruby.so").id
@@ -921,7 +884,7 @@ class LicenseAuditTest < Minitest::Test
       File.binwrite(File.join(aar, "jni", "x86_64", "libruby.so"), Binaries.elf(needed: %w[libc.so], payload: "#{MOBILE_LIBRARY} yescrypt-ROMhash"))
       system("zip", "-q", "-r", File.join(tree, "OutfittedRuby.aar"), "jni", chdir: aar, exception: true)
       FileUtils.rm_rf(aar)
-      tampered = LicenseAudit.new(platform: "android", tree:, fledge: "0.0.0").call
+      tampered = LicenseAudit.new(platform: "android", tree:, outfit: "0.0.0").call
       assert_includes rules(tampered), ["static-copyleft", "OutfittedRuby.aar!jni/x86_64/libruby.so"]
     end
   end

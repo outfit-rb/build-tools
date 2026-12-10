@@ -1,47 +1,30 @@
-# Everything a runtime is built from that comes from outside this
+# Everything a ruby is built from that comes from outside this
 # repository, pinned by version and SHA-256. rake ruby reads this file; a
-# download whose SHA-256 differs fails the build. Change a pin on purpose, and
-# run ci.yml's tests before trusting it.
+# download whose SHA-256 differs fails the build. Change a pin on purpose,
+# and run the tests before trusting it.
 
-# Until Ruby 4.1.0, every target's Ruby is Fledge's build of one
-# snapshot of Ruby's master, which musl-ruby, mobile, and ruby-build pin
-# alike (musl-ruby, below). version is the release before it,
-# 4.1.0-preview1.
+# Until Ruby 4.1.0, every platform's ruby is built from one snapshot of
+# Ruby's master, which musl-ruby, mobile, and ruby-build pin alike
+# (musl-ruby, below). The ruby pin's version is the release before it,
+# 4.1.0-preview1, which the watch of Ruby's releases moves.
 #
-# macOS and glibc Linux: Fledge's own build of Ruby, from ruby-build's
-# Ruby pin and musl-ruby's libraries, below, which the runtime's own
-# build compiles (build: fledge; runtimes.md, "Where each platform's
-# Ruby comes from"): on a Mac, where its files declare macOS 26.0,
+# macOS and glibc Linux build ruby-build's Ruby with musl-ruby's
+# libraries, below: on a Mac, where its files declare macOS 26.0,
 # Outfit::Platform::MACOS_MINIMUM, which the build sets, and on glibc
-# Linux in the manylinux_2_28 image (manylinux, below), whose glibc
-# 2.28 every ELF file of the runtime keeps to. The license audit asks
-# for what that build holds (inputs/licenses.yml, ruby_build).
+# Linux in the manylinux_2_28 image (manylinux, below), whose glibc 2.28
+# every ELF file of the ruby keeps to.
 #
-# Windows: Fledge's own build of Ruby (build: fledge), from
-# ruby-build's Ruby pin and musl-ruby's libraries, which the runtime's
-# own build compiles from the msys2 pins below
-# (RubyBuilder::WindowsRuby), on a Windows computer of the runtime's
-# architecture: in MSYS2's UCRT64 environment on x64, and its CLANGARM64
-# environment on ARM64.
+# Windows builds ruby-build's Ruby with musl-ruby's libraries, from the
+# msys2 pins below (RubyBuilder::WindowsRuby), on a Windows computer of
+# the ruby's architecture: in MSYS2's UCRT64 environment on x64, and its
+# CLANGARM64 environment on ARM64.
 #
-# Each platform's Ruby is built from source (build: fledge), and keeps
-# every default gem and every bundled gem its source lists
-# (gems/bundled_gems, RubyBuilder::Pruning.bundled_gems) that its Ruby
-# installs, and prunes any other gem its Ruby adds, so that an app finds
-# exactly what a standard Ruby 4.1 has.
+# Each ruby keeps every default gem and every bundled gem its source
+# lists (gems/bundled_gems, RubyBuilder::Pruning.bundled_gems) that its
+# Ruby installs, and prunes any other gem its Ruby adds, so that a program
+# finds exactly what a standard Ruby 4.1 has.
 ruby:
   version: 4.1.0-preview1
-  platforms:
-    arm64-darwin:
-      build: fledge
-    x86_64-linux:
-      build: fledge
-    aarch64-linux:
-      build: fledge
-    x64-mingw-ucrt:
-      build: fledge
-    aarch64-mingw-ucrt:
-      build: fledge
 
 # llvm-mingw, the compiler that builds the Windows launcher, release
 # 20261020, its UCRT flavor, one asset per computer that builds a

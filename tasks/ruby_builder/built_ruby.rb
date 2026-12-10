@@ -115,8 +115,7 @@ class RubyBuilder
       return sources.fetch("mobile").slice("ruby-ios", *IOS_LIBRARIES) if platform.name == "ios"
 
       PINS.to_h { |name| [name, sources[name]] }
-        .merge("musl-ruby" => sources.fetch("musl-ruby", {}).except("ruby"),
-          "platform" => sources.dig("ruby", "platforms", platform.name))
+        .merge("musl-ruby" => sources.fetch("musl-ruby", {}).except("ruby"))
     end
 
     # +builder+ is the RubyBuilder whose Ruby this is; +folder+ is where

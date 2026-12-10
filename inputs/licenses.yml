@@ -113,16 +113,9 @@ signatures:
 #              text, or a list of folders when it carries more than one
 #   first_party: Outfit's own work, into which no LGPL library may be
 #              linked
-#   archive:   false for an entry that describes only what a runtime
-#              holds and Fledge's own Ruby archive (tasks/ruby_archive.rb)
-#              does not: the launcher, Fledge's extensions
-#   ruby_build: which build of Ruby the entry describes, or a list of
-#              them: upstream (the build of a platform whose Ruby pin
-#              in inputs/sources.yml has no build key, as musl Linux's
-#              and the phones' have none), or fledge (Fledge's own,
-#              tasks/ruby_archive.rb), as the platform's Ruby pin in
-#              inputs/sources.yml says by its build key; an entry
-#              without it describes any
+#   archive:   false for an entry that describes only what a finished
+#              ruby holds and a Ruby archive (tasks/ruby_archive.rb)
+#              does not
 components:
 
 
@@ -134,7 +127,7 @@ components:
   # extension.
   - id: outfit
     name: Outfit's packaging of Ruby for phones
-    version: "{fledge}"
+    version: "{outfit}"
     license: MIT-0
     first_party: true
     kind: program
@@ -154,7 +147,7 @@ components:
 
   # Fledge's own build of Ruby compiles YJIT and ZJIT with the Rust
   # inputs/sources.yml pins under ruby-build, whose commit names it.
-  - id: rust-std-fledge
+  - id: rust-std-macos-linux
     name: The Rust standard library, compiled into Ruby's YJIT and ZJIT
     version: 1.100.1
     license: MIT OR Apache-2.0
@@ -163,7 +156,6 @@ components:
     notice: rust
     ships: compiled into the shared libruby in lib/
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
-    ruby_build: fledge
     embedded:
       - files: ["{prefix}lib/libruby{.so.*.*.*,.*.dylib}"]
         evidence: /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/
@@ -263,7 +255,7 @@ components:
   # runtime keeps its headers, static libraries, and pkg-config files for
   # compiling gems (RubyBuilder::Unix::GEM_LIBRARIES), which Fledge's
   # Ruby archive leaves out.
-  - id: openssl-fledge
+  - id: openssl-macos-linux
     name: OpenSSL, compiled into Ruby's openssl extension, with its headers and static libraries for compiling gems
     version: 3.5.10
     license: Apache-2.0
@@ -272,7 +264,6 @@ components:
     notice: openssl
     ships: "compiled into lib/ruby/{abi}/{arch}/openssl.{so}, and in a runtime as include/openssl/, lib/libssl.a, and lib/libcrypto.a for fledge build to compile gems against"
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
-    ruby_build: fledge
     files: ["{prefix}lib/lib{ssl,crypto}.a", "{prefix}include/openssl/*.h", "{prefix}lib/pkgconfig/{openssl,libssl,libcrypto}.pc"]
     binaries: ["{prefix}lib/lib{ssl,crypto}.a"]
     embedded:
@@ -297,7 +288,7 @@ components:
   # musl runtimes' Ruby takes. It links libyaml statically into psych; a
   # runtime keeps its header and static library for compiling gems, and
   # Fledge's Ruby archive installs neither.
-  - id: libyaml-fledge
+  - id: libyaml-macos-linux
     name: libyaml, compiled into Ruby's psych extension, with its header and static library for compiling gems
     version: 0.2.7
     license: MIT
@@ -306,7 +297,6 @@ components:
     notice: libyaml
     ships: "compiled into lib/ruby/{abi}/{arch}/psych.{so}, and in a runtime as include/yaml.h and lib/libyaml.a for fledge build to compile gems against"
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
-    ruby_build: fledge
     files: ["{prefix}lib/libyaml.a", "{prefix}include/yaml.h", "{prefix}lib/pkgconfig/yaml-0.1.pc"]
     binaries: ["{prefix}lib/libyaml.a"]
     embedded:
@@ -343,7 +333,7 @@ components:
 
   # zlib as Fledge's own build of Ruby compiles it, from the pin the musl
   # runtimes' Ruby takes.
-  - id: zlib-fledge
+  - id: zlib-macos-linux
     name: zlib, compiled into Ruby's zlib extension
     version: 1.4
     license: Zlib
@@ -352,7 +342,6 @@ components:
     notice: zlib
     ships: "compiled into lib/ruby/{abi}/{arch}/zlib.{so}"
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
-    ruby_build: fledge
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/zlib.{so}"]
         evidence: "deflate 1.4 "
@@ -394,7 +383,7 @@ components:
 
   # libffi as Fledge's own build of Ruby compiles it, from the pin the
   # musl runtimes' Ruby takes.
-  - id: libffi-fledge
+  - id: libffi-macos-linux
     name: libffi, compiled into the fiddle gem's extension
     version: 3.8.3
     license: MIT
@@ -403,7 +392,6 @@ components:
     notice: libffi
     ships: compiled into the fiddle gem's extension
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
-    ruby_build: fledge
     embedded:
       - files: ["{prefix}lib/ruby/gems/{abi}/extensions/{gem_arch}/*/fiddle-*/fiddle.{so}"]
         evidence: "3.8.3\0"
@@ -491,7 +479,6 @@ components:
     notice: libxcrypt
     ships: lib/libcrypt.a (a runtime leaves it out)
     platforms: [x86_64-linux, aarch64-linux]
-    ruby_build: [upstream, fledge]
     files: ["{prefix}lib/libcrypt.a"]
     binaries: ["{prefix}lib/libcrypt.a"]
 
@@ -504,7 +491,6 @@ components:
     notice: ca-certificates
     ships: libexec/cert.pem, unmodified
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, ios, android]
-    ruby_build: [upstream, fledge]
     files: ["{prefix}libexec/cert.pem"]
     # The pin's own SHA-256 in inputs/sources.yml (musl-ruby and mobile
     # pin one extract), which a move of the pin rewrites here too.
@@ -525,7 +511,6 @@ components:
     notice: jdx-ruby
     ships: "lines of lib/ruby/{abi}/openssl.rb, and compiled into lib/ruby/{abi}/{arch}/openssl.{so}"
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
-    ruby_build: fledge
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/openssl.rb", "{prefix}lib/ruby/{abi}/{arch}/openssl.{so}"]
         evidence: /etc/pki/tls/certs/ca-bundle.crt
@@ -579,8 +564,8 @@ components:
       - "{prefix}bin/*"
       - "{prefix}{COPYING,COPYING.ja,NEWS.md,README.md}"
       # Ruby's RUBY_DESCRIPTION, which the build copies out of its program
-      # or library (tasks/ruby_builder/ruby_description.rb) for fledge
-      # build to read; no app holds it.
+      # or library (tasks/ruby_builder/ruby_description.rb), for whoever
+      # takes the ruby to read without running it.
       - RUBY_DESCRIPTION
     binaries:
       - "{prefix}bin/ruby"
@@ -600,16 +585,14 @@ components:
       - "{prefix}lib/ruby/{abi}/{arch}/enc/{big5,cesu_8,cp949,emacs_mule,encdb,euc_jp,euc_kr,euc_tw,gb18030,gb2312,gbk,iso_8859_1,iso_8859_10,iso_8859_11,iso_8859_13,iso_8859_14,iso_8859_15,iso_8859_16,iso_8859_2,iso_8859_3,iso_8859_4,iso_8859_5,iso_8859_6,iso_8859_7,iso_8859_8,iso_8859_9,koi8_r,koi8_u,shift_jis,utf_16be,utf_16le,utf_32be,utf_32le,windows_1250,windows_1251,windows_1252,windows_1253,windows_1254,windows_1257,windows_31j}.{so}"
       - "{prefix}lib/ruby/{abi}/{arch}/enc/trans/{big5,cesu_8,chinese,ebcdic,emoji,emoji_iso2022_kddi,emoji_sjis_docomo,emoji_sjis_kddi,emoji_sjis_softbank,escape,gb18030,gbk,iso2022,japanese,japanese_euc,japanese_sjis,korean,single_byte,transdb,utf8_mac,utf_16_32}.{so}"
 
-  # What Fledge's own build of Windows' Ruby holds besides Ruby (the ruby
-  # entry), for a Windows platform whose Ruby pin says build: fledge
-  # (inputs/sources.yml): ruby-build's Ruby, compiled in a pinned MSYS2
-  # (RubyBuilder::WindowsRuby), with the libraries Ruby's extensions
-  # link statically, and the two DLLs it copies from that MSYS2 for gems
-  # compiled against MSYS2's libraries. ruby-win32-fledge's version and
-  # download are those of the Ruby it is compiled from, the snapshot of
-  # Ruby's master that ruby-build pins (ruby), which
+  # What a Windows ruby holds besides Ruby (the ruby entry): ruby-build's
+  # Ruby, compiled in a pinned MSYS2 (RubyBuilder::WindowsRuby), with the
+  # libraries Ruby's extensions link statically, and the two DLLs it
+  # copies from that MSYS2 for gems compiled against MSYS2's libraries.
+  # ruby-win32's version and download are those of the Ruby it is compiled
+  # from, the snapshot of Ruby's master that ruby-build pins (ruby), which
   # tasks/ruby_snapshot.rb moves with ruby's.
-  - id: ruby-win32-fledge
+  - id: ruby-win32
     name: Ruby's win32/win32.c, compiled into Ruby's DLL (Ruby's LEGAL)
     version: 4.1.0dev (master fa7fcd4952)
     license: GPL-1.0-or-later OR Artistic-1.0-Perl
@@ -618,7 +601,6 @@ components:
     notice: ruby
     ships: compiled into Ruby's DLL in ruby/bin/
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    ruby_build: fledge
     embedded:
       - files: ["{prefix}bin/{x64,aarch64}-ucrt-ruby*.dll"]
 
@@ -631,7 +613,6 @@ components:
     notice: openssl
     ships: "compiled into ruby/lib/ruby/{abi}/{arch}/openssl.so, and in a runtime as ruby/include/openssl/, ruby/lib/libssl.a, and ruby/lib/libcrypto.a, each again as a .dll.a file, for fledge build to compile gems against"
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    ruby_build: fledge
     files: ["{prefix}lib/lib{ssl,crypto}.{a,dll.a}", "{prefix}include/openssl/*.h", "{prefix}lib/pkgconfig/{openssl,libssl,libcrypto}.pc"]
     binaries: ["{prefix}lib/lib{ssl,crypto}.{a,dll.a}"]
     embedded:
@@ -647,7 +628,6 @@ components:
     notice: libyaml
     ships: "compiled into ruby/lib/ruby/{abi}/{arch}/psych.so, and in a runtime as ruby/include/yaml.h and ruby/lib/libyaml.a for fledge build to compile gems against"
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    ruby_build: fledge
     files: ["{prefix}lib/libyaml.a", "{prefix}include/yaml.h", "{prefix}lib/pkgconfig/yaml-0.1.pc"]
     binaries: ["{prefix}lib/libyaml.a"]
     embedded:
@@ -663,7 +643,6 @@ components:
     notice: zlib
     ships: "compiled into ruby/lib/ruby/{abi}/{arch}/zlib.so"
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    ruby_build: fledge
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/zlib.{so}"]
         evidence: "deflate 1.4 "
@@ -677,7 +656,6 @@ components:
     notice: libffi
     ships: compiled into the fiddle gem's extension
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    ruby_build: fledge
     embedded:
       - files: ["{prefix}lib/ruby/gems/{abi}/extensions/{gem_arch}/*/fiddle-*/fiddle.{so}"]
         evidence: "3.8.3\0"
@@ -691,7 +669,6 @@ components:
     notice: ca-certificates
     ships: ruby/lib/ruby/{abi}/etc/ssl/cert.pem, unmodified, where Fledge's Ruby looks for its bundle unless SSL_CERT_FILE names another
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    ruby_build: fledge
     files: ["{prefix}lib/ruby/{abi}/etc/ssl/cert.pem"]
     sha256:
       "{prefix}lib/ruby/{abi}/etc/ssl/cert.pem": e356a5219f234da64b8589947e3a6f1ed9fc0906358c8d354d804bf3c0ff2f12
@@ -711,7 +688,6 @@ components:
     notice: [zlib, msys2]
     ships: a shared library in ruby/bin/ruby_builtin_dlls/, for gems compiled against MSYS2's zlib
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    ruby_build: fledge
     files: ["{prefix}bin/ruby_builtin_dlls/libz-1.dll"]
     binaries: ["{prefix}bin/ruby_builtin_dlls/libz-1.dll"]
     embedded:
@@ -727,7 +703,6 @@ components:
     notice: [libffi, msys2]
     ships: a shared library in ruby/bin/ruby_builtin_dlls/, for gems compiled against MSYS2's libffi
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    ruby_build: fledge
     files: ["{prefix}bin/ruby_builtin_dlls/libffi-8.dll"]
     binaries: ["{prefix}bin/ruby_builtin_dlls/libffi-8.dll"]
     embedded:

@@ -145,7 +145,7 @@ class RubyArchiveTest < Minitest::Test
       prefix = File.join(dir, "ruby", "4.1.0-preview1")
       work = File.join(dir, "work")
       ruby = archive("x86_64-linux", work, RubyBuilder.new(platform: Outfit::Platform.find("x86_64-linux"), work:))
-      rust = LicenseEvidence.of("rust-std-fledge")
+      rust = LicenseEvidence.of("rust-std-macos-linux")
       openssl = SOURCES.dig("musl-ruby", "openssl", "version")
       files = {
         "bin/ruby" => Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "ruby (revision #{RubySourcePin.revision}) #{rust} GCC: (Ubuntu 11.4.0)"),

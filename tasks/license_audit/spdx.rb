@@ -39,7 +39,7 @@ class LicenseAudit
         "SPDXID" => "SPDXRef-DOCUMENT",
         "name" => name,
         "documentNamespace" => "https://github.com/setdef/Fledge/spdx/#{name}-#{@commit}-#{digest}",
-        "creationInfo" => { "created" => @created.iso8601, "creators" => ["Tool: fledge-license-audit-#{@commit}"] },
+        "creationInfo" => { "created" => @created.iso8601, "creators" => ["Tool: outfit-license-audit-#{@commit}"] },
         "packages" => [runtime_package(name), *present.map { |component| package(component) }],
         "files" => @report.owners.keys.sort.map { |path| file(path) },
         "hasExtractedLicensingInfos" => extracted(present),

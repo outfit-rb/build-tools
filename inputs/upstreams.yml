@@ -283,7 +283,7 @@ watched:
     checksum: beside
     advisories:
       git: https://github.com/rust-lang/rust
-    licenses: [rust-std-fledge, rust-std-android]
+    licenses: [rust-std-macos-linux, rust-std-android]
     evidence:
       url: https://static.rust-lang.org/dist/channel-rust-{version}.toml
       pattern: '\[pkg\.rustc\]\nversion = "[^"]*"\ngit_commit_hash = "(?<evidence>\h{40})"'
@@ -300,24 +300,24 @@ watched:
     tag: '\Aopenssl-(?<version>\d+\.\d+\.\d+)\z'
     line: 2
     names: [OpenSSL]
-    licenses: [openssl-fledge, openssl-musl, openssl-mobile, openssl-windows]
+    licenses: [openssl-macos-linux, openssl-musl, openssl-mobile, openssl-windows]
     named: [inputs/openssl/mingwarm64.conf]
   libyaml:
     pins: [mobile.libyaml, musl-ruby.libyaml]
     github: yaml/libyaml
     tag: '\A(?<version>\d+\.\d+\.\d+)\z'
-    licenses: [libyaml-mobile, libyaml-musl, libyaml-fledge, libyaml-windows]
+    licenses: [libyaml-mobile, libyaml-musl, libyaml-macos-linux, libyaml-windows]
   libffi:
     pins: [mobile.libffi, musl-ruby.libffi]
     github: libffi/libffi
     tag: '\Av(?<version>\d+\.\d+\.\d+)\z'
-    licenses: [libffi-mobile, libffi-musl, libffi-fledge, libffi-windows]
+    licenses: [libffi-mobile, libffi-musl, libffi-macos-linux, libffi-windows]
   zlib:
     pins: [musl-ruby.zlib]
     github: madler/zlib
     tag: '\Av(?<version>\d+\.\d+(?:\.\d+)*)\z'
     line: 1
-    licenses: [zlib-musl, zlib-fledge, zlib-windows]
+    licenses: [zlib-musl, zlib-macos-linux, zlib-windows]
     named: [mise.toml]
   # curl's page of Mozilla's CA certificates, which links every dated
   # extract it has published.
