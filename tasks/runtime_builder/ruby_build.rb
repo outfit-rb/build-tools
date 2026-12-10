@@ -30,16 +30,22 @@ class RuntimeBuilder
   # source, io-nonblock's specification keeps RubyGems from activating
   # the gem for require "io/nonblock" (Mobile#build_target).
   class RubyBuild
-    # How a Ruby for macOS or Linux is built: a static libruby that
-    # finds its library from the program that holds it, as rv-ruby builds
-    # it for the launcher to link, with YJIT, without Windows' own
+    # How a Ruby for macOS or Linux is built: a shared libruby that finds
+    # its library from the program that loads it, with YJIT, without Windows' own
     # extensions, and with the Ruby running the build as its baseruby;
     # every library is position-independent, since it goes into a
     # program or a shared object; and OpenSSL's folder is /etc/ssl, as a
     # Unix computer's own OpenSSL has it.
-    module Static
+    module Relocatable
+      # On Linux, make links bin/ruby as a position-independent executable:
+      # Ruby's configure asks for PIE only when it builds no shared libruby
+      # (configure.ac, "enable PIE if possible"), and EXE_LDFLAGS, which
+      # defaults to LDFLAGS, is what Ruby's Makefile links its programs with,
+      # and not libruby (template/Makefile.in).
+      PIE = ["EXE_LDFLAGS=$(LDFLAGS) -pie"].freeze
+
       def self.options
-        ["--enable-load-relative", "--disable-shared", "--enable-yjit", "--with-baseruby=#{RbConfig.ruby}", "--with-out-ext=win32,win32ole"]
+        ["--enable-load-relative", "--enable-shared", "--enable-yjit", "--with-baseruby=#{RbConfig.ruby}", "--with-out-ext=win32,win32ole"]
       end
 
       def self.pic = ["-fPIC"]
@@ -83,11 +89,13 @@ class RuntimeBuilder
     # PATH, say). +certificates+ edits OpenSSL's source and Ruby's
     # openssl.rb for how the Ruby finds CA certificates: Certificates, as
     # rv-ruby's Ruby finds them, or SystemCertificates. +library+ is how
-    # Ruby is built, Static or Shared, and +runner+ runs each step and
+    # Ruby is built, Relocatable or Shared, and +runner+ runs each step and
     # gives each path as its programs read it: the builder itself
-    # (RuntimeBuilder#run and #path), or an Msys2.
+    # (RuntimeBuilder#run and #path), or an Msys2. +make_options+ are
+    # variables make takes beside the Makefile's, when it builds and when
+    # it installs.
     def initialize(builder:, build_dir:, pins:, edits:, openssl_target:, openssl_options: [], options: [], ldflags: "-static-libgcc",
-      library_path: nil, env: {}, certificates: Certificates, library: Static, runner: builder
+      library_path: nil, env: {}, certificates: Certificates, library: Relocatable, runner: builder, make_options: []
     )
       @builder = builder
       @build_dir = build_dir
@@ -102,6 +110,7 @@ class RuntimeBuilder
       @certificates = certificates
       @library = library
       @runner = runner
+      @make_options = make_options
     end
 
     # Builds the libraries and Ruby, installs Ruby into +prefix+, and
@@ -118,8 +127,8 @@ class RuntimeBuilder
       # the extconf.rb of an extension, which a Windows miniruby runs, looks
       # for them (ext/openssl/extconf.rb, the OpenSSL library directory).
       logged("ruby-configure", "./configure", *configure_options(prefix, deps), chdir: source, env:)
-      logged("ruby-make", "make", "-j#{Etc.nprocessors}", chdir: source, env:)
-      logged("ruby-install", "make", "install-nodoc", chdir: source, env:)
+      logged("ruby-make", "make", "-j#{Etc.nprocessors}", *@make_options, chdir: source, env:)
+      logged("ruby-install", "make", "install-nodoc", *@make_options, chdir: source, env:)
       ca = @pins.fetch("ca-certificates")
       bundle = bundle(prefix)
       FileUtils.mkdir_p(File.dirname(bundle))

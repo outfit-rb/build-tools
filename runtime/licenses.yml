@@ -113,9 +113,8 @@ signatures:
 #   source:    the runtime/sources.yml pin of its source, for LGPL code
 #   notice:    the folder of runtime/notices/ that holds its license
 #              text, or a list of folders when it carries more than one
-#   first_party: Fledge's own work, which NOTICES.txt and
-# docs/reference/licensing.md              name as Fledge's, and into which no
-# LGPL library may be              linked
+#   first_party: Outfit's own work, into which no LGPL library may be
+#              linked
 #   archive:   false for an entry that describes only what a runtime
 #              holds and Fledge's own Ruby archive (tasks/ruby_archive.rb)
 #              does not: the launcher, Fledge's extensions
@@ -127,50 +126,7 @@ signatures:
 #              runtime/sources.yml says by its build key; an entry
 #              without it describes any
 components:
-  - id: fledge
-    name: Fledge launcher and RubyGems defaults
-    version: "{fledge}"
-    license: MIT
-    first_party: true
-    kind: program
-    archive: false
-    supplier: "Organization: setdef"
-    download: https://github.com/setdef/Fledge
-    notice: fledge
-    ships: "the program the app's user runs; bin/ruby on macOS and Linux, and ruby/bin/ruby.exe and rubyw.exe on Windows, which hold Fledge's code beside Ruby's; and {prefix}lib/ruby/{abi}/rubygems/defaults/operating_system.rb"
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, aarch64-mingw-ucrt]
-    files:
-      - launcher
-      - launcher.exe
-      - launcherw.exe
-      - {glob: "{prefix}lib/ruby/{abi}/rubygems/defaults/operating_system.rb", contains: "Fledge's RubyGems defaults"}
-    binaries: [launcher, launcher.exe, launcherw.exe]
-    # bin/ruby on macOS and Linux is Ruby's main.c with Fledge's code that
-    # chooses its locale and hands an app's own program back to its
-    # launcher (runtime/launcher/ruby_main.c), and so
-    # are ruby.exe and rubyw.exe on Windows, in place of the ones Ruby's
-    # build installs (runtime/launcher/windows_relaunch.c).
-    embedded:
-      - files: ["{prefix}bin/ruby", "{prefix}bin/{ruby,rubyw}.exe"]
-        evidence: "ruby: could not run "
 
-  # A phone's app has no Fledge launcher: the host app the project
-  # fledge ios project or fledge android project writes starts Ruby through
-  # the embedding API, so of this component a phone's runtime holds only
-  # the RubyGems defaults, in each Ruby it carries.
-  - id: fledge-mobile
-    name: Fledge's RubyGems defaults
-    version: "{fledge}"
-    license: MIT
-    first_party: true
-    kind: files
-    supplier: "Organization: setdef"
-    download: https://github.com/setdef/Fledge
-    notice: fledge
-    ships: lib/ruby/{abi}/rubygems/defaults/operating_system.rb in the runtime's Ruby (in each slice of the XCFramework, on iOS), which RubyGems loads as the app's Ruby starts
-    platforms: [ios, android]
-    files:
-      - {glob: "{prefix}lib/ruby/{abi}/rubygems/defaults/operating_system.rb", contains: "Fledge's RubyGems defaults"}
 
   # The mobile runtimes' one library (ADR 099): Fledge's embedding API
   # (runtime/mobile/), compiled with Ruby into the binary of
@@ -220,23 +176,23 @@ components:
     kind: program
     download: https://github.com/rust-lang/rust/tree/1.100.1
     notice: rust
-    ships: compiled into the launcher, bin/ruby, and the static libruby in lib/, which mkmf links against
+    ships: compiled into the shared libruby in lib/
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
     ruby_build: fledge
     embedded:
-      - files: [launcher, "{prefix}bin/ruby", "{prefix}lib/libruby*-static.a"]
+      - files: ["{prefix}lib/libruby{.so.*.*.*,.*.dylib}"]
         evidence: /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/
 
   - id: gcc-runtime
-    name: GCC's runtime library (libgcc), linked statically into the launcher and bin/ruby (-static-libgcc)
+    name: GCC's runtime library (libgcc), linked statically into bin/ruby and libruby (-static-libgcc)
     version: 14.2.1
     license: GPL-3.0-or-later WITH GCC-exception-3.1
     kind: program
     download: https://gcc.gnu.org/
-    ships: compiled into the launcher and bin/ruby
+    ships: compiled into bin/ruby and the shared libruby in lib/
     platforms: [x86_64-linux, aarch64-linux]
     embedded:
-      - files: [launcher, bin/ruby]
+      - files: [bin/ruby, "lib/libruby.so.*.*.*"]
         evidence: "GCC: ("
 
   # The musl runtimes build their Ruby from source in Alpine,
@@ -249,22 +205,22 @@ components:
     kind: program
     download: https://github.com/rust-lang/rust/tree/1.96.1
     notice: rust
-    ships: compiled into the launcher, bin/ruby, and the static libruby in lib/, which mkmf links against
+    ships: compiled into the shared libruby in lib/
     platforms: [x86_64-linux-musl, aarch64-linux-musl]
     embedded:
-      - files: [launcher, "{prefix}bin/ruby", "{prefix}lib/libruby*-static.a"]
+      - files: ["{prefix}lib/libruby{.so.*.*.*,.*.dylib}"]
         evidence: /rustc/31fca3adb283cc9dfd56b49cdee9a96eb9c96ffd/
 
   - id: gcc-runtime-musl
-    name: GCC's runtime library (libgcc), linked statically into the launcher, bin/ruby, and Ruby's extensions (-static-libgcc)
+    name: GCC's runtime library (libgcc), linked statically into bin/ruby, libruby, and Ruby's extensions (-static-libgcc)
     version: 15.2.0
     license: GPL-3.0-or-later WITH GCC-exception-3.1
     kind: program
     download: https://gcc.gnu.org/
-    ships: compiled into the launcher, bin/ruby, and the extensions in lib/ruby/
+    ships: compiled into bin/ruby, the shared libruby in lib/, and the extensions in lib/ruby/
     platforms: [x86_64-linux-musl, aarch64-linux-musl]
     embedded:
-      - files: [launcher, bin/ruby]
+      - files: [bin/ruby, "lib/libruby.so.*.*.*"]
         evidence: "GCC: (Alpine 15.2.0) 15.2.0"
 
   - id: gcc-runtime-msys2
@@ -617,11 +573,11 @@ components:
     supplier: "Organization: Ruby core team"
     download: https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-20261208-fa7fcd4952/snapshot-master.tar.gz
     notice: ruby
-    ships: "compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, on Android, libfledgeruby, and on Windows, Ruby's DLL in ruby/bin/ and, as main.c, ruby.exe and rubyw.exe beside it), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries"
+    ships: "compiled into its shared libruby in lib/ (on iOS, FledgeRuby.framework, on Android, libfledgeruby, and on Windows, Ruby's DLL in ruby/bin/), with bin/ruby (on Windows, ruby.exe and rubyw.exe), its main.c, beside it, and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries"
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, aarch64-mingw-ucrt, ios, android]
     fallback: true
     embedded:
-      - files: [launcher, "{prefix}bin/ruby", "{prefix}bin/{x64,aarch64}-ucrt-ruby*.dll", FledgeRuby.xcframework/*/FledgeRuby.framework/FledgeRuby, FledgeRuby.aar!jni/*/libfledgeruby.so]
+      - files: ["{prefix}lib/libruby{.so.*.*.*,.*.dylib}", "{prefix}bin/{x64,aarch64}-ucrt-ruby*.dll", FledgeRuby.xcframework/*/FledgeRuby.framework/FledgeRuby, FledgeRuby.aar!jni/*/libfledgeruby.so]
         evidence: "fa7fcd4952"
     files:
       - "{prefix}lib/ruby/{abi}/**"
@@ -631,7 +587,7 @@ components:
       - FledgeRuby.xcframework/*/FledgeRuby.framework/Headers/**
       - "{prefix}share/**"
       - "{prefix}lib/pkgconfig/**"
-      - "{prefix}lib/libruby*-static.a"
+      - "{prefix}lib/libruby{.so,.so.*,.dylib,.*.dylib}"
       - "{prefix}lib/lib*-ruby*.dll.a"
       - "{prefix}bin/*"
       - "{prefix}{COPYING,COPYING.ja,NEWS.md,README.md}"
@@ -643,7 +599,7 @@ components:
       - "{prefix}bin/ruby"
       - "{prefix}bin/{ruby,rubyw}.exe"
       - "{prefix}bin/*-ruby*.dll"
-      - "{prefix}lib/libruby*-static.a"
+      - "{prefix}lib/libruby{.so.*.*.*,.*.dylib}"
       - "{prefix}lib/lib*-ruby*.dll.a"
       # Ruby's own extensions, by name, so that a file nobody listed fails.
       # digest/crc32 is Ruby's own code: "a clean implementation derived

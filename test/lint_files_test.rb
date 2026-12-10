@@ -22,13 +22,11 @@ class LintFilesTest < Minitest::Test
   def test_the_c_is_the_launchers_and_the_mobile_embedding_apis
     sources = LintFiles.c(ROOT)
 
-    assert_includes sources, "runtime/launcher/unix.c"
-    assert_includes sources, "runtime/mobile/mobile.h"
     assert(sources.all? { |path| path.match?(%r{\Aruntime/(?:launcher|mobile)/.*\.[ch]\z}) })
   end
 
   def test_the_workflows_are_github_actions
-    assert_includes LintFiles.workflows(ROOT), ".github/workflows/fast.yml"
+    assert_includes LintFiles.workflows(ROOT), ".github/workflows/ruby-builds.yml"
   end
 
   def test_a_file_a_build_left_in_the_working_copy_is_in_none_of_the_gates_lists

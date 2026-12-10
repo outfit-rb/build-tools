@@ -30,14 +30,13 @@ class RubyArchivePruningTest < Minitest::Test
   end
 
   # An installed prefix, with something of each kind: what a runtime
-  # removes, and what mkmf, Lota's CMake, and the static libruby read.
+  # removes, and what mkmf, Lota's CMake, and libruby read.
   def write_prefix(prefix, arch)
     files = %W[
       bin/ruby
       bin/bootsnap
       bin/csv
       include/ruby-4.1.0+5/ruby.h
-      lib/libruby.4.1-static.a
       lib/pkgconfig/ruby-4.1.pc
       #{RUBY}/#{arch}/zlib.so
       #{RUBY}/#{arch}/stray.a
@@ -55,6 +54,7 @@ class RubyArchivePruningTest < Minitest::Test
       FileUtils.mkdir_p(File.dirname(File.join(prefix, file)))
       FileUtils.touch(File.join(prefix, file))
     end
+    write_libruby(prefix, arch)
     FileUtils.mkdir_p(File.join(prefix, GEMS, "specifications"))
     { "csv" => "3.3.5", "newer" => "1.0.0", "bigdecimal" => "4.0.1", "bootsnap" => "1.0.0", "nkf" => "0.3.0" }.each do |name, version|
       spec = Gem::Specification.new do |gem|
@@ -65,6 +65,22 @@ class RubyArchivePruningTest < Minitest::Test
         gem.executables = [name] if %w[bootsnap csv].include?(name)
       end
       File.write(File.join(prefix, GEMS, "specifications", "#{name}-#{version}.gemspec"), spec.to_ruby)
+    end
+  end
+
+  # The shared libruby, under the names Ruby's install gives it: on Linux
+  # its file, named for its full version, and the links named for its
+  # ABI and for none; on macOS its file, named for its ABI, and the link
+  # named for none.
+  def write_libruby(prefix, arch)
+    lib = File.join(prefix, "lib")
+    if arch.end_with?("linux")
+      FileUtils.touch(File.join(lib, "libruby.so.4.1.0"))
+      File.symlink("libruby.so.4.1.0", File.join(lib, "libruby.so.4.1"))
+      File.symlink("libruby.so.4.1", File.join(lib, "libruby.so"))
+    else
+      FileUtils.touch(File.join(lib, "libruby.4.1.dylib"))
+      File.symlink("libruby.4.1.dylib", File.join(lib, "libruby.dylib"))
     end
   end
 
@@ -98,8 +114,8 @@ class RubyArchivePruningTest < Minitest::Test
     end
   end
 
-  # What a runtime keeps and an archive too: Ruby's headers, the static
-  # libruby, the libraries, the pkg-config file Lota's CMake reads, and
+  # What a runtime keeps and an archive too: Ruby's headers, the
+  # libraries, the pkg-config file Lota's CMake reads, and
   # the CA bundle. What goes is what no program reads: debug symbols,
   # static libraries, and gems' headers in lib/ruby, documentation, the
   # Java sources of JRuby's nkf, and a gem that is not Ruby's own.
@@ -107,7 +123,6 @@ class RubyArchivePruningTest < Minitest::Test
     bin/csv
     bin/ruby
     include/ruby-4.1.0+5/ruby.h
-    lib/libruby.4.1-static.a
     lib/pkgconfig/ruby-4.1.pc
     #{GEMS}/gems/csv-3.3.5/lib/csv.rb
     #{GEMS}/gems/newer-1.0.0/lib/newer.rb
@@ -121,10 +136,10 @@ class RubyArchivePruningTest < Minitest::Test
 
   def test_a_linux_archive_is_pruned_as_a_runtime_is_and_its_debug_information_stripped
     prune("x86_64-linux", "x86_64-linux") do |prefix, files, ran|
-      assert_equal [*KEPT, "#{RUBY}/x86_64-linux/zlib.so"].sort, files
+      assert_equal [*KEPT, "#{RUBY}/x86_64-linux/zlib.so", "lib/libruby.so", "lib/libruby.so.4.1", "lib/libruby.so.4.1.0"].sort, files
       assert_equal [
         ["strip", "--strip-debug", File.join(prefix, RUBY, "x86_64-linux", "zlib.so")],
-        ["strip", "-S", File.join(prefix, "lib", "libruby.4.1-static.a")],
+        ["strip", "-S", File.join(prefix, "lib", "libruby.so.4.1.0")],
       ], ran
     end
   end
@@ -153,13 +168,12 @@ class RubyArchivePruningTest < Minitest::Test
   end
 
   # A Mac's extensions carry their debug information in .dSYM folders,
-  # which go, and the static libruby is stripped of its debug map as a
-  # runtime's is; a Mac's extensions are not stripped, as a runtime's
-  # are not.
-  def test_a_macs_archive_loses_its_dsym_folders_and_the_debug_map_of_its_static_libruby
+  # which go, and libruby is stripped of its debug map; a Mac's
+  # extensions are not stripped, as a runtime's are not.
+  def test_a_macs_archive_loses_its_dsym_folders_and_the_debug_map_of_its_libruby
     prune("arm64-darwin", "arm64-darwin") do |prefix, files, ran|
-      assert_equal [*KEPT, "#{RUBY}/arm64-darwin/zlib.so"].sort, files
-      assert_equal [["strip", "-S", File.join(prefix, "lib", "libruby.4.1-static.a")]], ran
+      assert_equal [*KEPT, "#{RUBY}/arm64-darwin/zlib.so", "lib/libruby.4.1.dylib", "lib/libruby.dylib"].sort, files
+      assert_equal [["strip", "-S", File.join(prefix, "lib", "libruby.4.1.dylib")]], ran
     end
   end
 end

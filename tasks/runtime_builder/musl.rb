@@ -15,37 +15,26 @@ class RuntimeBuilder
   # builds link the standard library's extensions into their own
   # bin/ruby, where a launcher linked against their libruby cannot reach
   # them. It is configured as rv-ruby's
-  # glibc builds are, a static libruby that finds its library from the
-  # program that holds it, with YJIT, but with each extension a shared
+  # glibc builds are, a shared libruby that finds its library from the
+  # program that loads it, with YJIT, with each extension a shared
   # object, as on glibc, and OpenSSL, libyaml, libffi, and zlib built
   # from their pinned sources and linked statically into the extensions
   # that use them. musl itself is the computer's: every musl Linux has
   # it, as every glibc Linux has glibc, and its own crypt(3) serves
   # String#crypt, so no libxcrypt ships.
   class Musl < Unix
-    # The only libraries the launcher and bin/ruby may need: musl's C
-    # library, which is also its dynamic linker.
-    ALLOWED = /\A(?:libc\.musl-(?:x86_64|aarch64)\.so\.1|ld-musl-(?:x86_64|aarch64)\.so\.1)\z/
+    # The only libraries bin/ruby and libruby may need: musl's C library,
+    # which is also its dynamic linker, and the ruby's own libruby.
+    ALLOWED = /\A(?:libc\.musl-(?:x86_64|aarch64)\.so\.1|ld-musl-(?:x86_64|aarch64)\.so\.1|libruby\.so\.[\d.]+)\z/
 
     # The architecture of each musl target, as OpenSSL's Configure names
     # its Linux targets.
     ARCHES = { "x86_64-linux-musl" => "x86_64", "aarch64-linux-musl" => "aarch64" }.freeze
 
-    def compile(output, sources, _rpath)
-      cc = ENV.fetch("CC", "cc")
-      analyze_with_gcc(cc, sources)
-      static = File.join(@prefix, "lib", "libruby-static.a")
-      FileUtils.mkdir_p(File.dirname(output))
-      objects = compile_objects(cc, output, sources, *Hardening::COMPILE.fetch(:musl))
-      @builder.run(cc, *objects, *Hardening::LINK.fetch(:musl), "-rdynamic", "-static-libgcc",
-        "-Wl,--whole-archive", static, "-Wl,--no-whole-archive", *libruby_libraries, "-o", output)
-      @builder.run("strip", "--strip-unneeded", output)
-      check_dynamic_section(output)
-    end
-
-    # Strips the extensions.
+    # Strips the extensions, and checks what bin/ruby needs.
     def finish(stage)
       Pruning.strip_extensions(@builder, File.join(stage, "lib", "ruby"))
+      check_dynamic_section(File.join(stage, "bin", "ruby"))
     end
 
     # Builds Ruby, and the libraries its extensions link statically, from
@@ -53,7 +42,8 @@ class RuntimeBuilder
     # Unix recipe copies a runtime from.
     private def unpack_ruby
       RubyBuild.new(builder: @builder, build_dir: @build_dir, pins: @builder.sources.fetch("musl-ruby"), edits: [],
-        openssl_target: "linux-#{ARCHES.fetch(@builder.platform.name)}").call
+        openssl_target: "linux-#{ARCHES.fetch(@builder.platform.name)}",
+        ldflags: ["-static-libgcc", *Hardening::RUBY_LINK.fetch(:musl)].join(" "), make_options: RubyBuild::Relocatable::PIE).call
     end
 
     # The bundled gems of the source RubyBuild built Ruby from, which
@@ -70,18 +60,8 @@ class RuntimeBuilder
       File.join(@build_dir, "deps")
     end
 
-    # The libraries libruby-static.a needs, as its own Ruby links them
-    # (RbConfig's LIBS), which on musl are all in its C library.
-    private def libruby_libraries
-      %w[-lm -lpthread]
-    end
-
     def hardening_kind
       :musl
-    end
-
-    private def os_file
-      "linux.c"
     end
 
     private def check_dynamic_section(output)

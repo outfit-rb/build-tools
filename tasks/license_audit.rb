@@ -448,7 +448,7 @@ class LicenseAudit
       found = binary.macos_minimum
       next if found && Gem::Version.new(found) <= Gem::Version.new(floor)
 
-      violate("macos-floor", path, "#{found ? "needs macOS #{found}" : 'names no macOS it runs on'}, and Fledge's macOS apps run on macOS #{floor} and later")
+      violate("macos-floor", path, "#{found ? "needs macOS #{found}" : 'names no macOS it runs on'}, and a ruby for macOS runs on macOS #{floor} and later")
     end
   end
 

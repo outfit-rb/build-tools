@@ -9,7 +9,6 @@ class RuntimeBuilderKeyTest < Minitest::Test
   FILES = {
     "runtime/sources.yml" => "ruby: 4.1.0\n",
     "runtime/launcher/main.c" => "int main(void) { return 0; }\n",
-    "runtime/audited.yml" => "audited: one\n",
     "tasks/runtime_builder.rb" => "# builder\n",
     "tasks/runtime_builder/linux.rb" => "# linux\n",
     "lib/fledge/version.rb" => "# version\n",
@@ -100,13 +99,6 @@ class RuntimeBuilderKeyTest < Minitest::Test
 
     assert_equal("its toolchain changed since it was built", key(toolchain: { "cc --version" => "cc 15" }).mismatch(recorded))
     assert_equal("its build changed since it was built", key(describing: "x86_64-linux on aarch64-linux, Fledge 1").mismatch(recorded))
-  end
-
-  def test_the_record_a_run_of_ci_writes_is_not_an_input
-    recorded = key.to_json
-    write("runtime/audited.yml", "audited: two\n")
-
-    assert_nil(key.mismatch(recorded))
   end
 
   def test_several_changes_are_all_named

@@ -8,11 +8,8 @@
 require "fileutils"
 
 class RuntimeBuilder
-  # What every recipe shares: the builder, the folder it works in, and
-  # where the launcher's sources are.
+  # What every recipe shares: the builder and the folder it works in.
   class Recipe
-    LAUNCHER = File.join(ROOT, "runtime", "launcher")
-
     # What a gem fledge build compiles finds of OpenSSL and libyaml, the
     # libraries the runtime's Ruby linked into its openssl and psych
     # extensions, which no computer an app goes to can be counted on to
@@ -60,34 +57,23 @@ class RuntimeBuilder
       [@builder.platform.name]
     end
 
-    # The kind of program this recipe compiles, for RuntimeBuilder::Hardening
-    # (:glibc, :musl, :darwin, or :windows), or nil where it compiles
-    # none.
+    # The kind of program this recipe's ruby ships, for
+    # RuntimeBuilder::Hardening (:glibc, :musl, :darwin, or :windows), or
+    # nil where it ships none.
     def hardening_kind
       nil
     end
 
-    # The programs this recipe compiled in +stage+: those Hardening reads.
+    # The programs of the ruby in +stage+: those Hardening reads.
     def programs(_stage)
       []
     end
 
-    # The object files, one array for each program, that this recipe
-    # linked its programs from, which Hardening reads too (as the kind's
-    # objects: :glibc_objects, :musl_objects, or :darwin_objects): none.
-    def objects
-      []
-    end
-
-    # Raises, naming what each compiled program lacks, when one lacks a
-    # protection Hardening asks for (+stage+ is the runtime's folder).
-    # A program's object files are read too, where the program holds
-    # libruby, whose own canary and checked calls would otherwise pass
-    # for Fledge's.
+    # Raises, naming what each program lacks, when one lacks a protection
+    # Hardening asks for (+stage+ is the runtime's folder).
     def verify_hardening(stage)
       kind = hardening_kind or return
       Hardening.new(kind:, readers:).check(programs(stage))
-      Hardening.new(kind: :"#{kind}_objects", readers:).check(objects) unless objects.empty?
     end
 
     # The tools the license audit reads the runtime's compiled files with

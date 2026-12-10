@@ -64,21 +64,6 @@ require_relative "../lib/fledge/version"
 class RuntimeBuilder
   ROOT = File.expand_path("..", __dir__)
 
-  # Compiler warnings the launcher must build without. Ruby's headers are
-  # included with -isystem, so these apply to Fledge's code only.
-  WARNINGS = %w[
-    -Wall
-    -Wextra
-    -Werror
-    -Wpedantic
-    -Wshadow
-    -Wstrict-prototypes
-    -Wmissing-prototypes
-    -Wformat=2
-    -Wconversion
-    -Wsign-conversion
-  ].freeze
-
   # The systems whose platforms have a copyleft runtime (ADR 108).
   COPYLEFT_SYSTEMS = %w[linux windows].freeze
 
@@ -434,15 +419,6 @@ class RuntimeBuilder
 
   # The glob of a Ruby library's folder named for its version, in lib/ruby.
   ABI_FOLDER = "[0-9]*.*/"
-
-  # Puts Fledge's rubygems/defaults/operating_system.rb into the Ruby
-  # library at +ruby+ (a lib/ruby folder), replacing any there; see the
-  # file's own comment.
-  def install_rubygems_defaults(ruby)
-    defaults = File.join(ruby, RuntimeBuilder.ruby_abi(ruby), "rubygems", "defaults")
-    FileUtils.mkdir_p(defaults)
-    FileUtils.cp(File.join(ROOT, "runtime", "rubygems", "operating_system.rb"), defaults)
-  end
 
   private def recipe_class
     if mobile?

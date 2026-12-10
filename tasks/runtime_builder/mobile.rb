@@ -254,7 +254,6 @@ class RuntimeBuilder
       # Fiddle::DLError on a phone as on a desktop.
       Pruning.prune(ruby, bundled_gems)
       Certificates.point_openssl_rb(ruby)
-      @builder.install_rubygems_defaults(ruby)
     end
 
     # The bundled gems the Ruby's own source lists (Pruning.bundled_gems),

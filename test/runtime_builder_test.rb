@@ -250,8 +250,8 @@ class RuntimeBuilderTest < Minitest::Test
     TestReaders.need(self, :elf)
     rust = LicenseEvidence.of("rust-std-fledge")
     {
-      "launcher" => Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "#{RubySourcePin.revision} #{rust} GCC: ("),
-      "bin/ruby" => Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "#{RubySourcePin.revision} #{rust} GCC: ( ruby: could not run "),
+      "lib/libruby.so.4.1.0" => Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "#{RubySourcePin.revision} #{rust} GCC: ("),
+      "bin/ruby" => Binaries.elf(needed: %w[libc.so.6], payload: "GCC: ("),
       "lib/libcrypt.so.2" => Binaries.elf(needed: %w[libc.so.6], payload: "XCRYPT_4.4\0yescrypt-ROMhash"),
       "lib/ruby/4.0.0/set.rb" => "class Set; end\n",
       "libexec/cert.pem" => CaBundles.curl,
@@ -259,6 +259,7 @@ class RuntimeBuilderTest < Minitest::Test
       FileUtils.mkdir_p(File.dirname(File.join(root, path)))
       File.binwrite(File.join(root, path), bytes)
     end
+    File.symlink("libruby.so.4.1.0", File.join(root, "lib", "libruby.so.4.1"))
     root
   end
 
@@ -267,7 +268,7 @@ class RuntimeBuilderTest < Minitest::Test
       report = nil
       out, = capture_io { report = builder("x86_64-linux").license(linux_stage(stage)) }
 
-      assert_equal "x86_64-linux: 5 files in 6 components meet the license policy\n", out
+      assert_equal "x86_64-linux: 6 files in 5 components meet the license policy\n", out
       assert_empty report.violations
       assert_equal %w[NOTICES.txt sbom.spdx.json], Dir.children(File.join(stage, "notices")).sort
       notices = File.read(File.join(stage, "notices/NOTICES.txt"))
@@ -277,11 +278,10 @@ class RuntimeBuilderTest < Minitest::Test
       assert_includes notices, "=== libxcrypt/COPYING.LIB"
       sbom = JSON.parse(File.read(File.join(stage, "notices/sbom.spdx.json")))
       commit = LicenseAudit.commit
-      assert_includes notices, "https://github.com/setdef/Fledge/tree/#{commit}"
       assert_equal "fledge-runtime-x86_64-linux", sbom.fetch("name")
       assert_equal ["Tool: fledge-license-audit-#{commit}"], sbom.dig("creationInfo", "creators")
       refute_includes [notices, JSON.generate(sbom)].join, Fledge::VERSION
-      assert_equal %w[./bin/ruby ./launcher ./lib/libcrypt.so.2 ./lib/ruby/4.0.0/set.rb ./libexec/cert.pem],
+      assert_equal %w[./bin/ruby ./lib/libcrypt.so.2 ./lib/libruby.so.4.1 ./lib/libruby.so.4.1.0 ./lib/ruby/4.0.0/set.rb ./libexec/cert.pem],
         sbom.fetch("files").map { |file| file.fetch("fileName") }
     end
   end
@@ -430,14 +430,15 @@ class RuntimeBuilderTest < Minitest::Test
   end
 
   # mkmf links the test program of every have_func and have_library
-  # against the static libruby in $(libdir), so a runtime keeps it beside
-  # lib/ruby, stripped of the debug sections a link never reads;
+  # against libruby in $(libdir), and bin/ruby and the extensions load it,
+  # so a runtime keeps it beside lib/ruby, with libxcrypt, which it links,
+  # and the links that name each as its users were linked with;
   # libxcrypt's static library and crypt.h stay out, and so do zlib's,
   # whose shared library every Linux provides. OpenSSL's and libyaml's
   # headers, static libraries, and pkg-config files come, from the prefix
-  # the Ruby's libraries were built into, so that a gem fledge build
-  # compiles links the OpenSSL the runtime's Ruby has.
-  def test_a_unix_runtime_keeps_the_static_libruby_and_the_libraries_gems_compile_against
+  # the Ruby's libraries were built into, so that a gem compiled against
+  # the runtime links the OpenSSL its Ruby has.
+  def test_a_unix_runtime_keeps_the_shared_libruby_and_the_libraries_gems_compile_against
     Dir.mktmpdir do |dir|
       prefix = File.join(dir, "prefix")
       make_files(prefix, %w[
@@ -448,7 +449,8 @@ class RuntimeBuilderTest < Minitest::Test
         include/openssl/ssl.h
         include/yaml.h
         include/zlib.h
-        lib/libruby.4.1-static.a
+        lib/libruby.so.4.1.0
+        lib/libcrypt.so.2
         lib/libcrypt.a
         lib/libssl.a
         lib/libcrypto.a
@@ -460,6 +462,9 @@ class RuntimeBuilderTest < Minitest::Test
         lib/ruby/4.1.0+5/rubygems.rb
         libexec/cert.pem
       ])
+      File.symlink("libruby.so.4.1.0", File.join(prefix, "lib/libruby.so.4.1"))
+      File.symlink("libruby.so.4.1", File.join(prefix, "lib/libruby.so"))
+      File.symlink("libcrypt.so.2", File.join(prefix, "lib/libcrypt.so"))
       %w[openssl libssl libcrypto yaml-0.1].each do |name|
         File.write(File.join(prefix, "lib/pkgconfig/#{name}.pc"), "prefix=${pcfiledir}/../..\nlibdir=${prefix}/lib\n")
       end
@@ -472,11 +477,15 @@ class RuntimeBuilderTest < Minitest::Test
 
       recipe.__send__(:copy_ruby, stage)
 
-      assert_equal %w[lib/libcrypto.a lib/libruby.4.1-static.a lib/libssl.a lib/libyaml.a], kept(stage).grep(/\.a\z/).sort
+      assert_equal %w[lib/libcrypto.a lib/libssl.a lib/libyaml.a], kept(stage).grep(/\.a\z/).sort
+      assert_equal %w[lib/libcrypt.so lib/libcrypt.so.2 lib/libruby.so lib/libruby.so.4.1 lib/libruby.so.4.1.0],
+        kept(stage).grep(/\.so/).sort
+      assert_equal "libruby.so.4.1", File.readlink(File.join(stage, "lib/libruby.so"))
+      assert_equal "libcrypt.so.2", File.readlink(File.join(stage, "lib/libcrypt.so"))
       assert_equal %w[lib/pkgconfig/libcrypto.pc lib/pkgconfig/libssl.pc lib/pkgconfig/openssl.pc lib/pkgconfig/yaml-0.1.pc],
         kept(stage).grep(%r{\Alib/pkgconfig/}).sort
       assert_equal %w[include/openssl/ssl.h include/ruby-4.1.0+5/ruby.h include/yaml.h], kept(stage).grep(%r{\Ainclude/}).sort
-      assert_equal [["strip", "-S", File.join(stage, "lib/libruby.4.1-static.a")]], commands.ran
+      assert_empty commands.ran, "the archive's pruning stripped libruby already"
     end
   end
 
@@ -676,21 +685,6 @@ class RuntimeBuilderTest < Minitest::Test
         lib/ruby/gems/4.0.0/specifications/default/json-2.18.0.gemspec
         lib/ruby/gems/4.0.0/specifications/fiddle-1.1.8.gemspec
       ], kept(tree)
-    end
-  end
-
-  def test_install_rubygems_defaults_replaces_a_hook_already_there_with_fledges
-    Dir.mktmpdir do |ruby|
-      defaults = File.join(ruby, "4.1.0+6/rubygems/defaults")
-      FileUtils.mkdir_p(defaults)
-      File.write(File.join(ruby, "4.1.0+6/rubygems.rb"), "module Gem; end\n")
-      FileUtils.mkdir_p(File.join(ruby, "site_ruby/4.1.0+6"))
-      File.write(File.join(defaults, "operating_system.rb"), "module Gem; end\n")
-
-      builder("x64-mingw-ucrt").install_rubygems_defaults(ruby)
-
-      assert_equal File.read(File.join(RuntimeBuilder::ROOT, "runtime/rubygems/operating_system.rb")),
-        File.read(File.join(defaults, "operating_system.rb"))
     end
   end
 
@@ -903,7 +897,7 @@ class RuntimeBuilderTest < Minitest::Test
     TestReaders.need(self, :elf)
     Dir.mktmpdir do |stage|
       {
-        "launcher" => Binaries.elf(needed: %w[libc.so.6], versions: %w[GLIBC_2.34]),
+        "lib/libruby.so.4.1.0" => Binaries.elf(needed: %w[libc.so.6], versions: %w[GLIBC_2.34]),
         "bin/ruby" => Binaries.elf(needed: %w[libc.so.6], versions: %w[GLIBC_2.2.5 GLIBC_2.34 GLIBC_2.17]),
         "lib/libcrypt.so.2" => Binaries.elf(needed: %w[libc.so.6]),
         "lib/ruby/4.1.0+5/x86_64-linux/socket.so" => Binaries.elf(needed: %w[libc.so.6], versions: %w[GLIBC_2.2.5 GLIBC_2.41]),
@@ -913,56 +907,10 @@ class RuntimeBuilderTest < Minitest::Test
         File.binwrite(File.join(stage, path), bytes)
       end
 
-      assert_equal ["bin/ruby (2.34)", "launcher (2.34)", "lib/ruby/4.1.0+5/x86_64-linux/socket.so (2.41)"],
+      assert_equal ["bin/ruby (2.34)", "lib/libruby.so.4.1.0 (2.34)", "lib/ruby/4.1.0+5/x86_64-linux/socket.so (2.41)"],
         RuntimeBuilder::Linux.above_glibc_floor(stage, "2.17", readers: TestReaders.all)
       assert_equal ["lib/ruby/4.1.0+5/x86_64-linux/socket.so (2.41)"],
         RuntimeBuilder::Linux.above_glibc_floor(stage, "2.34", readers: TestReaders.all)
-    end
-  end
-
-  # gcc's analyzer checks every musl launcher source, warnings as errors,
-  # as it does on glibc Linux, before anything links.
-  def test_a_musl_compile_analyzes_each_source_before_it_links
-    Dir.mktmpdir do |dir|
-      FileUtils.mkdir_p(File.join(dir, "prefix", "include", "ruby-4.0.0", "aarch64-linux-musl"))
-      commands = Commands.new
-      recipe = RuntimeBuilder::Musl.new(builder: commands, build_dir: dir)
-      recipe.instance_variable_set(:@prefix, File.join(dir, "prefix"))
-      sources = %w[unix.c scrub.c].map { |file| File.join(RuntimeBuilder::Recipe::LAUNCHER, file) }
-
-      recipe.compile(File.join(dir, "launcher"), sources, "$ORIGIN/lib")
-
-      analyzed = commands.ran.take(2)
-      assert_equal sources, analyzed.map { |command| command[-3] }
-      analyzed.each { |command| assert_equal %w[cc -fanalyzer -Werror -std=gnu11], command.take(4) }
-      assert_includes commands.ran[2], "-O2"
-    end
-  end
-
-  # The macOS launcher alone compiles documents.c, which takes the
-  # documents Launch Services opened the app with, and links Carbon and
-  # CoreServices for it; bin/ruby, which Launch Services never starts,
-  # links neither. clang's analyzer checks documents.c with the rest.
-  def test_only_the_macos_launcher_takes_the_documents_the_app_was_opened_with
-    Dir.mktmpdir do |dir|
-      prefix = File.join(dir, "prefix")
-      FileUtils.mkdir_p(File.join(prefix, "include", "ruby-4.1.0", "arm64-darwin23"))
-      FileUtils.mkdir_p(File.join(prefix, "lib"))
-      FileUtils.touch(File.join(prefix, "lib", "libruby.4.1-static.a"))
-      commands = Commands.new
-      recipe = RuntimeBuilder::Darwin.new(builder: commands, build_dir: dir)
-      recipe.instance_variable_set(:@prefix, prefix)
-      documents = File.join(RuntimeBuilder::Recipe::LAUNCHER, "documents.c")
-
-      recipe.compile(File.join(dir, "launcher"), recipe.__send__(:launcher_sources), "$ORIGIN/lib")
-      launcher = commands.ran.dup
-      commands.ran.clear
-      recipe.compile(File.join(dir, "bin", "ruby"), recipe.__send__(:ruby_sources), "$ORIGIN/../lib")
-
-      assert_includes launcher.select { |command| command.include?("--analyze") }.map { |command| command[-3] }, documents
-      assert_equal %w[CoreFoundation CoreServices Carbon], frameworks_linked(launcher)
-      assert_equal %w[CoreFoundation], frameworks_linked(commands.ran)
-      refute_includes commands.ran.flatten, documents
     end
   end
 
@@ -993,7 +941,7 @@ class RuntimeBuilderTest < Minitest::Test
     preview = "ruby 4.1.0preview1 (2026-10-11 master 2d08b5f42f)"
     library = -> (description) { "\x7FELF\0#{description}\0ruby: %s\0".b }
     stages = {
-      preview => { "bin/ruby" => library.call("#{preview} [x86_64-linux]"), "lib/ruby/4.1.0+5/set.rb" => "" },
+      preview => { "lib/libruby.so.4.1.0" => library.call("#{preview} [x86_64-linux]"), "lib/ruby/4.1.0+5/set.rb" => "" },
       "ruby 4.1.0dev (2026-11-10 master 0e25874222)" => {
         "ruby/bin/x64-ucrt-ruby410.dll" => library.call("ruby 4.1.0dev (2026-11-10 master 0e25874222) [x64-mingw-ucrt]\0ruby 4.1.0dev (2026-11-10 masterster 0e25874222)"),
         "ruby/bin/ruby.exe" => "MZ",
@@ -1014,13 +962,13 @@ class RuntimeBuilderTest < Minitest::Test
   # A runtime whose Ruby names no version, or two, is not built.
   def test_a_runtime_whose_ruby_names_no_one_description_is_refused
     Dir.mktmpdir do |stage|
-      FileUtils.mkdir_p(File.join(stage, "bin"))
-      File.binwrite(File.join(stage, "bin", "ruby"), "\x7FELF\0".b)
+      FileUtils.mkdir_p(File.join(stage, "lib"))
+      File.binwrite(File.join(stage, "lib", "libruby.so.4.1.0"), "\x7FELF\0".b)
       error = assert_raises(RuntimeError) { RuntimeBuilder::RubyDescription.read(stage) }
       assert_equal "#{stage} holds no Ruby whose RUBY_DESCRIPTION names it", error.message
 
       FileUtils.mkdir_p(File.join(stage, "FledgeRuby.xcframework", "ios-arm64", "FledgeRuby.framework"))
-      File.binwrite(File.join(stage, "bin", "ruby"), "ruby 4.1.0preview1 (2026-10-11 master 2d08b5f42f) [arm64-darwin]\0")
+      File.binwrite(File.join(stage, "lib", "libruby.so.4.1.0"), "ruby 4.1.0preview1 (2026-10-11 master 2d08b5f42f) [arm64-darwin]\0")
       File.binwrite(File.join(stage, "FledgeRuby.xcframework", "ios-arm64", "FledgeRuby.framework", "FledgeRuby"), "ruby 4.1.0 (2026-12-25 revision 0123456789) [arm64-darwin]\0")
       error = assert_raises(RuntimeError) { RuntimeBuilder::RubyDescription.read(stage) }
       assert_equal "#{stage} holds Rubies that describe themselves differently: ruby 4.1.0 (2026-12-25 revision 0123456789); " \

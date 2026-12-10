@@ -53,12 +53,14 @@ class RubyArchiveTest < Minitest::Test
       options = build.configure_options("/prefix", "/deps")
 
       assert_equal "/xcrypt/lib", build.instance_variable_get(:@env).fetch("LD_LIBRARY_PATH")
+      assert_includes options, "--enable-shared"
       assert_includes options, "--enable-yjit"
       assert_includes options, "--enable-zjit"
       assert_includes options, "ac_cv_lib_z_uncompress=no"
+      assert_includes options, "LIBS=-ldl"
       refute_includes archive("arm64-darwin", dir).ruby_build(nil).configure_options("/prefix", "/deps"), "ac_cv_lib_z_uncompress=no"
       assert_includes options, "CPPFLAGS=-I/xcrypt/include"
-      assert_includes options, "LDFLAGS=-L/xcrypt/lib -static-libgcc"
+      assert_includes options, "LDFLAGS=-L/xcrypt/lib -static-libgcc -Wl,-z,relro,-z,now,-z,noexecstack"
     end
   end
 
@@ -173,7 +175,7 @@ class RubyArchiveTest < Minitest::Test
       ruby.license(prefix, bundle:, readers: TestReaders.all)
 
       text = File.read(File.join(prefix, "notices", "NOTICES.txt"))
-      assert_equal "Fledge's own build of Ruby in this archive", text.lines.first.chomp
+      assert_equal "Outfit's build of Ruby in this archive", text.lines.first.chomp
       assert_includes text, "notices/sources/libxcrypt/"
       assert_equal "SPDX-2.3", JSON.parse(File.read(File.join(prefix, "notices", "sbom.spdx.json"))).fetch("spdxVersion")
       assert_equal pretend, File.read(File.join(prefix, "notices", "sources", "libxcrypt", "libxcrypt-pretend.tar.xz"))

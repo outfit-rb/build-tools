@@ -10,8 +10,8 @@ require_relative "../../lib/fledge/binary"
 
 class RuntimeBuilder
   # The protections against memory-safety attacks that each platform's
-  # launcher and bin/ruby are compiled with, the flags that ask for them,
-  # and the check that a built program has them.
+  # ruby programs are built with, the flags that ask for those Ruby's own
+  # build does not, and the check that a built program has them.
   #
   # A program that lacks one is refused before the runtime is archived,
   # whatever the compiler's own defaults were: Fledge asks for each
@@ -27,24 +27,6 @@ class RuntimeBuilder
   # unless a program asks for it), and PE's stack canary is not in a
   # stripped file to read.
   class Hardening
-    # The compiler flags each kind asks for, with what each is for.
-    # -fPIE and -fstack-protector-strong: the position-independent code
-    # that ASLR needs, and a canary in each function that has an array or
-    # takes an address (GCC and Clang both; OpenSSF's "Compiler Options
-    # Hardening Guide for C and C++"). -D_FORTIFY_SOURCE: the C library's
-    # checked versions of memcpy, strcpy, and the like (glibc's and
-    # Apple's headers, only when optimizing, which -O2 does); glibc takes
-    # 3 where its compiler is new enough and falls back to 2 where it is
-    # not, and a compiler that defines it by default is told to start
-    # over, so that the definition is Fledge's.
-    COMPILE = {
-      glibc: %w[-fPIE -fstack-protector-strong -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3],
-      musl: %w[-fPIE -fstack-protector-strong],
-      darwin: %w[-fPIE -fstack-protector-strong -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2],
-      darwin_objects: [],
-      windows: [],
-    }.freeze
-
     # The linker flags each kind asks for. -pie links a position-independent
     # executable; -z relro and -z now make the relocations resolve at
     # start and the GOT read-only afterwards (full RELRO); -z noexecstack
@@ -56,9 +38,14 @@ class RuntimeBuilder
       glibc: %w[-pie -Wl,-z,relro,-z,now,-z,noexecstack],
       musl: %w[-pie -Wl,-z,relro,-z,now,-z,noexecstack],
       darwin: %w[-Wl,-pie],
-      darwin_objects: [],
       windows: %w[-Wl,--dynamicbase,--high-entropy-va,--nxcompat],
     }.freeze
+
+    # The flags of LINK that a ruby's build passes to Ruby's configure as
+    # LDFLAGS: all but PIE, which Ruby's configure asks for itself
+    # (configure.ac, --disable-pie), and which could not go into flags that
+    # also link libruby as a shared library.
+    RUBY_LINK = LINK.transform_values { |flags| flags - %w[-pie -Wl,-pie] }.freeze
 
     # The protections a program of each kind must have, by the name the
     # refusal gives them.
@@ -66,9 +53,6 @@ class RuntimeBuilder
       glibc: %w[PIE RELRO BIND_NOW non-executable\ stack stack\ protector FORTIFY],
       musl: %w[PIE RELRO BIND_NOW non-executable\ stack stack\ protector],
       darwin: %w[PIE stack\ protector FORTIFY],
-      glibc_objects: %w[stack\ protector FORTIFY],
-      musl_objects: %w[stack\ protector],
-      darwin_objects: %w[stack\ protector FORTIFY],
       windows: %w[DYNAMIC_BASE HIGH_ENTROPY_VA NX_COMPAT],
     }.freeze
 
@@ -80,13 +64,8 @@ class RuntimeBuilder
 
     attr_reader :kind
 
-    # +kind+ is :glibc, :musl, :darwin, :windows, or the kind of a Unix
-    # platform's object files, :glibc_objects, :musl_objects, or
-    # :darwin_objects (the files a program is linked from, which show
-    # whether Fledge's code was compiled with the flags, where the
-    # program also holds libruby's, which brings a canary and checked
-    # calls); +readers+ the Fledge::Binary::Readers that read
-    # this kind's files.
+    # +kind+ is :glibc, :musl, :darwin, or :windows; +readers+ the
+    # Fledge::Binary::Readers that read this kind's files.
     def initialize(kind:, readers:)
       raise ArgumentError, "no hardening of #{kind}" unless REQUIRED.key?(kind)
 
@@ -95,7 +74,7 @@ class RuntimeBuilder
     end
 
     # The protections of REQUIRED that the files at +paths+, which are
-    # one program or the object files of one, all together lack, by name.
+    # one program, all together lack, by name.
     # Raises when no reader reads a file.
     def missing(*paths)
       have = paths.flat_map { |path| protections(path) }
@@ -103,14 +82,13 @@ class RuntimeBuilder
     end
 
     # Raises, naming what each of +programs+ lacks, when any lacks a
-    # protection. A program is a path, or an array of the paths of the
-    # object files it is linked from.
+    # protection.
     def check(programs)
       lacking = programs.to_h { |program| [Array(program).join(", "), missing(*program)] }.reject { |_, names| names.empty? }
       return if lacking.empty?
 
       raise lacking.map { |path, names| "#{path} lacks #{names.join(', ')}" }.join("; ") +
-        ", which #{kind} programs are built with; the compiler or linker did not apply the flags Fledge passes"
+        ", which #{kind} programs are built with; the compiler or linker did not apply the flags the build passes"
     end
 
     # The protections an ELF file has, from what <tt>objdump -p</tt>
@@ -144,13 +122,6 @@ class RuntimeBuilder
       headers.scan(/IMAGE_DLL_CHARACTERISTICS_(\w+)/).flatten.map(&:to_s)
     end
 
-    # The stack protector and fortified calls an ELF object file
-    # references, from what <tt>objdump -t</tt> printed of it: an object
-    # has no dynamic symbol table, so <tt>objdump -T</tt> refuses it.
-    def self.object(listing)
-      symbols(listing)
-    end
-
     # The stack protector and fortified calls among the symbols a
     # listing names, each symbol the last word of a line.
     def self.symbols(listing)
@@ -165,15 +136,11 @@ class RuntimeBuilder
     private def protections(path)
       format = Fledge::Binary.format_of(File.binread(path, 8).to_s) or raise "#{path} is not a compiled program"
       case format
-      when :elf then objects? ? Hardening.object(tool(:elf, "-t", path)) : Hardening.elf(tool(:elf, "-p", path), tool(:elf, "-T", path))
+      when :elf then Hardening.elf(tool(:elf, "-p", path), tool(:elf, "-T", path))
       when :macho then Hardening.macho(tool(:macho, "-p", path), tool(:macho, "-t", path))
       when :pe then Hardening.pe(tool(:pe, "--file-headers", path))
       else raise "#{path} is a #{format} file, not a program"
       end
-    end
-
-    private def objects?
-      kind.end_with?("_objects")
     end
 
     private def tool(format, *arguments)

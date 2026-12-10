@@ -281,33 +281,28 @@ class PinMoveTest < Minitest::Test
     assert_equal pinned, Digest::SHA256.file(File.join(ROOT, CA_FIXTURE)).hexdigest
   end
 
-  def test_gradle_moves_its_wrappers_properties_and_keeps_the_wrapper
-    properties = "distributionSha256Sum=21bd5da2de49b642904077f38c0efdc7778e92b3ed0889392dca61b97e389607\n" \
-      "distributionUrl=https\\://services.gradle.org/distributions/gradle-9.8.2-bin.zip\n"
-    path = "lib/fledge/templates/android/gradle/wrapper/gradle-wrapper.properties"
-    page = "docs/reference/platforms.md"
-    checkout(path => properties, page => "the project's Gradle wrapper, which downloads Gradle 9.8.2. For a gem's extension\n") do |root|
+  def test_gradle_moves_its_pin_and_keeps_the_wrapper
+    checkout({}) do |root|
       new_url = "https://services.gradle.org/distributions/gradle-9.9.2-bin.zip"
       move = mover(root, Answers.new("#{new_url}.sha256" => "ef" * 32))
       move.call(finding("gradle", "9.8.2", "9.9.2"))
 
-      assert_equal "distributionSha256Sum=#{'ef' * 32}\ndistributionUrl=https\\://services.gradle.org/distributions/gradle-9.9.2-bin.zip\n", move.read(path)
       assert_includes move.read("runtime/sources.yml"), "sha256: #{'ef' * 32}\n    wrapper_sha256: 3b8a25775a69158b5ad2b1d17a80a88dc7b40a352a73eb27d06c612a7ce68e98\n"
-      assert_equal "the project's Gradle wrapper, which downloads Gradle 9.9.2. For a gem's extension\n", move.read(page)
     end
   end
 
   def test_a_plain_value_pin_and_a_file_whose_pattern_no_longer_matches
-    path = "lib/fledge/mobile_project/android.rb"
+    path = "tasks/android_project.rb"
+    also = { "agp" => { "also" => { path => ['AGP = "(?<version>[^"]+)"'] } } }
     checkout(path => "      AGP = \"9.4.1\"\n") do |root|
-      move = mover(root, Answers.new({}))
+      move = mover(root, Answers.new({}), also)
       move.call(finding("agp", "9.4.1", "9.5.2"))
 
       assert_includes move.read("runtime/sources.yml"), "  agp: 9.5.2\n"
       assert_equal "      AGP = \"9.5.2\"\n", move.read(path)
     end
     checkout(path => "      AGP = \"9.3.0\"\n") do |root|
-      error = assert_raises(PinMove::Error) { mover(root, Answers.new({})).call(finding("agp", "9.4.1", "9.5.2")) }
+      error = assert_raises(PinMove::Error) { mover(root, Answers.new({}), also).call(finding("agp", "9.4.1", "9.5.2")) }
 
       assert_match(/\A#{path} has nothing .* matches with 9\.4\.1\z/, error.message)
     end
@@ -407,7 +402,6 @@ class PinMoveTest < Minitest::Test
     "mise.toml" => "# (channel-rust-1.99.1.toml).\nrust = { version = \"1.99.1\", profile = \"minimal\", os = [\"linux\", \"macos\"] }\n",
     "mise.rust.toml" => "rust = [\n  { version = \"1.99.1\", profile = \"minimal\", os = [\"linux\", \"macos\"] },\n" \
       "  { version = \"1.99.1-x86_64-pc-windows-gnu\", profile = \"minimal\", os = [\"windows/x64\"] },\n]\n",
-    ".github/workflows/ci.yml" => "env:\n  RUST_TOOLCHAIN: \"1.99.1\"\n",
   }.freeze
 
   # Rust compiles YJIT and ZJIT into the runtimes' Ruby with its standard
@@ -959,7 +953,6 @@ class PinMoveTest < Minitest::Test
     CHANGELOG.md
     runtime/sources.yml
     runtime/licenses.yml
-    docs/reference/licensing.md
     runtime/mobile/android/gradle/verification-metadata.xml
     runtime/mobile/android-app-verification-metadata.xml
     test/fixtures/pin_watch

@@ -4,6 +4,7 @@ require "fileutils"
 require_relative "pin_hold"
 require_relative "pin_watch"
 require_relative "ruby_snapshot"
+require_relative "../lib/fledge/error"
 
 # Moves the pins the watch found behind to upstream's newer release.
 #

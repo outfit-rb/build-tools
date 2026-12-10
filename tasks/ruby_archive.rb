@@ -4,11 +4,11 @@ require "fileutils"
 require "open3"
 require_relative "runtime_builder"
 
-# Builds the relocatable CRuby Fledge publishes for glibc Linux and
-# macOS, which a runtime's build runs and the Unix recipe copies a
-# runtime from, and which a developer can install as their Ruby. The archive holds one folder, ruby/VERSION/, a prefix of
-# Ruby's own layout: bin/, include/, lib/ with the static libruby and
-# lib/ruby, and libexec/cert.pem.
+# Builds the relocatable CRuby for glibc Linux and macOS, which a
+# runtime's build runs and the Unix recipe copies a runtime from, and
+# which a developer can install as their Ruby. The archive holds one
+# folder, ruby/VERSION/, a prefix of Ruby's own layout: bin/, include/,
+# lib/ with the shared libruby and lib/ruby, and libexec/cert.pem.
 #
 # The Ruby is built as the musl runtimes' is (RuntimeBuilder::RubyBuild),
 # from ruby-build's ruby pin and musl-ruby's library pins, with YJIT and
@@ -52,6 +52,7 @@ class RubyArchive
     FileUtils.rm_rf(build_dir)
     prefix = build(self.prefix)
     prune(prefix)
+    use_rpath(prefix) unless linux?
     check(prefix)
     prefix
   end
@@ -93,16 +94,17 @@ class RubyArchive
   # debug symbols, the static libraries and headers of gems under
   # lib/ruby, documentation, the Java sources of JRuby's nkf, and a gem
   # that Ruby's source does not bundle, with its executables. Debug
-  # information goes too, from the extensions on Linux and from the
-  # static libruby. What mkmf and a gem's compile read stays: the headers
-  # in include/, the static libruby, Ruby's pkg-config file, and the
-  # libraries beside them.
+  # information goes too, from the extensions on Linux and from
+  # libruby. What mkmf and a gem's compile read stays: the headers in
+  # include/, libruby, Ruby's pkg-config file, and the libraries beside
+  # them.
   def prune(prefix)
     ruby = File.join(prefix, "lib", "ruby")
     removed = RuntimeBuilder::Pruning.prune(ruby, bundled_gems)
     RuntimeBuilder::Pruning.prune_bin(File.join(prefix, "bin"), removed)
     RuntimeBuilder::Pruning.strip_extensions(@builder, ruby) if linux?
-    Dir.glob(File.join(prefix, "lib", "libruby*-static.a")).each { |library| RuntimeBuilder::Pruning.strip_libruby(@builder, library) }
+    Dir.glob(File.join(prefix, "lib", "libruby*.{so.*,dylib}")).reject { |library| File.symlink?(library) }
+      .each { |library| RuntimeBuilder::Pruning.strip_libruby(@builder, library) }
   end
 
   # The bundled gems of the Ruby this archive is built from, as its own
@@ -145,13 +147,18 @@ class RubyArchive
   # read compressed debug sections, which pruning strips anyway), and the
   # manylinux image has one, so bin/ruby and the launcher would need
   # libz.so.1; the cached answer no keeps them to the C library, as the
-  # musl runtimes' Ruby is.
+  # musl runtimes' Ruby is. On Linux too, LIBS gives every extension
+  # libdl: with a shared libruby an extension links only LIBS beside it,
+  # and the static libcrypto that openssl.so links calls dlopen, which
+  # glibc keeps in libdl before 2.34, so without it the extension's
+  # configure finds no OpenSSL.
   def ruby_build(xcrypt)
-    options = ["--enable-zjit", *("ac_cv_lib_z_uncompress=no" if linux?)]
+    options = ["--enable-zjit", *(["ac_cv_lib_z_uncompress=no", "LIBS=-ldl"] if linux?)]
     RuntimeBuilder::RubyBuild.new(builder: @builder, build_dir:, pins:, edits: [],
       openssl_target: OPENSSL_TARGETS.fetch(@platform.name), options:, library_path: xcrypt,
-      ldflags: linux? ? "-static-libgcc" : nil, certificates: RuntimeBuilder::SystemCertificates,
-      env: environment(xcrypt))
+      ldflags: linux? ? ["-static-libgcc", *RuntimeBuilder::Hardening::RUBY_LINK.fetch(:glibc)].join(" ") : nil,
+      certificates: RuntimeBuilder::SystemCertificates,
+      env: environment(xcrypt), make_options: linux? ? RuntimeBuilder::RubyBuild::Relocatable::PIE : [])
   end
 
   # Rewrites what Ruby's install recorded of the build folder, in
@@ -231,9 +238,9 @@ class RubyArchive
     rust
   end
 
-  # Puts the libcrypt bin/ruby links into the prefix's lib/, with the
+  # Puts the libcrypt libruby links into the prefix's lib/, with the
   # name the linker looks for when a gem's mkmf links -lcrypt, and has
-  # bin/ruby find it there wherever the prefix is.
+  # bin/ruby and libruby find it there wherever the prefix is.
   private def install_libcrypt(xcrypt, prefix)
     library = Dir.glob(File.join(xcrypt, "lib", "libcrypt.so.*")).find { |path| File.basename(path).match?(/\Alibcrypt\.so\.\d+\z/) }
     raise "libxcrypt built no libcrypt.so.N" unless library
@@ -242,11 +249,36 @@ class RubyArchive
     FileUtils.cp(File.realpath(library), File.join(lib, File.basename(library)))
     FileUtils.ln_sf(File.basename(library), File.join(lib, "libcrypt.so"))
     @builder.run("patchelf", "--force-rpath", "--set-rpath", "$ORIGIN/../lib", File.join(prefix, "bin", "ruby"))
+    Dir.glob(File.join(lib, "libruby.so.*")).reject { |library| File.symlink?(library) }.each do |library|
+      @builder.run("patchelf", "--force-rpath", "--set-rpath", "$ORIGIN", library)
+    end
+  end
+
+  # On macOS, names libruby by its @rpath, in libruby itself and in every
+  # file that links it, and gives bin/ruby the run path to lib/, so that a
+  # program outside the prefix that loads libruby, and puts lib/ on its
+  # own run path, loads the extensions too: Ruby's install names it by
+  # @executable_path, which only bin/ruby's own folder satisfies. Each
+  # changed file is signed again, ad hoc, since Apple Silicon runs only
+  # signed code and the change breaks the signature the linker made.
+  def use_rpath(prefix)
+    library = Dir.glob(File.join(prefix, "lib", "libruby.*.dylib")).find { |path| !File.symlink?(path) } or
+      raise "#{prefix}/lib holds no libruby"
+    old = @builder.capture("otool", "-D", library).lines.last.to_s.strip
+    new = "@rpath/#{File.basename(library)}"
+    @builder.run("install_name_tool", "-id", new, library)
+    ruby = File.join(prefix, "bin", "ruby")
+    linking = [ruby, *Dir.glob(File.join(prefix, "lib", "ruby", "**", "*.bundle"))].select do |path|
+      @builder.capture("otool", "-L", path).include?(old)
+    end
+    linking.each { |path| @builder.run("install_name_tool", "-change", old, new, path) }
+    @builder.run("install_name_tool", "-add_rpath", "@executable_path/../lib", ruby)
+    [library, *linking].uniq.each { |path| @builder.run("codesign", "--sign", "-", "--force", path) }
   end
 
   # Fails unless nothing Ruby reads its folders from names the build
-  # folder, bin/ruby needs only the system's C library (and on Linux the
-  # libcrypt beside it), every compiled file runs on the floor, and both
+  # folder, bin/ruby needs only the system's C library and the libraries
+  # beside it in lib/, every compiled file runs on the floor, and both
   # JITs are compiled in.
   private def check(prefix)
     ruby = File.join(prefix, "bin", "ruby")

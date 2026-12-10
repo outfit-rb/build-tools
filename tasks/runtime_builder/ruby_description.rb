@@ -24,9 +24,9 @@ class RuntimeBuilder
   # as far as the platform, which differs between an iOS runtime's slices
   # and an Android runtime's ABIs.
   module RubyDescription
-    # Where a runtime keeps the Ruby it carries: Ruby's program on macOS
-    # and Linux, its DLL on Windows, and each iOS slice's framework.
-    FILES = %w[bin/ruby ruby/bin/*-ruby*.dll FledgeRuby.xcframework/*/FledgeRuby.framework/FledgeRuby].freeze
+    # Where a runtime keeps the Ruby it carries: its shared libruby on
+    # macOS and Linux, its DLL on Windows, and each iOS slice's framework.
+    FILES = %w[lib/libruby.so.* lib/libruby.*.dylib ruby/bin/*-ruby*.dll FledgeRuby.xcframework/*/FledgeRuby.framework/FledgeRuby].freeze
     # Android's library for each ABI, in the runtime's AAR, a zip.
     AAR = "FledgeRuby.aar"
     AAR_FILES = "jni/*/libfledgeruby.so"

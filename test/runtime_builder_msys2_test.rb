@@ -183,7 +183,7 @@ class RuntimeBuilderMsys2Test < Minitest::Test
       "ENGINESDIR=C:/Program Files/Common Files/SSL/engines-3",
       "MODULESDIR=C:/Program Files/Common Files/SSL/ossl-modules",
 ], shared.openssl_make
-    assert_empty RuntimeBuilder::RubyBuild::Static.openssl_make
+    assert_empty RuntimeBuilder::RubyBuild::Relocatable.openssl_make
   end
 
   # Windows' Ruby keeps its CA bundle where RubyInstaller's keeps one, and

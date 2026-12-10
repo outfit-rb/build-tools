@@ -14,9 +14,8 @@ class RuntimeBuilder
   # What a build is built from, as a digest per input, so that what it
   # left is reused only when nothing it is built from has changed. A
   # runtime's inputs are the pins (runtime/sources.yml), the rest of
-  # runtime/ (the launcher's C, the notices, the license records but
-  # runtime/audited.yml, which CI's runs write), the build tasks and the
-  # parts of lib/ they use, the platform, the computer that builds, and
+  # runtime/ (the notices and the license records), the build tasks and
+  # the parts of lib/ they use, the platform, the computer that builds, and
   # the toolchain's versions. Fledge's version is none of them: nothing a
   # runtime holds names it.
   class Key
@@ -47,7 +46,7 @@ class RuntimeBuilder
     }.freeze
 
     # Files an input's globs match that are not part of it.
-    LEFT_OUT = { "runtime sources" => %w[runtime/sources.yml runtime/audited.yml] }.freeze
+    LEFT_OUT = { "runtime sources" => %w[runtime/sources.yml] }.freeze
 
     # The inputs every key has, whatever else it names.
     OWN = %w[build toolchain].freeze

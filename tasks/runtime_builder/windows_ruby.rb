@@ -64,7 +64,7 @@ class RuntimeBuilder
       prefix = RubyBuild.new(builder: @builder, build_dir: ruby_build_dir, pins:, edits: EDITS, openssl_target: OPENSSL_TARGETS.fetch(platform),
         openssl_options:,
         library: RubyBuild::Shared, runner: @msys2, certificates: Certificates, options: ["--target=#{@msys2.chost}", *("--enable-zjit" if rust)],
-        env: rust ? { "PATH" => File.join(rust, "bin") } : {}, ldflags: (platform == "x64-mingw-ucrt") ? "-static-libgcc" : nil).call
+        env: rust ? { "PATH" => File.join(rust, "bin") } : {}, ldflags: [*("-static-libgcc" if platform == "x64-mingw-ucrt"), *Hardening::RUBY_LINK.fetch(:windows)].join(" ")).call
       forget_libraries(prefix)
       strip_debug(prefix)
       check_imports(prefix)

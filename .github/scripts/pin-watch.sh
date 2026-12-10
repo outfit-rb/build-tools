@@ -107,7 +107,6 @@ gate() {
 move() {
   rm -f tmp/pin-move-message.txt tmp/pin-keep.json
   if ruby tasks/pin_move.rb tmp/pin-watch.json "$1" --message tmp/pin-move-message.txt --keep tmp/pin-keep.json >tmp/pin-move.txt 2>&1 &&
-    bundle exec rake licensing >>tmp/pin-move.txt 2>&1 &&
     keep >>tmp/pin-move.txt 2>&1 &&
     ruby tasks/pin_check.rb tmp/pin-watch.json "$1" >>tmp/pin-move.txt 2>&1; then
     shown tmp/pin-move.txt

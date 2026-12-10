@@ -11,9 +11,8 @@ require_relative "../../lib/fledge/binary"
 require_relative "unix"
 
 class RuntimeBuilder
-  # Linux: link libruby whole and export its symbols (-rdynamic), take
-  # libgcc's unwinder statically, and link libxcrypt dynamically from
-  # the runtime's lib/ (see runtime/launcher/unix.c).
+  # glibc Linux: the Ruby RubyArchive builds, with its shared libruby,
+  # and libxcrypt, which libruby links, beside it in lib/.
   class Linux < Unix
     # libxcrypt's configure options: those of rv-ruby's
     # rv-portable-libxcrypt formula, shared instead of static, and with
@@ -36,27 +35,9 @@ class RuntimeBuilder
       --disable-werror
     ].freeze
 
-    # The shared libraries the launcher may need: glibc's, and the
-    # runtime's own libxcrypt.
-    ALLOWED = /\A(?:libc\.so\.6|libm\.so\.6|libdl\.so\.2|libpthread\.so\.0|librt\.so\.1|ld-linux[-\w.]*\.so\.\d|libcrypt\.so\.\d+)\z/
-
-    # Compiles +sources+ with libruby into the program +output+, which
-    # finds the runtime's libcrypt through the RPATH +rpath+: $ORIGIN/lib
-    # for the launcher at the runtime's top, $ORIGIN/../lib for bin/ruby.
-    def compile(output, sources, rpath)
-      xcrypt = (@xcrypt ||= @built ? @built.xcrypt : Linux.build_libxcrypt(@builder, @build_dir))
-      cc = ENV.fetch("CC", "cc")
-      analyze_with_gcc(cc, sources)
-      static = File.join(@prefix, "lib", "libruby-static.a")
-      FileUtils.mkdir_p(File.dirname(output))
-      objects = compile_objects(cc, output, sources, *Hardening::COMPILE.fetch(:glibc))
-      @builder.run(cc, *objects, *Hardening::LINK.fetch(:glibc), "-rdynamic", "-static-libgcc",
-        "-Wl,--whole-archive", static, "-Wl,--no-whole-archive", "-L#{File.join(xcrypt, 'lib')}", "-lcrypt",
-        "-Wl,--disable-new-dtags,-rpath,#{rpath}", "-lrt", "-ldl", "-lm", "-lpthread", "-o", output)
-      @builder.run("strip", "--strip-unneeded", output)
-      copy_libcrypt(xcrypt, File.join(@builder.stage, "lib"))
-      check_dynamic_section(output, rpath)
-    end
+    # The shared libraries a ruby's programs and libruby may need: glibc's,
+    # and the ruby's own libruby and libxcrypt.
+    ALLOWED = /\A(?:libc\.so\.6|libm\.so\.6|libdl\.so\.2|libpthread\.so\.0|librt\.so\.1|ld-linux[-\w.]*\.so\.\d|libcrypt\.so\.\d+|libruby\.so\.[\d.]+)\z/
 
     # Strips debug sections from extensions, and removes the RUNPATH
     # that Ruby's build leaves in openssl.so, zlib.so, and fiddle.so: the
@@ -104,33 +85,8 @@ class RuntimeBuilder
       prefix
     end
 
-    private def copy_libcrypt(xcrypt, lib)
-      linked = Dir.glob(File.join(xcrypt, "lib", "libcrypt.so.*")).find { |path| File.basename(path).match?(/\Alibcrypt\.so\.\d+\z/) }
-      raise "libxcrypt built no libcrypt.so.N" unless linked
-
-      FileUtils.mkdir_p(lib)
-      target = File.join(lib, File.basename(linked))
-      FileUtils.cp(File.realpath(linked), target)
-      FileUtils.chmod(0o755, target)
-      @builder.run("strip", "--strip-unneeded", target)
-    end
-
     def hardening_kind
       :glibc
-    end
-
-    private def os_file
-      "linux.c"
-    end
-
-    private def check_dynamic_section(output, rpath)
-      dynamic = @builder.capture("readelf", "-d", output)
-      raise "#{output} has a RUNPATH, which LD_LIBRARY_PATH overrides" if dynamic.include?("(RUNPATH)")
-      raise "#{output} has no RPATH of #{rpath}" unless dynamic.include?("Library rpath: [#{rpath}]")
-
-      needed = dynamic.scan(/\(NEEDED\)\s+Shared library: \[([^\]]+)\]/).flatten
-      foreign = needed.grep_v(ALLOWED)
-      raise "#{output} needs libraries a runtime does not ship: #{foreign.join(', ')}" unless foreign.empty?
     end
   end
 end

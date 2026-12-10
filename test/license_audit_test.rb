@@ -27,12 +27,11 @@ class LicenseAuditTest < Minitest::Test
   def setup
     TestReaders.need(self, :elf)
     @tree = Dir.mktmpdir("license-audit")
-    write("launcher", Binaries.elf(needed: %w[libcrypt.so.2 libm.so.6 libc.so.6 ld-linux-x86-64.so.2],
+    write("lib/libruby.so.4.1.0", Binaries.elf(needed: %w[libcrypt.so.2 libm.so.6 libc.so.6 ld-linux-x86-64.so.2],
       payload: "ruby 4.1.0preview1 (revision #{REVISION}) #{RUST} GCC: (Ubuntu 13.3.0)"))
     write("lib/libcrypt.so.2", Binaries.elf(needed: %w[libc.so.6], payload: "XCRYPT_4.4\0yescrypt-ROMhash"))
     write("#{ARCH}/openssl.so", Binaries.elf(needed: %w[libc.so.6], payload: "OpenSSL #{OPENSSL} /etc/pki/tls/certs/ca-bundle.crt"))
     write("lib/ruby/4.1.0+5/set.rb", "class Set; end\n")
-    write("lib/ruby/4.1.0+5/rubygems/defaults/operating_system.rb", "# Fledge's RubyGems defaults for a built app.\n")
     write("libexec/cert.pem", CaBundles.curl)
     write_gem("csv", "3.3.5", ["Ruby", "BSD-2-Clause"])
   end
@@ -83,16 +82,15 @@ class LicenseAuditTest < Minitest::Test
     report = audit
 
     assert_empty report.violations.map(&:to_s)
-    assert_equal %w[fledge gem-csv-3.3.5 libxcrypt openssl-fledge jdx-ruby-certificates ruby rust-std-fledge ca-certificates gcc-runtime].sort,
+    assert_equal %w[gem-csv-3.3.5 libxcrypt openssl-fledge jdx-ruby-certificates ruby rust-std-fledge ca-certificates gcc-runtime].sort,
       report.present.map(&:id).sort
-    assert_equal "lib/libcrypt.so.2", report.links.fetch("launcher").fetch("libcrypt.so.2")
-    assert_equal :system, report.links.fetch("launcher").fetch("libc.so.6")
+    assert_equal "lib/libcrypt.so.2", report.links.fetch("lib/libruby.so.4.1.0").fetch("libcrypt.so.2")
+    assert_equal :system, report.links.fetch("lib/libruby.so.4.1.0").fetch("libc.so.6")
   end
 
   def test_each_file_belongs_to_the_most_specific_component
     owners = audit.owners.transform_values(&:id)
 
-    assert_equal "fledge", owners.fetch("lib/ruby/4.1.0+5/rubygems/defaults/operating_system.rb")
     assert_equal "ruby", owners.fetch("lib/ruby/4.1.0+5/set.rb")
     assert_equal "gem-csv-3.3.5", owners.fetch("lib/ruby/gems/4.1.0+5/gems/csv-3.3.5/lib/csv.rb")
     assert_equal "libxcrypt", owners.fetch("lib/libcrypt.so.2")
@@ -265,9 +263,9 @@ class LicenseAuditTest < Minitest::Test
   end
 
   def test_a_library_neither_the_system_nor_the_runtime_provides_fails
-    write("launcher", Binaries.elf(needed: %w[libreadline.so.8 libc.so.6], payload: "#{REVISION} #{RUST}"))
+    write("bin/ruby", Binaries.elf(needed: %w[libreadline.so.8 libc.so.6], payload: "GCC: ("))
 
-    assert_includes rules(audit), ["unresolved", "launcher"]
+    assert_includes rules(audit), ["unresolved", "bin/ruby"]
   end
 
   # Mozilla's CA bundle is a file, not code, so no evidence string says
@@ -339,13 +337,11 @@ class LicenseAuditTest < Minitest::Test
     pins = YAML.safe_load_file(File.expand_path("../runtime/sources.yml", __dir__)).fetch("musl-ruby")
     openssl = pins.dig("openssl", "version")
     libyaml = pins.dig("libyaml", "version")
-    FileUtils.rm_f(File.join(@tree, "launcher"))
     write("bin/ruby", Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "ruby 4.1.0preview1 (revision #{REVISION}) #{FLEDGE_RUST} GCC: (Ubuntu 11.4.0)"))
     write("#{ARCH}/openssl.so", Binaries.elf(needed: %w[libc.so.6], payload: "OpenSSL #{openssl} /etc/pki/tls/certs/ca-bundle.crt"))
     write("#{ARCH}/psych.so", Binaries.elf(needed: %w[libc.so.6], payload: "#{libyaml}\0"))
     write("libexec/cert.pem", CaBundles.curl)
     FileUtils.ln_s("libcrypt.so.2", File.join(@tree, "lib/libcrypt.so"))
-    FileUtils.rm_f(File.join(@tree, "lib/ruby/4.1.0+5/rubygems/defaults/operating_system.rb"))
   end
 
   def archive_audit(**)
@@ -398,14 +394,6 @@ class LicenseAuditTest < Minitest::Test
     end
   end
 
-  def test_the_audit_of_the_archive_refuses_a_runtimes_files
-    write_archive_tree
-    write("launcher", Binaries.elf(needed: %w[libc.so.6], payload: "#{FLEDGE_RUST} GCC: (Ubuntu 11.4.0)"))
-    _run, report = archive_audit
-
-    assert_includes rules(report), ["unaccounted", "launcher"]
-  end
-
   # The notices of the archive speak of the archive, name no app and no
   # Fledge file, and point at the source inside the archive alone: the
   # pre-release that holds it carries no source bundle of a release.
@@ -420,11 +408,10 @@ class LicenseAuditTest < Minitest::Test
 
     assert_empty report.violations.map(&:to_s)
     assert_empty notices.missing
-    assert_equal "Fledge's own build of Ruby in this archive", text.lines.first.chomp
+    assert_equal "Outfit's build of Ruby in this archive", text.lines.first.chomp
     assert_includes text, "LIBRARIES UNDER THE GNU LESSER GENERAL PUBLIC LICENSE"
     assert_includes text, "in this archive, in\n\n  notices/sources/libxcrypt/\n"
     assert_includes text, "=== libxcrypt/COPYING.LIB"
-    refute_includes text, "FLEDGE'S OWN FILES"
     refute_includes text, "This app"
     refute_includes text, "lgpl-sources.tar.gz"
     assert_equal %w[libxcrypt], Dir.children(File.join(@tree, "notices/sources"))
@@ -547,10 +534,10 @@ class LicenseAuditTest < Minitest::Test
   def test_refuses_a_mach_o_that_needs_a_newer_macos_than_the_floor
     TestReaders.need(self, :macho)
 
-    assert_empty macos_floors({ "launcher" => Binaries.macho, "bin/ruby" => Binaries.macho })
-    assert_empty macos_floors({ "launcher" => Binaries.macho(minos: "15.0") }), "a file built for a macOS below the floor"
-    %w[launcher bin/ruby lib/ruby/4.1.0+5/arm64-darwin23/a.bundle].each do |path|
-      assert_equal ["macos-floor: #{path}: needs macOS 27.1, and Fledge's macOS apps run on macOS 26.0 and later"],
+    assert_empty macos_floors({ "lib/libruby.4.1.dylib" => Binaries.macho, "bin/ruby" => Binaries.macho })
+    assert_empty macos_floors({ "lib/libruby.4.1.dylib" => Binaries.macho(minos: "15.0") }), "a file built for a macOS below the floor"
+    %w[lib/libruby.4.1.dylib bin/ruby lib/ruby/4.1.0+5/arm64-darwin23/a.bundle].each do |path|
+      assert_equal ["macos-floor: #{path}: needs macOS 27.1, and a ruby for macOS runs on macOS 26.0 and later"],
         macos_floors({ path => Binaries.macho(minos: "27.1") })
     end
   end
@@ -558,8 +545,8 @@ class LicenseAuditTest < Minitest::Test
   def test_refuses_a_mach_o_that_names_no_macos_at_all
     TestReaders.need(self, :macho)
 
-    assert_equal ["macos-floor: launcher: names no macOS it runs on, and Fledge's macOS apps run on macOS 26.0 and later"],
-      macos_floors({ "launcher" => Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib], platform: "ios") })
+    assert_equal ["macos-floor: lib/libruby.4.1.dylib: names no macOS it runs on, and a ruby for macOS runs on macOS 26.0 and later"],
+      macos_floors({ "lib/libruby.4.1.dylib" => Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib], platform: "ios") })
   end
 
   def test_reads_the_libraries_elf_pe_and_mach_o_files_need
@@ -600,31 +587,28 @@ class LicenseAuditTest < Minitest::Test
     report = audit
     sbom = LicenseAudit::Spdx.new(report, commit: "5d14416a", created: Time.utc(2026, 10, 26)).to_h
     files = sbom.fetch("files").to_h { |file| [file.fetch("fileName"), file] }
-    launcher = files.fetch("./launcher").fetch("SPDXID")
+    libruby = files.fetch("./lib/libruby.so.4.1.0").fetch("SPDXID")
     relationships = sbom.fetch("relationships").map { |relationship| relationship.values_at("spdxElementId", "relationshipType", "relatedSpdxElement") }
 
     assert_equal "SPDX-2.3", sbom.fetch("spdxVersion")
     assert_equal report.owners.keys.sort.map { |path| "./#{path}" }, files.keys
     assert(files.each_value.all? { |file| file.fetch("checksums").map { |checksum| checksum.fetch("algorithm") } == %w[SHA1 SHA256] })
-    assert_includes relationships, [launcher, "DYNAMIC_LINK", files.fetch("./lib/libcrypt.so.2").fetch("SPDXID")]
-    assert_includes relationships, [launcher, "STATIC_LINK", "SPDXRef-Package-rust-std-fledge"]
+    assert_includes relationships, [libruby, "DYNAMIC_LINK", files.fetch("./lib/libcrypt.so.2").fetch("SPDXID")]
+    assert_includes relationships, [libruby, "STATIC_LINK", "SPDXRef-Package-rust-std-fledge"]
     assert_equal "LGPL-2.1-or-later", sbom.fetch("packages").find { |package| package["name"].start_with?("libxcrypt") }.fetch("licenseConcluded")
   end
 
-  # The notices list the runtime Fledge copied in, its third-party
-  # components and Fledge's own files, and nothing of the app's own code
-  # or of the gems its developer chose, whose licenses are the
-  # developer's. So the heading names the runtime,
-  # and the opening says what is not listed.
-  def test_notices_say_they_list_the_runtime_and_not_the_apps_own_code_or_gems
+  # The notices list the ruby and its components, and nothing of the gems
+  # installed into it later or of a program that carries it, whose
+  # licenses are for others to give. So the heading names the ruby, and
+  # the opening says what is not listed.
+  def test_notices_say_they_list_the_ruby_and_not_what_is_added_to_it
     audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0")
     text = LicenseAudit::Notices.new(audit_run.call, commit: "5d14416a", map: audit_run.map).text
 
-    assert_equal "The Fledge runtime in this app", text.lines.first.chomp
-    refute_includes text, "Third-party software in this app"
+    assert_equal "The ruby in this folder", text.lines.first.chomp
     assert_includes text.split("COMPONENTS").first.tr("\n", " "),
-      "The app's own code, and the gems its developer added, are not listed here"
-    assert_match(/^This app was built with Fledge \(https:/, text, "installed.yml's delivery scripts find the notices by this line")
+      "The gems installed into this ruby later, and any program that carries it, are not listed here"
   end
 
   # Ruby's LEGAL and the license texts hold non-ASCII bytes, and a build
@@ -660,71 +644,28 @@ class LicenseAuditTest < Minitest::Test
 
     assert_includes text, "LIBRARIES UNDER THE GNU LESSER GENERAL PUBLIC LICENSE"
     assert_includes text, "  lib/libcrypt.so.2"
-    assert_includes text, "https://github.com/setdef/Fledge/releases/download/vVERSION/fledge-runtime-VERSION-x86_64-linux-lgpl-sources.tar.gz"
+    assert_includes text, "https://github.com/outfit-rb/builds/releases/download/vVERSION/fledge-runtime-VERSION-x86_64-linux-lgpl-sources.tar.gz"
     assert_includes text, "=== libxcrypt/COPYING.LIB"
-    assert_includes text, "FLEDGE'S OWN FILES"
-    assert_includes text, "These files are Fledge's own work, copyright 2026 setdef, under the\nMIT License"
-    assert_includes text, "=== fledge/LICENSE\n\nMIT License\n\nCopyright (c) 2026 setdef\n\nPermission is hereby granted"
     refute_includes text, "AGPL"
-    assert_includes text, "https://github.com/setdef/Fledge/tree/5d14416a"
     assert_includes text, "License text: lib/ruby/gems/4.1.0+5/gems/csv-3.3.5/LICENSE.txt"
     assert_empty notices.missing
   end
 
-  # Every platform's notices name Fledge's own files and where their
-  # source is, and none names a notice of changed programs: Fledge's
-  # files are MIT, which asks for none.
-  def test_every_platforms_notices_name_fledges_files_and_no_notice_of_changes
-    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0")
-    report = audit_run.call
-    windows = LicenseAudit::Notices.new(report.with(platform: "x64-mingw-ucrt"), commit: "5d14416a", map: audit_run.map).text
-    linux = LicenseAudit::Notices.new(report, commit: "5d14416a", map: audit_run.map).text
-
-    [windows, linux].each do |text|
-      assert_includes text, "rubygems/defaults/operating_system.rb\n\nTheir source is Fledge's"
-      refute_includes text, "MODIFIED.txt"
-    end
-  end
-
-  # A desktop runtime's first file of Fledge's is its launcher, which
-  # fledge build renames for the app; a phone runtime has none, and the
-  # app's host, which its developer builds, starts Ruby through Fledge's
-  # embedding API.
-  def test_only_a_desktops_notices_name_the_program_the_apps_user_runs
-    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0")
-    linux = LicenseAudit::Notices.new(audit_run.call, commit: "5d14416a", map: audit_run.map).text
-    Dir.mktmpdir do |tree|
-      FileUtils.mkdir_p([File.join(tree, "include"), File.join(tree, "lib/ruby/4.1.0+5/rubygems/defaults")])
-      File.write(File.join(tree, "include/fledge_ruby.h"), "int fledge_ruby_run_app(void);\n")
-      File.write(File.join(tree, "lib/ruby/4.1.0+5/rubygems/defaults/operating_system.rb"), "# Fledge's RubyGems defaults for a built app.\n")
-      phone = LicenseAudit.new(platform: "android", tree:, fledge: "0.0.0")
-      android = LicenseAudit::Notices.new(phone.call, commit: "5d14416a", map: phone.map).text
-
-      assert_includes linux, "The program the\napp's user runs is the first, renamed for the app:\n\n  launcher\n"
-      assert_includes android,
-        "as fledge/LICENSE). The app's host,\nwhich its developer builds, starts Ruby through them:\n\n  include/fledge_ruby.h\n"
-      refute_includes android, "user runs"
-    end
-  end
-
-  # A runtime names no version of Fledge's, so a release's source bundle
-  # is named with VERSION, and the notices say how to read it only where
-  # one is named: a phone runtime ships nothing whose source a license
-  # asks for, and a phone project's fledge.cfg names no version.
+  # A ruby names no version of Outfit's, so a release's source bundle is
+  # named with VERSION, and the notices say how to read it only where one
+  # is named: a phone's ruby ships nothing whose source a license asks
+  # for.
   def test_only_notices_that_name_a_source_bundle_say_how_to_read_its_version
     audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "5d14416a")
     linux = LicenseAudit::Notices.new(audit_run.call, commit: "5d14416a", map: audit_run.map).text
     Dir.mktmpdir do |tree|
-      FileUtils.mkdir_p(File.join(tree, "lib/ruby/4.1.0+5/rubygems/defaults"))
-      File.write(File.join(tree, "lib/ruby/4.1.0+5/rubygems/defaults/operating_system.rb"), "# Fledge's RubyGems defaults for a built app.\n")
+      FileUtils.mkdir_p(File.join(tree, "lib/ruby/4.1.0+5"))
+      File.write(File.join(tree, "lib/ruby/4.1.0+5/set.rb"), "class Set; end\n")
       phone = LicenseAudit.new(platform: "android", tree:, fledge: "5d14416a")
       android = LicenseAudit::Notices.new(phone.call, commit: "5d14416a", map: phone.map).text
 
-      assert_includes linux, "Where a file's name below says VERSION, read it as the version of a\nFledge release that publishes this runtime."
-      assert_includes linux, "the first line of the app's\nfledge.cfg names its version."
-      assert_includes linux, "  Version: 5d14416a\n"
+      assert_includes linux, "Where a file's name below says VERSION, read it as the version of an\nOutfit release that publishes this ruby."
       refute_includes android, "VERSION"
-      assert_includes android, "https://github.com/setdef/Fledge/tree/5d14416a"
     end
   end
 
@@ -796,28 +737,23 @@ class LicenseAuditTest < Minitest::Test
     sbom = LicenseAudit::Spdx.new(report, commit: "5d14416a", created: Time.utc(2026, 11, 4)).to_h
     assert_includes sbom.fetch("files").map { |file| file.fetch("fileName") }, "./notices/sources/libxcrypt/libxcrypt-4.5.2.tar.xz"
     text = LicenseAudit::Notices.new(report, commit: "5d14416a", map: run.map).text
-    lgpl = text[/^LIBRARIES UNDER THE GNU LESSER.*?(?=^SOURCE THAT)/m].to_s
-    assert_includes lgpl, "in this app, in\n\n  notices/sources/libxcrypt/\n"
-    assert_includes lgpl, "\n  https://github.com/setdef/Fledge/releases/download/vVERSION/fledge-runtime-VERSION-x86_64-linux-lgpl-sources.tar.gz\n"
+    lgpl = text[/^LIBRARIES UNDER THE GNU LESSER.*?(?=^LICENSE TEXTS)/m].to_s
+    assert_includes lgpl, "in this ruby, in\n\n  notices/sources/libxcrypt/\n"
+    assert_includes lgpl, "\n  https://github.com/outfit-rb/builds/releases/download/vVERSION/fledge-runtime-VERSION-x86_64-linux-lgpl-sources.tar.gz\n"
     refute_includes lgpl, "  notices/sources/libxcrypt/BUILD.txt"
   end
 
   DESCRIPTION = "ruby 4.1.0preview1 (2026-10-11 master 2d08b5f42f)\n"
 
-  # RUBY_DESCRIPTION holds Ruby's words, copied out of its program, and
-  # no app holds it, so it is Ruby's file, not Fledge's: the notices an
-  # app carries name only the files of Fledge's that the app holds, the
-  # program its user runs first, and docs/reference/licensing.md's sentence on
-  # Fledge's own files, made from the same files, stays true.
-  def test_the_rubys_description_is_rubys_and_not_among_fledges_own_files
+  # RUBY_DESCRIPTION holds Ruby's words, copied out of libruby, so it is
+  # Ruby's file.
+  def test_the_rubys_description_is_rubys
     write("RUBY_DESCRIPTION", DESCRIPTION)
     audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0")
     report = audit_run.call
-    ours = LicenseAudit::Notices.new(report, commit: "5d14416a", map: audit_run.map).text[/^FLEDGE'S OWN FILES.*?(?=^Their source)/m].to_s
 
     assert_empty report.violations.map(&:to_s)
     assert_equal "ruby", report.owners.fetch("RUBY_DESCRIPTION").id
-    assert_equal %w[launcher lib/ruby/4.1.0+5/rubygems/defaults/operating_system.rb], ours.scan(/^  (\S+)$/).flatten
   end
 
   # Every platform's runtime holds the file, and on each it is Ruby's.
@@ -922,7 +858,6 @@ class LicenseAuditTest < Minitest::Test
         put.call("#{root}/lib/ruby/4.1.0+5/arm64-darwin/openssl.bundle", mobile_evidence("openssl-mobile"))
         put.call("#{root}/lib/ruby/4.1.0+5/arm64-darwin/psych.bundle", mobile_evidence("libyaml-mobile"))
         put.call("#{root}/lib/ruby/4.1.0+5/set.rb", "class Set; end\n")
-        put.call("#{root}/lib/ruby/4.1.0+5/rubygems/defaults/operating_system.rb", "# Fledge's RubyGems defaults for a built app.\n")
         put.call("#{root}/libexec/cert.pem", CaBundles.curl)
         put.call("#{root}/lib/ruby/gems/4.1.0+5/specifications/csv-3.3.5.gemspec", File.read(File.join(@tree, "lib/ruby/gems/4.1.0+5/specifications/csv-3.3.5.gemspec")))
         put.call("#{root}/lib/ruby/gems/4.1.0+5/gems/csv-3.3.5/lib/csv.rb", "module Csv; end\n")

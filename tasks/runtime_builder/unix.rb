@@ -10,74 +10,22 @@ require_relative "recipe"
 
 class RuntimeBuilder
   # macOS and Linux: a relocatable Ruby, which the build compiles from
-  # source (RubyArchive), whose static libruby the launcher links, so each
-  # builds only on its own platform. The runtime is the
-  # launcher with bin/, lib/ruby, the static libruby, and
-  # libexec/cert.pem beside it.
+  # source (RubyArchive) on its own platform: Ruby's own bin/, its shared
+  # libruby and the libraries beside it in lib/, lib/ruby, and
+  # libexec/cert.pem.
   class Unix < Recipe
     def build(stage)
       @prefix = unpack_ruby
       copy_ruby(stage)
-      compile(File.join(stage, "launcher"), launcher_sources, "$ORIGIN/lib")
-      compile(File.join(stage, "bin", "ruby"), ruby_sources, "$ORIGIN/../lib")
       finish(stage)
     end
 
-    # The launcher and bin/ruby, which Hardening reads.
+    # Ruby's bin/ruby, with the libruby it loads, which Hardening reads
+    # as one program: bin/ruby is Ruby's main.c alone, and the rest of what
+    # it runs, its canary and checked calls among it, is libruby's.
     def programs(stage)
-      [File.join(stage, "launcher"), File.join(stage, "bin", "ruby")]
-    end
-
-    # The object files of the launcher and of bin/ruby, one array for
-    # each, which Hardening reads: libruby, which each program holds
-    # whole, brings a canary and checked calls, so Fledge's code
-    # is read before it is linked.
-    def objects
-      @objects || []
-    end
-
-    # Compiles each of +sources+ to an object file for the program
-    # +output+, with +flags+ and then the Ruby headers' folders, and
-    # returns the object files, which it records for #objects.
-    private def compile_objects(cc, output, sources, *flags)
-      objects = sources.map do |source|
-        object = File.join(@build_dir, "objects", File.basename(output), "#{File.basename(source, '.c')}.o")
-        FileUtils.mkdir_p(File.dirname(object))
-        @builder.run(cc, "-std=gnu11", "-O2", *WARNINGS, *flags, *includes, "-c", source, "-o", object)
-        object
-      end
-      (@objects ||= []) << objects
-      objects
-    end
-
-    # Ruby's own main.c, which chooses its locale as the launcher does,
-    # and hands an app's own program back to its launcher.
-    private def ruby_sources
-      %w[ruby_main.c relaunch.c config.c locale.c].map { |file| File.join(LAUNCHER, file) } << File.join(LAUNCHER, os_file)
-    end
-
-    private def launcher_sources
-      (%w[unix.c scrub.c config.c bundler.c locale.c] + launcher_os_files).map { |file| File.join(LAUNCHER, file) } <<
-        File.join(LAUNCHER, os_file)
-    end
-
-    # The files only this system's launcher has, and not its bin/ruby.
-    private def launcher_os_files
-      []
-    end
-
-    # Runs gcc's static analyzer over each of +sources+, warnings as
-    # errors, as clang's checks every other platform's launcher.
-    private def analyze_with_gcc(cc, sources)
-      sources.each do |source|
-        @builder.run(cc, "-fanalyzer", "-Werror", "-std=gnu11", *includes, "-c", source, "-o", File::NULL)
-      end
-    end
-
-    private def includes
-      headers = Dir.glob(File.join(@prefix, "include", "ruby-*")).first or raise "#{@prefix} has no Ruby headers"
-      arch = Dir.glob(File.join(headers, "*")).find { |dir| File.directory?(dir) && File.basename(dir) != "ruby" }
-      ["-isystem", arch.to_s, "-isystem", headers, "-I", LAUNCHER]
+      libruby = Dir.glob(File.join(stage, "lib", "libruby.{so.*,*dylib}")).reject { |path| File.symlink?(path) }
+      [[File.join(stage, "bin", "ruby"), *libruby]]
     end
 
     # The prefix of the Ruby the runtime is made from: Ruby built from
@@ -105,15 +53,13 @@ class RuntimeBuilder
       RubyArchive.new(platform: @builder.platform, work: File.join(@build_dir, "ruby-build"), builder: @builder)
     end
 
-    # Copies the Ruby's bin/ (whose ruby compile then replaces with one
-    # built from the same libruby as the launcher; the rest are the gems'
-    # executables), lib/ruby, Ruby's headers (include/, which require
-    # "mkmf" looks for; Pruning.prune), the static libruby
-    # (#copy_static_libruby), and the CA bundle.
+    # Copies the Ruby's bin/ (its ruby and the gems' executables),
+    # lib/ruby, Ruby's headers (include/, which require "mkmf" looks for;
+    # Pruning.prune), the shared libraries at the top of lib/
+    # (#copy_libraries), and the CA bundle.
     private def copy_ruby(stage)
       FileUtils.mkdir_p(File.join(stage, "lib"))
       FileUtils.cp_r(File.join(@prefix, "bin"), File.join(stage, "bin"))
-      FileUtils.rm_f(File.join(stage, "bin", "ruby"))
       FileUtils.cp_r(File.join(@prefix, "lib", "ruby"), File.join(stage, "lib", "ruby"))
       # Ruby's own headers, which mkmf reads, and those of the libraries
       # gems compile against (#gem_libraries), and no other.
@@ -123,10 +69,9 @@ class RuntimeBuilder
       FileUtils.chmod_R("u+w", [File.join(stage, "lib"), File.join(stage, "bin"), File.join(stage, "include")])
       removed = Pruning.prune(File.join(stage, "lib", "ruby"), bundled_gems)
       Pruning.prune_bin(File.join(stage, "bin"), removed)
-      @builder.install_rubygems_defaults(File.join(stage, "lib", "ruby"))
       FileUtils.mkdir_p(File.join(stage, "libexec"))
       FileUtils.cp(File.join(@prefix, "libexec", "cert.pem"), File.join(stage, "libexec", "cert.pem"))
-      copy_static_libruby(stage)
+      copy_libraries(stage)
     end
 
     # The prefix that holds GEM_LIBRARIES: the one the libraries of the
@@ -141,31 +86,15 @@ class RuntimeBuilder
       @built.bundled_gems
     end
 
-    # Copies the static libruby into the runtime's lib/, stripped of its
-    # debug information. mkmf links the test program of every have_func,
-    # have_library, and try_link against $(LIBRUBYARG), which for a static
-    # Ruby is LIBRUBYARG_STATIC, -lruby.4.1-static from $(libdir)
-    # (mkmf.rb, link_config, lines 541 to 553, at Ruby 4.1.0-preview1), so
-    # without it an app's own running mkmf raises "The compiler failed to
-    # generate an executable file". No other static library comes along:
-    # lib/libcrypt.a is libxcrypt, which is LGPL, and the linker
-    # finds the system's -lcrypt instead.
-    #
-    # A link reads the archive's code, data, symbols, and relocations,
-    # never its debug information, and the launcher and bin/ruby link the
-    # prefix's own copy and are stripped themselves, so strip -S, which
-    # GNU's strip and Apple's both take for "debug information only",
-    # leaves out what nothing reads: most of the file on Linux, where
-    # Ruby's C is compiled with DWARF (165 MB to 20 MB for Fledge's musl
-    # one, at Ruby 4.1.0-preview1), and on macOS the debug map of the Rust in YJIT and
-    # ZJIT, which names object files only the build machine had
-    # (13.3 MB to 11.5 MB).
-    private def copy_static_libruby(stage)
-      Dir.glob(File.join(@prefix, "lib", "libruby*-static.a")).each do |library|
-        copy = File.join(stage, "lib", File.basename(library))
-        FileUtils.cp(library, copy)
-        FileUtils.chmod("u+w", copy)
-        Pruning.strip_libruby(@builder, copy)
+    # Copies the shared libraries at the top of the Ruby's lib/, libruby
+    # and, on glibc Linux, the libcrypt it links, with the links that name
+    # them as they are, so that bin/ruby, the extensions, and a gem's mkmf
+    # (-lruby) find each by the name it was linked with.
+    private def copy_libraries(stage)
+      lib = File.join(@prefix, "lib")
+      Dir.children(lib).sort.grep(/\A[^.].*\.(?:so(?:\.[\d.]+)?|dylib)\z/).each do |name|
+        FileUtils.cp(File.join(lib, name), File.join(stage, "lib", name), preserve: true) unless File.symlink?(File.join(lib, name))
+        File.symlink(File.readlink(File.join(lib, name)), File.join(stage, "lib", name)) if File.symlink?(File.join(lib, name))
       end
     end
   end
