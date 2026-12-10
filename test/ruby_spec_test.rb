@@ -1,0 +1,113 @@
+# frozen_string_literal: true
+
+require "stringio"
+require_relative "test_helper"
+require_relative "../tasks/ruby_spec"
+
+# Reading what MSpec found in each directory of ruby/spec, and judging it
+# against the failures a platform's list explains.
+class RubySpecTest < Minitest::Test
+  # What MSpec's YAML formatter (-f yaml) writes, as Ruby 4.1.0-preview2's
+  # spec/mspec writes it, for two examples that failed, one of them again
+  # in its after :each, and one that raised.
+  YAML_RESULTS = <<~YAML
+    ---
+    exceptions:
+    - "Process.kill signals the process group if the PID is zero FAILED\\nExpected exit status is 0 but actual is 1\\n/spec/core/process/kill_spec.rb:68"
+    - "An exception occurred during: after :each\\nProcess.kill signals the process group if the PID is zero FAILED\\nExpected exit status is 0\\n"
+    - "File.lchmod changes the mode ERROR\\nNotImplementedError: lchmod() function is unimplemented on this machine\\n"
+    time: 23.4
+    files: 2159
+    examples: 23933
+    expectations: 242198
+    failures: 2
+    errors: 1
+    tagged: 0
+  YAML
+
+  def test_reads_the_counts_and_each_example_that_failed_once
+    result = RubySpec::Result.parse("core", YAML_RESULTS)
+
+    assert_equal ["core", 2159, 23_933, 2, 1], [result.directory, result.files, result.examples, result.failures, result.errors]
+    assert_equal ["core: File.lchmod changes the mode", "core: Process.kill signals the process group if the PID is zero"], result.failed
+  end
+
+  def test_results_with_nothing_failed
+    result = RubySpec::Result.parse("security", "---\nexceptions:\ntime: 1.5\nfiles: 13\nexamples: 34\nexpectations: 35\nfailures: 0\nerrors: 0\ntagged: 0\n")
+
+    assert_empty result.failed
+    assert_equal 34, result.examples
+  end
+
+  def test_no_results_is_an_error
+    assert_raises(RubySpec::Error) { RubySpec::Result.parse("core", "") }
+    assert_raises(RubySpec::Error) { RubySpec::Result.parse("core", "--- {}\n") }
+  end
+
+  # Every failure needs a reason in the platform's list; a listed
+  # failure that passes is only a warning, since whether one fails can
+  # depend on the computer that runs it as well as the ruby.
+  def test_a_failure_the_list_does_not_explain_is_a_problem
+    failed = ["core: Process.kill signals the process group if the PID is zero", "core: File.lchmod changes the mode"]
+    listed = { "core: File.lchmod changes the mode" => "musl has no lchmod", "core: Dir.home works" => "no home" }
+    judged = RubySpec.judge(failed, listed)
+
+    assert_equal ["core: Process.kill signals the process group if the PID is zero"], judged.unexplained
+    assert_equal ["core: Dir.home works"], judged.passing
+  end
+
+  def test_the_report_gives_each_directorys_counts_and_each_problem
+    results = [RubySpec::Result.parse("core", YAML_RESULTS)]
+    out = StringIO.new
+
+    status = RubySpec.report("x86_64-linux", results, { "core: File.lchmod changes the mode" => "musl has no lchmod", "core: Dir.home works" => "no home" }, out:)
+
+    assert_equal 1, status
+    assert_equal <<~TEXT, out.string
+      ruby/spec on the x86_64-linux ruby:
+        core: 2159 files, 23933 examples, 2 failures, 1 errors
+      ::warning::listed as failing on x86_64-linux, and passed: core: Dir.home works
+      ::error::failed on x86_64-linux, with no reason in RubySpec::FAILING: core: Process.kill signals the process group if the PID is zero
+    TEXT
+  end
+
+  def test_a_report_with_every_failure_explained_passes
+    status = RubySpec.report("x86_64-linux", [RubySpec::Result.parse("core", YAML_RESULTS)],
+      { "core: File.lchmod changes the mode" => "a", "core: Process.kill signals the process group if the PID is zero" => "b" }, out: StringIO.new)
+
+    assert_equal 0, status
+  end
+
+  # A UNIX socket's path holds at most 104 bytes on macOS and 108 on
+  # Linux, and MSpec makes sockets in its temporary folder, so that
+  # folder is under /tmp where the computer has one to write in, and
+  # under the system's temporary folder elsewhere, such as Windows.
+  def test_mspec_writes_its_temporary_files_where_a_socket_path_stays_short
+    assert_equal "/tmp", RubySpec.temporary_base(tmp: "/tmp", writable: true, system: "/var/folders/xy/T")
+    assert_equal "C:/Users/runner/AppData/Local/Temp", RubySpec.temporary_base(tmp: "/tmp", writable: false, system: "C:/Users/runner/AppData/Local/Temp")
+  end
+
+  # Fixtures start the Ruby under test as RUBY_EXE with RUBY_FLAGS, which
+  # mspec-run sets only from a target that ruby/spec's default.mspec
+  # doesn't give.
+  def test_mspec_run_gets_the_ruby_under_test_and_its_temporary_folder
+    assert_equal({ "RUBY_EXE" => "/r/bin/ruby", "RUBY_FLAGS" => "", "SPEC_TEMP_DIR" => "/tmp/rs1/core" },
+      RubySpec.environment("/r/bin/ruby", File.join("/tmp/rs1", "core")))
+  end
+
+  def test_every_directory_of_ruby_spec_runs
+    assert_equal %w[command_line core language library optional security], RubySpec::DIRECTORIES.sort
+  end
+
+  # Each platform's list names only directories that run, and gives each
+  # failure a reason.
+  def test_every_listed_failure_has_a_reason
+    RubySpec::FAILING.each do |platform, failing|
+      assert_includes Outfit::Platform.names, platform
+      failing.each do |example, reason|
+        assert_includes RubySpec::DIRECTORIES, example[/\A\w+(?=: )/], example
+        refute_empty reason.to_s.strip, example
+      end
+    end
+  end
+end
