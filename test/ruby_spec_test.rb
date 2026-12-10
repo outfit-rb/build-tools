@@ -39,6 +39,19 @@ class RubySpecTest < Minitest::Test
     assert_equal 34, result.examples
   end
 
+  # MSpec writes each exception with String#inspect, which escapes a #
+  # before {, $, or @ as \#, an escape YAML doesn't have.
+  def test_reads_an_exception_whose_message_holds_ruby_interpolation
+    text = YAML_RESULTS.sub("Expected exit status is 0 but actual is 1", "expected \\\#{x} and \\\#$y")
+    result = RubySpec::Result.parse("core", text)
+
+    assert_includes result.failed, "core: Process.kill signals the process group if the PID is zero"
+  end
+
+  def test_results_that_are_no_yaml_are_an_error
+    assert_raises(RubySpec::Error) { RubySpec::Result.parse("core", "---\nexceptions:\n- \"unterminated\n") }
+  end
+
   def test_no_results_is_an_error
     assert_raises(RubySpec::Error) { RubySpec::Result.parse("core", "") }
     assert_raises(RubySpec::Error) { RubySpec::Result.parse("core", "--- {}\n") }

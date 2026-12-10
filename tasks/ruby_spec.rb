@@ -43,10 +43,17 @@ module RubySpec
   # failed or raised, each named for the directory and its description.
   Result = Data.define(:directory, :files, :examples, :failures, :errors, :failed) do
     # The result in +text+, as MSpec's YAML formatter writes it, of the
-    # run of +directory+. Raises RubySpec::Error when it holds no counts,
-    # as when MSpec stopped before it wrote them.
+    # run of +directory+. The formatter writes each exception with
+    # String#inspect, which escapes a # before {, $, or @ as \#, an escape
+    # YAML doesn't have, so the # goes back first. Raises RubySpec::Error
+    # when the text is no YAML, or holds no counts, as when MSpec stopped
+    # before it wrote them.
     def self.parse(directory, text)
-      data = YAML.safe_load(text.to_s)
+      data = begin
+        YAML.safe_load(text.to_s.gsub(/\\#(?=[{$@])/, "#"))
+      rescue Psych::SyntaxError => e
+        raise Error, "MSpec's results for #{directory} are no YAML: #{e.message}"
+      end
       raise Error, "MSpec wrote no results for #{directory}" unless data.is_a?(Hash) && data.key?("examples")
 
       failed = Array(data["exceptions"]).filter_map do |exception|
