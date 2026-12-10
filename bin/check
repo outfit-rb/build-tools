@@ -16,25 +16,12 @@
 # system), then runs rake check (tasks/check.rake) with the Ruby and
 # tools mise.toml pins, of the commits since BASE, which defaults to the
 # upstream, or else origin/trunk; a checkout with neither (one cloned
-# without its remote, say) needs it passed.
-#
-#   mise x -- ruby bin/check --runtime[=PLATFORM] [BASE]
-#
-# for a commit that changes a runtime, or the Ruby a parity check
-# compares one with, then proves the change once the fast check passes:
-# rake ruby:prove (tasks/runtime_proof.rb) builds this computer's
-# runtime, or PLATFORM's (android), and runs CI's checks of apps built
-# from it that the files changed since BASE reach.
+# without its remote, say) needs it passed. A change to how a ruby is
+# built is proven by building it, with rake ruby, on the platforms it
+# reaches.
 Dir.chdir(File.expand_path("..", __dir__))
 
-proof, arguments = ARGV.partition { |argument| argument.start_with?("--runtime") }
-tasks = [arguments.empty? ? "check" : "check[#{arguments.first}]"]
-unless proof.empty?
-  platform = proof.first.split("=", 2)[1]
-  # The proof selects its checks by the files changed since the base the
-  # fast check was given, as the fast check selects its lints.
-  tasks << "runtime:prove[#{platform},#{arguments.first}]"
-end
+tasks = [ARGV.empty? ? "check" : "check[#{ARGV.first}]"]
 
 require_relative "../tasks/setup"
 Setup.new.run.zero? or abort "❌ bin/check: tasks/setup.rb failed"

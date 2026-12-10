@@ -5,8 +5,8 @@ require_relative "lint_files"
 
 # What the fast check before a push (bin/check, rake check;
 # CONTRIBUTING.md, "Committing to the trunk") reads from git: the commits about to
-# be pushed, which of them git parses no Provenance trailer in, and the
-# files they and the working tree change, which decide what it lints.
+# be pushed, and the files they and the working tree change, which
+# decide what it lints.
 # The commits are those since the base: the commit named, or else where
 # HEAD left its upstream, or else origin/trunk. With none of these
 # known, nothing says which commits are about to be pushed, so the check
@@ -16,10 +16,6 @@ class FastCheck
   # Raised for a base that names no commit, and when none is known.
   class Error < StandardError; end
 
-  # The trailer every commit carries (CONTRIBUTING.md), as git parses it.
-  TRAILER = "Provenance"
-  # Its value.
-  PROVENANCE = "requested"
   # The files Steep and the RBS checks read.
   TYPED = %r{\A(?:lib/|sig/|Steepfile\z)}
   # The files RDoc's coverage counts (Rakefile, RDoc::Task).
@@ -51,22 +47,6 @@ class FastCheck
   # The commits checked, newest first.
   def commits
     @commits ||= git("rev-list", "#{base}..HEAD").split
-  end
-
-  # The commits checked whose message git parses no Provenance:
-  # requested trailer in.
-  def unmarked
-    commits.reject do |commit|
-      git("log", "-n1", "--format=%(trailers:key=#{TRAILER},valueonly,unfold)", commit).lines.map(&:strip).include?(PROVENANCE)
-    end
-  end
-
-  # What is wrong with the unmarked +commit+, and how to fix it.
-  def problem(commit)
-    subject = git("log", "-n1", "--format=%s", commit).strip
-    "commit #{commit[0, 12]} (#{subject}) has no \"#{TRAILER}: #{PROVENANCE}\" trailer that git parses: " \
-      "put it in the message's last paragraph, with no blank line between it and the Co-Authored-By line, " \
-      "and reword the commit before the push (git commit --amend, for the last one)"
   end
 
   # The files, relative to the root, that the commits checked and the

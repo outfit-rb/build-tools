@@ -5,17 +5,3 @@
 // actionlint passes to shellcheck.
 files "{bin/*,.github/scripts/*,.github/workflows/*.yml}"
 pattern #"#\s*shellcheck\s+disable\s*="#
-
-alibi ".github/scripts/make-test-identity.sh" {
-  snippet #"""
-    # shellcheck disable=SC2046 # each keychain on the list is its own argument
-    security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
-    """#
-  reason """
-    `security list-keychains -s` takes each keychain of the search list as
-    an argument of its own, and the shell has to split the old list, which
-    `security` prints a path a line, into them. Quoting it would pass the
-    whole list as one path. The script is POSIX `sh`, which has no array
-    to collect the paths in.
-    """
-}

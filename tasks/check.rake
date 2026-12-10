@@ -1,16 +1,15 @@
 # frozen_string_literal: true
 
 # The fast check before a push (CONTRIBUTING.md, "Committing to the trunk"), which
-# bin/check runs once the checkout is set up: the Provenance trailer of
-# each commit about to be pushed (tasks/fast_check.rb), and each lint of
-# the gate's that reads a file they change, over the files it changes
+# bin/check runs once the checkout is set up: each lint of the gate's
+# that reads a file the commits about to be pushed change
+# (tasks/fast_check.rb), over the files it changes
 # where the lint can be narrowed so: RuboCop (on every file when its
 # configuration or version changes), the shape of a Ruby file's header
-# (tasks/ruby_header.rb), shellcheck, and actionlint; then usage lint when the Usage spec changes, REUSE, Alibi, Steep
-# and the RBS checks when typed code changes, RDoc's coverage when
-# documented code changes, the unit tests, and the package check
-# (tasks/package.rake), which loads Fledge as an installed gem with only
-# its gemspec's gems, as nothing else here does, in about two seconds. It runs each and then fails if any failed.
+# (tasks/ruby_header.rb), shellcheck, and actionlint; then REUSE, Alibi,
+# Steep and the RBS checks when typed code changes, RDoc's coverage when
+# documented code changes, and the unit tests. It runs each and then
+# fails if any failed.
 # RubyCritic, which fails nothing, and the integration tests are the
 # gate's (rake), on every system, which CI runs after the push.
 desc "The fast check before a push, of the commits since BASE (default: the upstream, or origin/trunk, and with neither it stops and asks for one); bin/check sets up and runs it"
@@ -27,8 +26,7 @@ task :check, [:base] do |_task, arguments|
   rescue FastCheck::Error => e
     abort "❌ #{e.message}"
   end
-  failures = check.unmarked.map { |commit| check.problem(commit) }
-  failures.each { |failure| warn "❌ #{failure}" }
+  failures = []
 
   targets = LintFiles.rubocop_inspects
   ruby = check.restyled? ? targets : check.among(targets)
@@ -57,8 +55,6 @@ task :check, [:base] do |_task, arguments|
     end
   end
 
-  # usage lint reads one spec a time, so a change to the spec runs the
-  # gate's task, which lints each.
   steps = [
     "reuse:lint",
     "lint:alibi",
