@@ -13,22 +13,18 @@ require "zlib"
 # tarball of master every day, in the shape of a release's, beside an
 # index that gives its SHA-256.
 #
-# This moves the pins of the Rubies Outfit builds from source, every
-# ruby's but Windows', to that tarball, and the license audit's
-# entry for Ruby with them. The SHA-256 is the index's, so the build
-# still checks the download.
+# This moves the pins of the rubies Outfit builds from source to that
+# tarball (#pin), and the license audit's entries of Ruby with them
+# (#licenses). The SHA-256 is the index's, so the build still checks the
+# download. Ruby serves only the newest snapshot at that URL, so a pin of
+# it builds only until the next day's replaces it: the day's build of
+# Ruby's master runs the day Ruby publishes the snapshot, from a record
+# of it (#dump) that names its day, revision, and SHA-256.
 #
-# Ruby serves only the newest snapshot at that URL, so the pin watch
-# keeps the tarball as a pre-release of a repository, named for
-# its day and revision (RubySnapshot.tag), and pins that copy (+kept+),
-# as tasks/pin_move.rb moves Ruby's master.
-#
-# To build against the day's snapshot in a scratch clone, before
-# <tt>rake ruby</tt>:
-#
-#   ruby tasks/ruby_snapshot.rb   # rewrites inputs/sources.yml and inputs/licenses.yml
-class RubySnapshot < Data.define(:date, :url, :sha256)
-  # The index or the tarball is not what this expects.
+#   ruby tasks/ruby_snapshot.rb fetch FILE   # writes the record of the day's snapshot
+#   ruby tasks/ruby_snapshot.rb apply FILE   # rewrites inputs/sources.yml and inputs/licenses.yml
+class RubySnapshot < Data.define(:date, :url, :sha256, :revision, :version)
+  # The index, the tarball, or a record is not what this expects.
   class Error < StandardError; end
 
   # Where the index and the tarballs are.
@@ -37,78 +33,108 @@ class RubySnapshot < Data.define(:date, :url, :sha256)
   # The index of master's snapshot.
   INDEX = "#{BASE}snapshot-master.json".freeze
 
-  # The pins of inputs/sources.yml of the Rubies Outfit builds from a
+  # The pins of inputs/sources.yml of the rubies Outfit builds from a
   # tarball, as paths: each phone's, musl's, and the Ruby of glibc Linux,
   # macOS, and Windows (ruby-build).
   FROM_SOURCE = [%w[mobile ruby-ios], %w[mobile ruby-android], %w[musl-ruby ruby], %w[ruby-build ruby]].freeze
 
-  # The component of inputs/licenses.yml that describes those Rubies.
+  # The components of inputs/licenses.yml that describe Ruby's source:
+  # Ruby, which a ruby's files hold evidence of its revision for, and
+  # Ruby's win32/win32.c, which the Windows ruby compiles into its DLL
+  # from the same source.
   COMPONENT = "ruby"
-
-  # The snapshot the index +json+ describes: its date, and its gzip
-  # tarball's URL and SHA-256.
-  def self.parse(json)
-    entry = JSON.parse(json).first or raise Error, "the snapshot index lists no snapshot"
-    name = entry.dig("filename", "gz") or raise Error, "the snapshot index names no gzip tarball"
-    sha256 = entry.dig("sha256", "gz") or raise Error, "the snapshot index gives no SHA-256 for #{name}"
-    new(date: entry.fetch("date"), url: "#{BASE}#{name}", sha256:)
-  end
-
-  # Ruby's short revision, as its revision.h at the top of the tarball
-  # +path+ defines RUBY_REVISION.
-  def self.revision(path)
-    Zlib::GzipReader.open(path) do |gz|
-      Gem::Package::TarReader.new(gz).each do |entry|
-        next unless entry.full_name.match?(%r{\A[^/]+/revision\.h\z})
-
-        return entry.read[/^#define RUBY_REVISION "(\h+)"/, 1] || raise(Error, "#{entry.full_name} defines no RUBY_REVISION")
-      end
-    end
-    raise Error, "#{path} has no revision.h"
-  end
-
-  # The name of the pre-release that keeps the
-  # snapshot of +date+ whose Ruby is at +revision+.
-  def self.tag(date, revision)
-    "inputs-ruby-master-#{date.delete('-')}-#{revision}"
-  end
-
-  # This snapshot as the pre-release of +repository+ (as "owner/name")
-  # that keeps it, given Ruby's +revision+ in it: the same tarball, at a
-  # URL that Ruby's next snapshot leaves alone.
-  def kept(repository, revision)
-    with(url: "https://github.com/#{repository}/releases/download/#{self.class.tag(date, revision)}/#{File.basename(url)}")
-  end
-
-  # The components of inputs/licenses.yml that name the same source by
-  # its version and download alone: Ruby's win32/win32.c, compiled into
-  # the DLL of the Windows Ruby that Outfit builds from it.
   SAME_SOURCE = %w[ruby-win32].freeze
 
   # Where Ruby's source is at a revision, which the license map gives as
   # each such component's download, so that a ruby's notices cite Ruby's
-  # own repository, which keeps every revision, and not the copy of a
-  # snapshot that a pin keeps only while it builds from it.
+  # own repository, which keeps every revision, and not a snapshot that
+  # Ruby serves for a day.
   SOURCE = "https://github.com/ruby/ruby/tree/"
 
-  # The text of inputs/licenses.yml +text+ with the version, the download
-  # (SOURCE at +revision+), and the evidence of Ruby's revision in the
-  # from-source Rubies' COMPONENT
-  # made this snapshot's, whose Ruby is at +revision+, and the version
-  # and download of each SAME_SOURCE component too.
-  def licenses(text, revision)
-    was = component(text, COMPONENT).fetch("embedded").first.fetch("evidence")
-    moved = move(text, COMPONENT, was, revision, [[%(evidence: "#{was}"), %(evidence: "#{revision}")]])
-    SAME_SOURCE.reduce(moved) { |result, id| move(result, id, was, revision, []) }
+  # The headers of a tarball that give Ruby's revision and version.
+  HEADERS = %w[revision.h version.h include/ruby/version.h].freeze
+
+  # The snapshot an index names: its day, and its gzip tarball's URL and
+  # SHA-256.
+  Index = Data.define(:date, :url, :sha256) do
+    # The snapshot the index +json+ describes.
+    def self.parse(json)
+      entry = JSON.parse(json).first or raise Error, "the snapshot index lists no snapshot"
+      name = entry.dig("filename", "gz") or raise Error, "the snapshot index names no gzip tarball"
+      sha256 = entry.dig("sha256", "gz") or raise Error, "the snapshot index gives no SHA-256 for #{name}"
+      new(date: entry.fetch("date"), url: "#{BASE}#{name}", sha256:)
+    end
   end
 
+  # The snapshot +index+ names, with Ruby's revision and version as the
+  # headers at the top of its tarball, at +path+, give them: the short
+  # revision of revision.h, and the version in ruby-build's words, such
+  # as 4.1.0-dev for master, whose patch level is -1.
+  def self.from(index, path)
+    headers = read_headers(path)
+    revision = define(headers, "revision.h", "RUBY_REVISION", /"(\h+)"/)
+    major, minor = %w[MAJOR MINOR].map { |part| define(headers, "include/ruby/version.h", "RUBY_API_VERSION_#{part}", /(\d+)/) }
+    teeny = define(headers, "version.h", "RUBY_VERSION_TEENY", /(\d+)/)
+    dev = define(headers, "version.h", "RUBY_PATCHLEVEL", /(-?\d+)/) == "-1"
+    new(**index.to_h, revision:, version: "#{major}.#{minor}.#{teeny}#{'-dev' if dev}")
+  end
+
+  # The text of each of HEADERS at the top of the tarball +path+, by name.
+  private_class_method def self.read_headers(path)
+    Zlib::GzipReader.open(path) do |gz|
+      Gem::Package::TarReader.new(gz).each_with_object({}) do |entry, found|
+        name = entry.full_name.sub(%r{\A[^/]+/}, "")
+        found[name] = entry.read if HEADERS.include?(name)
+      end
+    end
+  end
+
+  # The value the header +file+ of +headers+ defines +name+ as, the first
+  # group of +value+.
+  private_class_method def self.define(headers, file, name, value)
+    text = headers.fetch(file) { raise Error, "the tarball has no #{file}" }
+    text[/^#\s*define #{name} #{value.source}/, 1] or raise Error, "#{file} defines no #{name}"
+  end
+
+  # The snapshot the record +text+, as #dump writes it, names.
+  def self.load(text)
+    fields = YAML.safe_load(text)
+    missing = members.map(&:to_s) - fields.keys
+    raise Error, "the record of Ruby's snapshot gives no #{missing.join(', ')}" unless missing.empty?
+
+    new(**fields.slice(*members.map(&:to_s)).transform_keys(&:to_sym))
+  end
+
+  # The record of this snapshot, as YAML.
+  def dump = YAML.dump(to_h.transform_keys(&:to_s))
+
   # The text of inputs/sources.yml +text+ with each from-source Ruby's
-  # url and sha256 this snapshot's, and every other line as it was.
+  # version, url, and sha256 this snapshot's, and every other line as
+  # it was. Each pin gives the three on consecutive lines, in that order.
   def pin(text)
     pins = YAML.safe_load(text)
-    rubies = FROM_SOURCE.map { |path| pins.dig(*path) }
-    lines = rubies.flat_map { |ruby| [["url: #{ruby.fetch('url')}", "url: #{url}"], ["sha256: #{ruby.fetch('sha256')}", "sha256: #{sha256}"]] }
-    lines.uniq.reduce(text) { |result, (old, new)| replace(result, old, new) }
+    blocks = FROM_SOURCE.map { |path| pins.dig(*path).values_at("version", "url", "sha256") }.uniq
+    moved = blocks.reduce(text) do |result, (old_version, old_url, old_sha256)|
+      result.gsub(/^(\s+)version: #{Regexp.escape(old_version.to_s)}\n\1url: #{Regexp.escape(old_url.to_s)}\n\1sha256: #{old_sha256}\n/) do
+        indent = Regexp.last_match(1)
+        "#{indent}version: #{version}\n#{indent}url: #{url}\n#{indent}sha256: #{sha256}\n"
+      end
+    end
+    after = YAML.safe_load(moved)
+    unmoved = FROM_SOURCE.reject { |path| after.dig(*path).values_at("version", "url", "sha256") == [version, url, sha256] }
+    raise Error, "inputs/sources.yml gives no version, url, and sha256 in turn for #{unmoved.map { |path| path.join('.') }.join(', ')}" unless unmoved.empty?
+
+    moved
+  end
+
+  # The text of inputs/licenses.yml +text+ with the version and the
+  # download (SOURCE at the revision) of COMPONENT and of each
+  # SAME_SOURCE component this snapshot's, and the evidence of Ruby's
+  # revision in COMPONENT this snapshot's revision.
+  def licenses(text)
+    was = component(text, COMPONENT).fetch("embedded").first.fetch("evidence")
+    moved = move(text, COMPONENT, [[%(evidence: "#{was}"), %(evidence: "#{revision}")]])
+    SAME_SOURCE.reduce(moved) { |result, id| move(result, id, []) }
   end
 
   private def component(text, id)
@@ -118,21 +144,15 @@ class RubySnapshot < Data.define(:date, :url, :sha256)
 
   # +text+ with the component +id+'s version and download made this
   # snapshot's, and its +more+ edits, each within that component's lines.
-  private def move(text, id, was, revision, more)
+  private def move(text, id, more)
     entry = component(text, id)
     lines = text[/^  - id: #{Regexp.escape(id)}\n.*?(?=^  - id: |\z)/m]
     edits = [
-      ["version: #{entry.fetch('version')}", "version: #{entry.fetch('version').sub(was, revision)}"],
+      ["version: #{entry.fetch('version')}", "version: #{version} (#{revision})"],
       ["download: #{entry.fetch('download')}", "download: #{SOURCE}#{revision}"],
       *more,
     ]
     text.sub(lines) { edits.reduce(lines) { |result, (old, new)| replace_once(result, old, new) } }
-  end
-
-  private def replace(text, old, new)
-    raise Error, "inputs/sources.yml has no #{old}" unless text.include?(old)
-
-    text.gsub(old, new)
   end
 
   private def replace_once(text, old, new)
@@ -143,16 +163,23 @@ class RubySnapshot < Data.define(:date, :url, :sha256)
 end
 
 if $PROGRAM_NAME == __FILE__
-  # Only the day's download needs these, which take longer to load than
-  # the rest of the file runs.
-  require_relative "download_cache"
-  require_relative "../lib/outfit/download"
+  command, record = ARGV
+  abort "usage: ruby tasks/ruby_snapshot.rb fetch|apply FILE" unless %w[fetch apply].include?(command) && record
   root = File.expand_path("..", __dir__)
-  sources = File.join(root, "inputs", "sources.yml")
-  licenses = File.join(root, "inputs", "licenses.yml")
-  snapshot = RubySnapshot.parse(Outfit::Download.read(RubySnapshot::INDEX))
-  revision = RubySnapshot.revision(DownloadCache.new.fetch(snapshot.url, snapshot.sha256))
-  File.write(sources, snapshot.pin(File.read(sources)))
-  File.write(licenses, snapshot.licenses(File.read(licenses), revision))
-  puts "Ruby's master of #{snapshot.date}, #{revision}: #{snapshot.url}, SHA-256 #{snapshot.sha256}"
+  if command == "fetch"
+    # Only the day's download needs these, which take longer to load than
+    # the rest of the file runs.
+    require_relative "download_cache"
+    require_relative "../lib/outfit/download"
+    index = RubySnapshot::Index.parse(Outfit::Download.read(RubySnapshot::INDEX))
+    snapshot = RubySnapshot.from(index, DownloadCache.new.fetch(index.url, index.sha256))
+    File.write(record, snapshot.dump)
+  else
+    snapshot = RubySnapshot.load(File.read(record))
+    sources = File.join(root, "inputs", "sources.yml")
+    licenses = File.join(root, "inputs", "licenses.yml")
+    File.write(sources, snapshot.pin(File.read(sources)))
+    File.write(licenses, snapshot.licenses(File.read(licenses)))
+  end
+  puts "Ruby's master of #{snapshot.date}, #{snapshot.version} at #{snapshot.revision}: #{snapshot.url}, SHA-256 #{snapshot.sha256}"
 end

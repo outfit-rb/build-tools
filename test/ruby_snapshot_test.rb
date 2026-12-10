@@ -6,9 +6,9 @@ require "zlib"
 require_relative "test_helper"
 require_relative "../tasks/ruby_snapshot"
 
-# The move of Ruby's master moves the pins of the Rubies
-# Outfit builds from source, and the license audit's evidence of Ruby's
-# revision, to the day's snapshot, and leaves everything else as it is.
+# A day's snapshot of Ruby's master moves the pins of the rubies Outfit
+# builds from source, and the license audit's entries of Ruby, to that
+# snapshot, and leaves everything else as it is.
 class RubySnapshotTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
   SHA = "7b1d8b0094e8258360200ff6cdbd4ab3e181882fa4c5b02aba1bee2289a431f1"
@@ -20,55 +20,74 @@ class RubySnapshotTest < Minitest::Test
       "sha256":{"gz":"#{SHA}","xz":"b273f67d267447af0a34f9f2f27f499e76e1f37132153500a6eb6abf327850f8"}}]
   JSON
 
-  def snapshot
-    RubySnapshot.parse(INDEX)
-  end
+  # The headers that give a snapshot's version and revision, as Ruby's
+  # master has them, less the lines between.
+  HEADERS = {
+    "snapshot-master/revision.h" => %(#define RUBY_REVISION "21ee43fb1e"\n#define RUBY_FULL_REVISION "21ee43fb1ea46e168a148b174ca1ce95c080e7cf"\n),
+    "snapshot-master/version.h" => "# define RUBY_VERSION_MAJOR RUBY_API_VERSION_MAJOR\n#define RUBY_VERSION_TEENY 0\n#define RUBY_PATCHLEVEL -1\n",
+    "snapshot-master/include/ruby/version.h" => "#define RUBY_API_VERSION_MAJOR 4\n#define RUBY_API_VERSION_MINOR 1\n#define RUBY_API_VERSION_TEENY 0\n",
+    "snapshot-master/ext/x/revision.h" => %(#define RUBY_REVISION "0000000000"\n),
+  }.freeze
+
+  def index = RubySnapshot::Index.parse(INDEX)
+
+  def snapshot = RubySnapshot.new(date: "2026-11-20", url: index.url, sha256: SHA, revision: "21ee43fb1e", version: "4.1.0-dev")
 
   def test_reads_the_days_gzip_tarball_and_its_sha256_from_the_index
-    assert_equal "2026-11-20", snapshot.date
-    assert_equal "https://cache.ruby-lang.org/pub/ruby/snapshot/snapshot-master.tar.gz", snapshot.url
-    assert_equal SHA, snapshot.sha256
+    assert_equal ["2026-11-20", "https://cache.ruby-lang.org/pub/ruby/snapshot/snapshot-master.tar.gz", SHA], index.to_h.values
   end
 
   def test_an_index_without_a_gzip_tarball_fails
-    assert_raises(RubySnapshot::Error) { RubySnapshot.parse('[{"date":"2026-11-20","filename":{},"sha256":{}}]') }
-    assert_raises(RubySnapshot::Error) { RubySnapshot.parse("[]") }
+    assert_raises(RubySnapshot::Error) { RubySnapshot::Index.parse('[{"date":"2026-11-20","filename":{},"sha256":{}}]') }
+    assert_raises(RubySnapshot::Error) { RubySnapshot::Index.parse('[{"date":"2026-11-20","filename":{"gz":"a.tar.gz"},"sha256":{}}]') }
+    assert_raises(RubySnapshot::Error) { RubySnapshot::Index.parse("[]") }
   end
 
-  def test_reads_the_revision_from_the_tarballs_revision_h
-    Dir.mktmpdir do |folder|
-      tarball = File.join(folder, "snapshot-master.tar.gz")
-      write_tarball(tarball, "snapshot-master/revision.h" => %(#define RUBY_REVISION "21ee43fb1e"\n#define RUBY_FULL_REVISION "21ee43fb1ea46e168a148b174ca1ce95c080e7cf"\n),
-        "snapshot-master/ext/x/revision.h" => %(#define RUBY_REVISION "0000000000"\n))
-
-      assert_equal "21ee43fb1e", RubySnapshot.revision(tarball)
+  # ruby-build names Ruby's master by its version and dev (4.1.0-dev),
+  # and the version.h of a snapshot of master gives a patch level of -1.
+  def test_reads_the_revision_and_the_version_from_the_tarballs_headers
+    in_tarball(HEADERS) do |tarball|
+      assert_equal snapshot, RubySnapshot.from(index, tarball)
     end
   end
 
-  def test_a_tarball_without_revision_h_fails
-    Dir.mktmpdir do |folder|
-      tarball = File.join(folder, "snapshot-master.tar.gz")
-      write_tarball(tarball, "snapshot-master/version.h" => "")
-
-      assert_raises(RubySnapshot::Error) { RubySnapshot.revision(tarball) }
+  def test_a_snapshot_of_a_release_branch_has_no_dev_in_its_version
+    in_tarball(HEADERS.merge("snapshot-master/version.h" => "#define RUBY_VERSION_TEENY 3\n#define RUBY_PATCHLEVEL 120\n")) do |tarball|
+      assert_equal "4.1.3", RubySnapshot.from(index, tarball).version
     end
   end
 
-  # The license map as builds-dev's pins of Ruby's master give it: builds'
-  # own, with its entries of Ruby at a snapshot's version.
-  def snapshot_licenses
-    File.read(File.join(ROOT, "inputs", "licenses.yml")).gsub(/version: \S+ \((\h{10})\)$/, 'version: 4.1.0dev (master \1)')
+  def test_a_tarball_without_a_header_fails
+    HEADERS.keys.first(3).each do |name|
+      in_tarball(HEADERS.except(name)) do |tarball|
+        assert_raises(RubySnapshot::Error, name) { RubySnapshot.from(index, tarball) }
+      end
+    end
   end
 
-  # The real files, so a change to their shape fails here first.
+  def test_a_header_without_its_definition_fails
+    in_tarball(HEADERS.merge("snapshot-master/revision.h" => "")) do |tarball|
+      assert_raises(RubySnapshot::Error) { RubySnapshot.from(index, tarball) }
+    end
+  end
+
+  def test_the_record_reads_back_as_the_snapshot_it_was_written_from
+    assert_equal snapshot, RubySnapshot.load(snapshot.dump)
+    assert_includes snapshot.dump, %(date: '2026-11-20'\n)
+  end
+
+  def test_a_record_that_lacks_a_field_fails
+    assert_raises(RubySnapshot::Error) { RubySnapshot.load(snapshot.dump.sub(/^revision: .*\n/, "")) }
+  end
+
+  # The real file, so a change to its shape fails here first.
   def test_moves_each_from_source_ruby_pin_to_the_snapshot_and_nothing_else
     before = File.read(File.join(ROOT, "inputs", "sources.yml"))
     after = snapshot.pin(before)
     pins = YAML.safe_load(after)
 
     RubySnapshot::FROM_SOURCE.each do |path|
-      assert_equal snapshot.url, pins.dig(*path, "url")
-      assert_equal SHA, pins.dig(*path, "sha256")
+      assert_equal({ "version" => "4.1.0-dev", "url" => snapshot.url, "sha256" => SHA }, pins.dig(*path).slice("version", "url", "sha256"))
     end
     old = YAML.safe_load(before)
     keys = RubySnapshot::FROM_SOURCE.map(&:first).uniq
@@ -77,69 +96,49 @@ class RubySnapshotTest < Minitest::Test
     assert_equal before.lines.grep(/^\s*#/), after.lines.grep(/^\s*#/)
   end
 
-  # Ruby's day and revision are in the kept copy's name, since Ruby
-  # serves only the newest snapshot at the URL its index gives.
-  def test_the_kept_copy_is_a_pre_release_named_for_the_snapshots_day_and_revision
-    kept = snapshot.kept("setdef/Fledge", "21ee43fb1e")
+  def test_pins_that_are_not_a_version_a_url_and_a_sha256_in_turn_fail
+    pin = "    version: 4.1.0\n    url: https://example.com/ruby.tar.gz\n    sha256: #{'a' * 64}\n"
+    reordered = "    url: https://example.com/ruby.tar.gz\n    version: 4.1.0\n    sha256: #{'a' * 64}\n"
+    pins = "mobile:\n  ruby-ios:\n#{pin}  ruby-android:\n#{pin}musl-ruby:\n  ruby:\n#{reordered}ruby-build:\n  ruby:\n#{pin}"
 
-    assert_equal "inputs-ruby-master-20261120-21ee43fb1e", RubySnapshot.tag("2026-11-20", "21ee43fb1e")
-    assert_equal "https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-20261120-21ee43fb1e/snapshot-master.tar.gz", kept.url
-    assert_equal [snapshot.date, snapshot.sha256], [kept.date, kept.sha256]
+    error = assert_raises(RubySnapshot::Error) { snapshot.pin(pins) }
+    assert_equal "inputs/sources.yml gives no version, url, and sha256 in turn for musl-ruby.ruby", error.message
   end
 
-  def test_pins_the_kept_copy_as_it_pins_the_days_tarball
-    kept = snapshot.kept("setdef/Fledge", "21ee43fb1e")
-    pins = YAML.safe_load(kept.pin(File.read(File.join(ROOT, "inputs", "sources.yml"))))
+  # The real file: the version, the download (Ruby's own repository at
+  # the revision), and the evidence of the revision move, in the entry
+  # of Ruby and in that of its win32/win32.c, which the Windows ruby
+  # compiles into its DLL from the same source.
+  def test_moves_the_license_maps_entries_of_ruby_to_the_snapshot
+    before = File.read(File.join(ROOT, "inputs", "licenses.yml"))
+    after = snapshot.licenses(before)
+    components = YAML.safe_load(after).fetch("components").to_h { |component| [component.fetch("id"), component] }
 
-    RubySnapshot::FROM_SOURCE.each do |path|
-      assert_equal kept.url, pins.dig(*path, "url")
-      assert_equal SHA, pins.dig(*path, "sha256")
+    %w[ruby ruby-win32].each do |id|
+      assert_equal ["4.1.0-dev (21ee43fb1e)", "https://github.com/ruby/ruby/tree/21ee43fb1e"], components.fetch(id).values_at("version", "download"), id
     end
-  end
-
-  def test_moves_the_audits_entry_of_the_from_source_rubys_revision_and_download
-    before = snapshot_licenses
-    kept = snapshot.kept("setdef/Fledge", "21ee43fb1e")
-    after = kept.licenses(before, "21ee43fb1e")
-    components = YAML.safe_load(after).fetch("components")
-
-    ruby = components.find { |component| component.fetch("id") == RubySnapshot::COMPONENT }
-    assert_equal ["21ee43fb1e"], ruby.fetch("embedded").map { |embedded| embedded.fetch("evidence") }
-    assert_equal "4.1.0dev (master 21ee43fb1e)", ruby.fetch("version")
-    assert_equal "https://github.com/ruby/ruby/tree/21ee43fb1e", ruby.fetch("download")
+    assert_equal ["21ee43fb1e"], components.fetch("ruby").fetch("embedded").map { |embedded| embedded.fetch("evidence") }
     assert_equal before.lines.size, after.lines.size
   end
 
-  def test_an_audit_that_cannot_be_moved_fails
-    before = snapshot_licenses
-
-    assert_raises(RubySnapshot::Error) { snapshot.licenses(before.sub("  - id: ruby\n", "  - id: ruby-elsewhere\n"), "21ee43fb1e") }
+  def test_a_license_map_that_cannot_be_moved_fails
+    before = File.read(File.join(ROOT, "inputs", "licenses.yml"))
     revision = YAML.safe_load(before).fetch("components").find { |c| c.fetch("id") == "ruby" }.fetch("embedded").first.fetch("evidence")
-    twice = before.sub("  - id: ruby\n", "  - id: ruby\n    # evidence: \"#{revision}\"\n")
-    assert_raises(RubySnapshot::Error) { snapshot.licenses(twice, "21ee43fb1e") }
-    assert_raises(RubySnapshot::Error) { snapshot.licenses(before.sub("  - id: ruby-win32\n", "  - id: ruby-elsewhere\n"), "21ee43fb1e") }
+
+    assert_raises(RubySnapshot::Error) { snapshot.licenses(before.sub("  - id: ruby\n", "  - id: ruby-elsewhere\n")) }
+    assert_raises(RubySnapshot::Error) { snapshot.licenses(before.sub("  - id: ruby\n", "  - id: ruby\n    # evidence: \"#{revision}\"\n")) }
+    assert_raises(RubySnapshot::Error) { snapshot.licenses(before.sub("  - id: ruby-win32\n", "  - id: ruby-elsewhere\n")) }
   end
 
-  # Ruby's win32/win32.c is compiled into the DLL of the Windows Ruby
-  # Outfit builds from the same snapshot, so its entry names that
-  # snapshot too.
-  def test_moves_the_version_and_download_of_the_entries_that_name_the_same_source
-    before = snapshot_licenses
-    kept = snapshot.kept("setdef/Fledge", "21ee43fb1e")
-    components = YAML.safe_load(kept.licenses(before, "21ee43fb1e")).fetch("components")
-
-    RubySnapshot::SAME_SOURCE.each do |id|
-      entry = components.find { |component| component.fetch("id") == id }
-      assert_equal "4.1.0dev (master 21ee43fb1e)", entry.fetch("version"), id
-      assert_equal "https://github.com/ruby/ruby/tree/21ee43fb1e", entry.fetch("download"), id
+  private def in_tarball(files)
+    Dir.mktmpdir do |folder|
+      path = File.join(folder, "snapshot-master.tar.gz")
+      io = StringIO.new
+      Gem::Package::TarWriter.new(io) do |tar|
+        files.each { |name, body| tar.add_file_simple(name, 0o644, body.bytesize) { |file| file.write(body) } }
+      end
+      Zlib::GzipWriter.open(path) { |gz| gz.write(io.string) }
+      yield path
     end
-  end
-
-  private def write_tarball(path, files)
-    io = StringIO.new
-    Gem::Package::TarWriter.new(io) do |tar|
-      files.each { |name, body| tar.add_file_simple(name, 0o644, body.bytesize) { |file| file.write(body) } }
-    end
-    Zlib::GzipWriter.open(path) { |gz| gz.write(io.string) }
   end
 end
