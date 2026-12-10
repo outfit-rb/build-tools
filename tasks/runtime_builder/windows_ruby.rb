@@ -33,15 +33,6 @@ class RuntimeBuilder
     # extension's DLLs (windows.c, add_builtin_dlls).
     GEM_DLLS = %w[libz-1.dll libffi-8.dll].freeze
 
-    # The edits of Ruby's source this Ruby takes (RubySource): a script's
-    # name stays UTF-8 where the console's code page cannot hold it, and
-    # the $LOAD_PATH entries Ruby makes stay UTF-8 under every code page,
-    # so an app unpacked into a folder named outside the console's code
-    # page starts and sets up its gems, and so does one under code page
-    # 65001; and the OpenSSL in openssl.so calls Winsock's socket
-    # functions, not those Ruby's DLL exports by the same names.
-    EDITS = %i[ruby_c_script_name ruby_c_load_path openssl_extconf_winsock].freeze
-
     # +readers+ are the Fledge::Binary::Readers that read a PE file's
     # imports.
     def initialize(builder:, build_dir:, readers:)
@@ -61,7 +52,7 @@ class RuntimeBuilder
       # library for the Ruby's host reads before host (nokogiri's
       # extconf.rb); host alone is x64-w64-mingw32, which no config.sub
       # accepts.
-      prefix = RubyBuild.new(builder: @builder, build_dir: ruby_build_dir, pins:, edits: EDITS, openssl_target: OPENSSL_TARGETS.fetch(platform),
+      prefix = RubyBuild.new(builder: @builder, build_dir: ruby_build_dir, pins:, series: platform, openssl_target: OPENSSL_TARGETS.fetch(platform),
         openssl_options:,
         library: RubyBuild::Shared, runner: @msys2, certificates: Certificates, options: ["--target=#{@msys2.chost}", *("--enable-zjit" if rust)],
         env: rust ? { "PATH" => File.join(rust, "bin") } : {}, ldflags: [*("-static-libgcc" if platform == "x64-mingw-ucrt"), *Hardening::RUBY_LINK.fetch(:windows)].join(" ")).call

@@ -79,7 +79,8 @@ class RuntimeBuilder
     end
 
     # +pins+ holds the pins of ruby, openssl, libyaml, libffi, zlib, and
-    # ca-certificates; +edits+ names the RubySource edits Ruby takes;
+    # ca-certificates; +series+ names the platform whose series of
+    # Outfit's patches Ruby takes (Patches), or nil for none;
     # +openssl_target+ is OpenSSL's Configure target and +openssl_options+
     # the options beyond the common ones that Configure takes; +options+ are
     # configure options beyond the common ones, and +ldflags+ the LDFLAGS
@@ -94,13 +95,13 @@ class RuntimeBuilder
     # (RuntimeBuilder#run and #path), or an Msys2. +make_options+ are
     # variables make takes beside the Makefile's, when it builds and when
     # it installs.
-    def initialize(builder:, build_dir:, pins:, edits:, openssl_target:, openssl_options: [], options: [], ldflags: "-static-libgcc",
+    def initialize(builder:, build_dir:, pins:, openssl_target:, series: nil, openssl_options: [], options: [], ldflags: "-static-libgcc",
       library_path: nil, env: {}, certificates: Certificates, library: Relocatable, runner: builder, make_options: []
     )
       @builder = builder
       @build_dir = build_dir
       @pins = pins
-      @edits = edits
+      @series = series
       @openssl_target = openssl_target
       @openssl_options = openssl_options
       @options = options
@@ -121,7 +122,7 @@ class RuntimeBuilder
       build_openssl(deps)
       FileUtils.rm_rf(prefix)
       source = unpack(@pins.fetch("ruby"), "ruby")
-      RubySource.apply(source, @edits)
+      Patches.apply(source, @series, @pins.fetch("ruby").fetch("version")) if @series
       env = ruby_environment(deps)
       # Ruby's configure takes the folders as they are, in Windows' form there:
       # the extconf.rb of an extension, which a Windows miniruby runs, looks

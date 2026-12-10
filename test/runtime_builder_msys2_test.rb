@@ -161,7 +161,7 @@ class RuntimeBuilderMsys2Test < Minitest::Test
   # Windows' Ruby is a DLL, which builds a Ruby of its own to run the
   # build, and keeps Windows' own extensions.
   def test_a_windows_ruby_is_configured_as_ruby_configures_mingw
-    build = RuntimeBuilder::RubyBuild.new(builder: Builder.new(SOURCES), build_dir: "/work", pins: {}, edits: [], openssl_target: "mingw64",
+    build = RuntimeBuilder::RubyBuild.new(builder: Builder.new(SOURCES), build_dir: "/work", pins: {}, openssl_target: "mingw64",
       library: RuntimeBuilder::RubyBuild::Shared)
     options = build.configure_options("/prefix", "/deps")
 

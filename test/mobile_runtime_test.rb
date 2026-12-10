@@ -136,19 +136,29 @@ class MobileRuntimeTest < Minitest::Test
     end
   end
 
-  def test_android_ruby_answers_each_id_call_the_seccomp_filter_stops
+  # Android's seccomp filter stops the ID calls configure finds in bionic,
+  # and Ruby is built with them, answered by a patch, not told they are
+  # missing.
+  def test_android_ruby_is_built_with_the_id_calls_the_seccomp_filter_stops
     assert_empty RuntimeBuilder::Android::CONFIGURE.grep(/\Aac_cv_func_/)
-    assert_includes RuntimeBuilder::Android.allocate.__send__(:edits), :process_c_ids
-    edited = RuntimeBuilder::RubySource.process_c_ids("#include \"hrtime.h\"\n#include \"internal.h\"\n#ifndef WTERMSIG\n")
+  end
 
-    %w[setgid setegid setregid setresgid setgroups initgroups setuid setreuid].each do |call|
-      assert_includes edited, "#define #{call} fledge_#{call}\n"
+  # Each platform that takes Outfit's patches has a series in the line of
+  # the Ruby it pins, and each patch it names is there.
+  def test_each_patched_platforms_series_is_in_the_line_of_its_ruby
+    sources = YAML.safe_load_file(File.join(RuntimeBuilder::ROOT, "runtime", "sources.yml"))
+    {
+      "ios" => sources.dig("mobile", "ruby-ios", "version"),
+      "android" => sources.dig("mobile", "ruby-android", "version"),
+      "x64-mingw-ucrt" => sources.dig("ruby-build", "ruby", "version"),
+      "aarch64-mingw-ucrt" => sources.dig("ruby-build", "ruby", "version"),
+    }.each do |platform, version|
+      line = File.join(RuntimeBuilder::Patches::FOLDER, version[/\A\d+\.\d+/])
+      patches = Series.load(line, platform).patches
+
+      refute_empty patches, platform
+      patches.each { |patch| assert_path_exists patch }
     end
-    assert_match(/fledge_setgid\(gid_t gid\)\n\{.*?if \(gid != r && gid != s\) return fledge_refuse\(\);/m, edited)
-    assert_match(/fledge_setgroups\(size_t size, const gid_t \*list\)\n\{.*?return fledge_refuse\(\);/m, edited)
-    assert_match(/fledge_setuid\(uid_t uid\)\n\{.*?return setresuid\(\(uid_t\)-1, uid, \(uid_t\)-1\);/m, edited)
-    assert edited.end_with?("#define setuid fledge_setuid\n#endif\n#ifndef WTERMSIG\n")
-    assert_raises(RuntimeError) { RuntimeBuilder::RubySource.process_c_ids("#include \"internal.h\"\n") }
   end
 
   # Android lets an app write code and run it, so its Ruby has YJIT and

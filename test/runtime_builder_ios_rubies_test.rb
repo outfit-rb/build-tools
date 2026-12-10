@@ -82,12 +82,15 @@ class RuntimeBuilderIOSRubiesTest < Minitest::Test
   end
 
   # What iOS's Ruby is built from: how it is cross-compiled, the options
-  # and edits every phone's Ruby takes, what a builder fetches and runs
+  # and patches every phone's Ruby takes, what a builder fetches and runs
   # with, and how OpenSSL is edited.
   READ_BY_THE_BUILD_OF_IOS_RUBY = %w[
     tasks/runtime_builder/ios_cross_build.rb
     tasks/runtime_builder/mobile.rb
-    tasks/runtime_builder/ruby_source.rb
+    tasks/runtime_builder/patches.rb
+    patches/lib/series.rb
+    patches/4.1/series.yml
+    patches/4.1/setproctitle-phones.patch
     tasks/runtime_builder/certificates.rb
     tasks/runtime_builder/recipe.rb
     tasks/runtime_builder.rb

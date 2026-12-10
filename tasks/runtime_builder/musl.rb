@@ -41,7 +41,7 @@ class RuntimeBuilder
     # their musl-ruby pins (RubyBuild), and returns the prefix, which the
     # Unix recipe copies a runtime from.
     private def unpack_ruby
-      RubyBuild.new(builder: @builder, build_dir: @build_dir, pins: @builder.sources.fetch("musl-ruby"), edits: [],
+      RubyBuild.new(builder: @builder, build_dir: @build_dir, pins: @builder.sources.fetch("musl-ruby"),
         openssl_target: "linux-#{ARCHES.fetch(@builder.platform.name)}",
         ldflags: ["-static-libgcc", *Hardening::RUBY_LINK.fetch(:musl)].join(" "), make_options: RubyBuild::Relocatable::PIE).call
     end

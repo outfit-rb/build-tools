@@ -78,9 +78,6 @@ class RuntimeBuilder
       ]),
     }.freeze
 
-    # Where the C that Ruby's phone builds compile in lives.
-    MOBILE = File.join(ROOT, "runtime", "mobile")
-
     # What begins the bundle identifier of each framework, and the
     # package of the AAR's manifest.
     IDENTIFIER = "org.setdef.outfit"
@@ -154,17 +151,15 @@ class RuntimeBuilder
     end
 
     # Ruby's source tarball, unpacked into the fresh folder +source+,
-    # with this platform's edits made, and load.c's lookup of linked
-    # extensions taught the names a desktop finds their files by
-    # (RubySource.load_c), for the app's own gems' extensions, which
-    # are linked in. Ruby builds as a shared library, so its bundled
+    # with this platform's series of Outfit's patches applied (Patches).
+    # Ruby builds as a shared library, so its bundled
     # gems' extensions build as files, as a desktop's do.
     # Each target builds in a source folder of its own (build_target),
     # and the build machine's miniruby from one more.
     private def prepare_source(source)
-      unpack_into(pin("ruby-#{@builder.platform.name}"), source)
-      RubySource.apply(source, edits)
-      RubySource.edit(source, :load_c, {})
+      ruby = pin("ruby-#{@builder.platform.name}")
+      unpack_into(ruby, source)
+      Patches.apply(source, @builder.platform.name, ruby.fetch("version"))
       source
     end
 

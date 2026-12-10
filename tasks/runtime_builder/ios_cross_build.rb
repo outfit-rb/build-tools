@@ -64,16 +64,32 @@ class RuntimeBuilder
       File.join(ruby_build(target), "lib#{Mobile::SONAME}.dylib")
     end
 
-    # Writes the stub sys/vnode.h the iOS SDK lacks (RubySource), then
-    # compiles.
+    # The stub sys/vnode.h the iOS SDK lacks, which dir.c includes on
+    # Apple systems for the vnode types and file system tags it uses.
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-License-Identifier: MIT
+    # SPDX-SnippetCopyrightText: 2014 xord.org
+    # SPDX-SnippetComment: The stub sys/vnode.h from xord/cruby's Rakefile,
+    #   lines 553 to 560, at 11d62c4.
+    #++
+    VNODE = <<~H
+      #ifndef DUMMY_VNODE_H_INCLUDED
+      #define DUMMY_VNODE_H_INCLUDED
+      enum {VREG = 1, VDIR = 2, VLNK = 5, VT_HFS = 16, VT_CIFS = 23};
+      #endif
+    H
+    #--
+    # SPDX-SnippetEnd
+    #++
+
+    # Writes VNODE into the folder a build puts first on its include
+    # path, then compiles.
     private def compile_rubies
       @stub = File.join(@build_dir, "stub")
-      RubySource.write_vnode_stub(@stub)
+      FileUtils.mkdir_p(File.join(@stub, "sys"))
+      File.write(File.join(@stub, "sys", "vnode.h"), VNODE)
       super
-    end
-
-    private def edits
-      %i[psych_extconf vm_dump ruby_c configure_macos_minimum file_c setproctitle_c]
     end
 
     private def host_triple(_target)

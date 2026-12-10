@@ -48,7 +48,6 @@ class RuntimeBuilder
         tasks/runtime_builder/mobile.rb
         tasks/runtime_builder/pruning.rb
         tasks/runtime_builder/ruby_build.rb
-        tasks/runtime_builder/ruby_source.rb
         tasks/runtime_builder/system_certificates.rb
         lib/fledge/binary.rb
         lib/fledge/binary/**/*.rb
@@ -69,7 +68,10 @@ class RuntimeBuilder
         tasks/runtime_builder/ios_cross_build.rb
         tasks/runtime_builder/mobile.rb
         tasks/runtime_builder/recipe.rb
-        tasks/runtime_builder/ruby_source.rb
+        tasks/runtime_builder/patches.rb
+        patches/lib/series.rb
+        patches/*/series.yml
+        patches/*/*.patch
         lib/fledge/download.rb
       ],
     }.freeze

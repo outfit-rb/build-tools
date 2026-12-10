@@ -37,7 +37,7 @@ class RuntimeBuilder
     # each in bionic, as on Linux, and Ruby's process.c calls its own in
     # their place, which answer as Linux does for a process without the
     # capabilities to change its IDs, without the calls the filter stops
-    # (RubySource.process_c_ids). Termux, whose settings Fledge's Android
+    # (process-android-unprivileged-ids.patch). Termux, whose settings Outfit's Android
     # build follows, tells configure that setgroups, setreuid, and
     # setresuid are missing "to fix compilation on android"
     # (termux-packages, packages/ruby/build.sh, line 19 at 750b3fc), not
@@ -65,7 +65,7 @@ class RuntimeBuilder
     LINKS = "outfit.links"
 
     # Ruby's shared library, as Ruby's build names it (SONAME;
-    # RubySource.configure_soname).
+    # configure-android-unversioned-libruby.patch).
     LIBRARY = "lib#{SONAME}.so"
 
     # The AAR's one required entry (Android's "Anatomy of an AAR file"),
@@ -74,10 +74,6 @@ class RuntimeBuilder
       <?xml version="1.0" encoding="utf-8"?>
       <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="#{IDENTIFIER}" />
     XML
-
-    # The source in runtime/mobile/ that ext/openssl compiles in
-    # (RubySource.openssl_extconf), as outfit_certificates.c.
-    CERTIFICATES = "openssl_certificates.c"
 
     # Play requires every native library of a 64-bit app to load on
     # devices with 16 KB pages from 2027-02-01; NDK r28 and later align
@@ -129,20 +125,8 @@ class RuntimeBuilder
       JITS
     end
 
-    private def edits
-      %i[psych_extconf configure configure_soname openssl_extconf ruby_c ruby_c_source prism_compile_c process_c_umask process_c_ids file_c_umask dir_c compilers_h setproctitle_c]
-    end
-
     private def host_triple(target)
       target.triple
-    end
-
-    # The source as Mobile#prepare_source makes it, with CERTIFICATES
-    # among ext/openssl's sources.
-    private def prepare_source(source)
-      super
-      FileUtils.cp(File.join(MOBILE, CERTIFICATES), File.join(source, "ext", "openssl", "outfit_certificates.c"))
-      source
     end
 
     # The NDK, unpacked from its pinned download into the build folder,
@@ -240,7 +224,7 @@ class RuntimeBuilder
     # folder of its own: ruby/spec and a program that links Ruby look for
     # it there, as under ruby main.rb. Ruby's install puts nothing else
     # beside it, since its SONAME is that name and it has no alias
-    # (RubySource.configure_soname).
+    # (configure-android-unversioned-libruby.patch).
     private def library_line(target)
       "#{target.abi}\t#{LIBRARY}\tlib/#{LIBRARY}\n"
     end

@@ -102,7 +102,6 @@ class RuntimeBuilderBuiltRubyTest < Minitest::Test
     tasks/runtime_builder/pruning.rb
     tasks/runtime_builder/certificates.rb
     tasks/runtime_builder/system_certificates.rb
-    tasks/runtime_builder/ruby_source.rb
     tasks/runtime_builder.rb
     tasks/download_cache.rb
     lib/fledge/platform.rb
