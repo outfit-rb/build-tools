@@ -7,7 +7,7 @@ require_relative "../tasks/ruby_spec"
 # Reading what MSpec found in each directory of ruby/spec, and judging it
 # against the failures a platform's list explains.
 class RubySpecTest < Minitest::Test
-  # What MSpec's YAML formatter (-f yaml) writes, as Ruby 4.1.0-preview2's
+  # What MSpec's YAML formatter (-f yaml) writes, as the spec/mspec of Ruby's
   # spec/mspec writes it, for two examples that failed, one of them again
   # in its after :each, and one that raised.
   YAML_RESULTS = <<~YAML
