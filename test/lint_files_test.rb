@@ -25,8 +25,13 @@ class LintFilesTest < Minitest::Test
     assert(sources.all? { |path| path.match?(%r{\Aruntime/(?:launcher|mobile)/.*\.[ch]\z}) })
   end
 
-  def test_the_workflows_are_github_actions
-    assert_includes LintFiles.workflows(ROOT), ".github/workflows/ruby-builds.yml"
+  def test_the_workflows_are_the_yaml_files_git_tracks_in_github_workflows
+    in_repository(
+      tracked: %w[.github/workflows/a.yml .github/workflows/b.yaml .github/workflows/README.md .github/scripts/c.yml],
+      untracked: %w[.github/workflows/scratch.yml]
+    ) do |root|
+      assert_equal %w[.github/workflows/a.yml .github/workflows/b.yaml], LintFiles.workflows(root).sort
+    end
   end
 
   def test_a_file_a_build_left_in_the_working_copy_is_in_none_of_the_gates_lists
