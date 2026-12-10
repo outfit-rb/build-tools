@@ -107,6 +107,14 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
     assert_includes build_options("aarch64-mingw-ucrt").fetch(:options), "--target=aarch64-w64-mingw32"
   end
 
+  # mkmf compiles and links a gem's C++ with rbconfig.rb's CXX, which
+  # configure would take to be GCC's C driver on x64
+  # (RubyBuilder::WindowsRuby::CXX_OPTIONS).
+  def test_the_x64_ruby_compiles_cxx_with_gccs_cxx_driver
+    assert_includes build_options("x64-mingw-ucrt").fetch(:options), "CXX=g++"
+    refute(build_options("aarch64-mingw-ucrt").fetch(:options).any? { |option| option.start_with?("CXX=") })
+  end
+
   # OpenSSL 3.5's Configure has no target for MinGW on ARM64, so that
   # build is given a target of Outfit's, in a configuration file Configure
   # reads, and x64 uses OpenSSL's own mingw64.

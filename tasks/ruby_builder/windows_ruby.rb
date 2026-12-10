@@ -28,6 +28,14 @@ class RubyBuilder
     # extension's DLLs (windows.c, add_builtin_dlls).
     GEM_DLLS = %w[libz-1.dll libffi-8.dll].freeze
 
+    # Ruby's configure takes cc for CC on MinGW, then, for a bare cc,
+    # looks for CXX among cl.exe, CC, and c++ (configure.ac), and the x64
+    # MSYS2's cc.exe answers to CC on Windows' file system, which ignores
+    # case: GCC's C driver, which links no libstdc++, so rbconfig.rb's CXX
+    # would fail every C++ extension's link. Clang, ARM64's compiler, comes
+    # before cc in configure's list, and configure then takes clang++.
+    CXX_OPTIONS = { "x64-mingw-ucrt" => ["CXX=g++"] }.freeze
+
     # +readers+ are the Outfit::Binary::Readers that read a PE file's
     # imports.
     def initialize(builder:, build_dir:, readers:)
@@ -46,10 +54,11 @@ class RubyBuilder
       # --target gives rbconfig.rb a host_alias, which a gem that builds a
       # library for the Ruby's host reads before host (nokogiri's
       # extconf.rb); host alone is x64-w64-mingw32, which no config.sub
-      # accepts.
+      # accepts. CXX, which mkmf compiles and links a gem's C++ with, is
+      # GCC's C++ driver on x64 (CXX_OPTIONS).
       prefix = RubyBuild.new(builder: @builder, build_dir: ruby_build_dir, pins:, series: platform, openssl_target: OPENSSL_TARGETS.fetch(platform),
         openssl_options:,
-        library: RubyBuild::Shared, runner: @msys2, certificates: Certificates, options: ["--target=#{@msys2.chost}", *("--enable-zjit" if rust)],
+        library: RubyBuild::Shared, runner: @msys2, certificates: Certificates, options: ["--target=#{@msys2.chost}", *CXX_OPTIONS.fetch(platform, []), *("--enable-zjit" if rust)],
         env: rust ? { "PATH" => File.join(rust, "bin") } : {}, ldflags: [*("-static-libgcc" if platform == "x64-mingw-ucrt"), *Hardening::RUBY_LINK.fetch(:windows)].join(" ")).call
       forget_libraries(prefix)
       strip_debug(prefix)
