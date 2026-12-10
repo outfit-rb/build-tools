@@ -26,10 +26,10 @@ class RuntimeBuilder
   module RubyDescription
     # Where a runtime keeps the Ruby it carries: its shared libruby on
     # macOS and Linux, its DLL on Windows, and each iOS slice's framework.
-    FILES = %w[lib/libruby.so.* lib/libruby.*.dylib ruby/bin/*-ruby*.dll FledgeRuby.xcframework/*/FledgeRuby.framework/FledgeRuby].freeze
+    FILES = %w[lib/libruby.so.* lib/libruby.*.dylib ruby/bin/*-ruby*.dll OutfittedRuby.xcframework/*/OutfittedRuby.framework/OutfittedRuby].freeze
     # Android's library for each ABI, in the runtime's AAR, a zip.
-    AAR = "FledgeRuby.aar"
-    AAR_FILES = "jni/*/libfledgeruby.so"
+    AAR = "OutfittedRuby.aar"
+    AAR_FILES = "jni/*/libruby.so"
     # ruby_description, from Ruby's version.c, without its platform.
     LITERAL = /(ruby \d+\.\d+\.\d+\S* \(\d{4}-\d\d-\d\d[^)\0]*\)) \[[^\]\0]+\]/n
 

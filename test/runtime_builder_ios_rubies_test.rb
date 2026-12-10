@@ -97,7 +97,7 @@ class RuntimeBuilderIOSRubiesTest < Minitest::Test
 
   # What only packs the XCFramework changes no byte of the Ruby, and a
   # change to it is no reason to compile Ruby again.
-  READ_ONLY_BY_THE_PACKING = %w[tasks/runtime_builder/ios.rb runtime/mobile/fledge_ruby.c runtime/licenses.yml].freeze
+  READ_ONLY_BY_THE_PACKING = %w[tasks/runtime_builder/ios.rb runtime/licenses.yml].freeze
 
   def test_the_key_follows_each_file_the_build_of_ios_ruby_reads_but_not_the_packing
     root = File.join(@work, "checkout")
@@ -141,7 +141,7 @@ class RuntimeBuilderIOSRubiesTest < Minitest::Test
         files = {
           File.join(ruby_root(target), "lib", "ruby", "4.1.0", "set.rb") => "set",
           shared_libruby(target) => "dylib #{target.name}",
-          File.join(ruby_build(target), "libfledgeruby-static.a") => "static #{target.name}",
+          File.join(ruby_build(target), "libruby.4.1-static.a") => "static #{target.name}",
           File.join(ruby_build(target), "Makefile") => "all:",
           File.join(ruby_build(target), "ext", "big.o") => "object",
         }
@@ -149,7 +149,7 @@ class RuntimeBuilderIOSRubiesTest < Minitest::Test
           FileUtils.mkdir_p(File.dirname(path))
           File.write(path, text)
         end
-        @archives[target] = [File.join(ruby_build(target), "libfledgeruby-static.a")]
+        @archives[target] = [File.join(ruby_build(target), "libruby.4.1-static.a")]
         [target, ruby_root(target)]
       end
     end
@@ -181,7 +181,7 @@ class RuntimeBuilderIOSRubiesTest < Minitest::Test
     roots.each do |target, root|
       assert_equal "set", File.read(File.join(root, "lib", "ruby", "4.1.0", "set.rb"))
       assert_equal "dylib #{target.name}", File.read(later.__send__(:shared_libruby, target))
-      assert_equal [File.join(later.__send__(:ruby_build, target), "libfledgeruby-static.a")], later.instance_variable_get(:@archives).fetch(target)
+      assert_equal [File.join(later.__send__(:ruby_build, target), "libruby.4.1-static.a")], later.instance_variable_get(:@archives).fetch(target)
       assert_equal "static #{target.name}", File.read(later.instance_variable_get(:@archives).fetch(target).first)
     end
   end

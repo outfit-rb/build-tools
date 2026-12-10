@@ -13,19 +13,18 @@ class RuntimeBuilder
   # Android: Ruby for arm64-v8a and x86_64 phones and emulators, built
   # with the NDK's compilers after Termux's configure settings
   # (termux-packages, packages/ruby/build.sh; CONFIGURE) as a shared
-  # library, as a desktop Linux runtime's Ruby is, linked again with the
-  # embedding API into one shared library per ABI, libfledgeruby.so, with
-  # each of Ruby's extensions, encodings, and bundled gems' extensions a
-  # file of its own beside it (#extension_files), and packed by Gradle
-  # and the Android Gradle plugin as an AAR, FledgeRuby.aar, with the
-  # embedding API's Java class.
+  # library, libruby.so, as a desktop Linux runtime's Ruby is, with Ruby's
+  # own main.c linked against it as the ruby program (#program), and each
+  # of Ruby's extensions, encodings, and bundled gems' extensions a file
+  # of its own beside it (#extension_files), all packed in an AAR,
+  # OutfittedRuby.aar, as native libraries for each ABI.
   #
   # Beside the AAR the runtime holds the Ruby both ABIs run: one lib/ruby
   # (Ruby names each ABI's folder for its own platform, so both fit in
   # one tree), the CA certificates in libexec/, and the headers in
-  # include/ that native code linking libfledgeruby.so compiles against.
-  # An app puts lib/ and libexec/ with its own code in one asset, which
-  # the Java class unpacks on the first launch of each installed version.
+  # include/ that native code linking libruby.so compiles against. An
+  # embedder puts lib/ and libexec/ where the app's Ruby finds them,
+  # and calls Ruby's own embedding API, as it would a desktop's libruby.
   class Android < Mobile
     # What configure is told about bionic that it cannot find out by
     # compiling. Android's seccomp filter for apps stops a process with
@@ -51,29 +50,34 @@ class RuntimeBuilder
       rb_cv_type_deprecated=x
     ].freeze
 
-    # The libraries Android itself provides that libfledgeruby.so and
+    # The libraries Android itself provides that libruby.so and
     # Ruby's extensions may need.
     SYSTEM = /\A(?:libc|libm|libdl|liblog|libz)\.so\z/
 
     # What begins the name in the AAR of each of Ruby's own extension
-    # files: libfledgerubyext.PATH.so, PATH its path under lib/ruby with
-    # its slashes as dots (#extension_files).
-    EXTENSION = "libfledgerubyext"
+    # files: liboutfittedrubyext.PATH.so, PATH its path under lib/ruby
+    # with its slashes as dots (#extension_files).
+    EXTENSION = "liboutfittedrubyext"
 
-    # The file at the runtime's top that lists, for each ABI, each of
-    # Ruby's extension files in the AAR and its path under the app's
-    # Ruby, as fledge android project's own fledge.links does for an app's gems
-    # (Fledge::MobileProject::AndroidLibraries), which an app's
-    # fledge.links begins with.
-    LINKS = "fledge.links"
+    # The file at the runtime's top that lists, for each ABI, each native
+    # library in the AAR that belongs at a path under the app's Ruby, and
+    # that path: Ruby's library, and each of its extension files.
+    LINKS = "outfit.links"
+
+    # Ruby's shared library, as Ruby's build names it (SONAME;
+    # RubySource.configure_soname).
+    LIBRARY = "lib#{SONAME}.so"
+
+    # The AAR's one required entry (Android's "Anatomy of an AAR file"),
+    # which names the package its native libraries belong to.
+    MANIFEST = <<~XML
+      <?xml version="1.0" encoding="utf-8"?>
+      <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="#{IDENTIFIER}" />
+    XML
 
     # The source in runtime/mobile/ that ext/openssl compiles in
-    # (RubySource.openssl_extconf), as fledge_certificates.c.
+    # (RubySource.openssl_extconf), as outfit_certificates.c.
     CERTIFICATES = "openssl_certificates.c"
-
-    # The symbols Ruby's build makes local in its shared library
-    # (template/Makefile.in, lines 358 to 360 at 4.1.0-preview1).
-    LOCAL = %w[Init_* InitVM_* ruby_static_id_* *_threadptr_* *_ec_*].freeze
 
     # Play requires every native library of a 64-bit app to load on
     # devices with 16 KB pages from 2027-02-01; NDK r28 and later align
@@ -82,7 +86,7 @@ class RuntimeBuilder
 
     # The runtime's ruby program in each ABI's folder of native
     # libraries, named as the package installer extracts only lib*.so.
-    PROGRAM = "libfledgerubyexe.so"
+    PROGRAM = "librubyexe.so"
 
     # Ruby's JITs for +target+, with the NDK's tools in +tools+: YJIT and
     # ZJIT, as a desktop Ruby has them, each off until the app enables
@@ -137,7 +141,7 @@ class RuntimeBuilder
     # among ext/openssl's sources.
     private def prepare_source(source)
       super
-      FileUtils.cp(File.join(MOBILE, CERTIFICATES), File.join(source, "ext", "openssl", "fledge_certificates.c"))
+      FileUtils.cp(File.join(MOBILE, CERTIFICATES), File.join(source, "ext", "openssl", "outfit_certificates.c"))
       source
     end
 
@@ -195,7 +199,7 @@ class RuntimeBuilder
         "--with-libffi-dir=#{ffi}",
         "CFLAGS=-O2 -fPIC -fno-strict-aliasing",
         "CPPFLAGS=-I#{File.join(ffi, 'include')}",
-        "LDFLAGS=-L#{File.join(ffi, 'lib')}",
+        "LDFLAGS=-L#{File.join(ffi, 'lib')} -Wl,-z,max-page-size=#{PAGE}",
       ]
     end
 
@@ -208,52 +212,37 @@ class RuntimeBuilder
       end
       File.write(File.join(stage, LINKS), links.join)
       merge_trees(stage)
-      FileUtils.cp(File.join(MOBILE, "fledge_ruby.h"), File.join(stage, "include"))
       copy_certificates(File.join(stage, "libexec"))
-      pack_aar(libraries, File.join(stage, "FledgeRuby.aar"))
+      pack_aar(libraries, File.join(stage, "#{PACKAGE}.aar"))
     end
 
-    # libfledgeruby.so for +target+: Ruby's shared library as Ruby's
-    # build links it (template/Makefile.in, lines 354 to 360 at
-    # 4.1.0-preview1), from the objects in libruby's archive with
-    # dmyext.o and dmyenc.o, by which Ruby loads its extensions and
-    # encodings from files, and with the same symbols made local (LOCAL);
-    # and with the embedding API and its JNI functions, under the SONAME
-    # each extension Ruby built needs (RubySource.configure_soname).
-    # OpenSSL, libyaml, and libffi are linked into the extensions that use
-    # them, not here. Returns it, with the ruby program linked against it
-    # (#program).
+    # libruby.so for +target+, as Ruby's build linked and installed it,
+    # stripped and checked, and the ruby program linked against it
+    # (#program). Ruby's own link of it already makes local the symbols its
+    # build keeps out of its exports, and LDFLAGS aligned it for 16 KB
+    # pages (#target_options). OpenSSL, libyaml, and libffi are linked into
+    # the extensions that use them, not here.
     private def link(target, root)
       folder = File.join(@build_dir, target.name, "package")
       FileUtils.rm_rf(folder)
       FileUtils.mkdir_p(folder)
-      cc = environment(target).fetch("CC")
-      static = @archives.fetch(target)
-      build = ruby_build(target)
-      members = static.flat_map { |archive| @builder.capture(File.join(tools, "llvm-ar"), "t", archive).split }
-      objects = %w[dmyext.o dmyenc.o].reject { |object| members.include?(object) }.map { |object| File.join(build, object) }
-      library = File.join(folder, "libfledgeruby.so")
-      api_sources.each do |source|
-        @builder.run(cc, "--analyze", "-Xclang", "-analyzer-werror", *compile_flags(root), source, "-o", File.join(folder, "analysis.plist"))
-      end
-      @builder.run(cc, "-shared", "-fPIC", "-O2", *compile_flags(root), *api_sources, *objects, "-Wl,--whole-archive", *static,
-        "-Wl,--no-whole-archive", "-Wl,-soname,libfledgeruby.so", "-Wl,-z,max-page-size=#{PAGE}", "-llog", "-lz",
-        "-ldl", "-lm", "-o", library)
-      @builder.run(File.join(tools, "llvm-objcopy"), "-w", *LOCAL.flat_map { |pattern| ["-L", pattern] }, library)
+      library = File.join(folder, LIBRARY)
+      FileUtils.cp(File.join(root, "lib", LIBRARY), library)
+      FileUtils.chmod("u+w", library)
       @builder.run(File.join(tools, "llvm-strip"), "--strip-unneeded", library)
       check(library)
-      [library, program(cc, root, folder)]
+      [library, program(target, folder)]
     end
 
     # The LINKS line for +target+ from where Ruby's install puts a shared
-    # Ruby's library, libdir/LIBRUBY_SO, ROOT/lib/libfledgeruby.so, to
+    # Ruby's library, libdir/LIBRUBY_SO, ROOT/lib/libruby.so, to
     # the library in the AAR, which the package installer extracts into a
     # folder of its own: ruby/spec and a program that links Ruby look for
     # it there, as under ruby main.rb. Ruby's install puts nothing else
     # beside it, since its SONAME is that name and it has no alias
     # (RubySource.configure_soname).
     private def library_line(target)
-      "#{target.abi}\tlibfledgeruby.so\tlib/libfledgeruby.so\n"
+      "#{target.abi}\t#{LIBRARY}\tlib/#{LIBRARY}\n"
     end
 
     # Each ELF file Ruby installed under +root+'s lib/ruby for +target+:
@@ -261,7 +250,7 @@ class RuntimeBuilder
     # extensions, in each gem's require path and in its extension folder,
     # as on a desktop. The package installer extracts only lib*.so
     # files, into a folder of its own, so each is copied, stripped, and
-    # checked as libfledgeruby.so is, into the AAR's folder for the ABI
+    # checked as libruby.so is, into the AAR's folder for the ABI
     # as EXTENSION.PATH.so, and taken out of the tree, which then holds
     # the same files for both ABIs. Returns the copies, one for each
     # file's bytes, and a LINKS line for each path.
@@ -294,50 +283,25 @@ class RuntimeBuilder
       copy = File.join(folder, name)
       FileUtils.cp(from, copy)
       @builder.run(File.join(tools, "llvm-strip"), "--strip-unneeded", copy)
-      check(copy, also: "libfledgeruby.so")
+      check(copy, also: LIBRARY)
       name
     end
 
-    # The runtime's ruby program for one ABI, PROGRAM, which RbConfig.ruby
-    # names through the link android.c makes: a position-
-    # independent executable with Ruby's main.c in libfledgeruby.so, which
-    # it finds beside itself, where the package installer extracts both,
-    # through its run path ($ORIGIN, which bionic expands), so that it
-    # carries no second copy of Ruby.
-    private def program(cc, root, folder)
-      source = File.join(MOBILE, "ruby_program.c")
+    # The ruby program for one ABI, PROGRAM: Ruby's own main.c, as Ruby's
+    # build compiled it for +target+, linked as a position-independent
+    # executable against libruby.so, which it finds beside itself, where
+    # the package installer extracts both, through its run path ($ORIGIN,
+    # which bionic expands), so that it carries no second copy of Ruby.
+    private def program(target, folder)
       executable = File.join(folder, PROGRAM)
-      @builder.run(cc, "--analyze", "-Xclang", "-analyzer-werror", *compile_flags(root), source, "-o", File.join(folder, "analysis.plist"))
-      @builder.run(cc, "-fPIE", "-pie", "-O2", *compile_flags(root), source, "-L#{folder}", "-lfledgeruby", "-Wl,-rpath,$ORIGIN",
-        "-Wl,-z,max-page-size=#{PAGE}", "-o", executable)
+      @builder.run(environment(target).fetch("CC"), "-fPIE", "-pie", File.join(ruby_build(target), "main.o"), "-L#{folder}",
+        "-l#{SONAME}", "-Wl,-rpath,$ORIGIN", "-Wl,-z,max-page-size=#{PAGE}", "-o", executable)
       @builder.run(File.join(tools, "llvm-strip"), "--strip-unneeded", executable)
-      check(executable, also: "libfledgeruby.so")
+      check(executable, also: LIBRARY)
       runpath = @builder.capture(File.join(tools, "llvm-readelf"), "-dW", executable)[/\(RUNPATH\)\s+Library runpath: \[([^\]]*)\]/, 1]
-      raise "#{executable} does not look for libfledgeruby.so beside itself: its run path is #{runpath.inspect}" unless runpath == "$ORIGIN"
+      raise "#{executable} does not look for #{LIBRARY} beside itself: its run path is #{runpath.inspect}" unless runpath == "$ORIGIN"
 
       executable
-    end
-
-    # The embedding API's sources (runtime/mobile/): its C, the logcat
-    # and JNI half (android.c), and the launcher's locale.c, each checked
-    # by clang's static analyzer with the launcher's warnings as errors.
-    private def api_sources
-      [
-        File.join(MOBILE, "fledge_ruby.c"),
-        File.join(MOBILE, "output.c"),
-        File.join(MOBILE, "android.c"),
-        File.join(MOBILE, "library_links.c"),
-        File.join(MOBILE, "commands.c"),
-        File.join(Recipe::LAUNCHER, "locale.c"),
-        File.join(Recipe::LAUNCHER, "config.c"),
-        File.join(Recipe::LAUNCHER, "bundler.c"),
-      ]
-    end
-
-    private def compile_flags(root)
-      headers = Mobile.ruby_headers(root)
-      arch = Dir.glob(File.join(headers, "*-linux-android")).first or raise "#{headers} has no Android configuration"
-      ["-std=gnu11", *WARNINGS, "-isystem", arch, "-isystem", headers, "-I", MOBILE, "-I", Recipe::LAUNCHER]
     end
 
     # Fails unless +library+ needs only Android's own libraries and +also+,
@@ -377,48 +341,22 @@ class RuntimeBuilder
       end
     end
 
-    # The AAR, packed by the Android Gradle plugin from the Java class in
-    # runtime/mobile/android/ and each ABI's library and ruby program,
-    # with the pinned
-    # Gradle, its project files and caches kept out of the repository,
-    # and tried a second time when a repository answered 404 for a file
-    # Maven Central holds (MobileParity::Android.gradle_with_a_second_try).
+    # The AAR: a zip of MANIFEST and each ABI's libraries in jni/ABI/, which
+    # an app's build merges into its own native libraries. Python's
+    # zipfile writes it, since Ruby's standard library writes no zip file
+    # and the builder runs with Ruby's core alone; mise.toml installs
+    # Python.
     private def pack_aar(libraries, aar)
-      require_relative "../mobile_parity"
-      require_relative "../gradle_dependencies"
-      jni = File.join(@build_dir, "jniLibs")
+      folder = File.join(@build_dir, "aar")
+      FileUtils.rm_rf(folder)
+      FileUtils.mkdir_p(folder)
+      File.write(File.join(folder, "AndroidManifest.xml"), MANIFEST)
       libraries.each do |target, files|
-        FileUtils.mkdir_p(File.join(jni, target.abi))
-        FileUtils.cp(files, File.join(jni, target.abi))
+        FileUtils.mkdir_p(File.join(folder, "jni", target.abi))
+        FileUtils.cp(files, File.join(folder, "jni", target.abi))
       end
-      out = File.join(@build_dir, "gradle")
-      log = File.join(out, "gradle.log")
-      FileUtils.mkdir_p(out)
-      File.write(log, "")
-      packed = MobileParity::Android.gradle_with_a_second_try(log, step: "Gradle assembleRelease of the AAR project") do
-        @builder.run(gradle, "--no-daemon", "--info", *GradleDependencies.offline_arguments, "--project-dir", File.join(MOBILE, "android"), "--project-cache-dir",
-          File.join(out, "cache"), "assembleRelease", "-Pfledge.jniLibs=#{jni}", "-Pfledge.buildDir=#{File.join(out, 'build')}",
-          "-Pfledge.agp=#{pin('agp')}", out: [log, "a"], err: %i[child out])
-        true
-      rescue RuntimeError
-        false
-      end
-      raise "Gradle did not pack the AAR (#{log}):\n#{MobileParity::Android.gradle_failure(File.read(log))}" unless packed
-
-      built = Dir.glob(File.join(out, "build", "outputs", "aar", "*-release.aar"))
-      raise "Gradle built no single AAR: #{built}" unless built.size == 1
-
-      FileUtils.cp(built.first.to_s, aar)
-    end
-
-    # The pinned Gradle, unpacked from its download into the build folder.
-    private def gradle
-      gradle = pin("gradle")
-      zip = @builder.fetch(gradle.fetch("url"), gradle.fetch("sha256"))
-      tools = File.join(@build_dir, "tools")
-      home = File.join(tools, "gradle-#{gradle.fetch('version')}")
-      @builder.run("unzip", "-q", "-o", zip, "-d", tools) unless File.directory?(home)
-      File.join(home, "bin", "gradle")
+      FileUtils.rm_f(aar)
+      @builder.run("python3", "-m", "zipfile", "-c", File.expand_path(aar), "AndroidManifest.xml", "jni", chdir: folder)
     end
   end
 end

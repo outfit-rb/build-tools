@@ -28,8 +28,8 @@ class RuntimeBuilder
   # packs what they built: an XCFramework for iOS (IOS), an AAR for
   # Android (Android).
   class Mobile < Recipe
-    # One slice of a mobile runtime: the target name Fledge gives it, what Ruby
-    # calls its platform there, its
+    # One slice of a mobile runtime: the target name Outfit gives it, what
+    # Ruby calls its platform there, its
     # compiler's target triple, OpenSSL's name for it, and for iOS the
     # SDK and XCFramework slice, or for Android the ABI.
     class Target < Data.define(:name, :ruby_platform, :triple, :openssl, :sdk, :slice, :abi)
@@ -78,19 +78,26 @@ class RuntimeBuilder
       ]),
     }.freeze
 
-    # Where the embedding API's C lives.
+    # Where the C that Ruby's phone builds compile in lives.
     MOBILE = File.join(ROOT, "runtime", "mobile")
 
+    # What begins the bundle identifier of each framework, and the
+    # package of the AAR's manifest.
+    IDENTIFIER = "org.setdef.outfit"
+
+    # The name of the iOS framework and of the Android AAR: CRuby,
+    # outfitted with what it needs to run on a phone.
+    PACKAGE = "OutfittedRuby"
+
     # Static libruby, as Ruby's build names it: libruby-static.a, or on
-    # Apple systems libruby.MAJOR.MINOR-static.a, or, for a Ruby whose
-    # shared library is named libfledgeruby (SONAME),
-    # libfledgeruby-static.a.
-    LIBRUBY = /\Alib(?:fledge)?ruby(?:\.[\d.]+)?-static\.a\z/
+    # Apple systems libruby.MAJOR.MINOR-static.a.
+    LIBRUBY = /\Alibruby(?:\.[\d.]+)?-static\.a\z/
 
     # The name configure is told for Ruby's shared library, which is also
     # the name of the library an Android app's native code links:
-    # libfledgeruby.so.
-    SONAME = "fledgeruby"
+    # libruby.so, unversioned on both phones, as an app's own build
+    # expects to find it.
+    SONAME = "ruby"
 
     # The extensions configure is told to leave out: Windows' and Ruby's
     # tests'.
@@ -244,7 +251,8 @@ class RuntimeBuilder
     end
 
     # Prunes the Ruby installed in +root+ as a desktop runtime prunes
-    # Ruby, and gives it Fledge's RubyGems defaults.
+    # Ruby, and has its openssl.rb point OpenSSL at the ruby's CA
+    # certificates (Certificates).
     private def finish_tree(root)
       ruby = File.join(root, "lib", "ruby")
       # Every bundled gem, as Ruby's own install puts them in a desktop's

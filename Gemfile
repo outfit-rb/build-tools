@@ -23,4 +23,3 @@ group :development do
   gem "steep"
   gem "rdoc", "~> 8.1"
 end
-

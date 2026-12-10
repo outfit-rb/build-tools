@@ -41,7 +41,6 @@ class RuntimeBuilder
         lib/fledge/binary.rb
         lib/fledge/binary/**/*.rb
         lib/fledge/runtime_contents.rb
-        lib/fledge/mobile_project/**/*
       ],
     }.freeze
 

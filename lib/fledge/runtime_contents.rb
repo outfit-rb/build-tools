@@ -166,7 +166,7 @@ module Fledge
     # SPDX-License-Identifier: MIT-0
     #++
     #   Fledge::RuntimeContents.read(runtime).gem_dir # => "lib/ruby/gems/4.1.0+5"
-    #   Fledge::RuntimeContents.read(ios, under: "FledgeRuby.xcframework/ios-arm64/").gem_dir
+    #   Fledge::RuntimeContents.read(ios, under: "OutfittedRuby.xcframework/ios-arm64/").gem_dir
     #   # => "lib/ruby/gems/4.1.0+5"
     #--
     # SPDX-SnippetEnd

@@ -112,7 +112,7 @@ class MobileRuntimeTest < Minitest::Test
   # The Android runtime keeps the wrappers RubyGems wrote for its gems'
   # commands in bin/, as a desktop runtime does, where fledge build finds
   # them (RuntimeContents#binaries), and leaves out the ruby program
-  # make install put beside them: the runtime's is libfledgerubyexe.so,
+  # make install put beside them: the runtime's is librubyexe.so,
   # and an app links bin/ruby to it as it starts.
   def test_android_keeps_its_gems_commands_but_not_make_installs_ruby
     Dir.mktmpdir do |dir|
@@ -218,19 +218,19 @@ class MobileRuntimeTest < Minitest::Test
 
   # A shared Ruby's install puts its library at libdir/LIBRUBY_SO, which
   # RbConfig names and ruby/spec looks for, as Android's line names its
-  # libfledgeruby.so there; on iOS the library is FledgeRuby.framework,
+  # libruby.so there; on iOS the library is OutfittedRuby.framework,
   # so the line names that framework. An install that put no library
   # there is refused, not listed.
   def test_ios_lists_rubys_library_where_rubys_install_put_it
     Dir.mktmpdir do |root|
       ios = RuntimeBuilder::IOS.allocate
       error = assert_raises(RuntimeError) { ios.__send__(:library_line, root) }
-      assert_equal "#{root} has no lib/libfledgeruby.dylib, which a shared Ruby's install puts at libdir/LIBRUBY_SO", error.message
+      assert_equal "#{root} has no lib/libruby.dylib, which a shared Ruby's install puts at libdir/LIBRUBY_SO", error.message
 
       FileUtils.mkdir_p(File.join(root, "lib"))
-      File.write(File.join(root, "lib", "libfledgeruby.dylib"), "")
+      File.write(File.join(root, "lib", "libruby.dylib"), "")
 
-      assert_equal "FledgeRuby\tlib/libfledgeruby.dylib\n", ios.__send__(:library_line, root)
+      assert_equal "OutfittedRuby\tlib/libruby.dylib\n", ios.__send__(:library_line, root)
     end
   end
 
@@ -251,11 +251,11 @@ class MobileRuntimeTest < Minitest::Test
   # wherever under lib/ruby the extension is installed: a bundled gem's
   # is installed twice, and both copies are one framework.
   def test_each_ios_extensions_framework_is_named_for_its_feature
-    assert_equal "fledgerubyext.json.ext.parser.bundle", RuntimeBuilder::IOS.extension_name("4.1.0/arm64-darwin/json/ext/parser.bundle")
-    assert_equal ["fledgerubyext.racc.cparse.bundle"] * 2,
+    assert_equal "outfittedrubyext.json.ext.parser.bundle", RuntimeBuilder::IOS.extension_name("4.1.0/arm64-darwin/json/ext/parser.bundle")
+    assert_equal ["outfittedrubyext.racc.cparse.bundle"] * 2,
       ["gems/4.1.0/gems/racc-1.8.1/lib/racc/cparse.bundle", "gems/4.1.0/extensions/arm64-darwin/4.1.0/racc-1.8.1/racc/cparse.bundle"]
         .map { |path| RuntimeBuilder::IOS.extension_name(path) }
-    assert_equal "fledgerubyext.io.nonblock.bundle", RuntimeBuilder::IOS.extension_name("4.1.0/arm64-darwin/io/nonblock.bundle")
+    assert_equal "outfittedrubyext.io.nonblock.bundle", RuntimeBuilder::IOS.extension_name("4.1.0/arm64-darwin/io/nonblock.bundle")
     error = assert_raises(RuntimeError) { RuntimeBuilder::IOS.extension_name("site_ruby/thing.bundle") }
     assert_equal "lib/ruby/site_ruby/thing.bundle is in no folder Ruby requires an extension from", error.message
   end
@@ -270,17 +270,5 @@ class MobileRuntimeTest < Minitest::Test
     assert_equal Fledge::Platform.find("x86_64-linux"), RuntimeBuilder.platform("x86_64-linux")
     assert_equal "android", RuntimeBuilder.platform("android").name
     assert_raises(Fledge::UsageError) { RuntimeBuilder.platform("arm64-ios") }
-  end
-
-  # The phone runtimes' statuses are frozen for 1.x, and
-  # are sysexits' values as the desktop launcher's are.
-  def test_the_phone_runtimes_statuses_are_the_launchers
-    root = File.expand_path("..", __dir__)
-    phone = File.read(File.join(root, "runtime", "mobile", "fledge_ruby.h"))
-    launcher = File.read(File.join(root, "runtime", "launcher", "launcher.h"))
-    values = -> (text, name) { Integer(text[/\b#{name} = (\d+)/, 1]) }
-
-    assert_equal [66, 70], [values.call(phone, "FLEDGE_RUBY_NO_APP"), values.call(phone, "FLEDGE_RUBY_SOFTWARE")]
-    assert_equal [66, 70], [values.call(launcher, "FLEDGE_EXIT_NO_APP"), values.call(launcher, "FLEDGE_EXIT_SOFTWARE")]
   end
 end

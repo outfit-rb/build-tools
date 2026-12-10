@@ -11,33 +11,53 @@ require "json"
 require "tmpdir"
 require_relative "mobile"
 require_relative "ios_cross_build"
-require_relative "../../lib/fledge/mobile_project/ios_libraries"
-require_relative "../../lib/fledge/mobile_project/ios_ruby_extensions"
 
 class RuntimeBuilder
   # iOS and iPadOS: Ruby for devices and for the Simulator, both arm64,
   # built with Xcode's compilers after xord/cruby's Rakefile (at 11d62c4,
   # lines 499 to 724), as a shared library with each extension a dynamic
   # library of its own, and packed with Xcode's own tools as an
-  # XCFramework of two dynamic frameworks, FledgeRuby.xcframework.
+  # XCFramework of two dynamic frameworks, OutfittedRuby.xcframework.
   #
-  # Each slice holds FledgeRuby.framework (Ruby and the embedding API,
-  # under the install name <tt>@rpath/FledgeRuby.framework/FledgeRuby</tt>,
-  # its headers, and a module map, so Swift imports it as FledgeRuby),
-  # and, as CPython's XCFramework for iOS does, the Ruby the slice runs:
-  # its lib/ruby, with each of Ruby's extensions, encodings, and bundled
-  # gems' extensions a dynamic library at its path there, as on a
-  # desktop, linked to FledgeRuby; LINKS, which names each one's
-  # framework in an app; the privacy manifests of the libraries they
-  # link (PRIVACY); Ruby's headers in include/, which mkmf looks for as
-  # on a desktop; and its CA certificates in libexec/, which an app
-  # copies into its bundle for the slice it builds.
+  # Each slice holds OutfittedRuby.framework (Ruby's shared library,
+  # under the install name <tt>@rpath/OutfittedRuby.framework/OutfittedRuby</tt>,
+  # and its headers), and, as CPython's XCFramework for iOS does, the
+  # Ruby the slice runs: its lib/ruby, with each of Ruby's extensions,
+  # encodings, and bundled gems' extensions a dynamic library at its
+  # path there, as on a desktop, linked to OutfittedRuby; LINKS, which
+  # names the framework each one becomes in an app; the privacy
+  # manifests of the libraries they link (PRIVACY); Ruby's headers in
+  # include/, which mkmf looks for as on a desktop; and its CA
+  # certificates in libexec/, which an app copies into its bundle for
+  # the slice it builds. An embedder links the framework and calls
+  # Ruby's own embedding API, as it would a desktop's libruby.
   class IOS < Mobile
     include IOSCrossBuild
 
+    # The platform each slice's frameworks are for, as CFBundleSupportedPlatforms
+    # names it.
+    SLICE_PLATFORMS = { "ios-arm64" => "iPhoneOS", "ios-arm64-simulator" => "iPhoneSimulator" }.freeze
+
+    # The Info.plist of the dynamic framework +name+, for +platform+, as
+    # a Hash: what an app's build and the App Store read of a bundle.
+    def self.info(name, version:, platform:)
+      {
+        "CFBundleDevelopmentRegion" => "en",
+        "CFBundleExecutable" => name,
+        "CFBundleIdentifier" => "#{IDENTIFIER}.#{name}",
+        "CFBundleInfoDictionaryVersion" => "6.0",
+        "CFBundleName" => name,
+        "CFBundlePackageType" => "FMWK",
+        "CFBundleShortVersionString" => version,
+        "CFBundleSupportedPlatforms" => [platform],
+        "CFBundleVersion" => version,
+        "MinimumOSVersion" => IOS_MINIMUM,
+      }
+    end
+
     # Ruby's framework, its binary, and the install name an app finds it
     # by.
-    FRAMEWORK = "FledgeRuby"
+    FRAMEWORK = PACKAGE
     INSTALL_NAME = "@rpath/#{FRAMEWORK}.framework/#{FRAMEWORK}".freeze
 
     # The system libraries Ruby's framework links: those the static
@@ -50,23 +70,14 @@ class RuntimeBuilder
     # extension's Init_ function is its own.
     HIDDEN = %w[_Init_* _InitVM_* _ruby_static_id_* *_threadptr_*].freeze
 
-    # The module map of FledgeRuby.framework: a framework's module names
-    # no libraries to link, since its binary's own load commands do.
-    MODULE_MAP = <<~MAP
-      framework module #{FRAMEWORK} {
-          header "fledge_ruby.h"
-          export *
-      }
-    MAP
-
-    # The list in each slice of its extensions' frameworks
-    # (Fledge::MobileProject::IOSRubyExtensions::LINKS), and the folder
-    # of their privacy manifests.
-    LINKS = "fledge.links"
+    # The list in each slice of its extensions, each with the name of the
+    # framework it becomes in an app, and the folder of their privacy
+    # manifests.
+    LINKS = "outfit.links"
     PRIVACY = "privacy"
 
     # What begins each extension's framework's name.
-    EXTENSION = "fledgerubyext"
+    EXTENSION = "outfittedrubyext"
 
     # The folders under lib/ruby that Ruby requires an extension from,
     # each followed by the feature: archdir, a gem's lib/, and a gem's
@@ -104,38 +115,16 @@ class RuntimeBuilder
         copy_certificates(File.join(slice, "libexec"))
         list_extensions(target, slice, library_line(root))
       end
-      indexes(xcframework)
-    end
-
-    # The Info.plist of each extension's XCFramework, in the runtime's
-    # Fledge::MobileProject::IOSRubyExtensions::INDEXES as NAME.plist:
-    # what <tt>xcodebuild -create-xcframework</tt> writes for that
-    # extension's frameworks, made as fledge ios project makes them. It depends
-    # on no app, so the runtime's build starts Xcode's build tool once
-    # for each extension, and fledge ios project does not, for each app.
-    private def indexes(xcframework)
-      extensions = Fledge::MobileProject::IOSRubyExtensions.new(xcframework)
-      folder = File.join(xcframework, Fledge::MobileProject::IOSRubyExtensions::INDEXES)
-      FileUtils.mkdir_p(folder)
-      Dir.mktmpdir("fledge-indexes") do |work|
-        extensions.frameworks.each do |name, files|
-          Fledge::MobileProject::IOSLibraries.xcframework(work, name, files, identifier: "org.setdef.fledge",
-            version: bundle_version, manifests: extensions.manifests(name))
-          made = File.join(work, Fledge::MobileProject::IOSLibraries::FOLDER, "#{name}.xcframework")
-          FileUtils.cp(File.join(made, "Info.plist"), File.join(folder, "#{name}.plist"))
-          FileUtils.rm_rf(made)
-        end
-      end
     end
 
     # The LINKS line for Ruby's library: where a shared Ruby's install
-    # puts it, libdir/LIBRUBY_SO, ROOT/lib/libfledgeruby.dylib, which
-    # RbConfig names and ruby/spec looks for, under FRAMEWORK, the
-    # framework an app embeds it as. The app's link there leads to the
-    # framework's binary, as Android's leads to its libfledgeruby.so
-    # (RuntimeBuilder::Android, library_line), so the library is where
-    # Ruby says, as under ruby main.rb, and the bundle holds no loose
-    # one. Raises unless +root+'s install put it there.
+    # puts it, libdir/LIBRUBY_SO, ROOT/lib/libruby.dylib, which RbConfig
+    # names and ruby/spec looks for, under FRAMEWORK, the framework an
+    # app embeds it as. A link there to the framework's binary, as
+    # Android's line leads to its libruby.so (RuntimeBuilder::Android,
+    # library_line), puts the library where Ruby says, as under ruby
+    # main.rb, with no loose copy in the app. Raises unless +root+'s
+    # install put it there.
     private def library_line(root)
       path = "lib/lib#{SONAME}.dylib"
       raise "#{root} has no #{path}, which a shared Ruby's install puts at libdir/LIBRUBY_SO" unless File.file?(File.join(root, path))
@@ -143,51 +132,48 @@ class RuntimeBuilder
       "#{FRAMEWORK}\t#{path}\n"
     end
 
-    # FledgeRuby.framework for +target+: Ruby's shared library as Ruby's
+    # OutfittedRuby.framework for +target+: Ruby's shared library as Ruby's
     # build links it (template/Makefile.in, lines 354 to 357 at
     # 4.1.0-preview1), from libruby's archive, which already holds
     # dmyext.o and dmyenc.o, by which Ruby loads its extensions and
-    # encodings from files (line 346), with LIBRARIES and the embedding
-    # API, under INSTALL_NAME in place of the one Ruby's build gave it,
-    # and with the symbols Ruby's own Darwin build keeps out of libruby's
-    # exports (HIDDEN); its headers, module map, and Info.plist. Local
+    # encodings from files (line 346), with LIBRARIES, under INSTALL_NAME
+    # in place of the one Ruby's build gave it, and with the symbols
+    # Ruby's own Darwin build keeps out of libruby's exports (HIDDEN);
+    # its headers and Info.plist. Local
     # symbols are stripped. OpenSSL, libyaml, and libffi are linked into
     # the extensions that use them, not here.
     private def framework(target, root)
       folder = File.join(@build_dir, target.name, "package")
       FileUtils.rm_rf(folder)
       FileUtils.mkdir_p(folder)
-      objects = compile_api(target, root, folder)
       framework = File.join(folder, "#{FRAMEWORK}.framework")
-      FileUtils.mkdir_p(File.join(framework, "Modules"))
+      FileUtils.mkdir_p(framework)
       binary = File.join(framework, FRAMEWORK)
       @builder.run(*compiler(target).split, "-dynamiclib", "-install_name", INSTALL_NAME, "-Wl,-headerpad_max_install_names",
-        *HIDDEN.map { |pattern| "-Wl,-unexported_symbol,#{pattern}" }, *objects,
+        *HIDDEN.map { |pattern| "-Wl,-unexported_symbol,#{pattern}" },
         *@archives.fetch(target).flat_map { |archive| ["-Wl,-force_load,#{archive}"] }, *LIBRARIES, "-o", binary)
       @builder.run("xcrun", "strip", "-x", binary)
       headers(root, framework)
-      File.write(File.join(framework, "Modules", "module.modulemap"), MODULE_MAP)
       info(target, framework)
       framework
     end
 
-    # The framework's Info.plist, with the keys an extension's framework
-    # carries (Fledge::MobileProject::IOSLibraries.info), Fledge's own
-    # identifier, and Ruby's version (#bundle_version).
+    # The framework's Info.plist: the keys a dynamic framework's bundle
+    # carries, its identifier under IDENTIFIER, the platform of +target+'s
+    # slice, the iOS floor, and Ruby's version (#bundle_version).
     private def info(target, framework)
       Dir.mktmpdir("fledge-info") do |work|
         json = File.join(work, "Info.json")
-        File.write(json, JSON.generate(Fledge::MobileProject::IOSLibraries.info(FRAMEWORK, identifier: "org.setdef.fledge",
-          version: bundle_version, platform: Fledge::MobileProject::IOSLibraries::PLATFORMS.fetch(target.slice))))
+        File.write(json, JSON.generate(IOS.info(FRAMEWORK, version: bundle_version, platform: SLICE_PLATFORMS.fetch(target.slice))))
         @builder.run("plutil", "-convert", "xml1", "-o", File.join(framework, "Info.plist"), json)
       end
     end
 
     # The bundle version of Ruby's framework: the version of the Ruby it
     # is, by its pin's numbers, such as 4.1.0 for 4.1.0-dev, as
-    # CFBundleVersion takes them. Never Fledge's version, which nothing a
-    # runtime holds names, so that every release whose runtime is built
-    # from the same files publishes it unchanged (issue 300).
+    # CFBundleVersion takes them. Never Outfit's version, which nothing a
+    # ruby holds names, so that every release whose ruby is built from
+    # the same files publishes it unchanged.
     private def bundle_version
       pin("ruby-ios").fetch("version")[/\A\d+(?:\.\d+)*/].to_s
     end
@@ -263,58 +249,19 @@ class RuntimeBuilder
       end
     end
 
-    # The embedding API (runtime/mobile/fledge_ruby.c) and the system log
-    # it writes to (apple.c), compiled for +target+ with the launcher's
-    # warnings as errors and under clang's static analyzer.
-    private def compile_api(target, root, folder)
-      cc = compiler(target).split
-      flags = [
-        "-std=gnu11",
-        "-Os",
-        *WARNINGS,
-        "-isystem",
-        ruby_headers(root),
-        "-isystem",
-        File.join(ruby_headers(root), "arm64-darwin"),
-        "-I",
-        MOBILE,
-        "-I",
-        Recipe::LAUNCHER,
-      ]
-      api_sources.map do |source|
-        object = File.join(folder, "#{File.basename(source, '.c')}.o")
-        @builder.run(*cc, "--analyze", "-Xclang", "-analyzer-werror", *flags, source, "-o", File.join(folder, "analysis.plist"))
-        @builder.run(*cc, *flags, "-c", source, "-o", object)
-        object
-      end
-    end
-
-    private def api_sources
-      [
-        File.join(MOBILE, "fledge_ruby.c"),
-        File.join(MOBILE, "output.c"),
-        File.join(MOBILE, "apple.c"),
-        File.join(Recipe::LAUNCHER, "locale.c"),
-        File.join(Recipe::LAUNCHER, "config.c"),
-        File.join(Recipe::LAUNCHER, "bundler.c"),
-      ]
-    end
-
     private def ruby_headers(root)
       Mobile.ruby_headers(root)
     end
 
     # The Headers folder of +framework+: Ruby's headers, with its
     # configuration header beside the rest (ruby/config.h), so that one
-    # folder on the include path serves #include <ruby.h>, and the
-    # embedding API's.
+    # folder on the include path serves #include <ruby.h>.
     private def headers(root, framework)
       headers = File.join(framework, "Headers")
       FileUtils.cp_r(ruby_headers(root), headers)
       arch = File.join(headers, "arm64-darwin")
       FileUtils.cp_r(File.join(arch, "ruby", "."), File.join(headers, "ruby"))
       FileUtils.rm_rf(arch)
-      FileUtils.cp(File.join(MOBILE, "fledge_ruby.h"), headers)
       headers
     end
   end

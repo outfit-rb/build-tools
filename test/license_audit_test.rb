@@ -760,7 +760,7 @@ class LicenseAuditTest < Minitest::Test
   def test_every_platforms_ruby_owns_its_description
     Dir.mktmpdir do |tree|
       File.write(File.join(tree, "RUBY_DESCRIPTION"), DESCRIPTION)
-      [*Fledge::Platform.names, *Fledge::MobilePlatform.names].each do |platform|
+      [*Fledge::Platform.names, *RuntimeBuilder::Mobile::PLATFORMS.keys].each do |platform|
         report = LicenseAudit.new(platform:, tree:, fledge: "0.0.0").call
 
         assert_equal ["ruby", false], report.owners.fetch("RUBY_DESCRIPTION").then { |owner| [owner.id, owner.first_party] }, platform
@@ -829,7 +829,7 @@ class LicenseAuditTest < Minitest::Test
   end
 
   # A path of Rust's standard library, as YJIT's panic messages carry it
-  # into Android's libfledgeruby.so.
+  # into Android's libruby.so.
   ANDROID_RUST = "#{LicenseEvidence.of('rust-std-android')}library/core/src/panicking.rs\0".freeze
 
   # An iOS runtime: an XCFramework whose two slices each carry Ruby's
@@ -843,18 +843,16 @@ class LicenseAuditTest < Minitest::Test
         FileUtils.mkdir_p(File.dirname(File.join(tree, path)))
         File.binwrite(File.join(tree, path), bytes)
       end
-      put.call("FledgeRuby.xcframework/Info.plist", "<plist/>\n")
+      put.call("OutfittedRuby.xcframework/Info.plist", "<plist/>\n")
       %w[ios-arm64 ios-arm64-simulator].each do |slice|
-        root = "FledgeRuby.xcframework/#{slice}"
-        framework = "#{root}/FledgeRuby.framework"
-        put.call("#{framework}/FledgeRuby", "Ruby #{REVISION}\n")
+        root = "OutfittedRuby.xcframework/#{slice}"
+        framework = "#{root}/OutfittedRuby.framework"
+        put.call("#{framework}/OutfittedRuby", "Ruby #{REVISION}\n")
         put.call("#{framework}/Info.plist", "<plist/>\n")
         put.call("#{framework}/Headers/ruby.h", "/* ruby */\n")
-        put.call("#{framework}/Headers/fledge_ruby.h", "/* fledge */\n")
         put.call("#{framework}/Headers/ruby/internal/ctype.h", "/* not GPL'ed, but ISO C's own */\n")
-        put.call("#{framework}/Modules/module.modulemap", "framework module FledgeRuby {}\n")
-        put.call("#{root}/fledge.links", "fledgerubyext.openssl.bundle\tlib/ruby/4.1.0+5/arm64-darwin/openssl.bundle\n")
-        put.call("#{root}/privacy/fledgerubyext.openssl.bundle.xcprivacy", "<plist/>\n")
+        put.call("#{root}/outfit.links", "outfittedrubyext.openssl.bundle\tlib/ruby/4.1.0+5/arm64-darwin/openssl.bundle\n")
+        put.call("#{root}/privacy/outfittedrubyext.openssl.bundle.xcprivacy", "<plist/>\n")
         put.call("#{root}/lib/ruby/4.1.0+5/arm64-darwin/openssl.bundle", mobile_evidence("openssl-mobile"))
         put.call("#{root}/lib/ruby/4.1.0+5/arm64-darwin/psych.bundle", mobile_evidence("libyaml-mobile"))
         put.call("#{root}/lib/ruby/4.1.0+5/set.rb", "class Set; end\n")
@@ -870,12 +868,12 @@ class LicenseAuditTest < Minitest::Test
       assert_empty report.violations.map(&:to_s)
       assert_equal 1, report.present.count { |component| component.id == "gem-csv-3.3.5" }
       owners = report.owners.transform_values(&:id)
-      assert_equal "gem-csv-3.3.5", owners.fetch("FledgeRuby.xcframework/ios-arm64-simulator/lib/ruby/gems/4.1.0+5/gems/csv-3.3.5/lib/csv.rb")
-      assert_equal "fledge-embedding", owners.fetch("FledgeRuby.xcframework/ios-arm64/FledgeRuby.framework/FledgeRuby")
-      assert_equal "fledge-embedding", owners.fetch("FledgeRuby.xcframework/ios-arm64/fledge.links")
-      assert_equal "ruby", owners.fetch("FledgeRuby.xcframework/ios-arm64/FledgeRuby.framework/Headers/ruby.h")
-      assert_equal "openssl-mobile", owners.fetch("FledgeRuby.xcframework/ios-arm64/privacy/fledgerubyext.openssl.bundle.xcprivacy")
-      assert_includes report.embeds.fetch("FledgeRuby.xcframework/ios-arm64/lib/ruby/4.1.0+5/arm64-darwin/openssl.bundle"), "openssl-mobile"
+      assert_equal "gem-csv-3.3.5", owners.fetch("OutfittedRuby.xcframework/ios-arm64-simulator/lib/ruby/gems/4.1.0+5/gems/csv-3.3.5/lib/csv.rb")
+      assert_equal "ruby", owners.fetch("OutfittedRuby.xcframework/ios-arm64/OutfittedRuby.framework/OutfittedRuby")
+      assert_equal "outfit", owners.fetch("OutfittedRuby.xcframework/ios-arm64/outfit.links")
+      assert_equal "ruby", owners.fetch("OutfittedRuby.xcframework/ios-arm64/OutfittedRuby.framework/Headers/ruby.h")
+      assert_equal "openssl-mobile", owners.fetch("OutfittedRuby.xcframework/ios-arm64/privacy/outfittedrubyext.openssl.bundle.xcprivacy")
+      assert_includes report.embeds.fetch("OutfittedRuby.xcframework/ios-arm64/lib/ruby/4.1.0+5/arm64-darwin/openssl.bundle"), "openssl-mobile"
       %w[ruby openssl-mobile libyaml-mobile ca-certificates].each { |id| assert_includes report.present.map(&:id), id }
     end
   end
@@ -883,51 +881,48 @@ class LicenseAuditTest < Minitest::Test
   # An Android runtime's AAR is a zip; the app ships what it holds, so
   # the audit reads each entry as AAR!ENTRY, and finds a copyleft
   # library's code in one as it would in a file. One of Ruby's own
-  # extensions there, which the runtime's fledge.links names, is read as
+  # extensions there, which the runtime's outfit.links names, is read as
   # the file the app's Ruby has it as, and belongs to Ruby; Ruby's own
-  # library, which it links from libdir, is read in the AAR, where the
-  # embedding API is.
+  # library, which it links from libdir, is read in the AAR.
   def test_an_aar_is_audited_by_what_it_holds
     Dir.mktmpdir do |tree|
       aar = File.join(tree, "aar")
       library = Binaries.elf(needed: %w[liblog.so libz.so libdl.so libm.so libc.so], payload: "ruby 4.1.0preview1 (revision #{REVISION}) #{ANDROID_RUST}")
       extension = -> (payload) { Binaries.elf(needed: %w[libc.so], payload:) }
-      openssl = "libfledgerubyext.4.1.0+5.x86_64-linux-android.openssl.so"
-      psych = "libfledgerubyext.4.1.0+5.x86_64-linux-android.psych.so"
+      openssl = "liboutfittedrubyext.4.1.0+5.x86_64-linux-android.openssl.so"
+      psych = "liboutfittedrubyext.4.1.0+5.x86_64-linux-android.psych.so"
       {
         "AndroidManifest.xml" => "<manifest/>\n",
-        "classes.jar" => "PK\x03\x04",
-        "jni/x86_64/libfledgeruby.so" => library,
+        "jni/x86_64/libruby.so" => library,
         "jni/x86_64/#{openssl}" => extension.call(mobile_evidence("openssl-mobile")),
         "jni/x86_64/#{psych}" => extension.call(mobile_evidence("libyaml-mobile")),
       }.each do |path, bytes|
         FileUtils.mkdir_p(File.dirname(File.join(aar, path)))
         File.binwrite(File.join(aar, path), bytes)
       end
-      system("zip", "-q", "-r", File.join(tree, "FledgeRuby.aar"), ".", chdir: aar, exception: true)
+      system("zip", "-q", "-r", File.join(tree, "OutfittedRuby.aar"), ".", chdir: aar, exception: true)
       FileUtils.rm_rf(aar)
-      FileUtils.mkdir_p(File.join(tree, "include"))
-      File.write(File.join(tree, "include", "fledge_ruby.h"), "/* fledge */\n")
-      File.write(File.join(tree, "fledge.links"), "x86_64\tlibfledgeruby.so\tlib/libfledgeruby.so\n" \
+      File.write(File.join(tree, "outfit.links"), "x86_64\tlibruby.so\tlib/libruby.so\n" \
         "x86_64\t#{openssl}\tlib/ruby/4.1.0+5/x86_64-linux-android/openssl.so\n" \
         "x86_64\t#{psych}\tlib/ruby/4.1.0+5/x86_64-linux-android/psych.so\n")
 
       report = LicenseAudit.new(platform: "android", tree:, fledge: "0.0.0").call
 
       assert_empty report.violations.map(&:to_s)
-      assert_equal "fledge-embedding", report.owners.fetch("FledgeRuby.aar!jni/x86_64/libfledgeruby.so").id
+      assert_equal "ruby", report.owners.fetch("OutfittedRuby.aar!jni/x86_64/libruby.so").id
+      assert_equal "outfit", report.owners.fetch("OutfittedRuby.aar!AndroidManifest.xml").id
       assert_equal "ruby", report.owners.fetch("lib/ruby/4.1.0+5/x86_64-linux-android/openssl.so").id
-      assert_equal :system, report.links.fetch("FledgeRuby.aar!jni/x86_64/libfledgeruby.so").fetch("liblog.so")
+      assert_equal :system, report.links.fetch("OutfittedRuby.aar!jni/x86_64/libruby.so").fetch("liblog.so")
       %w[ruby openssl-mobile libyaml-mobile rust-std-android].each { |id| assert_includes report.present.map(&:id), id }
       sbom = LicenseAudit::Spdx.new(report, commit: "5d14416a", created: Time.utc(2026, 10, 28)).to_h
-      assert_includes sbom.fetch("files").map { |file| file.fetch("fileName") }, "./FledgeRuby.aar!jni/x86_64/libfledgeruby.so"
+      assert_includes sbom.fetch("files").map { |file| file.fetch("fileName") }, "./OutfittedRuby.aar!jni/x86_64/libruby.so"
 
       FileUtils.mkdir_p(File.join(aar, "jni", "x86_64"))
-      File.binwrite(File.join(aar, "jni", "x86_64", "libfledgeruby.so"), Binaries.elf(needed: %w[libc.so], payload: "#{MOBILE_LIBRARY} yescrypt-ROMhash"))
-      system("zip", "-q", "-r", File.join(tree, "FledgeRuby.aar"), "jni", chdir: aar, exception: true)
+      File.binwrite(File.join(aar, "jni", "x86_64", "libruby.so"), Binaries.elf(needed: %w[libc.so], payload: "#{MOBILE_LIBRARY} yescrypt-ROMhash"))
+      system("zip", "-q", "-r", File.join(tree, "OutfittedRuby.aar"), "jni", chdir: aar, exception: true)
       FileUtils.rm_rf(aar)
       tampered = LicenseAudit.new(platform: "android", tree:, fledge: "0.0.0").call
-      assert_includes rules(tampered), ["static-copyleft", "FledgeRuby.aar!jni/x86_64/libfledgeruby.so"]
+      assert_includes rules(tampered), ["static-copyleft", "OutfittedRuby.aar!jni/x86_64/libruby.so"]
     end
   end
 end

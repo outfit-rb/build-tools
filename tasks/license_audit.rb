@@ -306,17 +306,17 @@ class LicenseAudit
     end
   end
 
-  # Each native library the Android runtime's fledge.links lists, by its
+  # Each native library the Android runtime's outfit.links lists, by its
   # entry in the AAR, jni/ABI/NAME, with the first path in the app's Ruby
   # it is linked from as the app starts, lib/ruby/...: Ruby's own
   # extensions, its encodings, and its bundled gems' extensions, which
   # the audit then reads where the app's Ruby has them, so that each
   # belongs to Ruby or to its gem as on a desktop. Ruby's library, which the
-  # file links from libdir, is read in the AAR, as the embedding API linked into
-  # it is. Empty for every other runtime.
+  # file links from libdir, is read in the AAR. Empty for every other
+  # runtime.
   private def linked
     @linked ||= begin
-      links = File.join(tree, "fledge.links")
+      links = File.join(tree, "outfit.links")
       lines = File.file?(links) ? File.readlines(links, chomp: true) : []
       lines.each_with_object({}) do |line, found|
         abi, name, path = line.split("\t")

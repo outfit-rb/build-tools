@@ -82,7 +82,7 @@ platforms:
     arch: arm64-darwin
     gem_arch: arm64-darwin
     so: bundle
-    prefixes: [FledgeRuby.xcframework/ios-arm64/, FledgeRuby.xcframework/ios-arm64-simulator/]
+    prefixes: [OutfittedRuby.xcframework/ios-arm64/, OutfittedRuby.xcframework/ios-arm64-simulator/]
   android: {os: android, arch: "{aarch64,x86_64}-linux-android", gem_arch: "{aarch64,x86_64}-linux-android", so: so}
 
 # Code of copyleft libraries that must never be compiled into another
@@ -128,44 +128,31 @@ signatures:
 components:
 
 
-  # The mobile runtimes' one library (ADR 099): Fledge's embedding API
-  # (runtime/mobile/), compiled with Ruby into the binary of
-  # FledgeRuby.framework in each slice of the iOS XCFramework, beside
-  # the framework's Info.plist and module map, and into
-  # libfledgeruby.so for each ABI in the Android AAR, beside the AAR's
-  # Java class and its packaging, and the Android runtime's ruby program,
-  # libfledgerubyexe.so, which links libfledgeruby.so; each runtime's
-  # fledge.links, the Android runtime's at its root and the iOS runtime's in
-  # each slice, with the iOS runtime's index of each extension's XCFramework,
-  # which Xcode's build tool wrote (same document, "Ruby's extensions on
-  # iOS"), and the Android
-  # runtime's openssl_certificates.c, compiled into Ruby's openssl
-  # extension (same document, "Certificates").
-  - id: fledge-embedding
-    name: Fledge's embedding API, and the library and packages it is built into
+  # What Outfit adds to a phone's ruby, packing Ruby for an app's build:
+  # each runtime's outfit.links, the Android runtime's at its root and the
+  # iOS runtime's in each slice; the Info.plist of the iOS framework and
+  # XCFramework; the AAR's manifest; and on Android,
+  # runtime/mobile/openssl_certificates.c, compiled into Ruby's openssl
+  # extension.
+  - id: outfit
+    name: Outfit's packaging of Ruby for phones
     version: "{fledge}"
-    license: MIT
+    license: MIT-0
     first_party: true
     kind: program
     supplier: "Organization: setdef"
-    download: https://github.com/setdef/Fledge
-    notice: fledge
-    ships: FledgeRuby.framework in each slice of FledgeRuby.xcframework, with fledge.links beside it, and libfledgeruby.so, the ruby program libfledgerubyexe.so, and the Java class org.setdef.fledge.FledgeRuby in FledgeRuby.aar, with fledge.links beside it; and on Android compiled into lib/ruby/{abi}/{arch}/openssl.so
+    download: https://github.com/outfit-rb/builds
+    notice: outfit
+    ships: outfit.links and the Info.plist of OutfittedRuby.framework in each slice of OutfittedRuby.xcframework, and outfit.links and the manifest of OutfittedRuby.aar; and on Android compiled into lib/ruby/{abi}/{arch}/openssl.so
     platforms: [ios, android]
     embedded:
       - files: ["lib/ruby/{abi}/{arch}/openssl.{so}"]
     files:
-      - fledge.links
-      - FledgeRuby.xcframework/Info.plist
-      - FledgeRuby.xcframework/*/fledge.links
-      - FledgeRuby.xcframework/fledge.xcframeworks/*.plist
-      - FledgeRuby.xcframework/*/FledgeRuby.framework/{FledgeRuby,Info.plist,Headers/fledge_ruby.h,Modules/module.modulemap}
-      - include/fledge_ruby.h
-      - FledgeRuby.aar!{AndroidManifest.xml,classes.jar,R.txt,proguard.txt}
-      - FledgeRuby.aar!META-INF/**
-      - FledgeRuby.aar!jni/*/libfledgeruby.so
-      - FledgeRuby.aar!jni/*/libfledgerubyexe.so
-    binaries: [FledgeRuby.xcframework/*/FledgeRuby.framework/FledgeRuby, FledgeRuby.aar!jni/*/libfledgeruby.so, FledgeRuby.aar!jni/*/libfledgerubyexe.so]
+      - outfit.links
+      - OutfittedRuby.xcframework/Info.plist
+      - OutfittedRuby.xcframework/*/outfit.links
+      - OutfittedRuby.xcframework/*/OutfittedRuby.framework/Info.plist
+      - OutfittedRuby.aar!AndroidManifest.xml
 
   # Fledge's own build of Ruby compiles YJIT and ZJIT with the Rust
   # runtime/sources.yml pins under ruby-build, whose commit names it.
@@ -303,7 +290,7 @@ components:
     notice: openssl
     ships: compiled into lib/ruby/{abi}/{arch}/openssl.{so}, with, on iOS, its privacy manifest (os-dep/Apple/PrivacyInfo.xcprivacy in its source) in each slice's privacy folder
     platforms: [ios, android]
-    files: ["{prefix}privacy/fledgerubyext.openssl.bundle.xcprivacy"]
+    files: ["{prefix}privacy/outfittedrubyext.openssl.bundle.xcprivacy"]
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/openssl.{so}"]
         evidence: "OpenSSL 3.5.10 "
@@ -458,10 +445,10 @@ components:
     license: Apache-2.0 WITH LLVM-exception
     kind: program
     download: https://developer.android.com/ndk/downloads
-    ships: compiled into libfledgeruby.so, the ruby program libfledgerubyexe.so, and each of Ruby's extensions
+    ships: compiled into libruby.so, the ruby program librubyexe.so, and each of Ruby's extensions
     platforms: [android]
     embedded:
-      - files: [FledgeRuby.aar!jni/*/libfledgeruby.so, FledgeRuby.aar!jni/*/libfledgerubyexe.so, "lib/ruby/**/*.so"]
+      - files: [OutfittedRuby.aar!jni/*/libruby.so, OutfittedRuby.aar!jni/*/librubyexe.so, "lib/ruby/**/*.so"]
 
   # The Android runtime's YJIT and ZJIT are compiled with mise.toml's
   # Rust, whose rustup adds each Android target's standard library, and
@@ -473,10 +460,10 @@ components:
     kind: program
     download: https://github.com/rust-lang/rust/tree/1.100.1
     notice: rust
-    ships: compiled into libfledgeruby.so
+    ships: compiled into libruby.so
     platforms: [android]
     embedded:
-      - files: [FledgeRuby.aar!jni/*/libfledgeruby.so]
+      - files: [OutfittedRuby.aar!jni/*/libruby.so]
         evidence: /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/
 
   - id: libxcrypt
@@ -573,18 +560,20 @@ components:
     supplier: "Organization: Ruby core team"
     download: https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-20261208-fa7fcd4952/snapshot-master.tar.gz
     notice: ruby
-    ships: "compiled into its shared libruby in lib/ (on iOS, FledgeRuby.framework, on Android, libfledgeruby, and on Windows, Ruby's DLL in ruby/bin/), with bin/ruby (on Windows, ruby.exe and rubyw.exe), its main.c, beside it, and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries"
+    ships: "compiled into its shared libruby in lib/ (on iOS, OutfittedRuby.framework, on Android, libruby.so, and on Windows, Ruby's DLL in ruby/bin/), with bin/ruby (on Windows, ruby.exe and rubyw.exe; on Android, librubyexe.so), its main.c, beside it, and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries"
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, aarch64-mingw-ucrt, ios, android]
     fallback: true
     embedded:
-      - files: ["{prefix}lib/libruby{.so.*.*.*,.*.dylib}", "{prefix}bin/{x64,aarch64}-ucrt-ruby*.dll", FledgeRuby.xcframework/*/FledgeRuby.framework/FledgeRuby, FledgeRuby.aar!jni/*/libfledgeruby.so]
+      - files: ["{prefix}lib/libruby{.so.*.*.*,.*.dylib}", "{prefix}bin/{x64,aarch64}-ucrt-ruby*.dll", OutfittedRuby.xcframework/*/OutfittedRuby.framework/OutfittedRuby, OutfittedRuby.aar!jni/*/libruby.so]
         evidence: "fa7fcd4952"
     files:
       - "{prefix}lib/ruby/{abi}/**"
       - "{prefix}lib/ruby/gems/{abi}/**/"
       - "{prefix}include/**"
       - "{prefix}Headers/**"
-      - FledgeRuby.xcframework/*/FledgeRuby.framework/Headers/**
+      - OutfittedRuby.xcframework/*/OutfittedRuby.framework/Headers/**
+      - OutfittedRuby.xcframework/*/OutfittedRuby.framework/OutfittedRuby
+      - OutfittedRuby.aar!jni/*/{libruby,librubyexe}.so
       - "{prefix}share/**"
       - "{prefix}lib/pkgconfig/**"
       - "{prefix}lib/libruby{.so,.so.*,.dylib,.*.dylib}"
@@ -601,6 +590,8 @@ components:
       - "{prefix}bin/*-ruby*.dll"
       - "{prefix}lib/libruby{.so.*.*.*,.*.dylib}"
       - "{prefix}lib/lib*-ruby*.dll.a"
+      - OutfittedRuby.xcframework/*/OutfittedRuby.framework/OutfittedRuby
+      - OutfittedRuby.aar!jni/*/{libruby,librubyexe}.so
       # Ruby's own extensions, by name, so that a file nobody listed fails.
       # digest/crc32 is Ruby's own code: "a clean implementation derived
       # from the Wikipedia article" by its author, Jean Boussier, in the
@@ -791,5 +782,5 @@ reviewed:
     why: Ruby's old license, which offers the GPL-2.0 or Ruby's own conditions; Ruby's apply.
   - files: ["{prefix}lib/ruby/gems/{abi}/gems/rdoc-*/rdoc.gemspec", "{prefix}lib/ruby/gems/{abi}/specifications/rdoc-*.gemspec"]
     why: rdoc 8's gemspec lists Ruby and GPL-2.0-only, the two choices of Ruby's old license (its LICENSE.rdoc); Ruby's apply.
-  - files: ["{prefix}lib/ruby/gems/{abi}/gems/rbs-*/core/dir.rbs", "{prefix}{include/ruby-{abi},FledgeRuby.framework/Headers}/ruby/internal/ctype.h"]
+  - files: ["{prefix}lib/ruby/gems/{abi}/gems/rbs-*/core/dir.rbs", "{prefix}{include/ruby-{abi},OutfittedRuby.framework/Headers}/ruby/internal/ctype.h"]
     why: Mentions the word (a file name in an example, a comment about compatibility); no license.
