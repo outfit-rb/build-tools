@@ -2,7 +2,7 @@
 
 # Readies the download cache (DownloadCache.folder) for CI to save, after
 # a job's downloads: removes the files of every SHA-256 that no pin in
-# inputs/sources.yml or tasks/ruby_spec.rb names any more, then writes
+# inputs/sources.yml names any more, then writes
 # files=DIGEST, the SHA-256 of the list of files left (DownloadCache#digest),
 # to GITHUB_OUTPUT. DIGEST is empty when the folder holds nothing. It
 # runs only in a GitHub Actions job (GITHUB_ACTIONS), so it never prunes
@@ -14,7 +14,7 @@ require_relative "../../tasks/download_cache"
 abort "download_cache_key: only for a GitHub Actions job, which sets GITHUB_ACTIONS and GITHUB_OUTPUT" unless ENV["GITHUB_ACTIONS"] == "true" && ENV["GITHUB_OUTPUT"]
 
 root = File.expand_path("../..", __dir__)
-pinned = %w[inputs/sources.yml tasks/ruby_spec.rb].flat_map { |path| File.read(File.join(root, path)).scan(/\b\h{64}\b/) }
+pinned = File.read(File.join(root, "inputs", "sources.yml")).scan(/\b\h{64}\b/)
 cache = DownloadCache.new
 cache.prune(pinned)
 File.write(ENV.fetch("GITHUB_OUTPUT"), "files=#{cache.digest}\n", mode: "a")
