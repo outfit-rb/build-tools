@@ -460,7 +460,7 @@ components:
     download: https://github.com/besser82/libxcrypt/releases/download/v4.5.2/libxcrypt-4.5.2.tar.xz
     notice: libxcrypt
     source: libxcrypt
-    ships: lib/libcrypt.so.2, a shared library the launcher and bin/ruby load when they start
+    ships: lib/libcrypt.so.2, a shared library bin/ruby and lib/libruby.so load when they start
     platforms: [x86_64-linux, aarch64-linux]
     # lib/libcrypt.so is the link a gem's -lcrypt finds the library by,
     # which the Ruby archive holds and a ruby does not.

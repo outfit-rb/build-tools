@@ -140,8 +140,9 @@ class LicenseAudit
 
         To replace it, build libxcrypt (modified or not) the same way and copy
         PREFIX/lib/libcrypt.so.2 over the ruby's lib/libcrypt.so.2. bin/ruby
-        loads it from there by its RUNPATH, $ORIGIN/../lib, and needs crypt_r at
-        the symbol version XCRYPT_2.0, which every libxcrypt 4 provides.
+        loads it from there by its RPATH, $ORIGIN/../lib, and lib/libruby.so by
+        its RPATH, $ORIGIN; both need crypt_r at the symbol version XCRYPT_2.0,
+        which every libxcrypt 4 provides.
       BUILD
     end
 
