@@ -28,14 +28,14 @@ class RuntimeBuilder
         tasks/download_cache.rb
       ],
       "Fledge's library code" => %w[
-        lib/fledge/platform.rb
-        lib/fledge/runtimes.rb
-        lib/fledge/download.rb
-        lib/fledge/archive.rb
-        lib/fledge/license_policy.rb
-        lib/fledge/binary.rb
-        lib/fledge/binary/**/*.rb
-        lib/fledge/runtime_contents.rb
+        lib/outfit/platform.rb
+        lib/outfit/runtimes.rb
+        lib/outfit/download.rb
+        lib/outfit/archive.rb
+        lib/outfit/license_policy.rb
+        lib/outfit/binary.rb
+        lib/outfit/binary/**/*.rb
+        lib/outfit/runtime_contents.rb
       ],
     }.freeze
 

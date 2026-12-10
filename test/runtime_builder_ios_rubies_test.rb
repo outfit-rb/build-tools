@@ -36,7 +36,7 @@ class RuntimeBuilderIOSRubiesTest < Minitest::Test
     path = File.join(@work, "sources-#{sources.hash}.yml")
     File.write(path, YAML.dump(sources))
     toolchain = @toolchain
-    RuntimeBuilder.new(platform: RuntimeBuilder.platform("ios"), host: Fledge::Platform.find("arm64-darwin"),
+    RuntimeBuilder.new(platform: RuntimeBuilder.platform("ios"), host: Outfit::Platform.find("arm64-darwin"),
       work: File.join(@work, "runtime"), sources: path, rubies: @store).tap do |builder|
       builder.define_singleton_method(:toolchain) { toolchain }
     end
@@ -75,7 +75,7 @@ class RuntimeBuilderIOSRubiesTest < Minitest::Test
   end
 
   def test_the_key_is_not_the_desktops
-    desktop = RuntimeBuilder::BuiltRuby.inputs(Fledge::Platform.find("arm64-darwin"))
+    desktop = RuntimeBuilder::BuiltRuby.inputs(Outfit::Platform.find("arm64-darwin"))
 
     assert_same RuntimeBuilder::BuiltRuby::INPUTS, desktop
     refute_same desktop, RuntimeBuilder::BuiltRuby.inputs(RuntimeBuilder.platform("ios"))
@@ -95,7 +95,7 @@ class RuntimeBuilderIOSRubiesTest < Minitest::Test
     tasks/runtime_builder/recipe.rb
     tasks/runtime_builder.rb
     tasks/download_cache.rb
-    lib/fledge/download.rb
+    lib/outfit/download.rb
   ].freeze
 
   # What only packs the XCFramework changes no byte of the Ruby, and a

@@ -188,13 +188,13 @@ platforms.windows-x64 = { url = "https://github.com/ruby/setup-msys2-gcc/release
 platforms.windows-arm64 = { url = "https://github.com/ruby/setup-msys2-gcc/releases/download/v20261112.002116/msys2-clangarm64.7z", checksum = "sha256:8c95e197ce13c53c48a0a3b13c0e73bdd7e7989579e2231b400dd19b559d74e7", bin_path = "clangarm64/bin" }
 
 # On Windows, Microsoft's MakeAppx, which fledge build runs to make an
-# MSIX package (Fledge::Msix), and signtool, from Microsoft's own
+# MSIX package (Outfit::Msix), and signtool, from Microsoft's own
 # Microsoft.Windows.SDK.BuildTools package on nuget.org, by the SHA-256
 # of the package as downloaded when it was pinned, for a Windows
 # computer with no Windows SDK installed (GitHub's runners have one).
 # The package is a zip; bin_path puts its tools' folder for this
 # computer's architecture on PATH, where fledge build looks first
-# (Fledge::WindowsSdk). Installing it accepts the Windows SDK's license
+# (Outfit::WindowsSdk). Installing it accepts the Windows SDK's license
 # terms (https://aka.ms/WinSDKLicenseURL). It runs at build time only,
 # and no runtime or app carries it.
 [tools."http:windows-sdk-buildtools"]
@@ -217,7 +217,7 @@ platforms.windows-x64 = { url = "https://github.com/PowerShell/PowerShell/releas
 platforms.windows-arm64 = { url = "https://github.com/PowerShell/PowerShell/releases/download/v7.6.9/PowerShell-7.6.9-win-arm64.zip", checksum = "sha256:2157fb002178e606c2a5532c56647118d90d029742f04d4900a71e3b478c2363" }
 
 # On macOS, XcodeGen, which writes the Xcode project of fledge ios project
-# (Fledge::MobileProject::IOS) and so runs in the iOS integration tests
+# (Outfit::MobileProject::IOS) and so runs in the iOS integration tests
 # and test/mobile_build_test.rb. A developer installs it themselves, and
 # so does CI, from runtime/sources.yml's mobile pin; this is the same
 # release, by the same URL and SHA-256, which
@@ -328,29 +328,29 @@ platforms.linux-arm64 = { url = "https://files.pythonhosted.org/packages/3c/3d/f
 [env]
 # Where the libclang wheel is installed, or on Windows the LLVM of
 # mise.rust.toml, bindgen loads its libclang: LIBCLANG_PATH, which
-# .config/mise/libclang.env sets from FLEDGE_LIBCLANG, names its folder,
+# .config/mise/libclang.env sets from OUTFIT_LIBCLANG, names its folder,
 # with forward slashes, and clang-sys then searches that folder alone.
 # Where neither is, as on a Mac or in CI's legs that install only some
 # tools, mise
-# reads no such file and FLEDGE_LIBCLANG is empty, and clang-sys finds
+# reads no such file and OUTFIT_LIBCLANG is empty, and clang-sys finds
 # the computer's own libclang as before. An empty LIBCLANG_PATH would
 # hide that one, and an empty LIBRARY_PATH, which clang-sys searches
 # too, puts the current folder first in GCC's search for libraries, so
 # neither is set at all there.
-FLEDGE_LIBCLANG = { value = '{% if tools["http:libclang"] is defined %}{{ tools["http:libclang"].path }}/libclang-18.1.1.data/platlib/clang/native{% elif tools["http:llvm"] is defined %}{{ tools["http:llvm"].path | replace(from="\\", to="/") }}/bin{% endif %}', tools = true }
+OUTFIT_LIBCLANG = { value = '{% if tools["http:libclang"] is defined %}{{ tools["http:libclang"].path }}/libclang-18.1.1.data/platlib/clang/native{% elif tools["http:llvm"] is defined %}{{ tools["http:llvm"].path | replace(from="\\", to="/") }}/bin{% endif %}', tools = true }
 # On Windows, mise's data folder, where .config/mise/rust-homes.env puts
 # rustup's and cargo's homes, since they would otherwise ask Windows for
 # the account's profile folder and share one store with every workspace.
 # Elsewhere it is empty and no file reads it: an empty RUSTUP_HOME would
 # stop rustup.
-FLEDGE_RUST_HOMES = { value = '{% if os() == "windows" %}{{ env.MISE_DATA_DIR | default(value=xdg_data_home ~ "/mise") | replace(from="\\", to="/") }}{% endif %}' }
+OUTFIT_RUST_HOMES = { value = '{% if os() == "windows" %}{{ env.MISE_DATA_DIR | default(value=xdg_data_home ~ "/mise") | replace(from="\\", to="/") }}{% endif %}' }
 # On Windows, the rest of what `ridk enable` sets, so a shell has what a
 # RubyInstaller user's has: RI_DEVKIT here, the variables that depend on
 # the architecture in .config/mise/windows-ARCH.env (no file exists for
 # another system, and mise reads none). PATH gets the compiler's folder
 # from the msys2 tool above; MSYS2's own usr/bin, which ridk puts on PATH
 # too, RubyInstaller adds itself whenever it installs a gem, as Fledge's
-# builds do (Fledge::NativeBuild). Elsewhere mise sets the two
+# builds do (Outfit::NativeBuild). Elsewhere mise sets the two
 # variables below empty, and only RubyInstaller reads them. A leg that
 # installs only some of this file's tools (install_args in ci.yml's
 # matrix) has no path for the others, and mise cannot render a path

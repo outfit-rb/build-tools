@@ -9,7 +9,6 @@
 desc "Build this computer's runtime, or PLATFORM's (its copyleft runtime with copyleft), into tmp/runtime (runtime/sources.yml pins its inputs)"
 task :runtime, [:platform, :copyleft] do |_task, arguments|
   require_relative "runtime_builder"
-  platform = arguments[:platform] ? RuntimeBuilder.platform(arguments[:platform]) : Fledge::Platform.local
+  platform = arguments[:platform] ? RuntimeBuilder.platform(arguments[:platform]) : Outfit::Platform.local
   RuntimeBuilder.new(platform:, copyleft: RuntimeBuilder.copyleft?(arguments[:copyleft])).call
 end
-

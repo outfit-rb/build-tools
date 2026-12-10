@@ -12,7 +12,7 @@
 #
 #   ruby test/fixtures/binaries/build.rb [LLVM_BIN]
 #
-# LLVM_BIN, or FLEDGE_LLVM, is the bin folder of the llvm-mingw that
+# LLVM_BIN, or OUTFIT_LLVM, is the bin folder of the llvm-mingw that
 # runtime/sources.yml pins, which has clang, lld, and llvm-dlltool. The
 # files are checked in as base64 text, NAME.base64, which
 # test/support/binaries.rb decodes (it says why); run this only to add
@@ -151,7 +151,7 @@ class FixtureBuilder
   end
 end
 
-llvm = ARGV[0] || ENV.fetch("FLEDGE_LLVM") { abort "usage: ruby test/fixtures/binaries/build.rb LLVM_BIN (or set FLEDGE_LLVM)" }
+llvm = ARGV[0] || ENV.fetch("OUTFIT_LLVM") { abort "usage: ruby test/fixtures/binaries/build.rb LLVM_BIN (or set OUTFIT_LLVM)" }
 Dir.mktmpdir("fixtures") do |work|
   builder = FixtureBuilder.new(llvm, work)
   Binaries::CATALOG.each { |spec| builder.build(spec) }

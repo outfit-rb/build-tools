@@ -1,0 +1,16 @@
+module Outfit
+  # What a ruby is built for: a desktop's Platform, or a phone's
+  # (RuntimeBuilder::Mobile::Platform), each named and either Windows or
+  # not.
+  interface _Target
+    def name: () -> String
+    def windows?: () -> bool
+  end
+
+  type target = _Target
+
+  # Where a download says what it is doing, such as $stderr.
+  interface _Output
+    def puts: (*String) -> nil
+  end
+end

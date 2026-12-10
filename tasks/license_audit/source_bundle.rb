@@ -4,8 +4,8 @@
 #   spike/permissive branch (58edf27d27912d062ccfa5c4960533a220c9eb24).
 require "fileutils"
 require "tmpdir"
-require_relative "../../lib/fledge/archive"
-require_relative "../../lib/fledge/download"
+require_relative "../../lib/outfit/archive"
+require_relative "../../lib/outfit/download"
 require_relative "../download_cache"
 
 class LicenseAudit
@@ -76,7 +76,7 @@ class LicenseAudit
         FileUtils.mkdir_p(folder)
         File.write(File.join(folder, "README.txt"), readme)
         components.each { |entry| add_component(folder, entry) }
-        Fledge::Archive.pack(folder, to: path)
+        Outfit::Archive.pack(folder, to: path)
       end
       path
     end

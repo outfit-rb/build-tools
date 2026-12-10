@@ -160,12 +160,12 @@ on_host() {
     "${packages[@]/#"$cache"//cache/fledge/downloads}"
   # The runtime's notices name the commit that built it, which git in the
   # image may not read from a checkout another user owns.
-  FLEDGE_COMMIT=$(git rev-parse HEAD)
-  export FLEDGE_COMMIT
+  OUTFIT_COMMIT=$(git rev-parse HEAD)
+  export OUTFIT_COMMIT
   if command -v docker >/dev/null; then
     exec docker run --rm -v "$root:/fledge" -v "$cache:/cache/fledge/downloads" -v "$rubies:/cache/fledge/rubies" \
-      -w /fledge -e XDG_CACHE_HOME=/cache -e SOURCE_DATE_EPOCH -e FLEDGE_COMMIT \
-      -e FLEDGE_OWNER="$(id -u):$(id -g)" "$image" "$@"
+      -w /fledge -e XDG_CACHE_HOME=/cache -e SOURCE_DATE_EPOCH -e OUTFIT_COMMIT \
+      -e OUTFIT_OWNER="$(id -u):$(id -g)" "$image" "$@"
   fi
   unprivileged "$image" "$root" "$cache" "$rubies" "$@"
 }
@@ -174,7 +174,7 @@ on_host() {
 # docker run would, with no daemon and no root, and returns its status.
 # crane export writes the image's filesystem, its layers applied in
 # order, as one tar; the image's environment is its config's Env. Files
-# it writes are already the caller's, so no FLEDGE_OWNER.
+# it writes are already the caller's, so no OUTFIT_OWNER.
 unprivileged() {
   local image=$1 root=$2 cache=$3 rubies=$4 rootfs status=0 variable
   shift 4
@@ -190,7 +190,7 @@ unprivileged() {
   while IFS= read -r variable; do
     environment+=(--setenv "${variable%%=*}" "${variable#*=}")
   done < <(crane config "$image" | ruby -rjson -e 'puts JSON.parse(STDIN.read).dig("config", "Env")')
-  for variable in SOURCE_DATE_EPOCH FLEDGE_COMMIT; do
+  for variable in SOURCE_DATE_EPOCH OUTFIT_COMMIT; do
     [ -z "${!variable:-}" ] || environment+=(--setenv "$variable" "${!variable}")
   done
   bwrap --unshare-user --uid 0 --gid 0 --unshare-pid --unshare-ipc --unshare-uts --die-with-parent \

@@ -12,7 +12,7 @@
 # Ruby pin and musl-ruby's libraries, below, which the runtime's own
 # build compiles (build: fledge; runtimes.md, "Where each platform's
 # Ruby comes from"): on a Mac, where its files declare macOS 26.0,
-# Fledge::Platform::MACOS_MINIMUM, which the build sets, and on glibc
+# Outfit::Platform::MACOS_MINIMUM, which the build sets, and on glibc
 # Linux in the manylinux_2_28 image (manylinux, below), whose glibc
 # 2.28 every ELF file of the runtime keeps to. The license audit asks
 # for what that build holds (runtime/licenses.yml, ruby_build).
@@ -46,7 +46,7 @@ ruby:
 # llvm-mingw, the compiler that builds the Windows launcher, release
 # 20261020, its UCRT flavor, one asset per computer that builds a
 # Windows runtime, or reads a runtime's compiled files with its tools
-# (Fledge::Binary::Readers.llvm), as CI's x86_64 Linux leg does for every
+# (Outfit::Binary::Readers.llvm), as CI's x86_64 Linux leg does for every
 # platform. The launcher needs only Ruby's headers, never a library to
 # link (windows.c loads Ruby's DLL at run time). The UCRT flavor
 # matters: the launcher must share Ruby's C runtime, so that removing a

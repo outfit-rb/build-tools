@@ -12,7 +12,7 @@
 # (RuntimeBuilder.released).
 # It unpacks each runtime into RUNNER_TEMP/audit-PLATFORM, or
 # RUNNER_TEMP/audit-PLATFORM-copyleft, and reads compiled files with the
-# LLVM tools FLEDGE_LLVM names.
+# LLVM tools OUTFIT_LLVM names.
 #
 #   license-checks.sh PLATFORM RUNTIMES
 set -eu

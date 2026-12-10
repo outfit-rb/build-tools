@@ -1,15 +1,15 @@
 # frozen_string_literal: true
 
 require "digest"
-require_relative "../lib/fledge/download"
-require_relative "../lib/fledge/runtimes"
+require_relative "../lib/outfit/download"
+require_relative "../lib/outfit/runtimes"
 
 # The folder the build tasks download their pinned inputs into, each
 # checked against the SHA-256 runtime/sources.yml pins it to, and kept
 # under that SHA-256, so no build downloads what one before it already
 # has. By default it is the computer's, beside the runtimes and gems
 # fledge build keeps, and builds running at once share it: each file is
-# fetched once, while the others wait for it (Fledge::Download.save), and
+# fetched once, while the others wait for it (Outfit::Download.save), and
 # a file once there never changes.
 class DownloadCache
   # How many times a URL is tried before the next one is.
@@ -24,9 +24,9 @@ class DownloadCache
   # The cache folder every build on this computer shares:
   # <tt>$XDG_CACHE_HOME/fledge/downloads</tt>, or
   # <tt>~/.cache/fledge/downloads</tt>, beside fledge build's own runtimes
-  # (Fledge::Runtimes#cache), read from +env+.
+  # (Outfit::Runtimes#cache), read from +env+.
   def self.folder(env = ENV)
-    File.join(File.dirname(Fledge::Runtimes.new(env:).cache), "downloads")
+    File.join(File.dirname(Outfit::Runtimes.new(env:).cache), "downloads")
   end
 
   # A cache in the folder +folder+ (default: DownloadCache.folder). A
@@ -36,11 +36,11 @@ class DownloadCache
   # LONGEST_WAIT, by calling +sleeper+ (a hosted runner's download from
   # GitHub or Gradle fails now and then, and passes a minute later). Any
   # other failure, a 4xx or a SHA-256 mismatch, is final at once. These
-  # tries replace Fledge::Download.save's own shorter ones, which a
+  # tries replace Outfit::Download.save's own shorter ones, which a
   # developer at a terminal waits for, rather than multiply them. A
-  # download slower than +pace+ (Fledge::Download::PACE) has stalled, and
+  # download slower than +pace+ (Outfit::Download::PACE) has stalled, and
   # is tried again as a broken connection is.
-  def initialize(folder = DownloadCache.folder, tries: TRIES, first_wait: FIRST_WAIT, sleeper: Kernel.method(:sleep), pace: Fledge::Download::PACE)
+  def initialize(folder = DownloadCache.folder, tries: TRIES, first_wait: FIRST_WAIT, sleeper: Kernel.method(:sleep), pace: Outfit::Download::PACE)
     @folder = folder
     @tries = tries
     @first_wait = first_wait
@@ -53,7 +53,7 @@ class DownloadCache
   # fails, each of +mirrors+ is tried in order, every one checked against
   # the same +sha256+, so a mirror can serve the pinned file and nothing
   # else; the file keeps +url+'s name whichever served it. Raises
-  # Fledge::Error naming every URL and why it failed when none served it.
+  # Outfit::Error naming every URL and why it failed when none served it.
   def fetch(url, sha256, mirrors: [])
     path = File.join(@folder, sha256.downcase, File.basename(url))
     return path if File.file?(path) && Digest::SHA256.file(path).hexdigest == sha256
@@ -61,18 +61,18 @@ class DownloadCache
     errors = [url, *mirrors].map do |source|
       puts "Downloading #{source}"
       return save_with_retries(source, path, sha256)
-    rescue Fledge::Error => e
+    rescue Outfit::Error => e
       e.message
     end
-    raise Fledge::Error, errors.first if errors.one?
+    raise Outfit::Error, errors.first if errors.one?
 
-    raise Fledge::Error, "could not download #{File.basename(url)} from any of its #{errors.size} URLs:\n  #{errors.join("\n  ")}"
+    raise Outfit::Error, "could not download #{File.basename(url)} from any of its #{errors.size} URLs:\n  #{errors.join("\n  ")}"
   end
   private def save_with_retries(source, path, sha256)
     tries = 1
     begin
-      Fledge::Download.save(source, to: path, sha256:, waits: [], log: self, pace: @pace)
-    rescue Fledge::Download::Unavailable, Fledge::Download::Unreachable => e
+      Outfit::Download.save(source, to: path, sha256:, waits: [], log: self, pace: @pace)
+    rescue Outfit::Download::Unavailable, Outfit::Download::Unreachable => e
       raise if tries >= @tries
 
       wait = [@first_wait * (2 ** (tries - 1)), LONGEST_WAIT].min
@@ -95,7 +95,7 @@ class DownloadCache
 
   # The SHA-256 of the list of files the folder holds, each as
   # <tt>SHA256/NAME</tt>, sorted, without the lock files and partial
-  # downloads Fledge::Download.save leaves; +nil+ when it holds none.
+  # downloads Outfit::Download.save leaves; +nil+ when it holds none.
   # Each file's bytes are its SHA-256's, so the list is everything the
   # folder holds, and CI keys a saved set by it.
   def digest
@@ -106,7 +106,7 @@ class DownloadCache
   # Writes +lines+ to standard output and flushes it, so a build log
   # shows each download as it starts and moves. Through a pipe, Ruby
   # holds standard output back until its buffer fills, and a build killed
-  # for taking too long would lose what it said last. Fledge::Download
+  # for taking too long would lose what it said last. Outfit::Download
   # reports a download's progress here.
   def puts(*lines)
     $stdout.puts(*lines)

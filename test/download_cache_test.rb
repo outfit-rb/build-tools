@@ -38,7 +38,7 @@ class DownloadCacheTest < Minitest::Test
   end
 
   # The files under +dir+, but folders and the empty lock files
-  # Fledge::Download.save keeps.
+  # Outfit::Download.save keeps.
   def saved(dir)
     Dir.glob("**/*", base: dir).reject { |name| name.end_with?(".lock") || File.directory?(File.join(dir, name)) }
   end
@@ -175,7 +175,7 @@ class DownloadCacheTest < Minitest::Test
     primary = @server.url("/primary/musl-1.2.5.tar.gz")
     other = @server.url("/other/musl-1.2.5.tar.gz")
     Dir.mktmpdir do |dir|
-      error = assert_raises(Fledge::Error) { quietly { cache(dir).fetch(primary, SHA, mirrors: [other, @dead]) } }
+      error = assert_raises(Outfit::Error) { quietly { cache(dir).fetch(primary, SHA, mirrors: [other, @dead]) } }
 
       lines = error.message.lines(chomp: true)
       assert_equal "could not download musl-1.2.5.tar.gz from any of its 3 URLs:", lines[0]
@@ -189,7 +189,7 @@ class DownloadCacheTest < Minitest::Test
 
   def test_a_pin_without_mirrors_fails_with_its_one_error
     Dir.mktmpdir do |dir|
-      error = assert_raises(Fledge::Error) { quietly { cache(dir).fetch(@server.url("/primary/musl-1.2.5.tar.gz"), SHA) } }
+      error = assert_raises(Outfit::Error) { quietly { cache(dir).fetch(@server.url("/primary/musl-1.2.5.tar.gz"), SHA) } }
 
       assert_equal "could not download #{@server.url('/primary/musl-1.2.5.tar.gz')}: 503 X", error.message
     end
@@ -221,7 +221,7 @@ class DownloadCacheTest < Minitest::Test
   def test_the_retries_are_bounded_and_the_waits_stop_growing_at_a_minute
     server = LoopbackServer.new({ "/musl.tar.gz" => [503, {}, "down"] })
     Dir.mktmpdir do |dir|
-      error = assert_raises(Fledge::Error) { quietly { cache(dir, tries: 8).fetch(server.url("/musl.tar.gz"), SHA) } }
+      error = assert_raises(Outfit::Error) { quietly { cache(dir, tries: 8).fetch(server.url("/musl.tar.gz"), SHA) } }
 
       assert_equal "could not download #{server.url('/musl.tar.gz')}: 503 X", error.message
       assert_equal 8, server.requests.size
@@ -244,7 +244,7 @@ class DownloadCacheTest < Minitest::Test
 
   def test_a_connection_that_fails_is_retried
     Dir.mktmpdir do |dir|
-      assert_raises(Fledge::Error) { quietly { cache(dir, tries: 3).fetch(@dead, SHA) } }
+      assert_raises(Outfit::Error) { quietly { cache(dir, tries: 3).fetch(@dead, SHA) } }
 
       assert_equal [5, 10], @waits
     end
@@ -253,7 +253,7 @@ class DownloadCacheTest < Minitest::Test
   def test_a_wrong_body_is_not_retried
     server = LoopbackServer.new({ "/f" => [200, {}, "#{BODY}, changed"] })
     Dir.mktmpdir do |dir|
-      error = assert_raises(Fledge::Error) { quietly { cache(dir).fetch(server.url("/f"), SHA) } }
+      error = assert_raises(Outfit::Error) { quietly { cache(dir).fetch(server.url("/f"), SHA) } }
 
       assert_match(/has SHA-256 \h{64}, but #{SHA} was expected/, error.message)
       assert_equal ["/f"], server.requests
@@ -283,7 +283,7 @@ class DownloadCacheTest < Minitest::Test
     out = Flushed.new
     $stdout = out
     Dir.mktmpdir do |dir|
-      cache(dir, pace: Fledge::Download::Pace.new(bytes: 1, seconds: 5, report: 0.1)).fetch(server.url("/musl.tar.gz"), SHA)
+      cache(dir, pace: Outfit::Download::Pace.new(bytes: 1, seconds: 5, report: 0.1)).fetch(server.url("/musl.tar.gz"), SHA)
     end
     lines = out.string.lines(chomp: true)
 
@@ -299,7 +299,7 @@ class DownloadCacheTest < Minitest::Test
     server = LoopbackServer.new({ "/gone" => [404, {}, ""], "/denied" => [403, {}, ""], "/bad" => [400, {}, ""] })
     Dir.mktmpdir do |dir|
       %w[/gone /denied /bad].each do |path|
-        assert_raises(Fledge::Error) { quietly { cache(dir).fetch(server.url(path), SHA) } }
+        assert_raises(Outfit::Error) { quietly { cache(dir).fetch(server.url(path), SHA) } }
       end
 
       assert_equal %w[/gone /denied /bad], server.requests

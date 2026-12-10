@@ -66,7 +66,7 @@ class RuntimeBuilderMsys2Test < Minitest::Test
   KEY = "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nAAAA\n-----END PGP PUBLIC KEY BLOCK-----\n"
 
   def msys2(dir, builder)
-    builder.platform = Fledge::Platform.find("x64-mingw-ucrt")
+    builder.platform = Outfit::Platform.find("x64-mingw-ucrt")
     RuntimeBuilder::Msys2.new(builder:, build_dir: dir)
   end
 
@@ -152,7 +152,7 @@ class RuntimeBuilderMsys2Test < Minitest::Test
   # MSYS2's compilers run.
   def test_a_windows_runtime_builds_on_windows_itself
     %w[x64-mingw-ucrt aarch64-mingw-ucrt].each do |name|
-      builder = RuntimeBuilder.new(platform: Fledge::Platform.find(name))
+      builder = RuntimeBuilder.new(platform: Outfit::Platform.find(name))
 
       assert_equal [name], RuntimeBuilder::Windows.new(builder:, build_dir: "/work").hosts
     end

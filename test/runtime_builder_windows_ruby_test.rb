@@ -16,7 +16,7 @@ class RuntimeBuilderWindowsRubyTest < Minitest::Test
 
     def initialize(sources = SOURCES, platform: "x64-mingw-ucrt")
       @sources = sources
-      @platform = Fledge::Platform.find(platform)
+      @platform = Outfit::Platform.find(platform)
       @ran = []
     end
 
@@ -226,7 +226,7 @@ class RuntimeBuilderWindowsRubyTest < Minitest::Test
   # in any case, and nothing else.
   def test_a_file_that_imports_a_dll_windows_does_not_ship_is_named
     binary = -> (needed) {
-      Fledge::Binary.new(format: :pe, needed:, rpaths: [], assemblies: [], macos_minimum: nil, macos_sdk: nil, glibc_minimum: nil,
+      Outfit::Binary.new(format: :pe, needed:, rpaths: [], assemblies: [], macos_minimum: nil, macos_sdk: nil, glibc_minimum: nil,
         subsystem: 3, soname: nil, architectures: [])
     }
     binaries = {
@@ -270,7 +270,7 @@ class RuntimeBuilderWindowsRubyTest < Minitest::Test
 },
 })
       builder.define_singleton_method(:sources) { sources }
-      builder.define_singleton_method(:host) { Fledge::Platform.find("x86_64-linux") }
+      builder.define_singleton_method(:host) { Outfit::Platform.find("x86_64-linux") }
       recipe = RuntimeBuilder::Windows.new(builder:, build_dir: dir)
 
       toolchain = recipe.__send__(:unpack_toolchain)
@@ -285,7 +285,7 @@ class RuntimeBuilderWindowsRubyTest < Minitest::Test
     Dir.mktmpdir do |dir|
       before = ENV.fetch("PATH", nil)
       ENV["PATH"] = dir
-      error = assert_raises(RuntimeError) { RuntimeBuilder.new(platform: Fledge::Platform.find("x64-mingw-ucrt")).extract_tar_zst("a.tar.zst", dir) }
+      error = assert_raises(RuntimeError) { RuntimeBuilder.new(platform: Outfit::Platform.find("x64-mingw-ucrt")).extract_tar_zst("a.tar.zst", dir) }
       assert_equal "unpacking a.tar.zst needs zstd or 7-Zip's 7zz on PATH", error.message
     ensure
       ENV["PATH"] = before

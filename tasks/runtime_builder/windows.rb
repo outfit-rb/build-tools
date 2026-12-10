@@ -3,7 +3,7 @@
 require "digest"
 require "fileutils"
 require_relative "recipe"
-require_relative "../../lib/fledge/binary"
+require_relative "../../lib/outfit/binary"
 
 class RuntimeBuilder
   # Windows: the Ruby WindowsRuby builds on Windows of the runtime's own
@@ -36,9 +36,9 @@ class RuntimeBuilder
     end
 
     # LLVM's own tools, which read the Windows runtime's every file for
-    # the license audit (Fledge::Binary::Readers.llvm): llvm-mingw's.
+    # the license audit (Outfit::Binary::Readers.llvm): llvm-mingw's.
     def readers
-      Fledge::Binary::Readers.llvm(File.join(@toolchain, "bin"))
+      Outfit::Binary::Readers.llvm(File.join(@toolchain, "bin"))
     end
 
     # 7-Zip where it is installed (Windows' runners, and the 7za mise.toml

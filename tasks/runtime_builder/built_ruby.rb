@@ -44,10 +44,10 @@ class RuntimeBuilder
         tasks/runtime_builder/pruning.rb
         tasks/runtime_builder/ruby_build.rb
         tasks/runtime_builder/system_certificates.rb
-        lib/fledge/binary.rb
-        lib/fledge/binary/**/*.rb
-        lib/fledge/download.rb
-        lib/fledge/platform.rb
+        lib/outfit/binary.rb
+        lib/outfit/binary/**/*.rb
+        lib/outfit/download.rb
+        lib/outfit/platform.rb
       ],
     }.freeze
 
@@ -67,7 +67,7 @@ class RuntimeBuilder
         patches/lib/series.rb
         patches/*/series.yml
         patches/*/*.patch
-        lib/fledge/download.rb
+        lib/outfit/download.rb
       ],
     }.freeze
 

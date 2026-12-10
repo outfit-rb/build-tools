@@ -1,0 +1,3 @@
+module Outfit
+  VERSION: String
+end

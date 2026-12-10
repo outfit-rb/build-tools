@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "open3"
-require_relative "../../lib/fledge/binary"
+require_relative "../../lib/outfit/binary"
 
 class RuntimeBuilder
   # The protections against memory-safety attacks that each platform's
@@ -12,7 +12,7 @@ class RuntimeBuilder
   # whatever the compiler's own defaults were: Fledge asks for each
   # protection (COMPILE, LINK), and then reads the built file for it
   # (#missing), with the readers the license audit reads the same file
-  # with (Fledge::Binary::Readers), so a change of the build image's
+  # with (Outfit::Binary::Readers), so a change of the build image's
   # compiler cannot drop one unseen.
   #
   # A protection a platform's C library or object format does not have
@@ -60,7 +60,7 @@ class RuntimeBuilder
     attr_reader :kind
 
     # +kind+ is :glibc, :musl, :darwin, or :windows; +readers+ the
-    # Fledge::Binary::Readers that read this kind's files.
+    # Outfit::Binary::Readers that read this kind's files.
     def initialize(kind:, readers:)
       raise ArgumentError, "no hardening of #{kind}" unless REQUIRED.key?(kind)
 
@@ -129,7 +129,7 @@ class RuntimeBuilder
     private_class_method :symbols
 
     private def protections(path)
-      format = Fledge::Binary.format_of(File.binread(path, 8).to_s) or raise "#{path} is not a compiled program"
+      format = Outfit::Binary.format_of(File.binread(path, 8).to_s) or raise "#{path} is not a compiled program"
       case format
       when :elf then Hardening.elf(tool(:elf, "-p", path), tool(:elf, "-T", path))
       when :macho then Hardening.macho(tool(:macho, "-p", path), tool(:macho, "-t", path))

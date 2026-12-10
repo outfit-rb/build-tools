@@ -24,7 +24,7 @@ class RbsParity
   # [lib_dirs] Directories whose Ruby methods need signatures.
   # [native_namespaces] Name prefixes of modules a native extension defines;
   #   their methods have no Ruby source location.
-  # [allowed] Exception keys (<tt>"Fledge::Foo#bar"</tt>, <tt>"Fledge::Foo.baz"</tt>).
+  # [allowed] Exception keys (<tt>"Outfit::Foo#bar"</tt>, <tt>"Outfit::Foo.baz"</tt>).
   def initialize(sig_dirs:, lib_dirs:, native_namespaces: [], allowed: [])
     @sig_dirs = sig_dirs.map { |dir| File.expand_path(dir) }
     @lib_dirs = lib_dirs.map { |dir| File.expand_path(dir) }
@@ -166,7 +166,7 @@ class RbsParity
     "#{module_name}#{(kind == :singleton) ? '.' : '#'}#{name}"
   end
 
-  # {"Fledge::CLI" => {[:instance, :call] => :public, ...}}
+  # {"Outfit::CLI" => {[:instance, :call] => :public, ...}}
   private def declared
     @declared ||= environment.class_decls.each_with_object({}) do |(type_name, entry), result|
       decls = entry.each_decl.select { |decl| ours_rbs?(decl) }

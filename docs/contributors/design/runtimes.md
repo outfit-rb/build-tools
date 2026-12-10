@@ -6,9 +6,9 @@ A runtime is the part of an app Fledge doesn't build per app: a relocatable CRub
 
 `Runtimes#archive(platform)` answers a path to the platform's archive, `fledge-runtime-VERSION-PLATFORM.tar.gz`. The name is the one this Fledge's version builds:
 
-1. **`FLEDGE_RUNTIME_DIR`,** when set, is the only place it looks. A file there must match its SHA-256, unless `FLEDGE_RUNTIME_DIR_UNCHECKED` is set. This is how a contributor builds apps on a runtime built locally.
+1. **`OUTFIT_RUNTIME_DIR`,** when set, is the only place it looks. A file there must match its SHA-256, unless `OUTFIT_RUNTIME_DIR_UNCHECKED` is set. This is how a contributor builds apps on a runtime built locally.
 2. **The cache,** `XDG_CACHE_HOME/fledge/runtimes` or `~/.cache/fledge/runtimes`, when its copy's SHA-256 matches. One that doesn't is downloaded again.
-3. **A download,** from `FLEDGE_RUNTIME_MIRROR/vVERSION` when set, or else from the release, where VERSION is the one the name carries, into the cache, through `Download.save`: locked against a second process downloading the same file, retried on transient failures, given up when it stalls, and kept only once its SHA-256 matches.
+3. **A download,** from `OUTFIT_RUNTIME_MIRROR/vVERSION` when set, or else from the release, where VERSION is the one the name carries, into the cache, through `Download.save`: locked against a second process downloading the same file, retried on transient failures, given up when it stalls, and kept only once its SHA-256 matches.
 
 A platform's copyleft runtime (ADR 108) is `fledge-runtime-VERSION-PLATFORM-copyleft.tar.gz`, found the same way by a `Runtimes` made with `copyleft: true`, which never takes the default runtime in its place: the two hold different components, and an app's Ruby would behave otherwise than its developer chose.
 
@@ -46,7 +46,7 @@ CI builds each glibc Linux platform's copyleft runtime right after its default o
 
 Every Linux runtime's `tools/appimage-runtime` is AppImage's type 2 runtime, which `RuntimeBuilder::AppImageRuntime` builds from the source of the release `sources.yml` pins, as AppImage's scripts build it but for their patch to libfuse (`RuntimeBuilder::AppImageRuntime` says why), with each library it links taken from a pin. Each of AppImage's builds links the versions its scripts list and the packages Alpine served on the day it ran, so a fix to one of those libraries reached an app only after AppImage built again. Fledge's build links the fix once the library's pin moves, and a move of zlib's pin changes Ruby's zlib extension and this program together.
 
-It links musl statically, so it builds in Alpine. A musl runtime's build, already in Alpine, builds it in place. The glibc image has no musl, so `.github/scripts/glibc-runtime.sh` builds it in the Alpine image the musl runtimes build in before it enters the glibc image, and names the file in `FLEDGE_APPIMAGE_RUNTIME`; the glibc build stops when no such file exists.
+It links musl statically, so it builds in Alpine. A musl runtime's build, already in Alpine, builds it in place. The glibc image has no musl, so `.github/scripts/glibc-runtime.sh` builds it in the Alpine image the musl runtimes build in before it enters the glibc image, and names the file in `OUTFIT_APPIMAGE_RUNTIME`; the glibc build stops when no such file exists.
 
 ## The tasks
 
@@ -60,7 +60,7 @@ It links musl statically, so it builds in Alpine. A musl runtime's build, alread
 
 - **A runtime builds only on the platform it is for,** except Android's.
 - **A runtime's glibc floor is 2.28.** The Linux build names any of the runtime's files that needs a newer glibc, since every app built on that runtime would inherit the need.
-- **A runtime holds no version of Fledge's.** Its file names hold the version of the release that publishes it, and nothing in it does: its notices and SBOM list the commit that built it, its top folder and its source bundle's folder are named for the platform alone, and the iOS framework's bundle version is Ruby's. So one runtime ships unchanged in every release whose runtime files are the ones it was built from: a run that takes it from an earlier run names its files for its own version (`RuntimeBuilder#name_assets`), and a version commit's run takes every runtime from its parent's run (`tasks/ci_plan.rb`). A build in a container is given the commit as `FLEDGE_COMMIT` (`LicenseAudit.commit`).
+- **A runtime holds no version of Fledge's.** Its file names hold the version of the release that publishes it, and nothing in it does: its notices and SBOM list the commit that built it, its top folder and its source bundle's folder are named for the platform alone, and the iOS framework's bundle version is Ruby's. So one runtime ships unchanged in every release whose runtime files are the ones it was built from: a run that takes it from an earlier run names its files for its own version (`RuntimeBuilder#name_assets`), and a version commit's run takes every runtime from its parent's run (`tasks/ci_plan.rb`). A build in a container is given the commit as `OUTFIT_COMMIT` (`LicenseAudit.commit`).
 - **Pins move together.** A Ruby pin appears in several places; `runtime/upstreams.yml` says which pins each upstream moves, and [Project tools](project-tools.md) moves them.
 ## What this part doesn't do
 

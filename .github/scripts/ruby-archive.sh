@@ -11,7 +11,7 @@
 #   .github/scripts/ruby-archive.sh PLATFORM
 #
 # runs the build in the image with docker, or with the program set in
-# FLEDGE_CONTAINER (podman, say), on a computer of PLATFORM's
+# OUTFIT_CONTAINER (podman, say), on a computer of PLATFORM's
 # architecture (x86_64-linux or aarch64-linux), and leaves the archive
 # in tmp/ruby-archive/ruby-VERSION-PLATFORM.tar.gz, with its build logs
 # in tmp/ruby-archive/PLATFORM/logs. The downloads the task makes are
@@ -110,8 +110,8 @@ in_image() {
   local status=0
   ruby tasks/ruby_archive.rb "$platform" || status=$?
   # The checkout is the caller's: hand back what the build wrote there.
-  if [ -n "${FLEDGE_OWNER:-}" ] && [ -d tmp/ruby-archive ]; then
-    chown -R "$FLEDGE_OWNER" tmp/ruby-archive
+  if [ -n "${OUTFIT_OWNER:-}" ] && [ -d tmp/ruby-archive ]; then
+    chown -R "$OUTFIT_OWNER" tmp/ruby-archive
   fi
   [ "$status" -eq 0 ] || exit "$status"
   sha256sum tmp/ruby-archive/ruby-*-"$platform".tar.gz
@@ -123,7 +123,7 @@ on_host() {
   root=$(cd "$(dirname "$0")/../.." && pwd)
   image=$(image "$root")
   cache=${XDG_CACHE_HOME:-$HOME/.cache}/fledge/downloads
-  container=${FLEDGE_CONTAINER:-docker}
+  container=${OUTFIT_CONTAINER:-docker}
   mkdir -p "$cache"
   listed=$(ruby "$root/.github/scripts/deb-packages.rb" ubuntu-jammy-packages "$platform")
   # A loop, not mapfile, which macOS's bash 3.2 lacks.
@@ -134,11 +134,11 @@ on_host() {
   # wrote. Rootless podman's root is the account that runs it, so what the
   # build wrote is the account's, and a chown to the account's ID,
   # which is another user's inside its user namespace, would take it away.
-  [ "$(basename "$container")" = podman ] || owner=(-e "FLEDGE_OWNER=$(id -u):$(id -g)")
+  [ "$(basename "$container")" = podman ] || owner=(-e "OUTFIT_OWNER=$(id -u):$(id -g)")
   # The archive's notices name the commit that built it, which git in the
   # image may not read from a checkout another user owns.
   "$container" run --rm -v "$root:/fledge" -v "$cache:/cache/fledge/downloads" -w /fledge \
-    -e XDG_CACHE_HOME=/cache -e "FLEDGE_COMMIT=$(git -C "$root" rev-parse HEAD)" ${owner[@]+"${owner[@]}"} "$image" \
+    -e XDG_CACHE_HOME=/cache -e "OUTFIT_COMMIT=$(git -C "$root" rev-parse HEAD)" ${owner[@]+"${owner[@]}"} "$image" \
     .github/scripts/ruby-archive.sh --in-image "$platform" ${packages[@]+"${packages[@]}"}
 }
 

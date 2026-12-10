@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "fileutils"
-require_relative "../../lib/fledge/binary"
+require_relative "../../lib/outfit/binary"
 
 class RuntimeBuilder
   # The Ruby of a Windows runtime: Ruby's DLL and its extensions, built
@@ -28,7 +28,7 @@ class RuntimeBuilder
     # extension's DLLs (windows.c, add_builtin_dlls).
     GEM_DLLS = %w[libz-1.dll libffi-8.dll].freeze
 
-    # +readers+ are the Fledge::Binary::Readers that read a PE file's
+    # +readers+ are the Outfit::Binary::Readers that read a PE file's
     # imports.
     def initialize(builder:, build_dir:, readers:)
       @builder = builder
@@ -172,11 +172,11 @@ class RuntimeBuilder
     # only DLLs Windows ships, Ruby's own DLL, and each other.
     private def check_imports(prefix)
       files = Dir.glob(File.join(prefix, "{bin/*.{exe,dll},lib/ruby/**/*.so}"))
-      foreign = WindowsRuby.foreign_imports(Fledge::Binary.read(files, readers: @readers))
+      foreign = WindowsRuby.foreign_imports(Outfit::Binary.read(files, readers: @readers))
       raise "Ruby's files import DLLs Windows does not ship:\n#{foreign.join("\n")}" unless foreign.empty?
     end
 
-    # Each DLL that one of +binaries+ (Fledge::Binary, by path) imports
+    # Each DLL that one of +binaries+ (Outfit::Binary, by path) imports
     # and that is neither one of them, in any case, nor one Windows ships
     # (runtime/licenses.yml's system_libraries), as "PATH: DLL".
     def self.foreign_imports(binaries, system: LicenseAudit.system_libraries("windows"))

@@ -4,7 +4,7 @@ require "openssl"
 require "socket"
 
 # A real HTTP server on the loopback interface, serving a fixed table of
-# routes, so Fledge::Download is tested through Net::HTTP itself.
+# routes, so Outfit::Download is tested through Net::HTTP itself.
 # +requests+ lists the path of each request it got, +calls+ its
 # method and path ("POST /path"), and +bodies+ the body it sent.
 class LoopbackServer

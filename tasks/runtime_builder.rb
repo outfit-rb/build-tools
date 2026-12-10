@@ -9,10 +9,10 @@ require "yaml"
 require_relative "download_cache"
 require_relative "license_audit"
 require_relative "release_archive"
-require_relative "../lib/fledge/download"
-require_relative "../lib/fledge/platform"
-require_relative "../lib/fledge/runtimes"
-require_relative "../lib/fledge/version"
+require_relative "../lib/outfit/download"
+require_relative "../lib/outfit/platform"
+require_relative "../lib/outfit/runtimes"
+require_relative "../lib/outfit/version"
 
 # Builds a runtime (ADR 109).
 #
@@ -51,7 +51,7 @@ require_relative "../lib/fledge/version"
 # rule.
 #
 # A Linux or Windows platform also has a copyleft runtime (ADR 108),
-# which Fledge::Runtimes finds under a name of its own, and which a
+# which Outfit::Runtimes finds under a name of its own, and which a
 # builder made with +copyleft+ builds and audits whole, in a work folder
 # of its own.
 #
@@ -71,12 +71,12 @@ class RuntimeBuilder
 
   # A builder of +platform+'s runtime, or with +copyleft+ of its copyleft
   # runtime, which only the platforms of COPYLEFT_SYSTEMS have: any
-  # other's raises Fledge::UsageError.
-  def initialize(platform: Fledge::Platform.local, host: Fledge::Platform.local, work: File.join(ROOT, "tmp", "runtime"),
+  # other's raises Outfit::UsageError.
+  def initialize(platform: Outfit::Platform.local, host: Outfit::Platform.local, work: File.join(ROOT, "tmp", "runtime"),
     downloads: DownloadCache.folder, sources: File.join(ROOT, "runtime", "sources.yml"), rubies: BuiltRuby.folder, copyleft: false
   )
-    if copyleft && !(platform.is_a?(Fledge::Platform) && COPYLEFT_SYSTEMS.include?(platform.os))
-      raise Fledge::UsageError, "#{platform} has no copyleft runtime: only the platforms of #{COPYLEFT_SYSTEMS.join(' and ')} have one"
+    if copyleft && !(platform.is_a?(Outfit::Platform) && COPYLEFT_SYSTEMS.include?(platform.os))
+      raise Outfit::UsageError, "#{platform} has no copyleft runtime: only the platforms of #{COPYLEFT_SYSTEMS.join(' and ')} have one"
     end
 
     @platform = platform
@@ -90,13 +90,13 @@ class RuntimeBuilder
 
   # Whether +word+, the word after a platform's name in the task's
   # arguments, asks for the platform's copyleft runtime: +copyleft+ does,
-  # and no word asks for its default runtime. Raises Fledge::UsageError
+  # and no word asks for its default runtime. Raises Outfit::UsageError
   # for any other word.
   def self.copyleft?(word)
     return false if word.nil?
     return true if word == "copyleft"
 
-    raise Fledge::UsageError, "#{word} is not a kind of runtime: write copyleft for the platform's copyleft runtime, or nothing for its default runtime"
+    raise Outfit::UsageError, "#{word} is not a kind of runtime: write copyleft for the platform's copyleft runtime, or nothing for its default runtime"
   end
 
   # A builder of each runtime a release publishes for the platform named
@@ -108,7 +108,7 @@ class RuntimeBuilder
   # runtimes whose Rubies are the same (#270).
   def self.released(name)
     platform = platform(name)
-    copyleft = platform.is_a?(Fledge::Platform) && platform.os == "linux" && !platform.musl?
+    copyleft = platform.is_a?(Outfit::Platform) && platform.os == "linux" && !platform.musl?
     [new(platform:), *(new(platform:, copyleft: true) if copyleft)]
   end
 
@@ -193,19 +193,19 @@ class RuntimeBuilder
   # The file beside the archive that records the key the runtime was
   # built from.
   def key_path
-    File.join(@work, "#{File.basename(archive_path, Fledge::Runtimes::EXTENSION)}.key.json")
+    File.join(@work, "#{File.basename(archive_path, Outfit::Runtimes::EXTENSION)}.key.json")
   end
 
   # The archive's path in the work folder.
   def archive_path
-    File.join(@work, Fledge::Runtimes.file_name(platform, copyleft: @copyleft))
+    File.join(@work, Outfit::Runtimes.file_name(platform, copyleft: @copyleft))
   end
 
-  # The runtime named +name+: a desktop platform's (Fledge::Platform), or
+  # The runtime named +name+: a desktop platform's (Outfit::Platform), or
   # a mobile one's (Mobile::PLATFORMS, ADR 099), which fledge build does
-  # not build apps for yet. Raises Fledge::UsageError for any other name.
+  # not build apps for yet. Raises Outfit::UsageError for any other name.
   def self.platform(name)
-    Mobile::PLATFORMS.fetch(name) { Fledge::Platform.find(name) }
+    Mobile::PLATFORMS.fetch(name) { Outfit::Platform.find(name) }
   end
 
   # Whether this is a mobile runtime (ADR 099).
@@ -214,12 +214,12 @@ class RuntimeBuilder
   end
 
   # The file names of what a release publishes for this runtime at
-  # +version+: the runtime archive Fledge::Runtimes downloads, its SPDX
+  # +version+: the runtime archive Outfit::Runtimes downloads, its SPDX
   # SBOM and NOTICES (the same files as the archive's notices/), and the
   # source bundle of its LGPL libraries, if it ships any.
-  def assets(version: Fledge::VERSION)
-    archive = Fledge::Runtimes.file_name(platform, version:, copyleft: @copyleft)
-    base = File.basename(archive, Fledge::Runtimes::EXTENSION)
+  def assets(version: Outfit::VERSION)
+    archive = Outfit::Runtimes.file_name(platform, version:, copyleft: @copyleft)
+    base = File.basename(archive, Outfit::Runtimes::EXTENSION)
     described = { runtime: archive, sbom: "#{base}.spdx.json", notices: "#{base}-NOTICES.txt" }
     return described if mobile?
 
@@ -231,8 +231,8 @@ class RuntimeBuilder
   # platform (RuntimeBuilder.released), and its source bundle only where
   # the platform ships a component whose source Fledge publishes.
   # release.yml checks the release against it.
-  def self.release_assets(version: Fledge::VERSION)
-    [*Fledge::Platform.names, *Mobile::PLATFORMS.keys].flat_map do |name|
+  def self.release_assets(version: Outfit::VERSION)
+    [*Outfit::Platform.names, *Mobile::PLATFORMS.keys].flat_map do |name|
       lgpl = !LicenseAudit::SourceBundle.new(platform: name).components.empty?
       released(name).flat_map { |builder| builder.assets(version:).filter_map { |kind, file| file if kind != :sources || lgpl } }
     end.sort
@@ -243,7 +243,7 @@ class RuntimeBuilder
   # the new names. What a runtime holds names no version of Fledge's, so
   # a runtime a run at another version built, which this run takes (the
   # plan's runtime-PLATFORM-from), is this version's under another name.
-  def name_assets(folder, version: Fledge::VERSION)
+  def name_assets(folder, version: Outfit::VERSION)
     named = assets(version:)
     assets(version: "VERSION").filter_map do |kind, pattern|
       found = Regexp.new("\\A#{Regexp.escape(pattern).sub('VERSION', '\d[0-9A-Za-z.]*')}\\z")
@@ -259,7 +259,7 @@ class RuntimeBuilder
   # writes what it found into +stage+/notices: NOTICES.txt, which names
   # every component and its license and holds every license text, and
   # sbom.spdx.json, reading compiled files with +readers+
-  # (Fledge::Binary::Readers). Raises LicenseAudit::Failure when the runtime breaks
+  # (Outfit::Binary::Readers). Raises LicenseAudit::Failure when the runtime breaks
   # the policy or a component's license text is nowhere, so that no such
   # runtime is ever archived. Returns the audit's Report. With +archive+,
   # +stage+ is the Ruby prefix of Fledge's own Ruby archive
@@ -284,7 +284,7 @@ class RuntimeBuilder
   private def publish(stage)
     FileUtils.cp(File.join(stage, "notices", "sbom.spdx.json"), File.join(@work, assets.fetch(:sbom)))
     FileUtils.cp(File.join(stage, "notices", "NOTICES.txt"), File.join(@work, assets.fetch(:notices)))
-    bundle = source_bundle.write(@work, version: Fledge::VERSION)
+    bundle = source_bundle.write(@work, version: Outfit::VERSION)
     puts "Wrote #{bundle}" if bundle
   end
 
@@ -467,6 +467,6 @@ if $PROGRAM_NAME == __FILE__
     RuntimeBuilder.released(name).flat_map { |builder| builder.name_assets(folder) }.each { |file| puts "Named #{file}" }
     exit
   end
-  platform = ARGV.first ? RuntimeBuilder.platform(ARGV.first) : Fledge::Platform.local
+  platform = ARGV.first ? RuntimeBuilder.platform(ARGV.first) : Outfit::Platform.local
   puts RuntimeBuilder.new(platform:, copyleft: RuntimeBuilder.copyleft?(ARGV[1])).call
 end

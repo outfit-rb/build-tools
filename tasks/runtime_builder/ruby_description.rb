@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
 require "open3"
-require_relative "../../lib/fledge/runtime_contents"
+require_relative "../../lib/outfit/runtime_contents"
 
 class RuntimeBuilder
   # The RUBY_DESCRIPTION of the Ruby a runtime carries, read out of that
-  # Ruby and written into the runtime as Fledge::RuntimeContents::DESCRIPTION,
+  # Ruby and written into the runtime as Outfit::RuntimeContents::DESCRIPTION,
   # so that fledge build compares a Gemfile's ruby and each gem's
   # required_ruby_version with the version RubyGems reports on the
   # runtime (Gem.ruby_version): 4.1.0.preview1 for a preview, 4.1.0.dev
@@ -29,9 +29,9 @@ class RuntimeBuilder
     LITERAL = /(ruby \d+\.\d+\.\d+\S* \(\d{4}-\d\d-\d\d[^)\0]*\)) \[[^\]\0]+\]/n
 
     # Writes the description of the Ruby in the runtime folder +stage+
-    # into its Fledge::RuntimeContents::DESCRIPTION.
+    # into its Outfit::RuntimeContents::DESCRIPTION.
     def self.write(stage)
-      File.write(File.join(stage, Fledge::RuntimeContents::DESCRIPTION), "#{read(stage)}\n")
+      File.write(File.join(stage, Outfit::RuntimeContents::DESCRIPTION), "#{read(stage)}\n")
     end
 
     # The description of the Ruby in the runtime folder +stage+, such as

@@ -60,7 +60,7 @@ class MobileRuntimeTest < Minitest::Test
   def test_each_mobile_runtime_builds_where_its_tools_run
     assert_equal %w[arm64-darwin], mobile("ios").hosts
     assert_equal %w[x86_64-linux arm64-darwin], mobile("android").hosts
-    error = assert_raises(RuntimeError) { RuntimeBuilder.new(platform: mobile("ios"), host: Fledge::Platform.find("x86_64-linux")).call }
+    error = assert_raises(RuntimeError) { RuntimeBuilder.new(platform: mobile("ios"), host: Outfit::Platform.find("x86_64-linux")).call }
     assert_equal "ios runtimes build on arm64-darwin only; this is x86_64-linux", error.message
   end
 
@@ -277,8 +277,8 @@ class MobileRuntimeTest < Minitest::Test
   end
 
   def test_platform_finds_desktop_and_mobile_runtimes_by_name
-    assert_equal Fledge::Platform.find("x86_64-linux"), RuntimeBuilder.platform("x86_64-linux")
+    assert_equal Outfit::Platform.find("x86_64-linux"), RuntimeBuilder.platform("x86_64-linux")
     assert_equal "android", RuntimeBuilder.platform("android").name
-    assert_raises(Fledge::UsageError) { RuntimeBuilder.platform("arm64-ios") }
+    assert_raises(Outfit::UsageError) { RuntimeBuilder.platform("arm64-ios") }
   end
 end

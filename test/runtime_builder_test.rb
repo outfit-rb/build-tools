@@ -13,7 +13,7 @@ class RuntimeBuilderTest < Minitest::Test
   LEAKED = { "RUBYOPT" => "-rbundler/setup", "BUNDLE_GEMFILE" => "/nowhere/Gemfile", "RUBYLIB" => "/nowhere/lib" }.freeze
 
   def builder(name)
-    RuntimeBuilder.new(platform: Fledge::Platform.find(name))
+    RuntimeBuilder.new(platform: Outfit::Platform.find(name))
   end
 
   # bundle exec rake runtime sets RUBYOPT=-rbundler/setup, which the
@@ -53,7 +53,7 @@ class RuntimeBuilderTest < Minitest::Test
   def test_every_platform_builds_its_ruby_from_source
     pins = builder("x86_64-linux").sources.fetch("ruby").fetch("platforms")
 
-    assert_equal Fledge::Platform.names.reject { |name| name.end_with?("-musl") }.sort, pins.keys.sort
+    assert_equal Outfit::Platform.names.reject { |name| name.end_with?("-musl") }.sort, pins.keys.sort
     pins.each { |name, pin| assert_equal({ "build" => "fledge" }, pin, name) }
   end
 
@@ -152,7 +152,7 @@ class RuntimeBuilderTest < Minitest::Test
   end
 
   # A release publishes these beside each runtime, and fledge build
-  # downloads the first by the name Fledge::Runtimes gives it.
+  # downloads the first by the name Outfit::Runtimes gives it.
   def test_the_assets_are_named_for_the_version_and_platform
     assert_equal({
       runtime: "fledge-runtime-1.2.3-x86_64-linux.tar.gz",
@@ -160,14 +160,14 @@ class RuntimeBuilderTest < Minitest::Test
       notices: "fledge-runtime-1.2.3-x86_64-linux-NOTICES.txt",
       sources: "fledge-runtime-1.2.3-x86_64-linux-lgpl-sources.tar.gz",
     }, builder("x86_64-linux").assets(version: "1.2.3"))
-    assert_equal Fledge::Runtimes.file_name(Fledge::Platform.find("x64-mingw-ucrt")), builder("x64-mingw-ucrt").assets.fetch(:runtime)
+    assert_equal Outfit::Runtimes.file_name(Outfit::Platform.find("x64-mingw-ucrt")), builder("x64-mingw-ucrt").assets.fetch(:runtime)
   end
 
   # ADR 108: a Linux or Windows platform's copyleft runtime is built
   # whole, in a folder of its own, and published beside the default
-  # runtime under names of its own, which Fledge::Runtimes downloads.
+  # runtime under names of its own, which Outfit::Runtimes downloads.
   def test_a_copyleft_runtime_is_built_apart_and_named_for_its_platform_and_marked_copyleft
-    linux = Fledge::Platform.find("x86_64-linux")
+    linux = Outfit::Platform.find("x86_64-linux")
     copyleft = RuntimeBuilder.new(platform: linux, copyleft: true)
     default = builder("x86_64-linux")
 
@@ -177,18 +177,18 @@ class RuntimeBuilderTest < Minitest::Test
       notices: "fledge-runtime-1.2.3-x86_64-linux-copyleft-NOTICES.txt",
       sources: "fledge-runtime-1.2.3-x86_64-linux-copyleft-lgpl-sources.tar.gz",
     }, copyleft.assets(version: "1.2.3"))
-    assert_equal Fledge::Runtimes.file_name(linux, copyleft: true), File.basename(copyleft.archive_path)
+    assert_equal Outfit::Runtimes.file_name(linux, copyleft: true), File.basename(copyleft.archive_path)
     assert_equal ["fledge-runtime-x86_64-linux-copyleft", "fledge-runtime-x86_64-linux"], [copyleft.top, default.top]
     assert_equal "#{default.build_dir}-copyleft", copyleft.build_dir
     refute_equal default.key_path, copyleft.key_path
-    windows = RuntimeBuilder.new(platform: Fledge::Platform.find("aarch64-mingw-ucrt"), copyleft: true)
+    windows = RuntimeBuilder.new(platform: Outfit::Platform.find("aarch64-mingw-ucrt"), copyleft: true)
     assert_equal "fledge-runtime-1.2.3-aarch64-mingw-ucrt-copyleft.tar.gz", windows.assets(version: "1.2.3").fetch(:runtime)
   end
 
   # Only the platforms of Linux and Windows have a copyleft runtime.
   def test_a_platform_with_no_copyleft_runtime_has_none_to_build
-    [Fledge::Platform.find("arm64-darwin"), RuntimeBuilder.platform("ios")].each do |platform|
-      error = assert_raises(Fledge::UsageError) { RuntimeBuilder.new(platform:, copyleft: true) }
+    [Outfit::Platform.find("arm64-darwin"), RuntimeBuilder.platform("ios")].each do |platform|
+      error = assert_raises(Outfit::UsageError) { RuntimeBuilder.new(platform:, copyleft: true) }
       assert_equal "#{platform} has no copyleft runtime: only the platforms of linux and windows have one", error.message
     end
   end
@@ -198,7 +198,7 @@ class RuntimeBuilderTest < Minitest::Test
   # platform its default one.
   def test_the_word_after_the_platform_chooses_the_copyleft_runtime
     assert_equal [true, false], [RuntimeBuilder.copyleft?("copyleft"), RuntimeBuilder.copyleft?(nil)]
-    error = assert_raises(Fledge::UsageError) { RuntimeBuilder.copyleft?("gpl") }
+    error = assert_raises(Outfit::UsageError) { RuntimeBuilder.copyleft?("gpl") }
     assert_equal "gpl is not a kind of runtime: write copyleft for the platform's copyleft runtime, or nothing for its default runtime", error.message
   end
 
@@ -211,7 +211,7 @@ class RuntimeBuilderTest < Minitest::Test
 
     assert_equal 37, assets.size
     assert_equal assets.sort, assets
-    Fledge::Platform.names.each { |name| refute_includes assets, "fledge-runtime-1.2.3-#{name}-dev.tar.gz" }
+    Outfit::Platform.names.each { |name| refute_includes assets, "fledge-runtime-1.2.3-#{name}-dev.tar.gz" }
     assert_includes assets, "fledge-runtime-1.2.3-aarch64-linux-lgpl-sources.tar.gz"
     refute_includes assets, "fledge-runtime-1.2.3-x64-mingw-ucrt-lgpl-sources.tar.gz"
     refute_includes assets, "fledge-runtime-1.2.3-x86_64-linux-musl-lgpl-sources.tar.gz"
@@ -278,7 +278,7 @@ class RuntimeBuilderTest < Minitest::Test
       commit = LicenseAudit.commit
       assert_equal "fledge-runtime-x86_64-linux", sbom.fetch("name")
       assert_equal ["Tool: fledge-license-audit-#{commit}"], sbom.dig("creationInfo", "creators")
-      refute_includes [notices, JSON.generate(sbom)].join, Fledge::VERSION
+      refute_includes [notices, JSON.generate(sbom)].join, Outfit::VERSION
       assert_equal %w[./bin/ruby ./lib/libcrypt.so.2 ./lib/libruby.so.4.1 ./lib/libruby.so.4.1.0 ./lib/ruby/4.0.0/set.rb ./libexec/cert.pem],
         sbom.fetch("files").map { |file| file.fetch("fileName") }
     end
@@ -288,7 +288,7 @@ class RuntimeBuilderTest < Minitest::Test
   # bundle, and its SBOM names it, not the default runtime beside it.
   def test_license_names_the_copyleft_runtime_in_its_notices_and_sbom
     Dir.mktmpdir do |stage|
-      copyleft = RuntimeBuilder.new(platform: Fledge::Platform.find("x86_64-linux"), copyleft: true)
+      copyleft = RuntimeBuilder.new(platform: Outfit::Platform.find("x86_64-linux"), copyleft: true)
       capture_io { copyleft.license(linux_stage(stage)) }
 
       notices = File.read(File.join(stage, "notices/NOTICES.txt"))
@@ -467,7 +467,7 @@ class RuntimeBuilderTest < Minitest::Test
         File.write(File.join(prefix, "lib/pkgconfig/#{name}.pc"), "prefix=${pcfiledir}/../..\nlibdir=${prefix}/lib\n")
       end
       FileUtils.mkdir_p(File.join(prefix, "lib/ruby/gems/4.1.0+5/specifications"))
-      commands = Recording.new(platform: Fledge::Platform.find("x86_64-linux"))
+      commands = Recording.new(platform: Outfit::Platform.find("x86_64-linux"))
       recipe = RuntimeBuilder::Linux.new(builder: commands, build_dir: dir)
       recipe.instance_variable_set(:@prefix, prefix)
       recipe.instance_variable_set(:@built, Struct.new(:deps, :bundled_gems).new(prefix, []))
@@ -492,7 +492,7 @@ class RuntimeBuilderTest < Minitest::Test
     sources = YAML.safe_load_file(File.join(RuntimeBuilder::ROOT, "runtime", "sources.yml"))
     sources.dig("ruby", "platforms")[name] = { "build" => "fledge" }
     File.write(File.join(dir, "sources.yml"), YAML.dump(sources))
-    RuntimeBuilder.new(platform: Fledge::Platform.find(name), sources: File.join(dir, "sources.yml"), rubies: File.join(dir, "rubies")).tap do |builder|
+    RuntimeBuilder.new(platform: Outfit::Platform.find(name), sources: File.join(dir, "sources.yml"), rubies: File.join(dir, "rubies")).tap do |builder|
       # Asking the computer's compilers for their versions (Key.toolchain)
       # would make each key a process or two slower.
       builder.define_singleton_method(:toolchain) { { "cc --version" => "cc 14" } }
@@ -767,12 +767,12 @@ class RuntimeBuilderTest < Minitest::Test
 
   def test_the_runtimes_folder_is_named_for_its_platform_alone
     assert_equal "fledge-runtime-aarch64-linux", builder("aarch64-linux").top
-    assert_equal "fledge-runtime-#{Fledge::VERSION}-aarch64-linux.tar.gz", File.basename(builder("aarch64-linux").archive_path)
+    assert_equal "fledge-runtime-#{Outfit::VERSION}-aarch64-linux.tar.gz", File.basename(builder("aarch64-linux").archive_path)
   end
 
   def test_a_unix_runtime_builds_only_on_its_own_platform
-    darwin = Fledge::Platform.find("arm64-darwin")
-    linux = Fledge::Platform.find("x86_64-linux")
+    darwin = Outfit::Platform.find("arm64-darwin")
+    linux = Outfit::Platform.find("x86_64-linux")
 
     error = assert_raises(RuntimeError) { RuntimeBuilder.new(platform: darwin, host: linux).call }
     assert_equal "arm64-darwin runtimes build on arm64-darwin only; this is x86_64-linux", error.message
@@ -847,7 +847,7 @@ class RuntimeBuilderTest < Minitest::Test
     Dir.mktmpdir do |dir|
       commands = UnpackedMusl.new(YAML.safe_load_file(File.join(RuntimeBuilder::ROOT, "runtime", "sources.yml")))
       recipe = RuntimeBuilder::Musl.new(builder: commands, build_dir: dir)
-      commands.define_singleton_method(:platform) { Fledge::Platform.find("x86_64-linux-musl") }
+      commands.define_singleton_method(:platform) { Outfit::Platform.find("x86_64-linux-musl") }
 
       assert_raises(UnpackedMusl::Configured) { recipe.__send__(:unpack_ruby) }
       assert_equal "    if (threadptr_initialized(target_th) && target_th->has_dedicated_nt) {\n",
@@ -879,7 +879,7 @@ class RuntimeBuilderTest < Minitest::Test
     Dir.mktmpdir do |dir|
       commands = UnpackedMusl.new(YAML.safe_load_file(File.join(RuntimeBuilder::ROOT, "runtime", "sources.yml")))
       recipe = RuntimeBuilder::Musl.new(builder: commands, build_dir: dir)
-      commands.define_singleton_method(:platform) { Fledge::Platform.find("x86_64-linux-musl") }
+      commands.define_singleton_method(:platform) { Outfit::Platform.find("x86_64-linux-musl") }
 
       assert_raises(UnpackedMusl::Configured) { recipe.__send__(:unpack_ruby) }
       env, configure = commands.ran.last
@@ -921,10 +921,10 @@ class RuntimeBuilderTest < Minitest::Test
   # A Windows runtime builds only on Windows of its own architecture,
   # where MSYS2's compilers run.
   def test_a_windows_runtime_builds_where_its_ruby_can_be_made
-    linux = Fledge::Platform.find("x86_64-linux")
+    linux = Outfit::Platform.find("x86_64-linux")
 
     %w[x64-mingw-ucrt aarch64-mingw-ucrt].each do |name|
-      error = assert_raises(RuntimeError) { RuntimeBuilder.new(platform: Fledge::Platform.find(name), host: linux).call }
+      error = assert_raises(RuntimeError) { RuntimeBuilder.new(platform: Outfit::Platform.find(name), host: linux).call }
       assert_equal "#{name} runtimes build on #{name} only; this is x86_64-linux", error.message
     end
   end
@@ -934,7 +934,7 @@ class RuntimeBuilderTest < Minitest::Test
   # and version.c), so the build reads it there, in every runtime's
   # layout, as far as the platform's name, which differs between an iOS
   # runtime's slices and an Android runtime's ABIs, and writes it into
-  # the runtime for fledge build (Fledge::RuntimeContents).
+  # the runtime for fledge build (Outfit::RuntimeContents).
   def test_the_runtimes_ruby_description_is_read_from_its_ruby_and_written_beside_it
     preview = "ruby 4.1.0preview1 (2026-10-11 master 2d08b5f42f)"
     library = -> (description) { "\x7FELF\0#{description}\0ruby: %s\0".b }
@@ -952,7 +952,7 @@ class RuntimeBuilderTest < Minitest::Test
 
         RuntimeBuilder::RubyDescription.write(stage)
 
-        assert_equal "#{expected.delete_suffix(' (iOS)')}\n", File.read(File.join(stage, Fledge::RuntimeContents::DESCRIPTION))
+        assert_equal "#{expected.delete_suffix(' (iOS)')}\n", File.read(File.join(stage, Outfit::RuntimeContents::DESCRIPTION))
       end
     end
   end

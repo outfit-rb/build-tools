@@ -328,7 +328,7 @@ class LicenseAuditTest < Minitest::Test
     refute_includes asked.call, "libyaml-fledge"
   end
 
-  FLEDGE_RUST = LicenseEvidence.of("rust-std-fledge")
+  OUTFIT_RUST = LicenseEvidence.of("rust-std-fledge")
 
   # Fledge's own Ruby archive (tasks/ruby_archive.rb) is a Ruby prefix:
   # no launcher, no Fledge code in bin/ruby. The audit reads
@@ -337,7 +337,7 @@ class LicenseAuditTest < Minitest::Test
     pins = YAML.safe_load_file(File.expand_path("../runtime/sources.yml", __dir__)).fetch("musl-ruby")
     openssl = pins.dig("openssl", "version")
     libyaml = pins.dig("libyaml", "version")
-    write("bin/ruby", Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "ruby 4.1.0preview1 (revision #{REVISION}) #{FLEDGE_RUST} GCC: (Ubuntu 11.4.0)"))
+    write("bin/ruby", Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "ruby 4.1.0preview1 (revision #{REVISION}) #{OUTFIT_RUST} GCC: (Ubuntu 11.4.0)"))
     write("#{ARCH}/openssl.so", Binaries.elf(needed: %w[libc.so.6], payload: "OpenSSL #{openssl} /etc/pki/tls/certs/ca-bundle.crt"))
     write("#{ARCH}/psych.so", Binaries.elf(needed: %w[libc.so.6], payload: "#{libyaml}\0"))
     write("libexec/cert.pem", CaBundles.curl)
@@ -510,7 +510,7 @@ class LicenseAuditTest < Minitest::Test
   end
 
   # The audit judges every component of a runtime by
-  # Fledge::LicensePolicy (test/license_policy_test.rb).
+  # Outfit::LicensePolicy (test/license_policy_test.rb).
   def test_the_audit_judges_licenses_by_fledges_policy
     assert_equal :notice_only, LicenseAudit.category("Ruby OR BSD-2-Clause")
     assert_equal :notice_only, LicenseAudit.category("MIT")
@@ -575,7 +575,7 @@ class LicenseAuditTest < Minitest::Test
   # Compiled code of a format no tool on the computer reads is still
   # compiled code: the audit says so, and fails, rather than pass it.
   def test_compiled_code_no_tool_here_reads_fails_the_audit
-    readers = Fledge::Binary::Readers.new(commands: TestReaders.all.commands.slice(:elf), install: "Set FLEDGE_LLVM.")
+    readers = Outfit::Binary::Readers.new(commands: TestReaders.all.commands.slice(:elf), install: "Set OUTFIT_LLVM.")
     write("#{ARCH}/stray.bundle", Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib]))
 
     report = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0", readers:).call
@@ -670,11 +670,11 @@ class LicenseAuditTest < Minitest::Test
   end
 
   def test_the_commit_that_builds_is_the_one_given_or_else_the_checkouts
-    assert_equal "5d14416a", LicenseAudit.commit(env: { "FLEDGE_COMMIT" => "5d14416a" })
+    assert_equal "5d14416a", LicenseAudit.commit(env: { "OUTFIT_COMMIT" => "5d14416a" })
     assert_match(/\A\h{40}\z/, LicenseAudit.commit(env: {}))
     Dir.mktmpdir do |directory|
       error = assert_raises(RuntimeError) { LicenseAudit.commit(env: {}, root: File.join(directory, "absent")) }
-      assert_includes error.message, "FLEDGE_COMMIT is not set"
+      assert_includes error.message, "OUTFIT_COMMIT is not set"
     end
   end
 
@@ -698,7 +698,7 @@ class LicenseAuditTest < Minitest::Test
       path = linux_bundle(directory, copyleft: true).write(directory, version: "0.0.0")
 
       assert_equal "fledge-runtime-0.0.0-x86_64-linux-copyleft-lgpl-sources.tar.gz", File.basename(path)
-      unpacked = Fledge::Archive.unpack(path, into: File.join(directory, "unpacked"))
+      unpacked = Outfit::Archive.unpack(path, into: File.join(directory, "unpacked"))
       assert_equal ["fledge-runtime-x86_64-linux-copyleft-lgpl-sources"], Dir.children(unpacked)
       readme = File.read(File.join(unpacked, "fledge-runtime-x86_64-linux-copyleft-lgpl-sources", "README.txt"))
       assert_includes readme, "Fledge's\nx86_64-linux copyleft runtime ships"
@@ -760,7 +760,7 @@ class LicenseAuditTest < Minitest::Test
   def test_every_platforms_ruby_owns_its_description
     Dir.mktmpdir do |tree|
       File.write(File.join(tree, "RUBY_DESCRIPTION"), DESCRIPTION)
-      [*Fledge::Platform.names, *RuntimeBuilder::Mobile::PLATFORMS.keys].each do |platform|
+      [*Outfit::Platform.names, *RuntimeBuilder::Mobile::PLATFORMS.keys].each do |platform|
         report = LicenseAudit.new(platform:, tree:, fledge: "0.0.0").call
 
         assert_equal ["ruby", false], report.owners.fetch("RUBY_DESCRIPTION").then { |owner| [owner.id, owner.first_party] }, platform
@@ -787,7 +787,7 @@ class LicenseAuditTest < Minitest::Test
     Dir.mktmpdir do |directory|
       bundle = linux_bundle(directory)
       path = bundle.write(directory, version: "0.0.0")
-      top = File.join(Fledge::Archive.unpack(path, into: File.join(directory, "unpacked")), "fledge-runtime-x86_64-linux-lgpl-sources")
+      top = File.join(Outfit::Archive.unpack(path, into: File.join(directory, "unpacked")), "fledge-runtime-x86_64-linux-lgpl-sources")
       runtime = File.join(directory, "runtime")
       bundle.copy_into(runtime)
       assert_equal Dir.glob("**/*", base: top).sort - ["README.txt"], Dir.glob("**/*", base: File.join(runtime, "notices/sources")).sort

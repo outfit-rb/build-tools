@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative "../lib/fledge/archive"
+require_relative "../lib/outfit/archive"
 
 # How the build tasks pack a runtime, as a release publishes it: a
 # .tar.gz, written by the computer's own tar, that unpacks into one top
@@ -11,7 +11,7 @@ module ReleaseArchive
   def self.pack(folder, path, top:)
     raise ArgumentError, "#{folder} is not named #{top}" unless File.basename(folder) == top
 
-    Fledge::Archive.pack(folder, to: path)
+    Outfit::Archive.pack(folder, to: path)
     puts "Built #{path} (#{(File.size(path) / 1_000_000.0).round(1)} MB)"
     path
   end

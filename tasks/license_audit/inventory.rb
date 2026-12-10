@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "rubygems"
-require_relative "../../lib/fledge/license_policy"
+require_relative "../../lib/outfit/license_policy"
 
 class LicenseAudit
   # The components an audited tree may hold: those runtime/licenses.yml
@@ -29,7 +29,7 @@ class LicenseAudit
     end
 
     # The license each gem's specification in the tree declares, as an
-    # SPDX expression (Fledge::LicensePolicy.gem_license), by the gem's
+    # SPDX expression (Outfit::LicensePolicy.gem_license), by the gem's
     # name, before runtime/licenses.yml corrects any: what the tree says,
     # whatever the map says of it. Raises when two gems of one name are
     # in the tree.
@@ -37,7 +37,7 @@ class LicenseAudit
       specifications.map(&:last).uniq(&:full_name).each_with_object({}) do |spec, licenses|
         raise "#{@audit.tree} holds more than one #{spec.name} gem" if licenses.key?(spec.name)
 
-        licenses[spec.name] = Fledge::LicensePolicy.gem_license(spec.licenses)
+        licenses[spec.name] = Outfit::LicensePolicy.gem_license(spec.licenses)
       end
     end
 
@@ -61,7 +61,7 @@ class LicenseAudit
       default = path.include?("/specifications/default/")
       gems = File.dirname(path, default ? 3 : 2).delete_prefix("#{@audit.tree}/")
       Component.new(id: "gem-#{full}", name: "#{spec.name} (#{default ? 'default' : 'bundled'} gem)", version: spec.version.to_s,
-        license: override.fetch("license") { Fledge::LicensePolicy.gem_license(spec.licenses) }, kind: "program",
+        license: override.fetch("license") { Outfit::LicensePolicy.gem_license(spec.licenses) }, kind: "program",
         first_party: false, download: "https://rubygems.org/gems/#{spec.name}/versions/#{spec.version}", notice: nil, source: nil,
         ships: default ? "Ruby's default gem; its code is in lib/ruby/#{@audit.abi}" : "files under lib/ruby/gems/#{@audit.abi}/gems/#{full}",
         supplier: nil, files: gem_files(root, spec), binaries: gem_binaries(root, full), embedded: [], sha256: {},

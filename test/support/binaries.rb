@@ -4,7 +4,7 @@ require "digest"
 
 # Compiled files for the tests, each a real shared object, bundle, or
 # DLL that LLVM's compiler and linker made (test/fixtures/binaries/
-# build.rb), so the tools Fledge reads them with (Fledge::Binary) read
+# build.rb), so the tools Fledge reads them with (Outfit::Binary) read
 # them as they read any compiler's output. Each names the libraries a
 # test asks for, and a test's payload, such as a version string a
 # license audit looks for, follows the file's last byte, where every

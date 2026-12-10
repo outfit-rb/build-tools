@@ -28,7 +28,7 @@ class RuntimeBuilderBuiltRubyTest < Minitest::Test
   def builder(sources = SOURCES, name: "x86_64-linux")
     path = File.join(@work, "sources-#{sources.hash}.yml")
     File.write(path, YAML.dump(sources))
-    platform = Fledge::Platform.find(name)
+    platform = Outfit::Platform.find(name)
     RuntimeBuilder.new(platform:, host: platform, work: File.join(@work, "runtime"), sources: path).tap do |builder|
       # The computer's compilers are inputs too (Key.toolchain), and asking
       # them would make each key a process or two slower.
@@ -104,10 +104,10 @@ class RuntimeBuilderBuiltRubyTest < Minitest::Test
     tasks/runtime_builder/system_certificates.rb
     tasks/runtime_builder.rb
     tasks/download_cache.rb
-    lib/fledge/platform.rb
-    lib/fledge/binary.rb
-    lib/fledge/binary/readers.rb
-    lib/fledge/download.rb
+    lib/outfit/platform.rb
+    lib/outfit/binary.rb
+    lib/outfit/binary/readers.rb
+    lib/outfit/download.rb
   ].freeze
 
   def test_the_key_follows_each_file_the_build_of_ruby_reads_from

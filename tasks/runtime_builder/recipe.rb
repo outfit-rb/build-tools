@@ -9,7 +9,7 @@ class RuntimeBuilder
     # libraries the runtime's Ruby linked into its openssl and psych
     # extensions, which no computer an app goes to can be counted on to
     # have: their headers, static libraries, and pkg-config files. No app
-    # holds them (Fledge::Assembly::RuntimeFolder).
+    # holds them (Outfit::Assembly::RuntimeFolder).
     GEM_LIBRARIES = %w[
       include/openssl
       include/yaml.h
@@ -73,7 +73,7 @@ class RuntimeBuilder
 
     # The tools the license audit reads the runtime's compiled files with
     # (LicenseAudit.readers): the building computer's own, or LLVM's in
-    # FLEDGE_LLVM.
+    # OUTFIT_LLVM.
     def readers
       LicenseAudit.readers
     end

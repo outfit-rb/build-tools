@@ -32,7 +32,7 @@ class RubyArchiveTest < Minitest::Test
   end
 
   def archive(platform, work, commands = Commands.new)
-    RubyArchive.new(platform: Fledge::Platform.find(platform), work:, builder: commands)
+    RubyArchive.new(platform: Outfit::Platform.find(platform), work:, builder: commands)
   end
 
   # The archive's Ruby is ruby-build's source, built with the libraries
@@ -114,7 +114,7 @@ class RubyArchiveTest < Minitest::Test
 
       rust = File.join(dir, "arm64-darwin", "rust")
       assert_equal File.join(rust, "bin"), env.fetch("PATH").split(File::PATH_SEPARATOR).first
-      assert_equal Fledge::Platform::MACOS_MINIMUM, env.fetch("MACOSX_DEPLOYMENT_TARGET")
+      assert_equal Outfit::Platform::MACOS_MINIMUM, env.fetch("MACOSX_DEPLOYMENT_TARGET")
       installs = commands.ran.select { |command| command.first == "sh" }
       assert_equal [["sh", "install.sh", "--prefix=#{rust}", "--disable-ldconfig"]] * 2, installs
       unpacked = commands.ran.select { |command| command.first == "tar" }.map { |command| command[2] }
@@ -144,7 +144,7 @@ class RubyArchiveTest < Minitest::Test
     Dir.mktmpdir do |dir|
       prefix = File.join(dir, "ruby", "4.1.0-preview1")
       work = File.join(dir, "work")
-      ruby = archive("x86_64-linux", work, RuntimeBuilder.new(platform: Fledge::Platform.find("x86_64-linux"), work:))
+      ruby = archive("x86_64-linux", work, RuntimeBuilder.new(platform: Outfit::Platform.find("x86_64-linux"), work:))
       rust = LicenseEvidence.of("rust-std-fledge")
       openssl = SOURCES.dig("musl-ruby", "openssl", "version")
       files = {

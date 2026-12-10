@@ -15,11 +15,11 @@ require_relative "runtime_builder"
 # ZJIT, by the Rust compiler ruby-build pins. On glibc Linux, bin/ruby
 # links libxcrypt, built from its pin as a runtime builds it, from
 # lib/libcrypt.so.2 beside it, and every compiled file must run on
-# GLIBC_FLOOR; on macOS, on the macOS floor (Fledge::Platform).
+# GLIBC_FLOOR; on macOS, on the macOS floor (Outfit::Platform).
 class RubyArchive
   # The oldest glibc the archive runs on: Ubuntu 22.04's, where Lota's CI
   # installs its development Ruby. Apps' floor stays
-  # Fledge::Platform::GLIBC_MINIMUM, which Fledge's own programs set.
+  # Outfit::Platform::GLIBC_MINIMUM, which Fledge's own programs set.
   GLIBC_FLOOR = "2.35"
 
   # OpenSSL's Configure target for each platform.
@@ -29,7 +29,7 @@ class RubyArchive
     "arm64-darwin" => "darwin64-arm64-cc",
   }.freeze
 
-  def initialize(platform: Fledge::Platform.local, work: File.join(RuntimeBuilder::ROOT, "tmp", "ruby-archive"),
+  def initialize(platform: Outfit::Platform.local, work: File.join(RuntimeBuilder::ROOT, "tmp", "ruby-archive"),
     builder: RuntimeBuilder.new(platform:, work:)
   )
     @platform = platform
@@ -219,7 +219,7 @@ class RubyArchive
   private def environment(xcrypt)
     rust = install_rust
     env = { "PATH" => [File.join(rust, "bin"), ENV.fetch("PATH", "")].join(File::PATH_SEPARATOR) }
-    env["MACOSX_DEPLOYMENT_TARGET"] = Fledge::Platform::MACOS_MINIMUM unless linux?
+    env["MACOSX_DEPLOYMENT_TARGET"] = Outfit::Platform::MACOS_MINIMUM unless linux?
     env["LD_LIBRARY_PATH"] = File.join(xcrypt, "lib") if xcrypt
     env
   end
@@ -293,8 +293,8 @@ class RubyArchive
 
   private def check_floor(prefix)
     files = Dir.glob(File.join(prefix, "{bin/ruby,lib/**/*.{so,bundle,dylib}}"))
-    readers = Fledge::Binary::Readers.local(linux? ? "linux" : "darwin")
-    late = Fledge::Binary.read(files, readers:).filter_map do |path, binary|
+    readers = Outfit::Binary::Readers.local(linux? ? "linux" : "darwin")
+    late = Outfit::Binary.read(files, readers:).filter_map do |path, binary|
       found = linux? ? binary.glibc_minimum : binary.macos_minimum
       "#{path} (#{found})" if found && Gem::Version.new(found) > Gem::Version.new(floor)
     end
@@ -311,7 +311,7 @@ class RubyArchive
   end
 
   private def floor
-    linux? ? GLIBC_FLOOR : Fledge::Platform::MACOS_MINIMUM
+    linux? ? GLIBC_FLOOR : Outfit::Platform::MACOS_MINIMUM
   end
 
   private def linux?
@@ -320,6 +320,6 @@ class RubyArchive
 end
 
 if $PROGRAM_NAME == __FILE__
-  platform = ARGV.first ? Fledge::Platform.find(ARGV.first) : Fledge::Platform.local
+  platform = ARGV.first ? Outfit::Platform.find(ARGV.first) : Outfit::Platform.local
   puts RubyArchive.new(platform:).call
 end

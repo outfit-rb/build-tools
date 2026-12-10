@@ -28,19 +28,19 @@ class LicensePolicyTest < Minitest::Test
       "MIT)" => :forbidden,
     }
 
-    expected.each { |expression, category| assert_equal category, Fledge::LicensePolicy.category(expression), expression }
+    expected.each { |expression, category| assert_equal category, Outfit::LicensePolicy.category(expression), expression }
   end
 
   def test_an_apps_gems_must_be_notice_only
-    assert Fledge::LicensePolicy.notice_only?("MIT OR GPL-3.0-only")
-    refute Fledge::LicensePolicy.notice_only?("LGPL-2.1-or-later")
-    refute Fledge::LicensePolicy.notice_only?("MPL-2.0")
-    refute Fledge::LicensePolicy.notice_only?("AGPL-3.0-or-later")
+    assert Outfit::LicensePolicy.notice_only?("MIT OR GPL-3.0-only")
+    refute Outfit::LicensePolicy.notice_only?("LGPL-2.1-or-later")
+    refute Outfit::LicensePolicy.notice_only?("MPL-2.0")
+    refute Outfit::LicensePolicy.notice_only?("AGPL-3.0-or-later")
   end
 
   def test_a_gems_declared_licenses_are_alternatives
-    assert_equal "Ruby OR BSD-2-Clause", Fledge::LicensePolicy.gem_license(%w[Ruby BSDL])
-    assert_equal "MIT", Fledge::LicensePolicy.gem_license(%w[MIT MIT])
-    assert_equal "NOASSERTION", Fledge::LicensePolicy.gem_license([])
+    assert_equal "Ruby OR BSD-2-Clause", Outfit::LicensePolicy.gem_license(%w[Ruby BSDL])
+    assert_equal "MIT", Outfit::LicensePolicy.gem_license(%w[MIT MIT])
+    assert_equal "NOASSERTION", Outfit::LicensePolicy.gem_license([])
   end
 end

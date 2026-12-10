@@ -18,7 +18,7 @@
 #   - every text file whose words name a copyleft license is one a person
 #     has reviewed (reviewed);
 #   - and every component's license meets the policy, which
-#     lib/fledge/license_policy.rb holds (Fledge::LicensePolicy).
+#     lib/outfit/license_policy.rb holds (Outfit::LicensePolicy).
 #
 # The rule: an
 # app's developer must owe nothing beyond notices for what Fledge copies

@@ -109,7 +109,7 @@ class RubyArchivePruningTest < Minitest::Test
       write_prefix(prefix, arch)
       write_bundled_gems(work, platform)
       commands = Commands.new
-      RubyArchive.new(platform: Fledge::Platform.find(platform), work:, builder: commands).prune(prefix)
+      RubyArchive.new(platform: Outfit::Platform.find(platform), work:, builder: commands).prune(prefix)
       yield prefix, Dir.glob("**/*", base: prefix).select { |path| File.file?(File.join(prefix, path)) }.sort, commands.ran
     end
   end
@@ -160,7 +160,7 @@ class RubyArchivePruningTest < Minitest::Test
       define_method(:license) { |prefix, **| seen << [:license, state.call(prefix)] }
     end
     Dir.mktmpdir do |work|
-      path = recipe.new(platform: Fledge::Platform.find("x86_64-linux"), work:, builder: Commands.new).call
+      path = recipe.new(platform: Outfit::Platform.find("x86_64-linux"), work:, builder: Commands.new).call
 
       assert_equal [[:check, :pruned], [:license, :pruned]], seen
       assert File.file?(path), path

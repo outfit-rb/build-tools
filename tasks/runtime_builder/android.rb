@@ -144,7 +144,7 @@ class RuntimeBuilder
     # The NDK's own LLVM tools, which read the Android runtime's every
     # file for the license audit.
     def readers
-      Fledge::Binary::Readers.llvm(tools)
+      Outfit::Binary::Readers.llvm(tools)
     end
 
     private def tools

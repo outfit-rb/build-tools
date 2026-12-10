@@ -139,11 +139,11 @@ if $PROGRAM_NAME == __FILE__
   # Only the day's download needs these, which take longer to load than
   # the rest of the file runs.
   require_relative "download_cache"
-  require_relative "../lib/fledge/download"
+  require_relative "../lib/outfit/download"
   root = File.expand_path("..", __dir__)
   sources = File.join(root, "runtime", "sources.yml")
   licenses = File.join(root, "runtime", "licenses.yml")
-  snapshot = RubySnapshot.parse(Fledge::Download.read(RubySnapshot::INDEX))
+  snapshot = RubySnapshot.parse(Outfit::Download.read(RubySnapshot::INDEX))
   revision = RubySnapshot.revision(DownloadCache.new.fetch(snapshot.url, snapshot.sha256))
   File.write(sources, snapshot.pin(File.read(sources)))
   File.write(licenses, snapshot.licenses(File.read(licenses), revision))

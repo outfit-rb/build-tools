@@ -4,7 +4,7 @@ require "fileutils"
 require_relative "pin_hold"
 require_relative "pin_watch"
 require_relative "ruby_snapshot"
-require_relative "../lib/fledge/error"
+require_relative "../lib/outfit/error"
 
 # Moves the pins the watch found behind to upstream's newer release.
 #
@@ -210,7 +210,7 @@ class PinMove
     write("runtime/sources.yml", kept.pin(read("runtime/sources.yml")), changed)
     write("runtime/licenses.yml", kept.licenses(read("runtime/licenses.yml"), revision), changed)
     @keeps << keep(day, path, revision)
-  rescue RubySnapshot::Error, Fledge::Error => e
+  rescue RubySnapshot::Error, Outfit::Error => e
     raise Error, e.message
   end
 

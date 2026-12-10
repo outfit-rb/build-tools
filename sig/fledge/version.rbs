@@ -1,3 +1,0 @@
-module Fledge
-  VERSION: String
-end

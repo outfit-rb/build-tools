@@ -47,7 +47,7 @@ class PinCheck
     (pinned(YAML.safe_load(@after.fetch("runtime/sources.yml"))) - old).uniq.filter_map do |url, sha256|
       @cache.fetch(url, sha256)
       nil
-    rescue Fledge::Error => e
+    rescue Outfit::Error => e
       "#{url} is not the file whose SHA-256 the pin records as #{sha256}: #{e.message}"
     end
   end

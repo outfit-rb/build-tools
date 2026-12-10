@@ -20,7 +20,7 @@ class PinCheckTest < Minitest::Test
 
     def fetch(url, sha256)
       @asked << url
-      raise Fledge::Error, "the SHA-256 of #{url} is not #{sha256}" unless @good.include?(url)
+      raise Outfit::Error, "the SHA-256 of #{url} is not #{sha256}" unless @good.include?(url)
 
       "/cache/#{sha256}"
     end

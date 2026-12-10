@@ -19,8 +19,8 @@
 # notes it would publish, and needs neither gh nor the network. Else it
 # creates the pre-release with gh, which must be logged in to this
 # repository, then downloads each archive back from it and checks its
-# SHA-256. COMMIT is HEAD's unless FLEDGE_COMMIT names one, and
-# FLEDGE_RUN_URL, when set, names the run that built them in the notes.
+# SHA-256. COMMIT is HEAD's unless OUTFIT_COMMIT names one, and
+# OUTFIT_RUN_URL, when set, names the run that built them in the notes.
 
 set -euo pipefail
 
@@ -47,7 +47,7 @@ for platform in "${platforms[@]}"; do
   assets+=("$asset")
 done
 
-commit=${FLEDGE_COMMIT:-$(git rev-parse HEAD)}
+commit=${OUTFIT_COMMIT:-$(git rev-parse HEAD)}
 tag=inputs-fledge-ruby-$version-$(date -u +%Y%m%d)-${commit:0:10}
 notes=$(mktemp)
 trap 'rm -f "$notes"' EXIT
@@ -55,7 +55,7 @@ trap 'rm -f "$notes"' EXIT
   echo "Fledge's own build of Ruby $version for glibc Linux, from the recipe at $commit"
   echo "(.github/scripts/ruby-archive.sh and tasks/ruby_archive.rb): built in Ubuntu 22.04,"
   echo "so it runs on glibc 2.35 or later, with YJIT and ZJIT."
-  if [ -n "${FLEDGE_RUN_URL:-}" ]; then echo "Built by $FLEDGE_RUN_URL."; fi
+  if [ -n "${OUTFIT_RUN_URL:-}" ]; then echo "Built by $OUTFIT_RUN_URL."; fi
   echo
   echo "Not a version of Fledge. Kept for runtime/sources.yml to pin by URL and SHA-256."
   echo

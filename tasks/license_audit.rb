@@ -10,11 +10,11 @@ require "rubygems/package"
 require "stringio"
 require "yaml"
 require "zlib"
-require_relative "../lib/fledge/license_policy"
-require_relative "../lib/fledge/platform"
+require_relative "../lib/outfit/license_policy"
+require_relative "../lib/outfit/platform"
 
 # Accounts for everything in a runtime tree and checks it against
-# Fledge's license policy (Fledge::LicensePolicy) and the map of what
+# Fledge's license policy (Outfit::LicensePolicy) and the map of what
 # ships (runtime/licenses.yml).
 #
 # A Fledge runtime is copied whole into every app built with it, so
@@ -35,7 +35,7 @@ require_relative "../lib/fledge/platform"
 #
 # Run it as
 #   ruby tasks/license_audit.rb --platform x86_64-linux --tree DIR
-# against an unpacked runtime. It exits 1 when the tree breaks the policy. With FLEDGE_LLVM
+# against an unpacked runtime. It exits 1 when the tree breaks the policy. With OUTFIT_LLVM
 # naming the bin folder of an LLVM, such as the llvm-mingw
 # runtime/sources.yml pins, it reads every platform's compiled files with
 # LLVM's llvm-objdump and llvm-readobj; without, with this computer's
@@ -81,17 +81,17 @@ class LicenseAudit
   end
 
   # The tools the audit reads compiled files with
-  # (Fledge::Binary::Readers): LLVM's, in the folder FLEDGE_LLVM names,
+  # (Outfit::Binary::Readers): LLVM's, in the folder OUTFIT_LLVM names,
   # or else this computer's own.
   def self.readers
-    llvm = ENV.fetch("FLEDGE_LLVM", "")
-    return Fledge::Binary::Readers.llvm(llvm) unless llvm.empty?
+    llvm = ENV.fetch("OUTFIT_LLVM", "")
+    return Outfit::Binary::Readers.llvm(llvm) unless llvm.empty?
 
     os = if Gem.win_platform? then "windows"
     elsif RUBY_PLATFORM.include?("darwin") then "darwin"
     else "linux"
     end
-    Fledge::Binary::Readers.local(os)
+    Outfit::Binary::Readers.local(os)
   end
 
   # The compiled files among +files+, labels and their bytes (LicenseAudit::Binaries).
@@ -132,10 +132,10 @@ class LicenseAudit
   end
 
   # The license policy's verdict on an SPDX license expression
-  # (Fledge::LicensePolicy): one of :notice_only, :file_level,
+  # (Outfit::LicensePolicy): one of :notice_only, :file_level,
   # :source_offer, :shared_library, or :forbidden.
   def self.category(expression)
-    Fledge::LicensePolicy.category(expression)
+    Outfit::LicensePolicy.category(expression)
   end
 
   # Where each of Ruby's own trees in the runtime starts: ruby/ in a
@@ -249,7 +249,7 @@ class LicenseAudit
     File.fnmatch(expand(pattern), path, File::FNM_PATHNAME | File::FNM_EXTGLOB | File::FNM_DOTMATCH)
   end
 
-  # The commit of Fledge that builds: FLEDGE_COMMIT in +env+, which the
+  # The commit of Fledge that builds: OUTFIT_COMMIT in +env+, which the
   # scripts that build in a container pass in, since the build there runs
   # as another user than the checkout's owner, and git from 2.35.2
   # refuses such a checkout (its safe.directory); or else the HEAD of the
@@ -258,15 +258,15 @@ class LicenseAudit
   # same files publishes the same runtime (issue 300). Raises when
   # neither tells.
   def self.commit(env: ENV, root: ROOT)
-    given = env["FLEDGE_COMMIT"].to_s
+    given = env["OUTFIT_COMMIT"].to_s
     return given unless given.empty?
 
     out, status = Open3.capture2("git", "-C", root, "rev-parse", "HEAD", err: File::NULL)
-    raise "can't tell which commit of Fledge builds: git rev-parse HEAD failed in #{root}, and FLEDGE_COMMIT is not set" unless status.success?
+    raise "can't tell which commit of Fledge builds: git rev-parse HEAD failed in #{root}, and OUTFIT_COMMIT is not set" unless status.success?
 
     out.strip
   rescue SystemCallError => e
-    raise "can't tell which commit of Fledge builds: #{e.message}, and FLEDGE_COMMIT is not set"
+    raise "can't tell which commit of Fledge builds: #{e.message}, and OUTFIT_COMMIT is not set"
   end
 
   # The files this audit writes into a runtime's notices/, which it does
@@ -441,7 +441,7 @@ class LicenseAudit
   private def check_macos_floor(binaries)
     return unless @facts.fetch("os") == "darwin"
 
-    floor = Fledge::Platform::MACOS_MINIMUM
+    floor = Outfit::Platform::MACOS_MINIMUM
     binaries.each do |path, binary|
       next unless binary.format == :macho
 

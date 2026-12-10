@@ -110,7 +110,6 @@ namespace :lint do
   end
 end
 
-
 desc "Run all lint auto-fix tasks"
 task("lint:fix") { Rake::Task["lint:fix:all"].invoke }
 
