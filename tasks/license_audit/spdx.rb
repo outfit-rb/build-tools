@@ -24,6 +24,9 @@ class LicenseAudit
     # Where Outfit's releases are, any of which may publish the ruby.
     RELEASES = "https://github.com/outfit-rb/builds/releases"
 
+    # The SPDXID of the ruby's own package (#ruby_package).
+    RUBY_ID = "SPDXRef-Outfit-ruby"
+
     def initialize(report, commit:, created: Time.at(Integer(ENV.fetch("SOURCE_DATE_EPOCH", Time.now.to_i.to_s))).utc)
       @report = report
       @commit = commit
@@ -40,16 +43,19 @@ class LicenseAudit
         "name" => name,
         "documentNamespace" => "https://github.com/outfit-rb/builds/spdx/#{name}-#{@commit}-#{digest}",
         "creationInfo" => { "created" => @created.iso8601, "creators" => ["Tool: outfit-license-audit-#{@commit}"] },
-        "packages" => [runtime_package(name), *present.map { |component| package(component) }],
+        "packages" => [ruby_package(name), *present.map { |component| package(component) }],
         "files" => @report.owners.keys.sort.map { |path| file(path) },
         "hasExtractedLicensingInfos" => extracted(present),
         "relationships" => relationships(present),
       }
     end
 
-    private def runtime_package(name)
+    # The ruby's package, which DESCRIBES the document and CONTAINS each
+    # component's, under an SPDXID no component's package can have: each
+    # of those starts SPDXRef-Package- (#package_id), and Ruby is one.
+    private def ruby_package(name)
       {
-        "SPDXID" => "SPDXRef-Package-ruby",
+        "SPDXID" => RUBY_ID,
         "name" => name,
         "versionInfo" => @commit,
         "supplier" => "Organization: setdef",
@@ -109,8 +115,8 @@ class LicenseAudit
     end
 
     private def relationships(present)
-      describes = [{ "spdxElementId" => "SPDXRef-DOCUMENT", "relationshipType" => "DESCRIBES", "relatedSpdxElement" => "SPDXRef-Package-ruby" }]
-      contains = present.map { |component| relationship("SPDXRef-Package-ruby", "CONTAINS", package_id(component)) }
+      describes = [{ "spdxElementId" => "SPDXRef-DOCUMENT", "relationshipType" => "DESCRIBES", "relatedSpdxElement" => RUBY_ID }]
+      contains = present.map { |component| relationship(RUBY_ID, "CONTAINS", package_id(component)) }
       owns = @report.owners.sort.map { |path, owner| relationship(package_id(owner), "CONTAINS", file_id(path)) }
       static = @report.embeds.sort.flat_map do |path, ids|
         ids.uniq.filter_map do |id|

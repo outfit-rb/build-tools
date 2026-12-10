@@ -561,6 +561,16 @@ class LicenseAuditTest < Minitest::Test
     assert_equal "LGPL-2.1-or-later", sbom.fetch("packages").find { |package| package["name"].start_with?("libxcrypt") }.fetch("licenseConcluded")
   end
 
+  # SPDX requires each SPDXID once in a document, and the ruby's package
+  # is a package beside its components', one of which is Ruby itself.
+  def test_every_element_of_the_sbom_has_an_spdxid_of_its_own
+    sbom = LicenseAudit::Spdx.new(audit, commit: "5d14416a", created: Time.utc(2026, 10, 26)).to_h
+    ids = [sbom, *sbom.fetch("packages"), *sbom.fetch("files")].map { |element| element.fetch("SPDXID") }
+
+    assert_includes sbom.fetch("packages").map { |package| package.fetch("SPDXID") }, LicenseAudit::Spdx::RUBY_ID
+    assert_equal ids.uniq, ids
+  end
+
   # The notices list the ruby and its components, and nothing of the gems
   # installed into it later or of a program that carries it, whose
   # licenses are for others to give. So the heading names the ruby, and
