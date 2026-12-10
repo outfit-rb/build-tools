@@ -45,7 +45,7 @@ jobs:
   # checks the run named. No file of a ruby holds Outfit's version: its
   # assets are named for the version of Ruby (tasks/release_name.rb).
   version:
-    uses: setdef/Cutter/.github/workflows/version.yml@47a57f7134cd5b70168e7b8f72026c8ac534fd89 # v0.10.5
+    uses: setdef/Cutter/.github/workflows/version.yml@2d8c0b21393b2ef0c90fd01941f195eb7bf44e68 # v0.10.5
     permissions:
       contents: read
 
@@ -278,7 +278,7 @@ jobs:
   release:
     needs: [version, check, build, release-files]
     if: ${{ !cancelled() }}
-    uses: setdef/Cutter/.github/workflows/release.yml@47a57f7134cd5b70168e7b8f72026c8ac534fd89 # v0.10.5
+    uses: setdef/Cutter/.github/workflows/release.yml@2d8c0b21393b2ef0c90fd01941f195eb7bf44e68 # v0.10.5
     permissions:
       contents: write
       actions: write
