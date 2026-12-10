@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+# The library Outfit's build tasks share: the platforms it builds rubies
+# for, the tools it runs, the downloads it checks, the archives it
+# writes, and what a ruby holds.
 module Outfit
   # A problem you can fix: a platform Outfit builds no ruby for, a tool
   # that is not installed, a download that will not finish.

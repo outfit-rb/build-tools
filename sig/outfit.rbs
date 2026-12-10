@@ -1,3 +1,6 @@
+# The library Outfit's build tasks share: the platforms it builds rubies
+# for, the tools it runs, the downloads it checks, the archives it
+# writes, and what a ruby holds.
 module Outfit
   # What a ruby is built for: a desktop's Platform, or a phone's
   # (RubyBuilder::Mobile::Platform), each named and either Windows or
