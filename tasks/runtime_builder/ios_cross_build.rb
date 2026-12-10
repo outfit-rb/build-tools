@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 class RuntimeBuilder
   # How iOS's Ruby, and the libraries it links, are cross-compiled with
   # Xcode's compilers (IOS includes it), kept apart from how the

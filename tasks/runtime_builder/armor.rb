@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 class RuntimeBuilder
   # OpenPGP's ASCII armor (RFC 4880, section 6), which gpgv reads only
   # as binary.

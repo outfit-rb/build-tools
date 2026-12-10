@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # Where each pin of runtime/sources.yml is released upstream, so that
 # tasks/pin_watch.rb can find a release newer than the pin with nobody
 # remembering to look. A test fails when a component of runtime/sources.yml

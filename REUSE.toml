@@ -1,0 +1,133 @@
+version = 1
+
+# Outfit's own files, which never reach a ruby: AGPL-3.0-or-later for
+# code (CONTRIBUTING.md, "Copyright and licenses"). It aggregates with what
+# a file says itself, so a snippet of another project's code keeps its own
+# license. Where two annotations match a file, the later one wins.
+[[annotations]]
+path = "**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 setdef"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# The documentation.
+[[annotations]]
+path = ["**/*.md", "**/*.svg"]
+SPDX-FileCopyrightText = "2026 setdef"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# What ends up in a ruby: the files whose text the build copies into
+# every ruby (its notices and SBOM, written from the license map; the
+# lines its openssl.rb gains; the bundle identifiers, manifest, and
+# outfit.links of a phone's ruby), so that anyone who takes a ruby owes
+# nothing for it. A snippet of another project's code in them keeps its
+# own license.
+[[annotations]]
+path = ["runtime/licenses.yml", "runtime/notices/outfit/**", "tasks/license_audit/notices.rb", "tasks/license_audit/spdx.rb",
+  "tasks/runtime_builder/certificates.rb", "tasks/runtime_builder/system_certificates.rb", "tasks/runtime_builder/ios.rb",
+  "tasks/runtime_builder/android.rb", "tasks/runtime_builder/mobile.rb"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 setdef"
+SPDX-License-Identifier = "MIT-0"
+
+# Third-party license texts the rubies ship in their notices/ folder,
+# copied unchanged from each project at the version runtime/sources.yml
+# pins.
+[[annotations]]
+path = "runtime/notices/blake3/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2019 Jack O'Connor and Samuel Neves"
+SPDX-License-Identifier = "CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception"
+
+[[annotations]]
+path = "runtime/notices/ca-certificates/**"
+precedence = "override"
+SPDX-FileCopyrightText = "Mozilla Foundation"
+SPDX-License-Identifier = "MPL-2.0"
+
+[[annotations]]
+path = "runtime/notices/jdx-ruby/**"
+precedence = "override"
+SPDX-FileCopyrightText = ["Homebrew contributors", "Jeff Dickey"]
+SPDX-License-Identifier = "BSD-2-Clause"
+
+[[annotations]]
+path = "runtime/notices/libffi/**"
+precedence = "override"
+SPDX-FileCopyrightText = "1996-2025 Anthony Green, Red Hat, Inc and others"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "runtime/notices/libxcrypt/**"
+precedence = "override"
+SPDX-FileCopyrightText = "The libxcrypt contributors"
+SPDX-License-Identifier = "LGPL-2.1-or-later"
+
+[[annotations]]
+path = "runtime/notices/libyaml/**"
+precedence = "override"
+SPDX-FileCopyrightText = ["2017-2020 Ingy d\u00F6t Net", "2006-2016 Kirill Simonov"]
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "runtime/notices/msys2/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2013 \u0410\u043B\u0435\u043A\u0441\u0435\u0439"
+SPDX-License-Identifier = "BSD-3-Clause"
+
+[[annotations]]
+path = "runtime/notices/openssl/**"
+precedence = "override"
+SPDX-FileCopyrightText = "The OpenSSL Project Authors"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "runtime/notices/prism/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2022-present Shopify Inc."
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "runtime/notices/ruby/**"
+precedence = "override"
+SPDX-FileCopyrightText = "Yukihiro Matsumoto <matz@netlab.jp>"
+SPDX-License-Identifier = "Ruby OR BSD-2-Clause"
+
+[[annotations]]
+path = "runtime/notices/rust/**"
+precedence = "override"
+SPDX-FileCopyrightText = "The Rust Project Developers"
+SPDX-License-Identifier = "MIT OR Apache-2.0"
+
+[[annotations]]
+path = "runtime/notices/syntax_suggest/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2020 schneems"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "runtime/notices/zlib/**"
+precedence = "override"
+SPDX-FileCopyrightText = "1995-2026 Jean-loup Gailly and Mark Adler"
+SPDX-License-Identifier = "Zlib"
+
+[[annotations]]
+path = "runtime/notices/mingw-w64/COPYING.MinGW-w64-runtime.txt"
+precedence = "override"
+SPDX-FileCopyrightText = "2009-2013 the mingw-w64 project"
+SPDX-License-Identifier = "LicenseRef-MinGW-w64-runtime"
+
+[[annotations]]
+path = "runtime/notices/mingw-w64/COPYING.winpthreads"
+precedence = "override"
+SPDX-FileCopyrightText = ["2011 mingw-w64 project", "2010 Lockless Inc."]
+SPDX-License-Identifier = "MIT AND BSD-3-Clause"
+
+# Two of curl's extracts of Mozilla's CA certificates, byte for byte, as
+# the audit's pins of runtime/licenses.yml name them; a header would
+# change the bytes.
+[[annotations]]
+path = "test/fixtures/cacert-*.pem"
+precedence = "override"
+SPDX-FileCopyrightText = "Mozilla Foundation"
+SPDX-License-Identifier = "MPL-2.0"
