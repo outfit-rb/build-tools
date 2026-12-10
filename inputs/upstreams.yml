@@ -135,7 +135,7 @@ watched:
   # the newest release, and the license map's entries of Ruby name its
   # revision, which the commit ruby/ruby tags v and the version gives.
   ruby:
-    pins: [musl-ruby.ruby, mobile.ruby-ios, mobile.ruby-android, ruby-build.ruby]
+    pins: [ruby]
     page: https://cache.ruby-lang.org/pub/ruby/index.txt
     pattern: '^ruby-(?<version>\d+\.\d+\.\d+(?:-(?:preview|rc)\d+)?)\t(?<url>\S+\.tar\.gz)\t'
     modified: true

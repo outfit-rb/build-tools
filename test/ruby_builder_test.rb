@@ -47,13 +47,13 @@ class RubyBuilderTest < Minitest::Test
     variables.each_key { |name| saved.key?(name) ? ENV[name] = saved[name] : ENV.delete(name) }
   end
 
-  # musl Linux builds its Ruby from source, from pins of its
-  # own: Ruby's source, and what its extensions link statically. Ruby's
-  # source is a snapshot of Ruby's master, kept as a pre-release named
-  # for its day and revision, whose revision the license audit looks
-  # for in the ruby's programs (inputs/licenses.yml, ruby).
+  # musl Linux builds its Ruby from source: Ruby's source pin, and the
+  # pins of what its extensions link statically. Ruby's source is a
+  # release's tarball, whose revision the license audit looks for in the
+  # ruby's programs (inputs/licenses.yml, ruby).
   def test_musl_pins_the_sources_its_ruby_builds_from
-    pins = builder("x86_64-linux").sources.fetch("musl-ruby")
+    sources = builder("x86_64-linux").sources
+    pins = sources.fetch("musl-ruby").merge("ruby" => sources.fetch("ruby"))
     ruby = YAML.safe_load_file(LicenseAudit::MAP).fetch("components").find { |entry| entry.fetch("id") == "ruby" }
     revision = ruby.fetch("embedded").first.fetch("evidence")
 
@@ -66,15 +66,6 @@ class RubyBuilderTest < Minitest::Test
     assert_equal "https://cache.ruby-lang.org/pub/ruby/#{version[/\A\d+\.\d+/]}/ruby-#{version}.tar.gz", pins.dig("ruby", "url")
     assert_equal "https://github.com/ruby/ruby/tree/#{revision}", ruby.fetch("download")
     assert_equal "#{version} (#{revision})", ruby.fetch("version")
-  end
-
-  # The Ruby that the Ruby archives for macOS, glibc Linux, and
-  # Windows are built from is the snapshot musl Linux is built from, so
-  # one revision of Ruby's source is in every ruby.
-  def test_macos_and_glibc_linux_build_the_snapshot_musl_linux_builds
-    sources = builder("x86_64-linux").sources
-
-    assert_equal sources.dig("musl-ruby", "ruby"), sources.dig("ruby-build", "ruby")
   end
 
   # llvm-mingw is pinned for each platform that builds the Windows
@@ -524,7 +515,7 @@ class RubyBuilderTest < Minitest::Test
 
       prefix = capture_subprocess_io { recipe.__send__(:unpack_ruby) } && built.prefix
 
-      assert_equal builder.sources.dig("ruby-build", "ruby"), archive.pins.fetch("ruby")
+      assert_equal builder.sources.fetch("ruby"), archive.pins.fetch("ruby")
       assert_equal File.join(dir, "build", "ruby-build", "x86_64-linux", "deps"), archive.deps
       assert_equal 1, built.builds
       assert_equal "built", File.read(File.join(prefix, "ruby"))
@@ -551,7 +542,7 @@ class RubyBuilderTest < Minitest::Test
 
       assert_equal [1, 0], [first.builds, again.builds]
       assert_equal "built", File.read(File.join(again.prefix, "ruby"))
-      builder.sources.dig("ruby-build", "ruby")["sha256"] = "0" * 64
+      builder.sources.fetch("ruby")["sha256"] = "0" * 64
 
       assert_equal 1, compile.call("moved").builds
       assert_equal 2, Dir.children(File.join(dir, "rubies")).grep(/\.tar\.gz\z/).size

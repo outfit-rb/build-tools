@@ -152,7 +152,7 @@ class RubyBuilder
     # Each target builds in a source folder of its own (build_target),
     # and the build machine's miniruby from one more.
     private def prepare_source(source)
-      ruby = pin("ruby-#{@builder.platform.name}")
+      ruby = @builder.sources.fetch("ruby")
       unpack_into(ruby, source)
       Patches.apply(source, @builder.platform.name, ruby.fetch("version"))
       source

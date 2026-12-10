@@ -33,10 +33,10 @@ class RubyBuilder
     end
 
     # Builds Ruby, and the libraries its extensions link statically, from
-    # their musl-ruby pins (RubyBuild), and returns the prefix, which the
+    # their pins (RubyBuild), and returns the prefix, which the
     # Unix recipe copies a ruby from.
     private def unpack_ruby
-      RubyBuild.new(builder: @builder, build_dir: @build_dir, pins: @builder.sources.fetch("musl-ruby"),
+      RubyBuild.new(builder: @builder, build_dir: @build_dir, pins: @builder.sources.fetch("musl-ruby").merge("ruby" => @builder.sources.fetch("ruby")),
         openssl_target: "linux-#{ARCHES.fetch(@builder.platform.name)}",
         ldflags: ["-static-libgcc", *Hardening::RUBY_LINK.fetch(:musl)].join(" "), make_options: RubyBuild::Relocatable::PIE).call
     end

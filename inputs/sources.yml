@@ -3,18 +3,16 @@
 # download whose SHA-256 differs fails the build. Change a pin on purpose,
 # and run the tests before trusting it.
 
-# Every platform's ruby is built from Ruby's newest release, as Ruby
-# publishes its tarball on cache.ruby-lang.org, which musl-ruby, mobile,
-# and ruby-build pin alike; the watch of Ruby's releases moves the four
-# together (inputs/upstreams.yml, ruby).
+# Every platform's ruby is built from Ruby's source as ruby pins it
+# (below).
 #
-# macOS and glibc Linux build ruby-build's Ruby with musl-ruby's
+# macOS and glibc Linux build that Ruby with musl-ruby's
 # libraries, below: on a Mac, where its files declare macOS 26.0,
 # Outfit::Platform::MACOS_MINIMUM, which the build sets, and on glibc
 # Linux in the manylinux_2_28 image (manylinux, below), whose glibc 2.28
 # every ELF file of the ruby keeps to.
 #
-# Windows builds ruby-build's Ruby with musl-ruby's libraries, from the
+# Windows builds that Ruby with musl-ruby's libraries, from the
 # msys2 pins below (RubyBuilder::WindowsRuby), on a Windows computer of
 # the ruby's architecture: in MSYS2's UCRT64 environment on x64, and its
 # CLANGARM64 environment on ARM64.
@@ -305,13 +303,22 @@ alpine-packages:
   xz: 5.8.5-r0
   zstd: 1.6.0-r1
 
+# Ruby's source, which every ruby is built from: Ruby's newest release,
+# as Ruby publishes its tarball on cache.ruby-lang.org with the SHA-256
+# its index (https://cache.ruby-lang.org/pub/ruby/index.txt) gives. The
+# pin watch moves it with the Ruby entries of inputs/licenses.yml
+# (inputs/upstreams.yml, ruby).
+ruby:
+  version: 4.1.0-preview2
+  url: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview2.tar.gz
+  sha256: 1a7e6b5f74dd41f4ead4b7a5834a7bd824dbb9dccc44c209a94d890872eece4c
+
 # The mobile rubies (ADR 099 in setdef/Fledge): CRuby built from its own source for
 # iOS and iPadOS and for Android, interpreter only, as a shared library
 # with its extensions as files, which no prebuilt Ruby offers. Each builds on its
 # own system: iOS on a Mac with the Xcode below, Android on
-# Linux with the NDK below. Their Ruby's source is Ruby's newest
-# release, which every ruby builds (musl-ruby, below), one pin for each
-# phone (ruby-ios, ruby-android); OpenSSL 3.5, the long-term
+# Linux with the NDK below. Their Ruby's source is ruby's (above);
+# OpenSSL 3.5, the long-term
 # support line, which OpenSSL supports until 2030-04-08; libyaml 0.2.5, as every desktop
 # ruby has; libffi 3.5.2, for fiddle; and Mozilla's CA
 # certificates as curl publishes them, the very file the desktop
@@ -321,14 +328,6 @@ alpine-packages:
 # chosen by version on the computer that builds, since Apple publishes
 # no download to pin.
 mobile:
-  ruby-ios:
-    version: 4.1.0-preview2
-    url: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview2.tar.gz
-    sha256: 1a7e6b5f74dd41f4ead4b7a5834a7bd824dbb9dccc44c209a94d890872eece4c
-  ruby-android:
-    version: 4.1.0-preview2
-    url: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview2.tar.gz
-    sha256: 1a7e6b5f74dd41f4ead4b7a5834a7bd824dbb9dccc44c209a94d890872eece4c
   openssl:
     version: 3.5.10
     url: https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
@@ -371,18 +370,8 @@ mobile:
 # rubies carry as libexec/cert.pem. CI builds them in images.alpine-ruby and
 # delivers them on images.alpine, and installs the packages that build
 # them by version (alpine-packages, above).
-#
-# Their Ruby's source is Ruby's newest release, as Ruby publishes its
-# tarball on cache.ruby-lang.org with the SHA-256 its index
-# (https://cache.ruby-lang.org/pub/ruby/index.txt) gives. The pin watch
-# moves these pins, the phones' (mobile), and macOS's and glibc Linux's
-# (ruby-build) together, with the Ruby entries of inputs/licenses.yml
-# (inputs/upstreams.yml, ruby).
+# Their Ruby's source is ruby's (above).
 musl-ruby:
-  ruby:
-    version: 4.1.0-preview2
-    url: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview2.tar.gz
-    sha256: 1a7e6b5f74dd41f4ead4b7a5834a7bd824dbb9dccc44c209a94d890872eece4c
   openssl:
     version: 3.5.10
     url: https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
@@ -407,17 +396,12 @@ musl-ruby:
 # The relocatable CRuby Outfit builds for glibc Linux and macOS
 # (tasks/ruby_archive.rb), which every glibc Linux and macOS ruby
 # builds in its own build, and which a developer may install as their
-# Ruby: ruby names the source it builds
-# from, the release of Ruby that musl-ruby pins, with
+# Ruby: it is built from ruby's source (above), with
 # musl-ruby's OpenSSL, libyaml, libffi, zlib, and
 # CA certificates, and rust the Rust compiler and standard library that
 # compile YJIT and ZJIT, the release the mise.toml Rust names, from
 # static.rust-lang.org, whose SHA-256s are those its .sha256 files give.
 ruby-build:
-  ruby:
-    version: 4.1.0-preview2
-    url: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview2.tar.gz
-    sha256: 1a7e6b5f74dd41f4ead4b7a5834a7bd824dbb9dccc44c209a94d890872eece4c
   rust:
     version: 1.100.1
     platforms:

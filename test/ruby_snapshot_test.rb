@@ -92,17 +92,14 @@ class RubySnapshotTest < Minitest::Test
     old = YAML.safe_load(before)
     keys = RubySnapshot::FROM_SOURCE.map(&:first).uniq
     assert_equal old.except(*keys), pins.except(*keys)
-    assert_equal old.fetch("mobile").except("ruby-ios", "ruby-android"), pins.fetch("mobile").except("ruby-ios", "ruby-android")
     assert_equal before.lines.grep(/^\s*#/), after.lines.grep(/^\s*#/)
   end
 
   def test_pins_that_are_not_a_version_a_url_and_a_sha256_in_turn_fail
-    pin = "    version: 4.1.0\n    url: https://example.com/ruby.tar.gz\n    sha256: #{'a' * 64}\n"
-    reordered = "    url: https://example.com/ruby.tar.gz\n    version: 4.1.0\n    sha256: #{'a' * 64}\n"
-    pins = "mobile:\n  ruby-ios:\n#{pin}  ruby-android:\n#{pin}musl-ruby:\n  ruby:\n#{reordered}ruby-build:\n  ruby:\n#{pin}"
+    pins = "ruby:\n  url: https://example.com/ruby.tar.gz\n  version: 4.1.0\n  sha256: #{'a' * 64}\n"
 
     error = assert_raises(RubySnapshot::Error) { snapshot.pin(pins) }
-    assert_equal "inputs/sources.yml gives no version, url, and sha256 in turn for musl-ruby.ruby", error.message
+    assert_equal "inputs/sources.yml gives no version, url, and sha256 in turn for ruby", error.message
   end
 
   # The real file: the version, the download (Ruby's own repository at

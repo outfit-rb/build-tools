@@ -9,8 +9,8 @@ require_relative "../tasks/ruby_archive"
 # what a kept Ruby gives back, with no compiler.
 class RubyBuilderBuiltRubyTest < Minitest::Test
   SOURCES = {
-    "ruby-build" => { "ruby" => { "version" => "4.1.0", "sha256" => "a" * 64 } },
-    "musl-ruby" => { "ruby" => { "version" => "4.1.0-dev" }, "openssl" => { "version" => "1.1.1" } },
+    "ruby" => { "version" => "4.1.0", "sha256" => "a" * 64 },
+    "musl-ruby" => { "openssl" => { "version" => "1.1.1" } },
     "libxcrypt" => { "version" => "1.2.3" },
     "llvm-mingw" => { "version" => "20261101" },
   }.freeze
@@ -70,7 +70,7 @@ class RubyBuilderBuiltRubyTest < Minitest::Test
   def test_the_key_follows_the_pins_the_ruby_is_built_from
     key = builder.ruby_key.digest
 
-    refute_equal(key, builder(moved(%w[ruby-build ruby version], "4.1.1")).ruby_key.digest)
+    refute_equal(key, builder(moved(%w[ruby version], "4.1.1")).ruby_key.digest)
     refute_equal(key, builder(moved(%w[musl-ruby openssl version], "1.1.2")).ruby_key.digest)
     refute_equal(key, builder(moved(%w[libxcrypt version], "1.2.4")).ruby_key.digest)
   end
@@ -79,7 +79,6 @@ class RubyBuilderBuiltRubyTest < Minitest::Test
     key = builder.ruby_key.digest
 
     assert_equal(key, builder(moved(%w[llvm-mingw version], "20261201")).ruby_key.digest)
-    assert_equal(key, builder(moved(%w[musl-ruby ruby version], "4.1.1-dev")).ruby_key.digest)
   end
 
   def test_the_key_reads_the_build_of_ruby_and_not_the_license_records

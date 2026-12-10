@@ -35,14 +35,14 @@ class RubyArchiveTest < Minitest::Test
     RubyArchive.new(platform: Outfit::Platform.find(platform), work:, builder: commands)
   end
 
-  # The archive's Ruby is ruby-build's source, built with the libraries
+  # The archive's Ruby is built from Ruby's source pin, with the libraries
   # and certificates the musl rubies' Ruby takes.
   def test_ruby_builds_from_its_own_source_pin_and_musl_rubys_libraries
     pins = archive("x86_64-linux", "work").pins
 
-    assert_equal SOURCES.dig("ruby-build", "ruby"), pins.fetch("ruby")
+    assert_equal SOURCES.fetch("ruby"), pins.fetch("ruby")
     %w[openssl libyaml libffi zlib ca-certificates].each { |name| assert_equal SOURCES.dig("musl-ruby", name), pins.fetch(name) }
-    assert_equal SOURCES.dig("ruby-build", "ruby", "version"), archive("arm64-darwin", "work").version
+    assert_equal SOURCES.dig("ruby", "version"), archive("arm64-darwin", "work").version
   end
 
   # Lota runs both JITs, so ZJIT is asked for and a build without it

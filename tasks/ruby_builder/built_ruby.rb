@@ -72,12 +72,12 @@ class RubyBuilder
     }.freeze
 
     # The pins of inputs/sources.yml a Ruby's build reads (RubyArchive):
-    # ruby-build's Ruby and Rust, musl-ruby's libraries and CA bundle,
-    # libxcrypt, and the image and tools glibc Linux builds in.
-    PINS = %w[ruby-build musl-ruby libxcrypt manylinux manylinux-ruby almalinux-perl].freeze
+    # Ruby's source, ruby-build's Rust, musl-ruby's libraries and CA
+    # bundle, libxcrypt, and the image and tools glibc Linux builds in.
+    PINS = %w[ruby ruby-build musl-ruby libxcrypt manylinux manylinux-ruby almalinux-perl].freeze
 
     # The pins under mobile in inputs/sources.yml that iOS's Ruby is
-    # built from, besides Ruby's own: the libraries it links.
+    # built from, besides Ruby's source: the libraries it links.
     IOS_LIBRARIES = %w[openssl libyaml libffi].freeze
 
     # How many archives of each platform the folder keeps: those used
@@ -109,13 +109,11 @@ class RubyBuilder
     end
 
     # The pins of +sources+ (inputs/sources.yml) the Ruby of +platform+'s
-    # ruby is built from. musl-ruby's own Ruby is left out: the build
-    # takes ruby-build's.
+    # ruby is built from.
     def self.pins(sources, platform)
-      return sources.fetch("mobile").slice("ruby-ios", *IOS_LIBRARIES) if platform.name == "ios"
+      return { "ruby" => sources["ruby"], **sources.fetch("mobile").slice(*IOS_LIBRARIES) } if platform.name == "ios"
 
       PINS.to_h { |name| [name, sources[name]] }
-        .merge("musl-ruby" => sources.fetch("musl-ruby", {}).except("ruby"))
     end
 
     # +builder+ is the RubyBuilder whose Ruby this is; +folder+ is where

@@ -59,7 +59,7 @@ class LicenseAudit
   # The version of Ruby the audited ruby is built from, as its pin names
   # it (ReleaseName.ruby_version).
   def ruby_version
-    ReleaseName.ruby_version(@sources, @platform)
+    ReleaseName.ruby_version(@sources)
   end
 
   # With +archive+, +tree+ is the Ruby prefix of a Ruby archive

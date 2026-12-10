@@ -5,7 +5,7 @@ require_relative "../../lib/outfit/binary"
 
 class RubyBuilder
   # The Ruby of a Windows ruby: Ruby's DLL and its extensions, built
-  # from ruby-build's Ruby pin and musl-ruby's library pins, as
+  # from Ruby's source pin and musl-ruby's library pins, as
   # RubyArchive builds the Ruby of the macOS and glibc Linux rubies, in
   # an MSYS2 of the build's own (Msys2). Ruby's own extensions link
   # OpenSSL, libyaml, libffi, and zlib statically, and GCC's helpers
@@ -49,7 +49,7 @@ class RubyBuilder
     def tree
       @msys2.install
       sources = @builder.sources
-      pins = sources.fetch("musl-ruby").merge("ruby" => sources.fetch("ruby-build").fetch("ruby"))
+      pins = sources.fetch("musl-ruby").merge("ruby" => sources.fetch("ruby"))
       rust = install_rust
       # --target gives rbconfig.rb a host_alias, which a gem that builds a
       # library for the Ruby's host reads before host (nokogiri's

@@ -11,7 +11,7 @@ require_relative "ruby_builder"
 # lib/ with the shared libruby and lib/ruby, and libexec/cert.pem.
 #
 # The Ruby is built as the musl rubies' is (RubyBuilder::RubyBuild),
-# from ruby-build's ruby pin and musl-ruby's library pins, with YJIT and
+# from Ruby's source pin and musl-ruby's library pins, with YJIT and
 # ZJIT, by the Rust compiler ruby-build pins. On glibc Linux, bin/ruby
 # links libxcrypt, built from its pin as a ruby builds it, from
 # lib/libcrypt.so.2 beside it, and every compiled file must run on the
@@ -131,10 +131,10 @@ class RubyArchive
     pins.fetch("ruby").fetch("version")
   end
 
-  # The pins the Ruby builds from: ruby-build's Ruby source, and the
-  # libraries and certificates musl-ruby pins.
+  # The pins the Ruby builds from: Ruby's source, and the libraries and
+  # certificates musl-ruby pins.
   def pins
-    @builder.sources.fetch("musl-ruby").merge("ruby" => @builder.sources.fetch("ruby-build").fetch("ruby"))
+    @builder.sources.fetch("musl-ruby").merge("ruby" => @builder.sources.fetch("ruby"))
   end
 
   # On Linux, Ruby's configure links libruby with the computer's zlib

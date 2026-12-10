@@ -33,10 +33,9 @@ class RubySnapshot < Data.define(:date, :url, :sha256, :revision, :version)
   # The index of master's snapshot.
   INDEX = "#{BASE}snapshot-master.json".freeze
 
-  # The pins of inputs/sources.yml of the rubies Outfit builds from a
-  # tarball, as paths: each phone's, musl's, and the Ruby of glibc Linux,
-  # macOS, and Windows (ruby-build).
-  FROM_SOURCE = [%w[mobile ruby-ios], %w[mobile ruby-android], %w[musl-ruby ruby], %w[ruby-build ruby]].freeze
+  # The pins of inputs/sources.yml of Ruby's source, which every ruby is
+  # built from, as paths.
+  FROM_SOURCE = [%w[ruby]].freeze
 
   # The components of inputs/licenses.yml that describe Ruby's source:
   # Ruby, which a ruby's files hold evidence of its revision for, and

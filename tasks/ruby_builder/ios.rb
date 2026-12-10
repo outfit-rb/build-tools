@@ -170,7 +170,7 @@ class RubyBuilder
     # ruby holds names, so that every release whose ruby is built from
     # the same files publishes it unchanged.
     private def bundle_version
-      pin("ruby-ios").fetch("version")[/\A\d+(?:\.\d+)*/].to_s
+      @builder.sources.fetch("ruby").fetch("version")[/\A\d+(?:\.\d+)*/].to_s
     end
 
     # Each dynamic library under +slice+'s lib/ruby: made to find Ruby at

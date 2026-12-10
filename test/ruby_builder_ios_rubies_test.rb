@@ -8,9 +8,8 @@ require_relative "../tasks/ruby_builder"
 # key reads, and what a later build gets back, with no compiler.
 class RubyBuilderIOSRubiesTest < Minitest::Test
   SOURCES = {
+    "ruby" => { "version" => "4.1.0", "sha256" => "a" * 64 },
     "mobile" => {
-      "ruby-ios" => { "version" => "4.1.0", "sha256" => "a" * 64 },
-      "ruby-android" => { "version" => "4.1.0", "sha256" => "a" * 64 },
       "openssl" => { "version" => "3.0.1" },
       "libyaml" => { "version" => "0.1.1" },
       "libffi" => { "version" => "2.0.0" },
@@ -52,8 +51,8 @@ class RubyBuilderIOSRubiesTest < Minitest::Test
   def test_the_key_follows_the_pins_the_ruby_is_built_from
     key = builder.ruby_key.digest
 
-    refute_equal(key, builder(moved(%w[mobile ruby-ios version], "4.1.1")).ruby_key.digest)
-    refute_equal(key, builder(moved(%w[mobile ruby-ios sha256], "b" * 64)).ruby_key.digest)
+    refute_equal(key, builder(moved(%w[ruby version], "4.1.1")).ruby_key.digest)
+    refute_equal(key, builder(moved(%w[ruby sha256], "b" * 64)).ruby_key.digest)
     refute_equal(key, builder(moved(%w[mobile openssl version], "3.0.2")).ruby_key.digest)
     refute_equal(key, builder(moved(%w[mobile libyaml version], "0.1.2")).ruby_key.digest)
     refute_equal(key, builder(moved(%w[mobile libffi version], "2.0.1")).ruby_key.digest)
@@ -62,7 +61,6 @@ class RubyBuilderIOSRubiesTest < Minitest::Test
   def test_the_key_leaves_out_pins_the_ruby_is_not_built_from
     key = builder.ruby_key.digest
 
-    assert_equal(key, builder(moved(%w[mobile ruby-android version], "4.1.1")).ruby_key.digest)
     assert_equal(key, builder(moved(%w[mobile ca-certificates version], "cacert-2020-02-01")).ruby_key.digest)
     assert_equal(key, builder(moved(%w[mobile ndk version], "r2")).ruby_key.digest)
   end

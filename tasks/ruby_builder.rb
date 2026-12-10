@@ -221,7 +221,7 @@ class RubyBuilder
   # The version of Ruby this ruby is built from, as its pin names it
   # (ReleaseName.ruby_version).
   def ruby_version
-    ReleaseName.ruby_version(sources, platform.name)
+    ReleaseName.ruby_version(sources)
   end
 
   # Every asset a release publishes but SHA256SUMS, sorted: the #assets

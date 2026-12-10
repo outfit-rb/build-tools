@@ -67,22 +67,11 @@ class MobileRubyTest < Minitest::Test
   def test_every_mobile_input_is_pinned_by_sha256
     pins = RubyBuilder.new(platform: mobile("ios")).sources.fetch("mobile")
 
-    %w[ruby-ios ruby-android openssl libyaml libffi ca-certificates].each do |name|
+    %w[openssl libyaml libffi ca-certificates].each do |name|
       assert_match(%r{\Ahttps://}, pins.fetch(name).fetch("url"), name)
       assert_match(/\A\h{64}\z/, pins.fetch(name).fetch("sha256"), name)
     end
     assert_equal %w[arm64-darwin x86_64-linux], pins.fetch("ndk").fetch("hosts").keys.sort
-  end
-
-  # A phone's parity and ruby/spec checks compare its Ruby with a
-  # desktop's, so each is built from the one revision of Ruby's source
-  # that musl Linux, macOS, and glibc Linux are built from.
-  def test_each_phones_ruby_is_the_snapshot_the_other_runtimes_build
-    sources = RubyBuilder.new(platform: mobile("ios")).sources
-
-    %w[ruby-ios ruby-android].each do |name|
-      assert_equal sources.dig("musl-ruby", "ruby"), sources.dig("mobile", name), name
-    end
   end
 
   # A mobile ruby ships no LGPL library, so its release carries the
@@ -148,12 +137,8 @@ class MobileRubyTest < Minitest::Test
   # the Ruby it pins, and each patch it names is there.
   def test_each_patched_platforms_series_is_in_the_line_of_its_ruby
     sources = YAML.safe_load_file(File.join(RubyBuilder::ROOT, "inputs", "sources.yml"))
-    {
-      "ios" => sources.dig("mobile", "ruby-ios", "version"),
-      "android" => sources.dig("mobile", "ruby-android", "version"),
-      "x64-mingw-ucrt" => sources.dig("ruby-build", "ruby", "version"),
-      "aarch64-mingw-ucrt" => sources.dig("ruby-build", "ruby", "version"),
-    }.each do |platform, version|
+    version = sources.dig("ruby", "version")
+    %w[ios android x64-mingw-ucrt aarch64-mingw-ucrt].each do |platform|
       line = File.join(RubyBuilder::Patches::FOLDER, version[/\A\d+\.\d+/])
       patches = Series.load(line, platform).patches
 
