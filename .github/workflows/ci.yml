@@ -65,6 +65,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # outfit-rb/patches, whose series every ruby's build applies.
+          submodules: true
 
       - name: Read the Ruby pin
         id: pin
@@ -127,6 +129,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # outfit-rb/patches, whose series every ruby's build applies.
+          submodules: true
 
       - name: Read the Ruby pin
         if: runner.os != 'Windows'
@@ -244,6 +248,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # outfit-rb/patches, whose series every ruby's build applies.
+          submodules: true
 
       - name: Read the Ruby pin
         id: pin
