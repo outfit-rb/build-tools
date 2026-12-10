@@ -240,13 +240,9 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
 
   # Where one input is released, as inputs/upstreams.yml says.
   class Upstream < Data.define(:name, :pins, :field, :current, :url, :pattern, :line, :ships, :hold, :package, :modified,
-    :snapshot, :msys2, :reverted, :toolset)
+    :msys2, :reverted, :toolset)
     # How many releases GitHub lists on one page at most.
     PAGE = 100
-
-    # The day an index of Ruby's snapshots (snapshot) gives its newest
-    # snapshot, as cache.ruby-lang.org writes it.
-    SNAPSHOT = '"date": ?"(?<version>\\d{4}-\\d{2}-\\d{2})"'
 
     # The upstream inputs/upstreams.yml names +name+ with +entry+, and
     # the hold +reverted+ that file's reverted gives it, if any.
@@ -256,8 +252,6 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
         pattern = entry.fetch("tag")
       elsif (url = entry["apk"])
         pattern = "\\A\\z"
-      elsif (url = entry["snapshot"])
-        pattern = SNAPSHOT
       elsif entry["databases"]
         url = entry.fetch("databases").values.first
         pattern = "\A\z"
@@ -270,7 +264,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
         pattern: Regexp.new(pattern, Regexp::MULTILINE), line: entry["line"], ships: entry.fetch("ships", true), hold: entry["hold"],
         package: entry["package"] && AlpinePackage.new(name: entry["package"], indexes: AlpinePackage.indexes(url, entry)),
         modified: entry.fetch("modified", false),
-        snapshot: entry.key?("snapshot"), msys2: entry["databases"] && Msys2Set.from(entry), reverted:,
+        msys2: entry["databases"] && Msys2Set.from(entry), reverted:,
         toolset: entry["toolset"] && ImageToolset.new(**entry["toolset"].transform_keys(&:to_sym)))
     end
 
@@ -287,14 +281,11 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
     end
 
     # Every version the upstream's answer +body+ lists, for a pin that
-    # holds +current+. A snapshot's version is its day's digits alone, as
-    # the name of the pre-release that keeps it carries them
-    # (RubySnapshot.tag).
+    # holds +current+.
     def versions(body, current = nil)
       found = github? ? tags(body, current) : body.scan(pattern).map { |match| match[pattern.names.index("version")] }
       raise Error, "#{url} lists no version that #{pattern.source} matches" if found.empty?
 
-      found = found.map { |version| version.delete("-") } if snapshot
       found.uniq
     end
 

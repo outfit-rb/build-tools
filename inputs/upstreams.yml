@@ -21,9 +21,6 @@
 #   the watch dates a release newer than the pin by one HEAD request to
 #   that tarball and its Last-Modified header, and fails when the answer
 #   has none.
-# snapshot: or the URL of the index of Ruby's snapshots of a branch,
-#   whose newest snapshot's day is the release; the pins name the day in
-#   the URL of the copy this repository keeps (tasks/ruby_snapshot.rb).
 # apk: or the URL of an Alpine branch's index, with {repository} and
 #   {arch} for each of repositories and architectures; its pin is a
 #   mapping of packages, each of which is an upstream of its own, behind

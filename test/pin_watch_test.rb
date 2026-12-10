@@ -573,25 +573,6 @@ class PinWatchTest < Minitest::Test
     end
   end
 
-  # Ruby's index of master's snapshot dates it 2026-12-07, and the
-  # pre-release that keeps a snapshot is named for 20261207.
-  def test_a_snapshot_is_behind_once_the_index_names_a_later_day
-    snapshot = {
-"pins" => ["musl-ruby.ruby"],
-"field" => "url",
-"current" => "inputs-ruby-master-(?<version>\\d{8})-",
-"snapshot" => "https://cache.ruby-lang.org/pub/ruby/snapshot/snapshot-master.json",
-}
-    pinned = -> (day) { { "musl-ruby" => { "ruby" => { "url" => "https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-#{day}-9edafa91ca/snapshot-master.tar.gz" } } } }
-    index = { snapshot.fetch("snapshot") => '[{"date":"2026-12-07","filename":{"gz":"snapshot-master.tar.gz"}}]' }
-
-    behind = finding(pinned.("20261130"), "ruby-master", snapshot, Answers.new(index))
-    current = finding(pinned.("20261207"), "ruby-master", snapshot, Answers.new(index))
-
-    assert_equal [:newer, "20261130", "20261207"], [behind.status, behind.current, behind.newer]
-    assert_equal :current, current.status
-  end
-
   def test_the_watch_fails_for_an_unread_upstream_an_overdue_hold_or_an_ended_line_and_not_for_a_hold_in_time
     found = -> (status) { Struct.new(:status).new(status) }
 

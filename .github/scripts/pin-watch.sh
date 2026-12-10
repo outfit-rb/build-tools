@@ -7,8 +7,7 @@
 # its newest release (tasks/pin_watch.rb), says what it found, and keeps
 # it as tmp/pin-watch.json; and moves each pin that is behind in a commit
 # of its own (tasks/pin_move.rb), once the move passes the checks that
-# need no run of CI (tasks/pin_check.rb). A move of Ruby's master first
-# keeps the day's snapshot as the pre-release its pins name. Each commit
+# need no run of CI (tasks/pin_check.rb). Each commit
 # then passes the gate a person's push passes, bin/check and bundle exec
 # rake, as it is made, so that a move that fails it is left out alone.
 # It then pushes the commits to trunk and waits for nothing: trunk's next
@@ -25,11 +24,9 @@
 # pin's line has ended, a pin could not be moved or failed its checks, a
 # commit failed the gate, or trunk moved under every try to push.
 #
-# PIN_WATCH_PUSH=false keeps no snapshot and pushes nothing, so a
-# snapshot's move fails its checks then. GH_TOKEN is the token gh uses,
+# PIN_WATCH_PUSH=false pushes nothing. GH_TOKEN is the token gh uses,
 # GITHUB_TOKEN the one GitHub's API is asked with for releases, and
-# GITHUB_REPOSITORY the repository that keeps the snapshots and the
-# issues.
+# GITHUB_REPOSITORY the repository that keeps the issues.
 set -euo pipefail
 
 : "${GITHUB_REPOSITORY:?}"
@@ -63,25 +60,6 @@ shown() {
   } >>"$summary"
 }
 
-# Keeps each pre-release tmp/pin-keep.json asks for, unless one by that
-# tag exists: the check that follows downloads the pinned copy from it
-# and holds it to the SHA-256 the move took from upstream.
-keep() {
-  [ -s tmp/pin-keep.json ] || return 0
-  if [ "$push" != true ]; then
-    say "Kept nothing, as asked: $(jq -r 'map(.tag) | join(", ")' tmp/pin-keep.json)"
-    return 0
-  fi
-  local tag
-  while read -r tag; do
-    gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && continue
-    jq -r --arg tag "$tag" '.[] | select(.tag == $tag) | .notes' tmp/pin-keep.json >tmp/pin-keep-notes.md
-    gh release create "$tag" --repo "$GITHUB_REPOSITORY" --prerelease --latest=false --target "$(git rev-parse HEAD)" \
-      --title "$(jq -r --arg tag "$tag" '.[] | select(.tag == $tag) | .title' tmp/pin-keep.json)" \
-      --notes-file tmp/pin-keep-notes.md "$(jq -r --arg tag "$tag" '.[] | select(.tag == $tag) | .file' tmp/pin-keep.json)"
-  done < <(jq -r '.[].tag' tmp/pin-keep.json)
-}
-
 # Passes the commit just made, $1, through the gate a person's push
 # passes (CONTRIBUTING.md): bin/check of that commit, then bundle exec
 # rake, which may change no file, both without the step's tokens, which
@@ -105,9 +83,8 @@ gate() {
 # Moves the pin $1, checks the move, and commits it; or else says why
 # not, puts the checkout back, and returns 1.
 move() {
-  rm -f tmp/pin-move-message.txt tmp/pin-keep.json
-  if ruby tasks/pin_move.rb tmp/pin-watch.json "$1" --message tmp/pin-move-message.txt --keep tmp/pin-keep.json >tmp/pin-move.txt 2>&1 &&
-    keep >>tmp/pin-move.txt 2>&1 &&
+  rm -f tmp/pin-move-message.txt
+  if ruby tasks/pin_move.rb tmp/pin-watch.json "$1" --message tmp/pin-move-message.txt >tmp/pin-move.txt 2>&1 &&
     ruby tasks/pin_check.rb tmp/pin-watch.json "$1" >>tmp/pin-move.txt 2>&1; then
     shown tmp/pin-move.txt
     git add --all

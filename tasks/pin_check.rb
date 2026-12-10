@@ -94,8 +94,7 @@ end
 # gives, in the checkout against its HEAD, which has not committed the
 # move; it says what is wrong and exits 1 when anything is. Each file is
 # downloaded into a folder of its own, and never taken from a download
-# the move itself made, such as the snapshot of Ruby's master whose copy
-# this repository keeps, which is downloaded back from that copy.
+# the move itself made.
 if $PROGRAM_NAME == __FILE__
   root = File.expand_path("..", __dir__)
   report, name = ARGV
