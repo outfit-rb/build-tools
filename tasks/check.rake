@@ -62,13 +62,11 @@ task :check, [:base] do |_task, arguments|
   # usage lint reads one spec a time, so a change to the spec runs the
   # gate's task, which lints each.
   steps = [
-    *("usage:lint" unless check.among(LintFiles.usage_specs(root)).empty?),
     "reuse:lint",
     "lint:alibi",
     *(%w[steep rbs:validate rbs:parity] if check.typed?),
     *("lint:safe_rdoc_coverage" if check.documented?),
     "test",
-    "package:check",
   ]
   steps.each do |step|
     Rake::Task[step].invoke

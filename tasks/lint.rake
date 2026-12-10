@@ -51,7 +51,7 @@ namespace :lint do
   task docs: %w[safe_rdoc_coverage rubycritic reuse:lint]
   task code: %w[rubocop rubycritic]
   task licenses: %w[reuse:lint]
-  task all: %w[docs code licenses rbs workflows shell c usage:lint alibi]
+  task all: %w[docs code licenses rbs workflows shell c alibi]
 
   # actionlint runs shellcheck over each step's script only when it finds
   # it, and passes without a word when it does not, so a missing shellcheck
@@ -111,18 +111,6 @@ namespace :lint do
   end
 end
 
-# usage lint checks what the KDL reader cannot: a flag or command declared
-# twice, a command with no help, an example its own spec cannot parse. It
-# fails on a missing usage as a missing shellcheck fails lint:workflows.
-namespace :usage do
-  desc "Check the Usage spec of the command line with usage lint"
-  task :lint do
-    usage = LintFiles.which("usage")
-    abort "❌ usage:lint needs usage on PATH; mise install puts it there" unless usage
-
-    LintFiles.usage_specs(Dir.pwd).each { |spec| sh usage, "lint", spec }
-  end
-end
 
 desc "Run all lint auto-fix tasks"
 task("lint:fix") { Rake::Task["lint:fix:all"].invoke }

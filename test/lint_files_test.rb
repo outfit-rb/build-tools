@@ -31,10 +31,6 @@ class LintFilesTest < Minitest::Test
     assert_includes LintFiles.workflows(ROOT), ".github/workflows/fast.yml"
   end
 
-  def test_the_usage_specs_are_the_tracked_files_that_end_in_usage_kdl
-    assert_equal ["docs/reference/fledge.usage.kdl"], LintFiles.usage_specs(ROOT)
-  end
-
   def test_a_file_a_build_left_in_the_working_copy_is_in_none_of_the_gates_lists
     in_repository(
       tracked: %w[lib/a.rb lib/a.txt examples/x/main.rb examples/x/README.md sig/a.rbs exe/b.rb README.rdoc bin/s],

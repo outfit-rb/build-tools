@@ -31,11 +31,6 @@ module LintFiles
     tracked(root, ".github/workflows").grep(/\.ya?ml\z/)
   end
 
-  # The Usage specs of the command line, which usage lint checks.
-  def usage_specs(root)
-    tracked(root, "docs/reference").grep(/\.usage\.kdl\z/)
-  end
-
   # The C and its headers of the launcher and the mobile embedding API,
   # which clang-format checks.
   def c(root)

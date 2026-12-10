@@ -1,16 +1,3 @@
-GIT
-  remote: https://github.com/setdef/DesktopInputLock.git
-  revision: 5cd7687d904f9891f8c4620daf7e5c6de9608c63
-  tag: v0.1.0
-  specs:
-    desktop_input_lock (0.1.0)
-
-PATH
-  remote: .
-  specs:
-    fledge (0.19.0)
-      kdl (~> 2.2)
-
 GEM
   remote: https://rubygems.org/
   specs:
@@ -253,11 +240,10 @@ PLATFORMS
   x86_64-linux-musl
 
 DEPENDENCIES
-  desktop_input_lock!
-  fledge!
   flog (= 4.8.0)
   inch (~> 0.4)
   irb
+  kdl (~> 2.2)
   minitest (~> 6.0)
   ostruct (~> 0.6.3)
   rake (~> 13.0)
@@ -281,7 +267,6 @@ CHECKSUMS
   concurrent-ruby (1.3.8) sha256=b2f1be836e968ccc78ccfce277ea79c72a88633f22306782c16ff23fb415d1e1
   csv (3.3.6) sha256=aba61e7e507a66f03d45cb1f3c4b6359861c3504038b422962875dce099e4456
   descendants_tracker (0.0.4) sha256=e9c41dd4cfbb85829a9301ea7e7c48c2a03b26f09319db230e6479ccdc780897
-  desktop_input_lock (0.1.0)
   drb (2.2.3) sha256=0b00d6fdb50995fe4a45dea13663493c841112e4068656854646f418fda13373
   dry-configurable (1.4.0) sha256=e35d1b5f3c081753ef361f564919db79000f32cfa6f20ee3a3ba5921b41b73ce
   dry-core (1.2.0) sha256=0cc5a7da88df397f153947eeeae42e876e999c1e30900f3c536fb173854e96a1
@@ -295,7 +280,6 @@ CHECKSUMS
   ffi (1.17.4) sha256=bcd1642e06f0d16fc9e09ac6d49c3a7298b9789bcb58127302f934e437d60acf
   fileutils (1.8.1) sha256=2d541a1ee34a9ed5c4f054be8fb819a26b5d654488a31dc8806917cf448b9cc3
   flay (2.13.3) sha256=664cea795a61a8bff71b9a3e4d5fca50f70308c99f6be93b522fc75ff25dd289
-  fledge (0.19.0)
   flog (4.8.0) sha256=e04d0fc334175d00d765ddfb7b631ae3df39ed7f80f28aad8f72b996927fa2e4
   ice_nine (0.11.2) sha256=5d506a7d2723d5592dc121b9928e4931742730131f22a1a37649df1c1e2e63db
   inch (0.8.0) sha256=1b3a0f819814c3d2fe8407a7139798e428f3290d08b5c2729aed047bd64ad7e9

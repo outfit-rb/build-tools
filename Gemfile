@@ -2,12 +2,11 @@
 
 source "https://rubygems.org"
 
-# Specify your gem's dependencies in fledge.gemspec
-gemspec
+# The phone builds read Fledge's KDL configuration until their packaging
+# is Outfit's own.
+gem "kdl", "~> 2.2"
 
-# The tools that test, lint, and document Fledge. A computer that only
-# runs fledge from this checkout, as CI's legs that build apps do, installs the
-# gemspec's gems alone with bundle config set without development.
+# The tools that test, lint, and document Outfit's builds.
 group :development do
   gem "irb"
   gem "rake", "~> 13.0"
@@ -25,8 +24,3 @@ group :development do
   gem "rdoc", "~> 8.1"
 end
 
-# Takes the desktop input lock around local runs that can take focus or
-# the pointer, such as a phone simulator. Pinned to
-# a tag, and Gemfile.lock records its commit; nothing Fledge ships loads it.
-gem "desktop_input_lock", git: "https://github.com/setdef/DesktopInputLock.git",
-  tag: "v0.1.0", group: :development
