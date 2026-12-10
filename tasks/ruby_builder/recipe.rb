@@ -6,10 +6,9 @@ class RubyBuilder
   # What every recipe shares: the builder and the folder it works in.
   class Recipe
     # What a gem compiled against the ruby finds of OpenSSL and libyaml, the
-    # libraries the ruby linked into its openssl and psych
-    # extensions, which no computer an app goes to can be counted on to
-    # have: their headers, static libraries, and pkg-config files. No app
-    # holds them (Outfit::Assembly::RuntimeFolder).
+    # libraries the ruby linked into its openssl and psych extensions,
+    # which no computer a ruby goes to can be counted on to have: their
+    # headers, static libraries, and pkg-config files.
     GEM_LIBRARIES = %w[
       include/openssl
       include/yaml.h
