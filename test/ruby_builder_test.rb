@@ -895,8 +895,8 @@ class RubyBuilderTest < Minitest::Test
     stages = {
       preview => { "lib/libruby.so.4.1.0" => library.call("#{preview} [x86_64-linux]"), "lib/ruby/4.1.0+5/set.rb" => "" },
       "ruby 4.1.0dev (2026-11-10 master 0e25874222)" => {
-        "ruby/bin/x64-ucrt-ruby410.dll" => library.call("ruby 4.1.0dev (2026-11-10 master 0e25874222) [x64-mingw-ucrt]\0ruby 4.1.0dev (2026-11-10 masterster 0e25874222)"),
-        "ruby/bin/ruby.exe" => "MZ",
+        "bin/x64-ucrt-ruby410.dll" => library.call("ruby 4.1.0dev (2026-11-10 master 0e25874222) [x64-mingw-ucrt]\0ruby 4.1.0dev (2026-11-10 masterster 0e25874222)"),
+        "bin/ruby.exe" => "MZ",
       },
       "#{preview} (iOS)" => %w[ios-arm64 ios-arm64-simulator].to_h { |slice| ["OutfittedRuby.xcframework/#{slice}/OutfittedRuby.framework/OutfittedRuby", library.call("#{preview} [arm64-darwin]")] },
     }

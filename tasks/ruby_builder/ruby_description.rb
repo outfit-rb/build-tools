@@ -21,7 +21,7 @@ class RubyBuilder
   module RubyDescription
     # Where a ruby keeps the Ruby it carries: its shared libruby on
     # macOS and Linux, its DLL on Windows, and each iOS slice's framework.
-    FILES = %w[lib/libruby.so.* lib/libruby.*.dylib ruby/bin/*-ruby*.dll OutfittedRuby.xcframework/*/OutfittedRuby.framework/OutfittedRuby].freeze
+    FILES = %w[lib/libruby.so.* lib/libruby.*.dylib bin/*-ruby*.dll OutfittedRuby.xcframework/*/OutfittedRuby.framework/OutfittedRuby].freeze
     # Android's library for each ABI, in the ruby's AAR, a zip.
     AAR = "OutfittedRuby.aar"
     AAR_FILES = "jni/*/libruby.so"

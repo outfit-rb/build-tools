@@ -7,20 +7,19 @@ require_relative "../../lib/outfit/binary"
 
 class RubyBuilder
   # Windows: the Ruby WindowsRuby builds on Windows of the ruby's own
-  # architecture, where MSYS2's compilers run, in ruby\ with its shape
-  # unchanged, with Ruby's own ruby.exe and rubyw.exe. llvm-mingw's LLVM
+  # architecture, where MSYS2's compilers run, at the ruby's top with
+  # its shape unchanged, as every desktop ruby is laid out, with Ruby's
+  # own ruby.exe and rubyw.exe. llvm-mingw's LLVM
   # tools read its files for the license audit and Hardening.
   class Windows < Recipe
     def build(stage)
       @toolchain = unpack_toolchain
       @built = WindowsRuby.new(builder: @builder, build_dir: @build_dir, readers:)
-      tree = @built.tree
-      ruby = File.join(stage, "ruby")
-      FileUtils.cp_r(tree, ruby)
-      FileUtils.chmod_R("u+w", ruby)
-      Pruning.prune_windows(ruby, @built.bundled_gems)
-      @built.add_dlls(ruby)
-      @built.add_gem_libraries(ruby)
+      FileUtils.cp_r(File.join(@built.tree, "."), stage)
+      FileUtils.chmod_R("u+w", stage)
+      Pruning.prune_windows(stage, @built.bundled_gems)
+      @built.add_dlls(stage)
+      @built.add_gem_libraries(stage)
     end
 
     def hardening_kind
@@ -30,8 +29,8 @@ class RubyBuilder
     # The programs Hardening reads: Ruby's console and GUI programs.
     def programs(stage)
       [
-        File.join(stage, "ruby", "bin", "ruby.exe"),
-        File.join(stage, "ruby", "bin", "rubyw.exe"),
+        File.join(stage, "bin", "ruby.exe"),
+        File.join(stage, "bin", "rubyw.exe"),
       ]
     end
 

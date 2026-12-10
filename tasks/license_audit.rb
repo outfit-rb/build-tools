@@ -151,7 +151,7 @@ class LicenseAudit
   # slice of an iOS ruby's XCFramework, which carries the Ruby that
   # slice runs (inputs/licenses.yml, the platform's prefixes).
   def prefixes
-    @prefixes ||= @facts.fetch("prefixes") { [File.directory?(File.join(tree, "ruby", "lib", "ruby")) ? "ruby/" : ""] }
+    @prefixes ||= @facts.fetch("prefixes") { [""] }
   end
 
   # The prefixes as one pattern, which {prefix} stands for.

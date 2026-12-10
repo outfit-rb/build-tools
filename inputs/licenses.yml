@@ -31,7 +31,7 @@
 #
 # Patterns are File.fnmatch globs relative to the tree (** crosses
 # folders, {a,b} alternates). {prefix} is where Ruby's own tree starts
-# ("ruby/" in a Windows ruby, "" elsewhere), {arch} is Ruby's archdir
+# (the platform's prefixes, such as each slice of an XCFramework, or ""), {arch} is Ruby's archdir
 # name, {gem_arch} the name of RubyGems' extensions folder, {so} the
 # extension of a Ruby extension on that platform, and {abi} the name of
 # the folders Ruby keeps its library and gems in, such as 4.1.0+5, which
@@ -119,12 +119,10 @@ signatures:
 components:
 
 
-  # What Outfit adds to a phone's ruby, packing Ruby for an app's build:
-  # each ruby's outfit.links, the Android ruby's at its root and the
-  # iOS ruby's in each slice; the Info.plist of the iOS framework and
-  # XCFramework; the AAR's manifest; and on Android,
-  # ruby/mobile/openssl_certificates.c, compiled into Ruby's openssl
-  # extension.
+  # What Outfit adds to a phone's ruby, packing Ruby for the build of
+  # an app: each ruby's outfit.links, the Android ruby's at its root and
+  # the iOS ruby's in each slice; the Info.plist of the iOS framework and
+  # XCFramework; and the AAR's manifest.
   - id: outfit
     name: Outfit's packaging of Ruby for phones
     version: "{outfit}"
@@ -206,7 +204,7 @@ components:
     license: GPL-3.0-or-later WITH GCC-exception-3.1
     kind: program
     download: https://github.com/msys2/MINGW-packages/tree/master/mingw-w64-gcc
-    ships: compiled into the DLLs and extensions in ruby/, which MSYS2's GCC built
+    ships: compiled into the DLLs and extensions MSYS2's GCC built
     platforms: [x64-mingw-ucrt]
     # Not ruby.exe and rubyw.exe, which a ruby compiles with llvm-mingw.
     embedded:
@@ -220,7 +218,7 @@ components:
     kind: program
     download: https://github.com/mingw-w64/mingw-w64/tree/v14.0.0
     notice: mingw-w64
-    ships: compiled into ruby/bin/ruby.exe and rubyw.exe, and every DLL and extension in ruby/
+    ships: compiled into bin/ruby.exe and rubyw.exe, and every DLL and extension
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     embedded:
       - files: ["{prefix}bin/*.{dll,exe}", "{prefix}lib/ruby/**/*.{dll,so}"]
@@ -231,7 +229,7 @@ components:
     license: Apache-2.0 WITH LLVM-exception
     kind: program
     download: https://github.com/mstorsjo/llvm-mingw/releases/tag/20261202
-    ships: compiled into ruby/bin/ruby.exe and rubyw.exe
+    ships: compiled into bin/ruby.exe and rubyw.exe
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     embedded:
       - files: ["{prefix}bin/{ruby,rubyw}.exe"]
@@ -543,7 +541,7 @@ components:
     supplier: "Organization: Ruby core team"
     download: https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-20261208-fa7fcd4952/snapshot-master.tar.gz
     notice: ruby
-    ships: "compiled into its shared libruby in lib/ (on iOS, OutfittedRuby.framework, on Android, libruby.so, and on Windows, Ruby's DLL in ruby/bin/), with bin/ruby (on Windows, ruby.exe and rubyw.exe; on Android, librubyexe.so), its main.c, beside it, and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries"
+    ships: "compiled into its shared libruby in lib/ (on iOS, OutfittedRuby.framework, on Android, libruby.so, and on Windows, Ruby's DLL in bin/), with bin/ruby (on Windows, ruby.exe and rubyw.exe; on Android, librubyexe.so), its main.c, beside it, and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries"
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, aarch64-mingw-ucrt, ios, android]
     fallback: true
     embedded:
@@ -599,7 +597,7 @@ components:
     kind: program
     download: https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-20261208-fa7fcd4952/snapshot-master.tar.gz
     notice: ruby
-    ships: compiled into Ruby's DLL in ruby/bin/
+    ships: compiled into Ruby's DLL in bin/
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     embedded:
       - files: ["{prefix}bin/{x64,aarch64}-ucrt-ruby*.dll"]
@@ -611,7 +609,7 @@ components:
     kind: program
     download: https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
     notice: openssl
-    ships: "compiled into ruby/lib/ruby/{abi}/{arch}/openssl.so, and as ruby/include/openssl/, ruby/lib/libssl.a, and ruby/lib/libcrypto.a, each again as a .dll.a file, for compiling gems against"
+    ships: "compiled into lib/ruby/{abi}/{arch}/openssl.so, and as include/openssl/, lib/libssl.a, and lib/libcrypto.a, each again as a .dll.a file, for compiling gems against"
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     files: ["{prefix}lib/lib{ssl,crypto}.{a,dll.a}", "{prefix}include/openssl/*.h", "{prefix}lib/pkgconfig/{openssl,libssl,libcrypto}.pc"]
     binaries: ["{prefix}lib/lib{ssl,crypto}.{a,dll.a}"]
@@ -626,7 +624,7 @@ components:
     kind: program
     download: https://github.com/yaml/libyaml/releases/download/0.2.7/yaml-0.2.7.tar.gz
     notice: libyaml
-    ships: "compiled into ruby/lib/ruby/{abi}/{arch}/psych.so, and as ruby/include/yaml.h and ruby/lib/libyaml.a for compiling gems against"
+    ships: "compiled into lib/ruby/{abi}/{arch}/psych.so, and as include/yaml.h and ruby/lib/libyaml.a for compiling gems against"
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     files: ["{prefix}lib/libyaml.a", "{prefix}include/yaml.h", "{prefix}lib/pkgconfig/yaml-0.1.pc"]
     binaries: ["{prefix}lib/libyaml.a"]
@@ -641,7 +639,7 @@ components:
     kind: program
     download: https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz
     notice: zlib
-    ships: "compiled into ruby/lib/ruby/{abi}/{arch}/zlib.so"
+    ships: "compiled into lib/ruby/{abi}/{arch}/zlib.so"
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/zlib.{so}"]
@@ -667,7 +665,7 @@ components:
     kind: files
     download: https://curl.se/ca/cacert-2026-12-03.pem
     notice: ca-certificates
-    ships: ruby/lib/ruby/{abi}/etc/ssl/cert.pem, unmodified, where the ruby's Ruby looks for its bundle unless SSL_CERT_FILE names another
+    ships: lib/ruby/{abi}/etc/ssl/cert.pem, unmodified, where the ruby's Ruby looks for its bundle unless SSL_CERT_FILE names another
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     files: ["{prefix}lib/ruby/{abi}/etc/ssl/cert.pem"]
     sha256:
@@ -686,7 +684,7 @@ components:
     kind: shared_library
     download: https://repo.msys2.org/mingw/sources/mingw-w64-zlib-1.4-2.src.tar.zst
     notice: [zlib, msys2]
-    ships: a shared library in ruby/bin/ruby_builtin_dlls/, for gems compiled against MSYS2's zlib
+    ships: a shared library in bin/ruby_builtin_dlls/, for gems compiled against MSYS2's zlib
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     files: ["{prefix}bin/ruby_builtin_dlls/libz-1.dll"]
     binaries: ["{prefix}bin/ruby_builtin_dlls/libz-1.dll"]
@@ -701,7 +699,7 @@ components:
     kind: shared_library
     download: https://repo.msys2.org/mingw/sources/mingw-w64-libffi-3.8.3-1.src.tar.zst
     notice: [libffi, msys2]
-    ships: a shared library in ruby/bin/ruby_builtin_dlls/, for gems compiled against MSYS2's libffi
+    ships: a shared library in bin/ruby_builtin_dlls/, for gems compiled against MSYS2's libffi
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     files: ["{prefix}bin/ruby_builtin_dlls/libffi-8.dll"]
     binaries: ["{prefix}bin/ruby_builtin_dlls/libffi-8.dll"]

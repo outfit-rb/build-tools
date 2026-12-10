@@ -8,8 +8,8 @@ module Outfit
   # gems go, which gems it has, and which Ruby it runs.
   #
   # An app's gems join the ruby's default and bundled gems in Ruby's
-  # own gem folder, <tt>lib/ruby/gems/4.1.0+5</tt> (in <tt>ruby\</tt> on
-  # Windows), where RubyGems and Bundler find them. A gem the
+  # own gem folder, <tt>lib/ruby/gems/4.1.0+5</tt>, where RubyGems and
+  # Bundler find them. A gem the
   # ruby already has at the same version is the ruby's, already
   # audited, and must not be added twice; a gem must suit the ruby's
   # Ruby. The ruby knows all three, so they are read from it rather
@@ -36,7 +36,7 @@ module Outfit
   # SPDX-License-Identifier: MIT-0
   #++
   #   contents = Outfit::RubyContents.read("ruby-4.1.0.x86_64_windows.tar.gz")
-  #   contents.gem_dir                    # => "ruby/lib/ruby/gems/4.1.0+5"
+  #   contents.gem_dir                    # => "lib/ruby/gems/4.1.0+5"
   #   contents.ruby_version               # => "4.1.0.dev"
   #   contents.patchlevel                 # => "-1"
   #   contents.gems.include?("csv-3.3.5") # => true
@@ -107,8 +107,7 @@ module Outfit
     # a Ruby without a shared library, as the iOS ruby's is.
 
     # The ruby's bin folder, where RubyGems writes a gem's executables
-    # (Gem.bindir): beside the gem folder's <tt>lib</tt>, at <tt>bin</tt>,
-    # or <tt>ruby/bin</tt> on Windows.
+    # (Gem.bindir): beside the gem folder's <tt>lib</tt>, at <tt>bin</tt>.
     #
     # === Example
     #
@@ -117,7 +116,7 @@ module Outfit
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   contents.bin_dir # => "ruby/bin"
+    #   contents.bin_dir # => "bin"
     #--
     # SPDX-SnippetEnd
     #++

@@ -207,9 +207,9 @@ class LicenseAuditTest < Minitest::Test
   # either Windows.
   def test_no_entry_owns_a_gnu_mp_dll_on_either_windows
     TestReaders.need(self, :pe)
-    dll = "ruby/bin/ruby_builtin_dlls/libgmp-10.dll"
+    dll = "bin/ruby_builtin_dlls/libgmp-10.dll"
     tree = Dir.mktmpdir("license-audit-windows")
-    FileUtils.mkdir_p(File.join(tree, "ruby/lib/ruby/4.1.0+6"))
+    FileUtils.mkdir_p(File.join(tree, "lib/ruby/4.1.0+6"))
     FileUtils.mkdir_p(File.join(tree, File.dirname(dll)))
     File.binwrite(File.join(tree, dll), Binaries.pe(needed: %w[KERNEL32.dll], payload: "GNU MP: Cannot allocate memory"))
     %w[x64-mingw-ucrt aarch64-mingw-ucrt].each do |platform|
@@ -225,10 +225,10 @@ class LicenseAuditTest < Minitest::Test
   def test_the_notices_of_the_dlls_copied_from_msys2_carry_msys2s_notice
     TestReaders.need(self, :pe)
     tree = Dir.mktmpdir("license-audit-windows")
-    FileUtils.mkdir_p(File.join(tree, "ruby/lib/ruby/4.1.0+6"))
-    FileUtils.mkdir_p(File.join(tree, "ruby/bin/ruby_builtin_dlls"))
-    File.binwrite(File.join(tree, "ruby/bin/ruby_builtin_dlls/libz-1.dll"), Binaries.pe(needed: %w[KERNEL32.dll], payload: LicenseEvidence.of("zlib-msys2-dll")))
-    File.binwrite(File.join(tree, "ruby/bin/ruby_builtin_dlls/libffi-8.dll"), Binaries.pe(needed: %w[KERNEL32.dll], payload: LicenseEvidence.of("libffi-msys2-dll")))
+    FileUtils.mkdir_p(File.join(tree, "lib/ruby/4.1.0+6"))
+    FileUtils.mkdir_p(File.join(tree, "bin/ruby_builtin_dlls"))
+    File.binwrite(File.join(tree, "bin/ruby_builtin_dlls/libz-1.dll"), Binaries.pe(needed: %w[KERNEL32.dll], payload: LicenseEvidence.of("zlib-msys2-dll")))
+    File.binwrite(File.join(tree, "bin/ruby_builtin_dlls/libffi-8.dll"), Binaries.pe(needed: %w[KERNEL32.dll], payload: LicenseEvidence.of("libffi-msys2-dll")))
     audit_run = LicenseAudit.new(platform: "x64-mingw-ucrt", tree:, outfit: "0.0.0", readers: TestReaders.all)
     notices = LicenseAudit::Notices.new(audit_run.call, commit: "5d14416a", map: audit_run.map, version: audit_run.ruby_version)
     text = notices.text
@@ -279,7 +279,7 @@ class LicenseAuditTest < Minitest::Test
 
   def test_the_bundle_a_windows_runtime_carries_is_pinned_too
     TestReaders.need(self, :pe)
-    cert = "ruby/lib/ruby/4.1.0+6/etc/ssl/cert.pem"
+    cert = "lib/ruby/4.1.0+6/etc/ssl/cert.pem"
     tree = Dir.mktmpdir("license-audit-windows")
     FileUtils.mkdir_p(File.join(tree, File.dirname(cert)))
     File.write(File.join(tree, cert), "## Bundle of CA Root Certificates\n")
