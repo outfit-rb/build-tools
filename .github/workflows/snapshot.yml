@@ -57,12 +57,15 @@ jobs:
         with:
           repository: outfit-rb/builds
           ref: ${{ inputs.ref }}
-          path: ${{ runner.temp }}/builds
+          # Under the workspace, as actions/checkout puts every
+          # repository; the commit below adds only the record and the
+          # changelog.
+          path: .outfit-builds
           persist-credentials: false
 
       - name: Read the Ruby pin
         id: pin
-        working-directory: ${{ runner.temp }}/builds
+        working-directory: .outfit-builds
         run: echo "ruby=$(.github/scripts/ruby-pin.sh)" >> "$GITHUB_OUTPUT"
 
       - uses: ruby/setup-ruby@7f797815d8adceb1c412e7abefdd1ab4abc47a5f # v1.335.0
@@ -74,7 +77,7 @@ jobs:
         env:
           RECORD: ${{ inputs.record }}
           CHANGELOG: ${{ inputs.changelog }}
-        run: ruby "$RUNNER_TEMP/builds/tasks/ruby_snapshot.rb" fetch "$RECORD" "$CHANGELOG"
+        run: ruby .outfit-builds/tasks/ruby_snapshot.rb fetch "$RECORD" "$CHANGELOG"
 
       - name: Commit, push, and start CI
         env:
