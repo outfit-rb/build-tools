@@ -1,6 +1,6 @@
 module Outfit
   # What a ruby is built for: a desktop's Platform, or a phone's
-  # (RuntimeBuilder::Mobile::Platform), each named and either Windows or
+  # (RubyBuilder::Mobile::Platform), each named and either Windows or
   # not.
   interface _Target
     def name: () -> String

@@ -2,8 +2,8 @@
 
 class PinWatch
   # The MSYS2 packages that build a Windows runtime (msys2.packages in
-  # runtime/sources.yml), read from the package database of each
-  # repository they come from (databases in runtime/upstreams.yml).
+  # inputs/sources.yml), read from the package database of each
+  # repository they come from (databases in inputs/upstreams.yml).
   #
   # MSYS2 is one rolling repository: it replaces a package with each new
   # build, and a package built against a newer library than the set holds
@@ -29,7 +29,7 @@ class PinWatch
     # (pkgver-pkgrel), and its architecture.
     FILE = /\A(?<name>.+)-(?<version>[^-]+-[^-]+)-[^-]+\.pkg\.tar\.\w+\z/
 
-    # The set runtime/upstreams.yml's +entry+ names.
+    # The set inputs/upstreams.yml's +entry+ names.
     def self.from(entry)
       new(databases: entry.fetch("databases"), mirror: entry.fetch("mirror"))
     end
@@ -69,7 +69,7 @@ class PinWatch
     private def find(index, path)
       repository = File.dirname(path)
       name = Msys2Set.file(path)[:name]
-      index.fetch(repository) { raise Error, "runtime/upstreams.yml names no database of MSYS2's #{repository}" }
+      index.fetch(repository) { raise Error, "inputs/upstreams.yml names no database of MSYS2's #{repository}" }
         .fetch(name) { raise Error, "MSYS2's #{repository} database no longer has #{name}" }
     end
 

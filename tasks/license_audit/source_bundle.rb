@@ -16,7 +16,7 @@ class LicenseAudit
   # app copies, and as one .tar.gz that each release publishes beside
   # that platform's runtime. The runtime's NOTICES names both.
   #
-  # For each component of runtime/licenses.yml that has a source pin and
+  # For each component of inputs/licenses.yml that has a source pin and
   # ships on the platform, a folder holds the pinned source exactly as
   # downloaded (checked against its SHA-256), the license texts, and a
   # BUILD.txt that says how the runtime's copy was built from it and how
@@ -123,18 +123,18 @@ class LicenseAudit
     end
 
     private def libxcrypt_text(pin)
-      require_relative "../runtime_builder"
+      require_relative "../ruby_builder"
       tarball = File.basename(pin.fetch("url"))
       <<~BUILD
         lib/libcrypt.so.2 in Fledge's #{@platform} runtime is libxcrypt
         #{pin.fetch('version')}, built from #{tarball} (SHA-256 #{pin.fetch('sha256')},
-        from #{pin.fetch('url')}) by tasks/runtime_builder.rb
-        (RuntimeBuilder::Linux#build_libxcrypt) at Fledge commit #{commit}, on
+        from #{pin.fetch('url')}) by tasks/ruby_builder.rb
+        (RubyBuilder::Linux#build_libxcrypt) at Fledge commit #{commit}, on
         Ubuntu 24.04 with its gcc:
 
           tar -xJf #{tarball}
           cd #{File.basename(tarball, '.tar.xz')}
-          ./configure --prefix=PREFIX #{RuntimeBuilder::Linux::LIBXCRYPT_CONFIGURE.join(' ')}
+          ./configure --prefix=PREFIX #{RubyBuilder::Linux::LIBXCRYPT_CONFIGURE.join(' ')}
           make
           make install
           strip --strip-unneeded PREFIX/lib/libcrypt.so.2

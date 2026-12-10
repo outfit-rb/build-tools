@@ -13,7 +13,7 @@
 #   ruby test/fixtures/binaries/build.rb [LLVM_BIN]
 #
 # LLVM_BIN, or OUTFIT_LLVM, is the bin folder of the llvm-mingw that
-# runtime/sources.yml pins, which has clang, lld, and llvm-dlltool. The
+# inputs/sources.yml pins, which has clang, lld, and llvm-dlltool. The
 # files are checked in as base64 text, NAME.base64, which
 # test/support/binaries.rb decodes (it says why); run this only to add
 # one to the catalog.

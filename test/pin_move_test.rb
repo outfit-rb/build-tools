@@ -108,12 +108,12 @@ class PinMoveTest < Minitest::Test
   }.freeze
 
   def entries
-    YAML.safe_load_file(File.join(ROOT, "runtime/upstreams.yml")).fetch("watched")
+    YAML.safe_load_file(File.join(ROOT, "inputs/upstreams.yml")).fetch("watched")
   end
 
   def checkout(files = {})
     Dir.mktmpdir do |root|
-      { "runtime/sources.yml" => SOURCES, "runtime/licenses.yml" => LICENSES, "CHANGELOG.md" => CHANGELOG }.merge(files).each do |path, text|
+      { "inputs/sources.yml" => SOURCES, "inputs/licenses.yml" => LICENSES, "CHANGELOG.md" => CHANGELOG }.merge(files).each do |path, text|
         FileUtils.mkdir_p(File.dirname(File.join(root, path)))
         File.write(File.join(root, path), text)
       end
@@ -137,15 +137,15 @@ class PinMoveTest < Minitest::Test
       move = mover(root, Answers.new(LIBFFI => libffi_releases))
       changed = move.call(finding("libffi", "3.5.2", "3.8.1"))
       move.save
-      sources = File.read(File.join(root, "runtime/sources.yml"))
+      sources = File.read(File.join(root, "inputs/sources.yml"))
 
-      assert_equal %w[runtime/sources.yml runtime/licenses.yml CHANGELOG.md], changed.keys
+      assert_equal %w[inputs/sources.yml inputs/licenses.yml CHANGELOG.md], changed.keys
       assert_equal 2, sources.scan("version: 3.8.1\n").size
       assert_equal 2, sources.scan("url: #{LIBFFI_381}\n").size
       assert_equal 2, sources.scan("sha256: #{LIBFFI_381_SHA256}\n").size
       assert_includes sources, "  # libffi, for fiddle.\n"
       assert_includes sources, "other:\n  version: 3.5.2\n"
-      licenses = File.read(File.join(root, "runtime/licenses.yml"))
+      licenses = File.read(File.join(root, "inputs/licenses.yml"))
 
       assert_includes licenses, "as rv-ruby compiles it\n    version: 3.5.2\n    evidence: \"3.5.2\\0\""
       assert_includes licenses, "    version: 3.8.1\n    download: #{LIBFFI_381}\n    evidence: \"3.8.1\\0\""
@@ -155,11 +155,11 @@ class PinMoveTest < Minitest::Test
 
   def test_a_version_with_a_comment_after_it_moves_and_keeps_the_comment
     sources = SOURCES.sub("version: 3.5.2\n", "version: 3.5.2 # libffi's own tag\n")
-    checkout("runtime/sources.yml" => sources) do |root|
+    checkout("inputs/sources.yml" => sources) do |root|
       move = mover(root, Answers.new(LIBFFI => libffi_releases))
       move.call(finding("libffi", "3.5.2", "3.8.1"))
 
-      assert_includes move.read("runtime/sources.yml"), "  libffi:\n    version: 3.8.1 # libffi's own tag\n"
+      assert_includes move.read("inputs/sources.yml"), "  libffi:\n    version: 3.8.1 # libffi's own tag\n"
     end
   end
 
@@ -178,12 +178,12 @@ class PinMoveTest < Minitest::Test
 ],
 },
 ])
-    checkout("runtime/sources.yml" => sources, "runtime/licenses.yml" => "  - id: compiler-rt\n    version: \"20261020\"\n") do |root|
+    checkout("inputs/sources.yml" => sources, "inputs/licenses.yml" => "  - id: compiler-rt\n    version: \"20261020\"\n") do |root|
       move = mover(root, Answers.new("https://api.github.com/repos/mstorsjo/llvm-mingw/releases?per_page=100" => releases))
       move.call(finding("llvm-mingw", "20261020", "20261117"))
 
       assert_equal "llvm-mingw:\n  version: \"20261117\"\n  hosts:\n    x86_64-linux:\n      url: #{new}\n" \
-        "      sha256: e7a15a49a2ea95e9f3d8a9d0cfabe5052a4b10fb4777cc54de5a8c27b64bb701\n", move.read("runtime/sources.yml")
+        "      sha256: e7a15a49a2ea95e9f3d8a9d0cfabe5052a4b10fb4777cc54de5a8c27b64bb701\n", move.read("inputs/sources.yml")
     end
   end
 
@@ -194,7 +194,7 @@ class PinMoveTest < Minitest::Test
       move.call(finding("libffi", "3.5.2", "3.8.1"))
 
       assert_equal [LIBFFI_381], answers.downloaded.uniq
-      assert_equal 2, move.read("runtime/sources.yml").scan("sha256: #{'ab' * 32}\n").size
+      assert_equal 2, move.read("inputs/sources.yml").scan("sha256: #{'ab' * 32}\n").size
     end
   end
 
@@ -205,7 +205,7 @@ class PinMoveTest < Minitest::Test
       error = assert_raises(PinMove::Error) { move.call(finding("libffi", "3.5.2", "3.8.1")) }
 
       assert_equal "#{LIBFFI} lists no asset #{LIBFFI_381}", error.message
-      assert_equal SOURCES, move.read("runtime/sources.yml")
+      assert_equal SOURCES, move.read("inputs/sources.yml")
     end
   end
 
@@ -222,15 +222,15 @@ class PinMoveTest < Minitest::Test
 
   def test_a_pin_named_in_a_pattern_and_a_sha256_beside_its_file
     licenses = "components:\n  - id: ca-certificates\n    version: cacert-2026-03-19\n  - id: ca-certificates-windows\n    version: cacert-2026-03-19\n"
-    checkout("runtime/licenses.yml" => licenses, CA_FIXTURE => "old\n") do |root|
+    checkout("inputs/licenses.yml" => licenses, CA_FIXTURE => "old\n") do |root|
       new_url = "https://curl.se/ca/cacert-2026-11-05.pem"
       sha256 = Digest::SHA256.hexdigest("new\n")
       move = mover(root, Answers.new(new_url => "new\n", "#{new_url}.sha256" => "#{sha256}  cacert-2026-11-05.pem\n"))
       move.call(finding("ca-certificates", "2026-03-19", "2026-11-05"))
-      sources = move.read("runtime/sources.yml")
+      sources = move.read("inputs/sources.yml")
 
       assert_includes sources, "    version: cacert-2026-11-05\n    url: #{new_url}\n    sha256: #{sha256}\n"
-      assert_includes move.read("runtime/licenses.yml"), "version: cacert-2026-11-05"
+      assert_includes move.read("inputs/licenses.yml"), "version: cacert-2026-11-05"
       assert_includes move.read("CHANGELOG.md"), "- Mozilla's CA certificates 2026-11-05, from 2026-03-19.\n"
     end
   end
@@ -259,13 +259,13 @@ class PinMoveTest < Minitest::Test
     bundle = "-----BEGIN CERTIFICATE-----\nnew\n-----END CERTIFICATE-----\n".b
     sha256 = Digest::SHA256.hexdigest(bundle)
     new_url = "https://curl.se/ca/cacert-2026-11-05.pem"
-    checkout("runtime/licenses.yml" => CA_LICENSES, CA_FIXTURE => "old bundle\n") do |root|
+    checkout("inputs/licenses.yml" => CA_LICENSES, CA_FIXTURE => "old bundle\n") do |root|
       answers = Answers.new(new_url => bundle, "#{new_url}.sha256" => "#{sha256}  cacert-2026-11-05.pem\n")
       move = mover(root, answers, "ca-certificates" => { "pins" => ["musl-ruby.ca-certificates"], "fixtures" => [CA_FIXTURE] })
       changed = move.call(finding("ca-certificates", "2026-03-19", "2026-11-05"))
       move.save
-      pinned = YAML.safe_load_file(File.join(root, "runtime/sources.yml")).dig("musl-ruby", "ca-certificates", "sha256")
-      entry = YAML.safe_load_file(File.join(root, "runtime/licenses.yml")).fetch("components").first
+      pinned = YAML.safe_load_file(File.join(root, "inputs/sources.yml")).dig("musl-ruby", "ca-certificates", "sha256")
+      entry = YAML.safe_load_file(File.join(root, "inputs/licenses.yml")).fetch("components").first
 
       assert_includes changed.keys, CA_FIXTURE
       assert_equal [sha256], [pinned, *entry.fetch("sha256").values, Digest::SHA256.file(File.join(root, CA_FIXTURE)).hexdigest].uniq
@@ -274,7 +274,7 @@ class PinMoveTest < Minitest::Test
 
   def test_a_move_refuses_a_ca_bundle_whose_bytes_are_not_the_sha256_upstream_records_for_it
     new_url = "https://curl.se/ca/cacert-2026-11-05.pem"
-    checkout("runtime/licenses.yml" => CA_LICENSES, CA_FIXTURE => "old bundle\n") do |root|
+    checkout("inputs/licenses.yml" => CA_LICENSES, CA_FIXTURE => "old bundle\n") do |root|
       answers = Answers.new(new_url => "other bytes\n", "#{new_url}.sha256" => "#{'cd' * 32}  cacert-2026-11-05.pem\n")
       move = mover(root, answers, "ca-certificates" => { "pins" => ["musl-ruby.ca-certificates"], "fixtures" => [CA_FIXTURE] })
 
@@ -285,7 +285,7 @@ class PinMoveTest < Minitest::Test
 
   def test_the_ca_certificates_upstream_names_the_bundle_the_audit_tests_write_and_it_is_the_pins_file
     fixtures = entries.fetch("ca-certificates").fetch("fixtures")
-    pinned = YAML.safe_load_file(File.join(ROOT, "runtime/sources.yml")).dig("musl-ruby", "ca-certificates", "sha256")
+    pinned = YAML.safe_load_file(File.join(ROOT, "inputs/sources.yml")).dig("musl-ruby", "ca-certificates", "sha256")
 
     assert_equal [CA_FIXTURE], fixtures
     assert_equal pinned, Digest::SHA256.file(File.join(ROOT, CA_FIXTURE)).hexdigest
@@ -298,7 +298,7 @@ class PinMoveTest < Minitest::Test
       move = mover(root, Answers.new({}), also)
       move.call(finding("agp", "9.4.1", "9.5.2"))
 
-      assert_includes move.read("runtime/sources.yml"), "  agp: 9.5.2\n"
+      assert_includes move.read("inputs/sources.yml"), "  agp: 9.5.2\n"
       assert_equal "      AGP = \"9.5.2\"\n", move.read(path)
     end
     checkout(path => "      AGP = \"9.3.0\"\n") do |root|
@@ -310,12 +310,12 @@ class PinMoveTest < Minitest::Test
 
   def test_an_alpine_package_moves_to_the_version_its_branch_serves_and_alone
     sources = "#{SOURCES}alpine-packages:\n  gcc: 15.2.0-r5\n  glib: 2.88.4-r0\n  glib-dev: 2.88.4-r0\n"
-    checkout("runtime/sources.yml" => sources, "runtime/upstreams.yml" => File.read(File.join(ROOT, "runtime/upstreams.yml"))) do |root|
+    checkout("inputs/sources.yml" => sources, "inputs/upstreams.yml" => File.read(File.join(ROOT, "inputs/upstreams.yml"))) do |root|
       move = PinMove.load(root, Answers.new({}))
       changed = move.call(finding("alpine-packages.glib", "2.88.4-r0", "2.88.5-r0"))
 
-      assert_equal ["runtime/sources.yml"], changed.keys, "no Alpine package ships, so CHANGELOG.md stays"
-      assert_equal sources.sub("glib: 2.88.4-r0", "glib: 2.88.5-r0"), move.read("runtime/sources.yml")
+      assert_equal ["inputs/sources.yml"], changed.keys, "no Alpine package ships, so CHANGELOG.md stays"
+      assert_equal sources.sub("glib: 2.88.4-r0", "glib: 2.88.5-r0"), move.read("inputs/sources.yml")
       assert_equal "chore: move Alpine's glib to 2.88.5-r0", move.message(finding("alpine-packages.glib", "2.88.4-r0", "2.88.5-r0")).lines.first.chomp
     end
   end
@@ -334,8 +334,8 @@ class PinMoveTest < Minitest::Test
 
   def alpine_checkout(&)
     sources = "#{SOURCES}alpine-packages:\n  gcc: 15.2.0-r5\n  rust: 1.96.1-r0\n"
-    checkout("runtime/sources.yml" => sources, "runtime/licenses.yml" => ALPINE_LICENSES,
-      "runtime/upstreams.yml" => File.read(File.join(ROOT, "runtime/upstreams.yml")), &)
+    checkout("inputs/sources.yml" => sources, "inputs/licenses.yml" => ALPINE_LICENSES,
+      "inputs/upstreams.yml" => File.read(File.join(ROOT, "inputs/upstreams.yml")), &)
   end
 
   # GCC's libgcc is compiled into the musl runtimes, so its move
@@ -346,8 +346,8 @@ class PinMoveTest < Minitest::Test
       move = PinMove.load(root, Answers.new({}))
       changed = move.call(finding("alpine-packages.gcc", "15.2.0-r5", "15.3.0-r0"))
 
-      assert_equal %w[CHANGELOG.md runtime/licenses.yml runtime/sources.yml], changed.keys.sort
-      assert_equal ALPINE_LICENSES.gsub("15.2.0", "15.3.0"), move.read("runtime/licenses.yml")
+      assert_equal %w[CHANGELOG.md inputs/licenses.yml inputs/sources.yml], changed.keys.sort
+      assert_equal ALPINE_LICENSES.gsub("15.2.0", "15.3.0"), move.read("inputs/licenses.yml")
       assert_includes move.read("CHANGELOG.md"), "- Alpine's gcc 15.3.0-r0, from 15.2.0-r5.\n"
     end
   end
@@ -367,7 +367,7 @@ class PinMoveTest < Minitest::Test
       move = PinMove.load(root, answers)
       move.call(finding("alpine-packages.rust", "1.96.1-r0", "1.100.1-r0"))
 
-      assert_equal ALPINE_LICENSES.gsub("1.96.1", "1.100.1").sub(old, new), move.read("runtime/licenses.yml")
+      assert_equal ALPINE_LICENSES.gsub("1.96.1", "1.100.1").sub(old, new), move.read("inputs/licenses.yml")
     end
   end
 
@@ -418,13 +418,13 @@ class PinMoveTest < Minitest::Test
       "#{dist}/rustc-1.100.1-aarch64-apple-darwin.tar.xz.sha256" => "#{'a3' * 32}  rustc-1.100.1-aarch64-apple-darwin.tar.xz\n",
       "#{dist}/rust-std-1.100.1-aarch64-apple-darwin.tar.xz.sha256" => "#{'a4' * 32}  rust-std-1.100.1-aarch64-apple-darwin.tar.xz\n"
     )
-    checkout(RUST_FILES.merge("runtime/sources.yml" => RUST_SOURCES, "runtime/licenses.yml" => RUST_LICENSES)) do |root|
+    checkout(RUST_FILES.merge("inputs/sources.yml" => RUST_SOURCES, "inputs/licenses.yml" => RUST_LICENSES)) do |root|
       move = PinMove.new(root, entries, answers)
       changed = move.call(finding("rust", "1.99.1", "1.100.1"))
 
-      assert_equal RUST_SOURCES.gsub("1.99.1", "1.100.1").sub("a1" * 32, "a3" * 32).sub("a2" * 32, "a4" * 32), move.read("runtime/sources.yml")
+      assert_equal RUST_SOURCES.gsub("1.99.1", "1.100.1").sub("a1" * 32, "a3" * 32).sub("a2" * 32, "a4" * 32), move.read("inputs/sources.yml")
       assert_equal RUST_LICENSES.gsub("1.99.1", "1.100.1").gsub("58cf8f9c35b355199727627d07ae34a4e2846d67", "20ddd01716a87c0fcf06ae4752d85a4abc15bcdf"),
-        move.read("runtime/licenses.yml")
+        move.read("inputs/licenses.yml")
       RUST_FILES.each { |path, text| assert_equal text.gsub("1.99.1", "1.100.1"), move.read(path), path }
       assert_includes changed.fetch("CHANGELOG.md"), "- Rust 1.100.1, from 1.99.1.\n"
       assert_empty answers.downloaded, "each SHA-256 is the one Rust publishes beside its tarball"
@@ -475,7 +475,7 @@ class PinMoveTest < Minitest::Test
   # its own version and its upstream's.
   def test_msys2_s_set_moves_as_one_with_the_license_entries_of_its_packages
     answers = msys2_answers
-    checkout("runtime/sources.yml" => MSYS2_SOURCES, "runtime/licenses.yml" => MSYS2_LICENSES) do |root|
+    checkout("inputs/sources.yml" => MSYS2_SOURCES, "inputs/licenses.yml" => MSYS2_LICENSES) do |root|
       move = mover(root, answers, MSYS2_ZLIB)
       changed = move.call(finding("msys2", "2026-12-05", "2026-12-08"))
 
@@ -484,8 +484,8 @@ class PinMoveTest < Minitest::Test
           "ucrt64/mingw-w64-ucrt-x86_64-zlib-1.5-1-any.pkg.tar.zst: {sha256: #{'c1' * 32}, signature: #{'d1' * 32}}")
         .sub("clangarm64/mingw-w64-clang-aarch64-zlib-1.4-2-any.pkg.tar.zst: {sha256: #{'a3' * 32}, signature: #{'b3' * 32}}",
           "clangarm64/mingw-w64-clang-aarch64-zlib-1.5-1-any.pkg.tar.zst: {sha256: #{'c1' * 32}, signature: #{'d2' * 32}}")
-      assert_equal expected, move.read("runtime/sources.yml")
-      assert_equal MSYS2_LICENSES.gsub("1.4-2", "1.5-1").gsub("1.4", "1.5"), move.read("runtime/licenses.yml")
+      assert_equal expected, move.read("inputs/sources.yml")
+      assert_equal MSYS2_LICENSES.gsub("1.4-2", "1.5-1").gsub("1.4", "1.5"), move.read("inputs/licenses.yml")
       assert_includes changed.fetch("CHANGELOG.md"), "- MSYS2's packages 2026-12-08, from 2026-12-05.\n"
       assert_equal 2, answers.downloaded.size, "only the new packages' signatures are downloaded"
     end
@@ -494,12 +494,12 @@ class PinMoveTest < Minitest::Test
   # One license entry describes MSYS2's zlib on both platforms, so a set
   # whose two zlibs would differ moves nothing.
   def test_msys2_s_set_whose_platforms_would_differ_in_a_licensed_package_moves_nothing
-    checkout("runtime/sources.yml" => MSYS2_SOURCES, "runtime/licenses.yml" => MSYS2_LICENSES) do |root|
+    checkout("inputs/sources.yml" => MSYS2_SOURCES, "inputs/licenses.yml" => MSYS2_LICENSES) do |root|
       move = mover(root, msys2_answers(arm_zlib: "1.4-3"), MSYS2_ZLIB)
 
       error = assert_raises(PinMove::Error) { move.call(finding("msys2", "2026-12-05", "2026-12-08")) }
       assert_equal "MSYS2's mingw-w64-zlib would differ between platforms (1.5-1, 1.4-3), and zlib-msys2-dll describes it on all", error.message
-      assert_equal MSYS2_SOURCES, move.read("runtime/sources.yml")
+      assert_equal MSYS2_SOURCES, move.read("inputs/sources.yml")
     end
   end
 
@@ -533,7 +533,7 @@ class PinMoveTest < Minitest::Test
     answers
   end
 
-  # What runtime/upstreams.yml says of the set in the small checkout.
+  # What inputs/upstreams.yml says of the set in the small checkout.
   DEBS = { "pins" => ["ubuntu-jammy-packages"], "suites" => %w[jammy-updates jammy], "components" => ["main"], "ships" => false }.freeze
 
   # Ubuntu's packages move as one set, each to the file the first suite
@@ -541,15 +541,15 @@ class PinMoveTest < Minitest::Test
   # set ships, so the changelog is left as it is.
   def test_a_set_of_debian_packages_moves_as_one_to_the_files_the_indexes_name
     answers = Answers.new(debs_answers)
-    checkout("runtime/sources.yml" => DEBS_SOURCES) do |root|
+    checkout("inputs/sources.yml" => DEBS_SOURCES) do |root|
       move = mover(root, answers, "ubuntu-jammy-packages" => DEBS)
       changed = move.call(finding("ubuntu-jammy-packages", "2026-12-05", "2026-12-09"))
 
       expected = DEBS_SOURCES.sub("2026-12-05", "2026-12-09")
         .sub("libc6_2.35-0ubuntu3.19_amd64.deb: #{'a1' * 32}", "libc6_2.35-0ubuntu3.20_amd64.deb: #{'c1' * 32}")
         .sub("libc6_2.35-0ubuntu3.19_arm64.deb: #{'a3' * 32}", "libc6_2.35-0ubuntu3.20_arm64.deb: #{'c2' * 32}")
-      assert_equal expected, move.read("runtime/sources.yml")
-      assert_equal ["runtime/sources.yml"], changed.keys
+      assert_equal expected, move.read("inputs/sources.yml")
+      assert_equal ["inputs/sources.yml"], changed.keys
       assert_empty answers.downloaded, "each SHA-256 is the one the index records"
     end
   end
@@ -573,13 +573,13 @@ class PinMoveTest < Minitest::Test
   def test_a_set_of_debian_packages_that_keeps_a_snapshot_moves_the_snapshots_day_with_it
     index = Zlib.gzip("Package: libxml2\nVersion: 2.12.8\nFilename: pool/main/libx/libxml2/libxml2_2.12.8_amd64.deb\nSHA256: #{'c1' * 32}\n")
     answers = Answers.new("https://deb.debian.org/debian/dists/trixie/main/binary-amd64/Packages.gz" => index)
-    checkout("runtime/sources.yml" => TRIXIE_SOURCES) do |root|
+    checkout("inputs/sources.yml" => TRIXIE_SOURCES) do |root|
       move = mover(root, answers, "debian-trixie-desktop-tools" => { "pins" => ["debian-trixie-desktop-tools"], "suites" => ["trixie"], "components" => ["main"], "ships" => false })
       move.call(finding("debian-trixie-desktop-tools", "2026-12-05", "2026-12-09"))
 
       expected = TRIXIE_SOURCES.sub("2026-12-05", "2026-12-09").sub("libxml2_2.12.7_amd64.deb: #{'a1' * 32}", "libxml2_2.12.8_amd64.deb: #{'c1' * 32}")
         .sub("20261201T000000Z", "20261209T235959Z")
-      assert_equal expected, move.read("runtime/sources.yml")
+      assert_equal expected, move.read("inputs/sources.yml")
     end
   end
 
@@ -600,31 +600,31 @@ class PinMoveTest < Minitest::Test
   end
 
   def test_an_image_moves_its_tag_and_each_digest_from_quays_record_of_that_tag
-    checkout("runtime/sources.yml" => IMAGES) do |root|
+    checkout("inputs/sources.yml" => IMAGES) do |root|
       answers = Answers.new(quay_tag("x86_64", "2026.12.01-1", "44" * 32).merge(quay_tag("aarch64", "2026.12.01-1", "55" * 32)))
       move = mover(root, answers, "manylinux" => { "hold" => nil })
       move.call(finding("manylinux", "2026.11.21-1", "2026.12.01-1"))
 
-      assert_equal IMAGES.gsub("2026.11.21-1", "2026.12.01-1").sub("11" * 32, "44" * 32).sub("22" * 32, "55" * 32), move.read("runtime/sources.yml")
+      assert_equal IMAGES.gsub("2026.11.21-1", "2026.12.01-1").sub("11" * 32, "44" * 32).sub("22" * 32, "55" * 32), move.read("inputs/sources.yml")
       assert_empty answers.downloaded
     end
   end
 
   def test_an_image_whose_new_tag_quay_does_not_list_moves_nothing
-    checkout("runtime/sources.yml" => IMAGES) do |root|
+    checkout("inputs/sources.yml" => IMAGES) do |root|
       empty = "https://quay.io/api/v1/repository/pypa/manylinux_2_28_aarch64/tag/?specificTag=2026.12.01-1&onlyActiveTags=true"
       answers = Answers.new(quay_tag("x86_64", "2026.12.01-1", "44" * 32).merge(empty => JSON.generate("tags" => [], "page" => 1)))
       move = mover(root, answers, "manylinux" => { "hold" => nil })
       error = assert_raises(PinMove::Error) { move.call(finding("manylinux", "2026.11.21-1", "2026.12.01-1")) }
 
       assert_equal "#{empty} lists no tag 2026.12.01-1", error.message
-      assert_equal IMAGES, move.read("runtime/sources.yml")
+      assert_equal IMAGES, move.read("inputs/sources.yml")
     end
   end
 
   def test_an_image_on_a_registry_the_move_cannot_ask_stops_it
     sources = IMAGES.sub("quay.io/pypa/manylinux_2_28_aarch64", "ghcr.io/pypa/manylinux_2_28_aarch64")
-    checkout("runtime/sources.yml" => sources) do |root|
+    checkout("inputs/sources.yml" => sources) do |root|
       move = mover(root, Answers.new(quay_tag("x86_64", "2026.12.01-1", "44" * 32)), "manylinux" => { "hold" => nil })
       error = assert_raises(PinMove::Error) { move.call(finding("manylinux", "2026.11.21-1", "2026.12.01-1")) }
 
@@ -652,28 +652,28 @@ class PinMoveTest < Minitest::Test
   end
 
   def test_an_image_on_docker_hub_moves_its_tag_and_its_digest_from_hubs_record_of_that_tag
-    checkout("runtime/sources.yml" => HUB_IMAGES) do |root|
+    checkout("inputs/sources.yml" => HUB_IMAGES) do |root|
       answers = Answers.new(hub_tag("alpine", "3.24.4", "88" * 32))
       move = mover(root, answers, hub_entries)
       changed = move.call(finding("alpine", "3.24.3", "3.24.4"))
 
-      assert_equal HUB_IMAGES.gsub("3.24.3", "3.24.4").sub("66" * 32, "88" * 32), move.read("runtime/sources.yml")
-      assert_equal ["runtime/sources.yml"], changed.keys
+      assert_equal HUB_IMAGES.gsub("3.24.3", "3.24.4").sub("66" * 32, "88" * 32), move.read("inputs/sources.yml")
+      assert_equal ["inputs/sources.yml"], changed.keys
     end
   end
 
   def test_an_image_under_a_tag_that_moves_takes_the_digest_the_tag_names_now
-    checkout("runtime/sources.yml" => HUB_IMAGES) do |root|
+    checkout("inputs/sources.yml" => HUB_IMAGES) do |root|
       move = mover(root, Answers.new(hub_tag("debian", "trixie-slim", "99" * 32)), hub_entries)
       move.call(finding("debian-trixie-slim", "2026-11-17", "2026-12-01"))
 
-      assert_equal HUB_IMAGES.sub("2026-11-17", "2026-12-01").sub("77" * 32, "99" * 32), move.read("runtime/sources.yml")
+      assert_equal HUB_IMAGES.sub("2026-11-17", "2026-12-01").sub("77" * 32, "99" * 32), move.read("inputs/sources.yml")
     end
   end
 
   def test_a_key_beside_the_url_that_the_move_cannot_know_stops_it
     sources = SOURCES.sub("version: 3.5.2\n    url:", "version: 3.5.2\n    file_sha256: 00\n    url:")
-    checkout("runtime/sources.yml" => sources) do |root|
+    checkout("inputs/sources.yml" => sources) do |root|
       error = assert_raises(PinMove::Error) { mover(root, Answers.new(LIBFFI => libffi_releases)).call(finding("libffi", "3.5.2", "3.8.1")) }
 
       assert_match(/stands beside file_sha256, which a move cannot know\z/, error.message)
@@ -700,8 +700,8 @@ class PinMoveTest < Minitest::Test
     sources = "mobile:\n  ndk:\n    version: r30\n    revision: 30.0.16248370\n    hosts:\n      x86_64-linux:\n        url: #{old}\n        sha256: #{OLD_SHA256}\n"
     tool = "[tools.\"http:android-ndk\"]\nversion = \"r30\"\nplatforms.linux-x64 = { url = \"#{old}\", checksum = \"sha256:#{OLD_SHA256}\" }\n"
     files = {
-"runtime/sources.yml" => sources,
-"runtime/licenses.yml" => "components:\n  - id: compiler-rt-ndk\n    version: r30\n",
+"inputs/sources.yml" => sources,
+"inputs/licenses.yml" => "components:\n  - id: compiler-rt-ndk\n    version: r30\n",
 "mise.android.toml" => tool,
 "ndk.rb" => "RECOMMENDED = \"30.0.16248370\"\n",
 }
@@ -718,11 +718,11 @@ class PinMoveTest < Minitest::Test
       move.call(finding("ndk", "30.0.16248370", "31.0.2"))
 
       assert_equal "mobile:\n  ndk:\n    version: r31\n    revision: 31.0.2\n    hosts:\n      x86_64-linux:\n        url: #{new}\n        sha256: #{'ab' * 32}\n",
-        move.read("runtime/sources.yml")
+        move.read("inputs/sources.yml")
       assert_equal "[tools.\"http:android-ndk\"]\nversion = \"r31\"\nplatforms.linux-x64 = { url = \"#{new}\", checksum = \"sha256:#{'ab' * 32}\" }\n",
         move.read("mise.android.toml")
       assert_equal "RECOMMENDED = \"31.0.2\"\n", move.read("ndk.rb")
-      assert_includes move.read("runtime/licenses.yml"), "version: r31\n"
+      assert_includes move.read("inputs/licenses.yml"), "version: r31\n"
       assert_includes move.read("CHANGELOG.md"), "- NDK r31, from r30.\n"
     end
   end
@@ -773,17 +773,17 @@ class PinMoveTest < Minitest::Test
   # A newer release than the one a reverted move took the pin to may
   # hold the fix, and its move clears the hold.
   def test_a_move_past_the_release_a_reverted_move_took_the_pin_to_clears_its_hold
-    checkout("runtime/upstreams.yml" => HELD) do |root|
+    checkout("inputs/upstreams.yml" => HELD) do |root|
       move = mover(root, Answers.new({ LIBFFI => libffi_releases }), "libffi" => SMALL.fetch("libffi").merge("reverted" => { "version" => "3.8.0" }))
       changed = move.call(finding("libffi", "3.5.2", "3.8.1"))
 
-      assert_includes changed.keys, "runtime/upstreams.yml"
-      assert_equal %w[zlib], PinHold.listed(move.read("runtime/upstreams.yml")).keys
+      assert_includes changed.keys, "inputs/upstreams.yml"
+      assert_equal %w[zlib], PinHold.listed(move.read("inputs/upstreams.yml")).keys
     end
   end
 
   def test_a_move_to_the_release_a_reverted_move_took_the_pin_to_is_refused
-    checkout("runtime/upstreams.yml" => HELD) do |root|
+    checkout("inputs/upstreams.yml" => HELD) do |root|
       move = mover(root, Answers.new({ LIBFFI => libffi_releases }), "libffi" => SMALL.fetch("libffi").merge("reverted" => { "version" => "3.8.1" }))
 
       error = assert_raises(PinMove::Error) { move.call(finding("libffi", "3.5.2", "3.8.1")) }
@@ -792,7 +792,7 @@ class PinMoveTest < Minitest::Test
   end
 
   def test_the_move_gives_each_upstream_its_hold_from_the_reverted_list
-    checkout("runtime/sources.yml" => File.read(File.join(ROOT, "runtime/sources.yml")), "runtime/upstreams.yml" => "#{File.read(File.join(ROOT, 'runtime/upstreams.yml')).sub(/^reverted:.*\z/m, '')}#{HELD[/^reverted:.*\z/m]}") do |root|
+    checkout("inputs/sources.yml" => File.read(File.join(ROOT, "inputs/sources.yml")), "inputs/upstreams.yml" => "#{File.read(File.join(ROOT, 'inputs/upstreams.yml')).sub(/^reverted:.*\z/m, '')}#{HELD[/^reverted:.*\z/m]}") do |root|
       move = PinMove.load(root, Answers.new({}))
 
       assert_match(/was reverted/, assert_raises(PinMove::Error) { move.call(finding("zlib", "1.3.2", "1.3.3")) }.message)
@@ -825,7 +825,7 @@ class PinMoveTest < Minitest::Test
     licenses = "components:\n  - id: ruby\n    version: 4.1.0dev (master 9edafa91ca)\n    download: #{OLD_SNAPSHOT}\n" \
       "    embedded:\n      - files: [launcher]\n        evidence: \"9edafa91ca\"\n" \
       "  - id: ruby-win32-fledge\n    version: 4.1.0dev (master 9edafa91ca)\n    download: #{OLD_SNAPSHOT}\n"
-    checkout("runtime/sources.yml" => sources, "runtime/licenses.yml" => licenses) do |root|
+    checkout("inputs/sources.yml" => sources, "inputs/licenses.yml" => licenses) do |root|
       tarball = File.join(root, "snapshot-master.tar.gz")
       File.open(tarball, "wb") do |file|
         Zlib::GzipWriter.wrap(file) do |gzip|
@@ -860,9 +860,9 @@ class PinMoveTest < Minitest::Test
       kept = "https://github.com/setdef/Fledge/releases/download/inputs-ruby-master-20261207-21ee43fb1e/snapshot-master.tar.gz"
 
       assert_equal [["#{RubySnapshot::BASE}snapshot-master.tar.gz", SNAPSHOT_SHA]], downloads.asked
-      assert_equal %w[runtime/sources.yml runtime/licenses.yml], changed.keys
-      assert_equal 4, move.read("runtime/sources.yml").scan("url: #{kept}\n    sha256: #{SNAPSHOT_SHA}").size
-      assert_equal 2, move.read("runtime/licenses.yml").scan("download: #{kept}\n").size
+      assert_equal %w[inputs/sources.yml inputs/licenses.yml], changed.keys
+      assert_equal 4, move.read("inputs/sources.yml").scan("url: #{kept}\n    sha256: #{SNAPSHOT_SHA}").size
+      assert_equal 2, move.read("inputs/licenses.yml").scan("download: #{kept}\n").size
       assert_equal [["inputs-ruby-master-20261207-21ee43fb1e", tarball]], move.keeps.map { |keep| keep.values_at("tag", "file") }
       assert_includes move.keeps.first.fetch("notes"), SNAPSHOT_SHA
     end
@@ -904,10 +904,10 @@ class PinMoveTest < Minitest::Test
   # move: each licenses entry names the pin's version, and each pattern
   # of each other file captures it.
   def test_every_movable_pin_is_named_where_the_move_will_look
-    licenses = File.read(File.join(ROOT, "runtime/licenses.yml")).split(/(?=^  - id: )/)
+    licenses = File.read(File.join(ROOT, "inputs/licenses.yml")).split(/(?=^  - id: )/)
     movable_parts.each do |_, entry, version, licensed|
       entry.fetch("licenses", []).each do |id|
-        assert licenses.any? { |text| text.start_with?("  - id: #{id}\n") && text.include?(licensed) }, "runtime/licenses.yml's #{id} names no #{licensed}"
+        assert licenses.any? { |text| text.start_with?("  - id: #{id}\n") && text.include?(licensed) }, "inputs/licenses.yml's #{id} names no #{licensed}"
       end
       entry.fetch("also", {}).each do |path, patterns|
         text = File.read(File.join(ROOT, path))
@@ -924,8 +924,8 @@ class PinMoveTest < Minitest::Test
   # entry's version out of the evidence the license audit looks for in
   # the same file (a C string, between NULs).
   def test_every_compiled_library_has_an_entry_the_move_can_read_its_version_into
-    components = YAML.safe_load_file(File.join(ROOT, "runtime/licenses.yml")).fetch("components")
-    sources = YAML.safe_load_file(File.join(ROOT, "runtime/sources.yml"))
+    components = YAML.safe_load_file(File.join(ROOT, "inputs/licenses.yml")).fetch("components")
+    sources = YAML.safe_load_file(File.join(ROOT, "inputs/sources.yml"))
     compiled = entries.reject { |_, entry| held?(entry) }.flat_map do |_, entry|
       entry.fetch("compiled", {}).flat_map do |platform, libraries|
         builds = entry.fetch("pins").map { |pin| sources.dig(*pin.split("."), "platforms", platform, "build") || "upstream" }
@@ -934,8 +934,8 @@ class PinMoveTest < Minitest::Test
     end
     compiled.group_by(&:first).each do |id, reads|
       component = components.find { |each| each.fetch("id") == id }
-      assert_equal reads.map { |read| read[1] }.sort, component&.fetch("platforms")&.sort, "runtime/licenses.yml's #{id} describes the platforms the move reads it from"
-      assert_equal reads.flat_map { |read| read[2] }.uniq, Array(component["ruby_build"]), "runtime/licenses.yml's #{id} describes the build the move reads it from alone"
+      assert_equal reads.map { |read| read[1] }.sort, component&.fetch("platforms")&.sort, "inputs/licenses.yml's #{id} describes the platforms the move reads it from"
+      assert_equal reads.flat_map { |read| read[2] }.uniq, Array(component["ruby_build"]), "inputs/licenses.yml's #{id} describes the build the move reads it from alone"
       evidence = component.fetch("embedded").map { |embedded| embedded.fetch("evidence") }
       reads.each do |_, platform, _, library|
         found = evidence.map { |text| "\0#{text}\0".b[Regexp.new(library.fetch("version").b), "version"] }
@@ -951,8 +951,8 @@ class PinMoveTest < Minitest::Test
   # of Gradle regenerates (tasks/gradle_dependencies.rb).
   RECORDS = %w[
     CHANGELOG.md
-    runtime/sources.yml
-    runtime/licenses.yml
+    inputs/sources.yml
+    inputs/licenses.yml
     runtime/mobile/android/gradle/verification-metadata.xml
     runtime/mobile/android-app-verification-metadata.xml
     test/fixtures/pin_watch
@@ -962,7 +962,7 @@ class PinMoveTest < Minitest::Test
 
   # A line that names the version a pin holds today goes false when the
   # move moves the pin, unless the move rewrites it too: so outside the
-  # files above, only a file runtime/upstreams.yml gives the move (also),
+  # files above, only a file inputs/upstreams.yml gives the move (also),
   # or says names the version as a fact about that version (named), may.
   def test_a_movable_pin_is_named_only_where_the_move_rewrites_it
     named = movable_parts.flat_map { |name, entry, version| named_where_a_move_leaves_it(name, entry, version) }
@@ -977,7 +977,7 @@ class PinMoveTest < Minitest::Test
   # proof, with no person there to list it. So those files are listed,
   # and this holds the version that failed.
   def test_a_pin_may_move_to_a_version_the_checkout_names_for_itself
-    entries = YAML.safe_load_file(File.join(ROOT, "runtime/upstreams.yml")).fetch("watched")
+    entries = YAML.safe_load_file(File.join(ROOT, "inputs/upstreams.yml")).fetch("watched")
     assert_empty named_where_a_move_leaves_it("zlib", entries.fetch("zlib"), "1.4")
   end
 

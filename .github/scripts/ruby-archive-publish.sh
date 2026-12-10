@@ -57,7 +57,7 @@ trap 'rm -f "$notes"' EXIT
   echo "so it runs on glibc 2.35 or later, with YJIT and ZJIT."
   if [ -n "${OUTFIT_RUN_URL:-}" ]; then echo "Built by $OUTFIT_RUN_URL."; fi
   echo
-  echo "Not a version of Fledge. Kept for runtime/sources.yml to pin by URL and SHA-256."
+  echo "Not a version of Fledge. Kept for inputs/sources.yml to pin by URL and SHA-256."
   echo
   echo '```'
   for asset in "${assets[@]}"; do

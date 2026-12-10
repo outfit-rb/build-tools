@@ -50,7 +50,7 @@ os = ["linux/x64"]
 platforms.linux-x64 = { url = "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13%2B9/OpenJDK21U-jdk_x64_linux_hotspot_21.0.13_9.tar.gz", checksum = "sha256:d7f5d5cf865a2902b70ff549b97586a7d3f234e016f041ab447ea740c7d66d1c" }
 
 # fledge android project compiles a gem's extension with the NDK the
-# Android runtime is built with: runtime/sources.yml's pin, which
+# Android runtime is built with: inputs/sources.yml's pin, which
 # test/contributor_tools_test.rb keeps equal to this.
 [tools."http:android-ndk"]
 version = "r30"

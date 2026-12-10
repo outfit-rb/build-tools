@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # Prints RUBY_PLATFORM as the runtime for PLATFORM, a Fledge target
-# such as arm64-darwin, reports it: the arch runtime/licenses.yml's
+# such as arm64-darwin, reports it: the arch inputs/licenses.yml's
 # platforms give it, which the license audit holds every runtime build
 # to. A macOS Ruby names its platform for the macOS it was built on
 # (arm64-darwin25 on macOS 26), so a move of that Ruby's pin to a build
@@ -12,10 +12,10 @@
 set -euo pipefail
 
 platform=$1
-licenses="$(cd "$(dirname "$0")/../.." && pwd)/runtime/licenses.yml"
+licenses="$(cd "$(dirname "$0")/../.." && pwd)/inputs/licenses.yml"
 arch=$(awk -v name="$platform:" '$1 == name && match($0, /[{ ]arch: [^,}]*/) { print substr($0, RSTART + 7, RLENGTH - 7) }' "$licenses")
 if [ -z "$arch" ]; then
-  echo "runtime/licenses.yml gives no arch for the platform $platform" >&2
+  echo "inputs/licenses.yml gives no arch for the platform $platform" >&2
   exit 1
 fi
 echo "$arch"

@@ -6,4 +6,4 @@
 # Kept byte for byte, with the CRLF they hold: the Windows batch file
 # Gradle generates, and NSIS's license as NSIS ships it.
 /lib/outfit/templates/android/gradlew.bat -text
-/runtime/notices/nsis/COPYING -text
+/inputs/notices/nsis/COPYING -text

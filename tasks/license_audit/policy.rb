@@ -16,7 +16,7 @@ class LicenseAudit
   # the runtime carries in notices/sources/, is allowed under its own
   # license, since carrying source asks nothing of the app.
   class Policy
-    # A policy that reads source pins from +sources+ (runtime/sources.yml)
+    # A policy that reads source pins from +sources+ (inputs/sources.yml)
     # and reports each violation to +violate+, with its rule, path, and
     # message.
     def initialize(sources, violate)
@@ -40,7 +40,7 @@ class LicenseAudit
       when :source_offer
         return if published?(component)
 
-        @violate.call("policy", where, "#{component.id} is #{component.license}, which asks for its source, and needs a source pin in runtime/sources.yml")
+        @violate.call("policy", where, "#{component.id} is #{component.license}, which asks for its source, and needs a source pin in inputs/sources.yml")
       when :shared_library
         check_shared_library(component, report, where)
       else
@@ -54,7 +54,7 @@ class LicenseAudit
         return @violate.call("policy", where, "#{component.id} is #{component.license}, allowed only as a separate shared library, but ships as #{component.kind}")
       end
 
-      @violate.call("policy", where, "#{component.id} is #{component.license} and needs a source pin in runtime/sources.yml") unless @sources.key?(component.source.to_s)
+      @violate.call("policy", where, "#{component.id} is #{component.license} and needs a source pin in inputs/sources.yml") unless @sources.key?(component.source.to_s)
       report.owned(component).each do |path|
         next if report.symlink?(path) && link_to_own_file?(component, path, report)
 
@@ -81,7 +81,7 @@ class LicenseAudit
     # component whose own source Fledge publishes and which is not
     # Fledge's, and the library's source must be published too.
     private def check_linked(component, report, where)
-      @violate.call("policy", where, "#{component.id} is #{component.license} and needs a source pin in runtime/sources.yml") unless published?(component)
+      @violate.call("policy", where, "#{component.id} is #{component.license} and needs a source pin in inputs/sources.yml") unless published?(component)
       report.embedded_in(component).each do |path|
         owner = report.owners[path]
         next if owner && !owner.first_party && published?(owner)
@@ -96,7 +96,7 @@ class LicenseAudit
     # must be the source of a pin Fledge publishes, and lie in the
     # runtime's notices/sources/, where no program loads it.
     private def check_source(component, report, where)
-      @violate.call("policy", where, "#{component.id} is the source of nothing runtime/sources.yml pins") unless published?(component)
+      @violate.call("policy", where, "#{component.id} is the source of nothing inputs/sources.yml pins") unless published?(component)
       report.owned(component).each do |path|
         next if path.start_with?("#{SourceBundle::FOLDER}/") && !report.binaries.key?(path)
 

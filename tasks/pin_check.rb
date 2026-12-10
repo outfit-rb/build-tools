@@ -12,11 +12,11 @@ require_relative "pin_watch"
 # proves the rest.
 #
 # A move takes each new SHA-256 from upstream's record of it, without
-# downloading the file, and rewrites runtime/licenses.yml's entries for
+# downloading the file, and rewrites inputs/licenses.yml's entries for
 # what the pin builds. So each file whose URL the move put in
-# runtime/sources.yml is downloaded, into a folder of its own, and has
+# inputs/sources.yml is downloaded, into a folder of its own, and has
 # to match its SHA-256, as every build that fetches it will require; and
-# each entry of runtime/licenses.yml that runtime/upstreams.yml names for
+# each entry of inputs/licenses.yml that inputs/upstreams.yml names for
 # the pin (licenses, and release's licenses) has to name the release the
 # pin moved to, as the license audit of every runtime built from it will
 # require.
@@ -24,9 +24,9 @@ require_relative "pin_watch"
 #   PinCheck.new(before:, after:, entry:, cache: DownloadCache.new(dir)).problems("3.8.1")
 #   # => [] when the move passes
 class PinCheck
-  # The texts of runtime/sources.yml and runtime/licenses.yml before the
+  # The texts of inputs/sources.yml and inputs/licenses.yml before the
   # move and after it, as hashes of path to text; the pin's entry of
-  # runtime/upstreams.yml; and a cache to download with
+  # inputs/upstreams.yml; and a cache to download with
   # (DownloadCache#fetch).
   def initialize(before:, after:, entry:, cache:)
     @before = before
@@ -41,10 +41,10 @@ class PinCheck
     downloads + licenses(to).compact
   end
 
-  # Each file new to runtime/sources.yml, downloaded and checked.
+  # Each file new to inputs/sources.yml, downloaded and checked.
   private def downloads
-    old = pinned(YAML.safe_load(@before.fetch("runtime/sources.yml")))
-    (pinned(YAML.safe_load(@after.fetch("runtime/sources.yml"))) - old).uniq.filter_map do |url, sha256|
+    old = pinned(YAML.safe_load(@before.fetch("inputs/sources.yml")))
+    (pinned(YAML.safe_load(@after.fetch("inputs/sources.yml"))) - old).uniq.filter_map do |url, sha256|
       @cache.fetch(url, sha256)
       nil
     rescue Outfit::Error => e
@@ -53,18 +53,18 @@ class PinCheck
   end
 
   private def licenses(to)
-    components = YAML.safe_load(@after.fetch("runtime/licenses.yml")).fetch("components").to_h { |component| [component.fetch("id"), component] }
+    components = YAML.safe_load(@after.fetch("inputs/licenses.yml")).fetch("components").to_h { |component| [component.fetch("id"), component] }
     # The license map names an Alpine package's upstream version, as the
     # move writes it (PinWatch::Upstream#released).
     released = @entry["package"] ? PinWatch::AlpinePackage.upstream(to) : to
     named = @entry.fetch("licenses", []).map { |id| [id, released] }
     if (release = @entry["release"])
-      name = YAML.safe_load(@after.fetch("runtime/sources.yml")).dig(*@entry.fetch("pins").first.split("."), release.fetch("field")).to_s
+      name = YAML.safe_load(@after.fetch("inputs/sources.yml")).dig(*@entry.fetch("pins").first.split("."), release.fetch("field")).to_s
       named += release.fetch("licenses", []).map { |id| [id, name] }
     end
     named.map do |id, version|
-      component = components[id] or next "runtime/licenses.yml has no entry #{id}"
-      "runtime/licenses.yml's #{id} does not name #{version}" unless component.to_s.include?(version)
+      component = components[id] or next "inputs/licenses.yml has no entry #{id}"
+      "inputs/licenses.yml's #{id} does not name #{version}" unless component.to_s.include?(version)
     end
   end
 
@@ -109,14 +109,14 @@ if $PROGRAM_NAME == __FILE__
   root = File.expand_path("..", __dir__)
   report, name = ARGV
   finding = JSON.parse(File.read(report)).find { |each| each["name"] == name } or abort "#{report} has no #{name}"
-  paths = %w[runtime/sources.yml runtime/licenses.yml]
+  paths = %w[inputs/sources.yml inputs/licenses.yml]
   before = paths.to_h do |path|
     text, status = Open3.capture2("git", "show", "HEAD:#{path}", chdir: root)
     abort "git show HEAD:#{path} failed" unless status.success?
     [path, text]
   end
-  file = YAML.safe_load_file(File.join(root, "runtime/upstreams.yml"))
-  entry = PinWatch.watched(file.fetch("watched"), YAML.safe_load_file(File.join(root, "runtime/sources.yml"))).fetch(name)
+  file = YAML.safe_load_file(File.join(root, "inputs/upstreams.yml"))
+  entry = PinWatch.watched(file.fetch("watched"), YAML.safe_load_file(File.join(root, "inputs/sources.yml"))).fetch(name)
   after = (paths + entry.fetch("verified", {}).keys).to_h { |path| [path, File.read(File.join(root, path))] }
   problems = Dir.mktmpdir("pin-check") do |folder|
     PinCheck.new(before:, after:, entry:, cache: DownloadCache.new(folder)).problems(finding.fetch("newer"))

@@ -5,7 +5,7 @@
 #   spike/permissive branch (58edf27d27912d062ccfa5c4960533a220c9eb24).
 #++
 
-# Downloads one input runtime/sources.yml pins, checked against its
+# Downloads one input inputs/sources.yml pins, checked against its
 # SHA-256, into the download cache (DownloadCache.folder), and prints
 # where it is. When the pin's url fails, each of its mirrors is tried in
 # order, checked against the same SHA-256. Exits nonzero, printing
@@ -16,13 +16,13 @@
 #
 # KEY... is the path to the pin in sources.yml, such as
 # "ruby platforms x86_64-linux" or "replaceability musl".
-require_relative "../../tasks/runtime_builder"
+require_relative "../../tasks/ruby_builder"
 
-pin = RuntimeBuilder.new.sources.dig(*ARGV) or abort "no pin at #{ARGV.join(' ')} in runtime/sources.yml"
+pin = RubyBuilder.new.sources.dig(*ARGV) or abort "no pin at #{ARGV.join(' ')} in inputs/sources.yml"
 out = $stdout
 $stdout = $stderr
 begin
-  out.puts RuntimeBuilder.new.fetch_pin(pin)
+  out.puts RubyBuilder.new.fetch_pin(pin)
 rescue Outfit::Error => e
   abort "fetch_pin: #{e.message}"
 end

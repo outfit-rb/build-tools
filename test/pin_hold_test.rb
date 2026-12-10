@@ -4,7 +4,7 @@ require_relative "test_helper"
 require_relative "../tasks/pin_hold"
 
 # Which releases the pin watch holds pins back from, from the moves
-# reverted on trunk, and how runtime/upstreams.yml lists them.
+# reverted on trunk, and how inputs/upstreams.yml lists them.
 class PinHoldTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
   RUN = "https://github.com/setdef/Fledge/actions/runs/1"
@@ -65,7 +65,7 @@ class PinHoldTest < Minitest::Test
   end
 
   def test_runtime_upstreams_yml_ends_with_its_reverted_list
-    text = File.read(File.join(ROOT, "runtime/upstreams.yml"))
+    text = File.read(File.join(ROOT, "inputs/upstreams.yml"))
 
     assert_equal text, PinHold.render(text, PinHold.listed(text))
   end

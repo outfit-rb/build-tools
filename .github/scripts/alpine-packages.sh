@@ -8,7 +8,7 @@
 #                               binutils, whose objdump the license
 #                               audit reads compiled files with
 #
-# Each package's version is pinned in runtime/sources.yml, under
+# Each package's version is pinned in inputs/sources.yml, under
 # alpine-packages, beside this script's checkout, where the pin move can
 # rewrite it, and installed as NAME~UPSTREAM: the pinned version with
 # its build number (-rN) taken off, which apk takes as a prefix and so
@@ -27,7 +27,7 @@ case "${1:?usage: alpine-packages.sh build}" in
     exit 2
     ;;
 esac
-sources="$(dirname "$0")/../../runtime/sources.yml"
+sources="$(dirname "$0")/../../inputs/sources.yml"
 set --
 for name in $names; do
   version=$(awk -v name="$name:" '

@@ -7,7 +7,7 @@ require_relative "support/ruby_source_pin"
 require_relative "../tasks/ruby_archive"
 
 class RubyArchiveTest < Minitest::Test
-  SOURCES = YAML.safe_load_file(File.join(RuntimeBuilder::ROOT, "runtime", "sources.yml"))
+  SOURCES = YAML.safe_load_file(File.join(RubyBuilder::ROOT, "inputs", "sources.yml"))
 
   # Stands in for the builder, keeping the commands it would run and
   # answering a download with its file name.
@@ -144,7 +144,7 @@ class RubyArchiveTest < Minitest::Test
     Dir.mktmpdir do |dir|
       prefix = File.join(dir, "ruby", "4.1.0-preview1")
       work = File.join(dir, "work")
-      ruby = archive("x86_64-linux", work, RuntimeBuilder.new(platform: Outfit::Platform.find("x86_64-linux"), work:))
+      ruby = archive("x86_64-linux", work, RubyBuilder.new(platform: Outfit::Platform.find("x86_64-linux"), work:))
       rust = LicenseEvidence.of("rust-std-fledge")
       openssl = SOURCES.dig("musl-ruby", "openssl", "version")
       files = {

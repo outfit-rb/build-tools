@@ -11,8 +11,8 @@ A phone runs no program of Fledge's, so a phone's runtime is Ruby as a library: 
 | Android's file layout | `library_links.c`, `commands.c`, `ruby_program.c` | links Ruby's tree to the native libraries Android installed, places each ABI's files, and runs gems' commands through Ruby's program |
 | certificates | `openssl_certificates.c` | points OpenSSL at the CA bundle the runtime carries, as rv's portable Rubies do, unless `PORTABLE_RUBY_SSL_CERT_FILE` points at another |
 | Android's Java | `runtime/mobile/android/.../FledgeRuby.java` | unpacks the app's archive from the APK's assets, sets `HOME`, and starts Ruby on the main thread or a thread of its own |
-| the build | `tasks/runtime_builder/mobile.rb`, `ios.rb`, `android.rb`, `ruby_source.rb` | cross-builds Ruby and its libraries for each target, applies Fledge's edits to Ruby's source, and packs the XCFramework or AAR |
-| the pins | `runtime/sources.yml`, `mobile` | Ruby's tarball, OpenSSL, libyaml, libffi, the CA bundle, Xcode, the NDK, Gradle, the Android Gradle plugin, XcodeGen, and bundletool |
+| the build | `tasks/ruby_builder/mobile.rb`, `ios.rb`, `android.rb`, `ruby_source.rb` | cross-builds Ruby and its libraries for each target, applies Fledge's edits to Ruby's source, and packs the XCFramework or AAR |
+| the pins | `inputs/sources.yml`, `mobile` | Ruby's tarball, OpenSSL, libyaml, libffi, the CA bundle, Xcode, the NDK, Gradle, the Android Gradle plugin, XcodeGen, and bundletool |
 
 ## The embedding API
 
@@ -44,7 +44,7 @@ Every phone program's Ruby holds the main thread (ADR 105), so a program that ru
 
 ## Ruby's source, edited
 
-A cross build needs what Ruby's build doesn't do, so `ruby_source.rb` applies scripted edits to Ruby's source before configuring it, each with a test of its own: naming where libruby is for an embedder, reading a command through its link (for Android's gem commands), titling the process within its own memory, finding a linked extension by its file's path, and working where Android's seccomp filter refuses some calls. A new Ruby means checking each edit again; `test/ruby_source_test.rb` and `test/mobile_runtime_test.rb` name them.
+A cross build needs what Ruby's build doesn't do, so `ruby_source.rb` applies scripted edits to Ruby's source before configuring it, each with a test of its own: naming where libruby is for an embedder, reading a command through its link (for Android's gem commands), titling the process within its own memory, finding a linked extension by its file's path, and working where Android's seccomp filter refuses some calls. A new Ruby means checking each edit again; `test/ruby_source_test.rb` and `test/mobile_ruby_test.rb` name them.
 
 ## Traps
 

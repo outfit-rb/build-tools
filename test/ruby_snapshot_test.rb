@@ -56,7 +56,7 @@ class RubySnapshotTest < Minitest::Test
 
   # The real files, so a change to their shape fails here first.
   def test_moves_each_from_source_ruby_pin_to_the_snapshot_and_nothing_else
-    before = File.read(File.join(ROOT, "runtime", "sources.yml"))
+    before = File.read(File.join(ROOT, "inputs", "sources.yml"))
     after = snapshot.pin(before)
     pins = YAML.safe_load(after)
 
@@ -84,7 +84,7 @@ class RubySnapshotTest < Minitest::Test
 
   def test_pins_the_kept_copy_as_it_pins_the_days_tarball
     kept = snapshot.kept("setdef/Fledge", "21ee43fb1e")
-    pins = YAML.safe_load(kept.pin(File.read(File.join(ROOT, "runtime", "sources.yml"))))
+    pins = YAML.safe_load(kept.pin(File.read(File.join(ROOT, "inputs", "sources.yml"))))
 
     RubySnapshot::FROM_SOURCE.each do |path|
       assert_equal kept.url, pins.dig(*path, "url")
@@ -93,7 +93,7 @@ class RubySnapshotTest < Minitest::Test
   end
 
   def test_moves_the_audits_entry_of_the_from_source_rubys_revision_and_download
-    before = File.read(File.join(ROOT, "runtime", "licenses.yml"))
+    before = File.read(File.join(ROOT, "inputs", "licenses.yml"))
     kept = snapshot.kept("setdef/Fledge", "21ee43fb1e")
     after = kept.licenses(before, "21ee43fb1e")
     components = YAML.safe_load(after).fetch("components")
@@ -106,7 +106,7 @@ class RubySnapshotTest < Minitest::Test
   end
 
   def test_an_audit_that_cannot_be_moved_fails
-    before = File.read(File.join(ROOT, "runtime", "licenses.yml"))
+    before = File.read(File.join(ROOT, "inputs", "licenses.yml"))
 
     assert_raises(RubySnapshot::Error) { snapshot.licenses(before.sub("  - id: ruby\n", "  - id: ruby-elsewhere\n"), "21ee43fb1e") }
     revision = YAML.safe_load(before).fetch("components").find { |c| c.fetch("id") == "ruby" }.fetch("embedded").first.fetch("evidence")
@@ -119,7 +119,7 @@ class RubySnapshotTest < Minitest::Test
   # Fledge builds from the same snapshot, so its entry names that
   # snapshot too.
   def test_moves_the_version_and_download_of_the_entries_that_name_the_same_source
-    before = File.read(File.join(ROOT, "runtime", "licenses.yml"))
+    before = File.read(File.join(ROOT, "inputs", "licenses.yml"))
     kept = snapshot.kept("setdef/Fledge", "21ee43fb1e")
     components = YAML.safe_load(kept.licenses(before, "21ee43fb1e")).fetch("components")
 

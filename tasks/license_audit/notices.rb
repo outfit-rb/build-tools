@@ -15,11 +15,11 @@ class LicenseAudit
   # the same files publishes it unchanged: the address of a release's
   # source bundle has TAG in it, which the header says how to read.
   #
-  # A license text comes from the component's folder in runtime/notices/
+  # A license text comes from the component's folder in inputs/notices/
   # (copied in below), from the license files a bundled gem ships in its
   # own folder, or, for a default gem, from Ruby's own COPYING and LEGAL.
   # #missing lists the components whose text none of these holds, which
-  # RuntimeBuilder refuses to ship.
+  # RubyBuilder refuses to ship.
   #
   # With +archive+, the file is the Ruby archive's (tasks/ruby_archive.rb),
   # and it
@@ -27,7 +27,7 @@ class LicenseAudit
   # the archive holds no other file; each LGPL library's source is in the
   # archive's own notices/sources/.
   class Notices
-    NOTICES = File.join(ROOT, "runtime", "notices")
+    NOTICES = File.join(ROOT, "inputs", "notices")
     RELEASES = "https://github.com/outfit-rb/builds/releases/download"
     LICENSE_FILE = /\A(?:LICEN[CS]E|COPYING|BSDL|MIT-LICENSE|PSFL|LEGAL|license_of_)/i
     RUBY_LICENSES = ["Ruby", "Ruby OR BSD-2-Clause", "BSD-2-Clause OR Ruby"].freeze

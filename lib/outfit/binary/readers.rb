@@ -16,7 +16,7 @@ module Outfit
     # license audit, which reads every format of every platform's runtime
     # on one Linux computer in CI, uses LLVM's own llvm-objdump and
     # llvm-readobj, from the llvm-mingw or Android NDK that
-    # <tt>runtime/sources.yml</tt> pins (#llvm).
+    # <tt>inputs/sources.yml</tt> pins (#llvm).
     #
     # === Example
     #
@@ -90,7 +90,7 @@ module Outfit
       def self.llvm(bin)
         objdump = File.join(bin, "llvm-objdump")
         new(commands: { elf: objdump, macho: objdump, pe: File.join(bin, "llvm-readobj") },
-          install: "#{bin} needs LLVM's llvm-objdump and llvm-readobj, as the llvm-mingw runtime/sources.yml pins has them.")
+          install: "#{bin} needs LLVM's llvm-objdump and llvm-readobj, as the llvm-mingw inputs/sources.yml pins has them.")
       end
 
       # Whether a tool here reads +format+.

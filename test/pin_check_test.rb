@@ -31,8 +31,8 @@ class PinCheckTest < Minitest::Test
   def licenses(version) = "components:\n  - id: libffi-mobile\n    version: #{version}\n"
 
   def check(cache, licensed: "3.8.1", entry: { "pins" => ["mobile.libffi"], "licenses" => ["libffi-mobile"] })
-    before = { "runtime/sources.yml" => sources(OLD, "aa"), "runtime/licenses.yml" => licenses("3.5.2") }
-    after = { "runtime/sources.yml" => sources(NEW, "bb"), "runtime/licenses.yml" => licenses(licensed) }
+    before = { "inputs/sources.yml" => sources(OLD, "aa"), "inputs/licenses.yml" => licenses("3.5.2") }
+    after = { "inputs/sources.yml" => sources(NEW, "bb"), "inputs/licenses.yml" => licenses(licensed) }
     PinCheck.new(before:, after:, entry:, cache:).problems("3.8.1")
   end
 
@@ -48,8 +48,8 @@ class PinCheckTest < Minitest::Test
   end
 
   def test_an_entry_of_the_license_map_that_does_not_name_the_new_release_fails
-    assert_equal ["runtime/licenses.yml's libffi-mobile does not name 3.8.1"], check(Cache.new(NEW), licensed: "3.5.2")
-    assert_equal ["runtime/licenses.yml has no entry libffi-musl"],
+    assert_equal ["inputs/licenses.yml's libffi-mobile does not name 3.8.1"], check(Cache.new(NEW), licensed: "3.5.2")
+    assert_equal ["inputs/licenses.yml has no entry libffi-musl"],
       check(Cache.new(NEW), entry: { "pins" => ["mobile.libffi"], "licenses" => ["libffi-mobile", "libffi-musl"] })
   end
 
@@ -57,8 +57,8 @@ class PinCheckTest < Minitest::Test
   # build number apk adds.
   def test_an_entry_of_an_alpine_package_names_its_upstream_version
     entry = { "pins" => ["mobile.libffi"], "package" => "libffi", "licenses" => ["libffi-mobile"] }
-    before = { "runtime/sources.yml" => sources(OLD, "aa"), "runtime/licenses.yml" => licenses("3.5.2") }
-    after = { "runtime/sources.yml" => sources(NEW, "bb"), "runtime/licenses.yml" => licenses("3.8.1") }
+    before = { "inputs/sources.yml" => sources(OLD, "aa"), "inputs/licenses.yml" => licenses("3.5.2") }
+    after = { "inputs/sources.yml" => sources(NEW, "bb"), "inputs/licenses.yml" => licenses("3.8.1") }
 
     assert_empty PinCheck.new(before:, after:, entry:, cache: Cache.new(NEW)).problems("3.8.1-r2")
   end
@@ -67,8 +67,8 @@ class PinCheckTest < Minitest::Test
   # each new file and its signature are downloaded and checked.
   def test_each_new_file_of_an_msys2_set_and_its_signature_are_checked
     msys2 = -> (file, sha256) { "msys2:\n  packages:\n    version: \"2026-12-05\"\n    x64-mingw-ucrt:\n      mingw/ucrt64/#{file}: {sha256: #{sha256}, signature: #{sha256.tr('a', 'b')}}\n" }
-    before = { "runtime/sources.yml" => msys2.call("foo-2.0-1-any.pkg.tar.zst", "a" * 64), "runtime/licenses.yml" => licenses("2.0") }
-    after = { "runtime/sources.yml" => msys2.call("foo-2.1-1-any.pkg.tar.zst", "ac" * 32), "runtime/licenses.yml" => licenses("2.1") }
+    before = { "inputs/sources.yml" => msys2.call("foo-2.0-1-any.pkg.tar.zst", "a" * 64), "inputs/licenses.yml" => licenses("2.0") }
+    after = { "inputs/sources.yml" => msys2.call("foo-2.1-1-any.pkg.tar.zst", "ac" * 32), "inputs/licenses.yml" => licenses("2.1") }
     entry = { "pins" => ["msys2.packages"], "mirror" => "https://repo.msys2.org" }
     url = "https://repo.msys2.org/mingw/ucrt64/foo-2.1-1-any.pkg.tar.zst"
     cache = Cache.new(url)
@@ -85,8 +85,8 @@ class PinCheckTest < Minitest::Test
       "debs:\n  version: \"2026-12-05\"\n  archives:\n    aarch64-linux: https://ports.ubuntu.com/ubuntu-ports\n  packages:\n" \
         "    aarch64-linux:\n      pool/main/m/make/make_4.3-4.1build1_arm64.deb: #{'a' * 64}\n      pool/main/g/glibc/#{file}: #{sha256}\n"
     end
-    before = { "runtime/sources.yml" => debs.call("libc6_2.35-0ubuntu3.19_arm64.deb", "b" * 64), "runtime/licenses.yml" => licenses("2.0") }
-    after = { "runtime/sources.yml" => debs.call("libc6_2.35-0ubuntu3.20_arm64.deb", "c" * 64), "runtime/licenses.yml" => licenses("2.0") }
+    before = { "inputs/sources.yml" => debs.call("libc6_2.35-0ubuntu3.19_arm64.deb", "b" * 64), "inputs/licenses.yml" => licenses("2.0") }
+    after = { "inputs/sources.yml" => debs.call("libc6_2.35-0ubuntu3.20_arm64.deb", "c" * 64), "inputs/licenses.yml" => licenses("2.0") }
     url = "https://ports.ubuntu.com/ubuntu-ports/pool/main/g/glibc/libc6_2.35-0ubuntu3.20_arm64.deb"
     cache = Cache.new
 
@@ -100,6 +100,6 @@ class PinCheckTest < Minitest::Test
   def test_an_entry_of_a_release_names_the_release_the_pin_now_carries
     entry = { "pins" => ["mobile.libffi"], "release" => { "field" => "version", "licenses" => ["libffi-mobile"] } }
 
-    assert_equal ["runtime/licenses.yml's libffi-mobile does not name r30"], check(Cache.new(NEW), entry:)
+    assert_equal ["inputs/licenses.yml's libffi-mobile does not name r30"], check(Cache.new(NEW), entry:)
   end
 end

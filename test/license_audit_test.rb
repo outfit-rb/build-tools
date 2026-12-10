@@ -11,7 +11,7 @@ require "stringio"
 
 # The license audit against small runtime trees shaped like a Linux
 # runtime, built from real (minimal) ELF files and gem specifications,
-# and checked against the real runtime/licenses.yml. CI runs it against
+# and checked against the real inputs/licenses.yml. CI runs it against
 # the four real runtimes and the whole trees they come from.
 class LicenseAuditTest < Minitest::Test
   # The Rust and the OpenSSL that Fledge's build of Ruby, which the glibc
@@ -20,8 +20,8 @@ class LicenseAuditTest < Minitest::Test
 
   # The revision the license audit looks for in a Ruby Fledge built.
   REVISION = RubySourcePin.revision
-  OPENSSL = YAML.safe_load_file(File.expand_path("../runtime/sources.yml", __dir__)).dig("musl-ruby", "openssl", "version")
-  ZLIB = YAML.safe_load_file(File.expand_path("../runtime/sources.yml", __dir__)).dig("musl-ruby", "zlib", "version")
+  OPENSSL = YAML.safe_load_file(File.expand_path("../inputs/sources.yml", __dir__)).dig("musl-ruby", "openssl", "version")
+  ZLIB = YAML.safe_load_file(File.expand_path("../inputs/sources.yml", __dir__)).dig("musl-ruby", "zlib", "version")
   ARCH = "lib/ruby/4.1.0+5/x86_64-linux"
 
   def setup
@@ -180,8 +180,8 @@ class LicenseAuditTest < Minitest::Test
     [name, { "version" => "1.0", "url" => "https://example.com/#{name}.tar.gz", "sha256" => "3" * 64 }]
   end.freeze
 
-  # The audit of the tree with +components+ added to runtime/licenses.yml
-  # and PINS to runtime/sources.yml.
+  # The audit of the tree with +components+ added to inputs/licenses.yml
+  # and PINS to inputs/sources.yml.
   def audit_with(components)
     Dir.mktmpdir do |directory|
       map = YAML.safe_load_file(LicenseAudit::MAP)
@@ -334,7 +334,7 @@ class LicenseAuditTest < Minitest::Test
   # no launcher, no Fledge code in bin/ruby. The audit reads
   # it as that build, whatever the platform's Ruby pin names.
   def write_archive_tree
-    pins = YAML.safe_load_file(File.expand_path("../runtime/sources.yml", __dir__)).fetch("musl-ruby")
+    pins = YAML.safe_load_file(File.expand_path("../inputs/sources.yml", __dir__)).fetch("musl-ruby")
     openssl = pins.dig("openssl", "version")
     libyaml = pins.dig("libyaml", "version")
     write("bin/ruby", Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "ruby 4.1.0preview1 (revision #{REVISION}) #{OUTFIT_RUST} GCC: (Ubuntu 11.4.0)"))
@@ -436,7 +436,7 @@ class LicenseAuditTest < Minitest::Test
     assert_equal({ "upstream" => %w[any two], "fledge" => %w[any two], "other" => %w[any other] }, ids)
   end
 
-  # A pin's move rewrites the entries runtime/upstreams.yml names by id,
+  # A pin's move rewrites the entries inputs/upstreams.yml names by id,
   # so an id names one entry: two builds of one component are two ids,
   # and a move of one cannot rewrite the other.
   def test_two_entries_of_one_id_are_refused
@@ -760,7 +760,7 @@ class LicenseAuditTest < Minitest::Test
   def test_every_platforms_ruby_owns_its_description
     Dir.mktmpdir do |tree|
       File.write(File.join(tree, "RUBY_DESCRIPTION"), DESCRIPTION)
-      [*Outfit::Platform.names, *RuntimeBuilder::Mobile::PLATFORMS.keys].each do |platform|
+      [*Outfit::Platform.names, *RubyBuilder::Mobile::PLATFORMS.keys].each do |platform|
         report = LicenseAudit.new(platform:, tree:, fledge: "0.0.0").call
 
         assert_equal ["ruby", false], report.owners.fetch("RUBY_DESCRIPTION").then { |owner| [owner.id, owner.first_party] }, platform
@@ -814,17 +814,17 @@ class LicenseAuditTest < Minitest::Test
   end
 
   # The bytes each mobile runtime's one library holds of what is linked
-  # into it, as runtime/licenses.yml's evidence says: Ruby's revision,
+  # into it, as inputs/licenses.yml's evidence says: Ruby's revision,
   # OpenSSL's version string, libyaml's, BLAKE3's, and libffi's, which
   # move with their pins.
-  MOBILE_LIBRARY = YAML.safe_load_file(File.expand_path("../runtime/licenses.yml", __dir__)).fetch("components")
+  MOBILE_LIBRARY = YAML.safe_load_file(File.expand_path("../inputs/licenses.yml", __dir__)).fetch("components")
     .select { |component| Array(component["platforms"]).include?("ios") }
     .flat_map { |component| Array(component["embedded"]).map { |embedded| embedded["evidence"] } }.compact.join(" ")
 
-  # What runtime/licenses.yml says marks the library +id+ in a phone's
+  # What inputs/licenses.yml says marks the library +id+ in a phone's
   # runtime, which moves with its pin.
   def mobile_evidence(id)
-    YAML.safe_load_file(File.expand_path("../runtime/licenses.yml", __dir__)).fetch("components")
+    YAML.safe_load_file(File.expand_path("../inputs/licenses.yml", __dir__)).fetch("components")
       .find { |component| component["id"] == id }.fetch("embedded").first.fetch("evidence")
   end
 

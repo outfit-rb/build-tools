@@ -14,7 +14,7 @@ A platform's copyleft runtime (ADR 108) is `fledge-runtime-VERSION-PLATFORM-copy
 
 A Fledge that has no SHA-256 for a runtime refuses to download it. `Runtimes#at_hand` is the no-network form, for `--from`, which must not download.
 
-`RuntimeContents.read` lists an archive with `tar` and reads its `rbconfig.rb` and `RUBY_DESCRIPTION` without unpacking it: the Ruby version and patch level, the arch, the gem folder and the gems it holds, its shared libraries, its RubyGems plugins, its executables, and its extension API folder. Gems, Linkage, and the CLI's Ruby check all read these instead of guessing.
+`RubyContents.read` lists an archive with `tar` and reads its `rbconfig.rb` and `RUBY_DESCRIPTION` without unpacking it: the Ruby version and patch level, the arch, the gem folder and the gems it holds, its shared libraries, its RubyGems plugins, its executables, and its extension API folder. Gems, Linkage, and the CLI's Ruby check all read these instead of guessing.
 
 ## What a runtime holds
 
@@ -30,38 +30,38 @@ A Fledge that has no SHA-256 for a runtime refuses to download it. `Runtimes#at_
 
 ## Where each platform's Ruby comes from
 
-`runtime/sources.yml` pins every input by version and SHA-256, and says which build of Ruby each platform starts from.
+`inputs/sources.yml` pins every input by version and SHA-256, and says which build of Ruby each platform starts from.
 
-`tasks/ruby_archive.rb` builds a Ruby from source, with `ruby-build`'s pins in `sources.yml`. Each macOS and glibc Linux runtime's build runs it, and a Windows runtime's build does the same in MSYS2 (`RuntimeBuilder::WindowsRuby`), so every desktop platform's Ruby is Fledge's. Each platform's `build: fledge` in `sources.yml` tells the license audit which build's components to expect.
+`tasks/ruby_archive.rb` builds a Ruby from source, with `ruby-build`'s pins in `sources.yml`. Each macOS and glibc Linux runtime's build runs it, and a Windows runtime's build does the same in MSYS2 (`RubyBuilder::WindowsRuby`), so every desktop platform's Ruby is Fledge's. Each platform's `build: fledge` in `sources.yml` tells the license audit which build's components to expect.
 
-The rest of a runtime build is the same on every platform: compile the launchers with hardening flags and check the result has the protections its platform allows (`RuntimeBuilder::Hardening`); prune what no Ruby code reads, and gems' build leftovers, while keeping every default and bundled gem (`::Pruning`); install `runtime/rubygems/operating_system.rb` as RubyGems' defaults, so the runtime looks for gems only in its gem folder; write `RUBY_DESCRIPTION`; run the license audit; and pack the archive.
+The rest of a runtime build is the same on every platform: compile the launchers with hardening flags and check the result has the protections its platform allows (`RubyBuilder::Hardening`); prune what no Ruby code reads, and gems' build leftovers, while keeping every default and bundled gem (`::Pruning`); install `runtime/rubygems/operating_system.rb` as RubyGems' defaults, so the runtime looks for gems only in its gem folder; write `RUBY_DESCRIPTION`; run the license audit; and pack the archive.
 
-`RuntimeBuilder::Key` records everything a build depends on (the pins, the launcher's sources, the build tasks, the toolchain's versions), and a build whose key matches the last one reuses its runtime, saying so; a mismatch names what changed.
+`RubyBuilder::Key` records everything a build depends on (the pins, the launcher's sources, the build tasks, the toolchain's versions), and a build whose key matches the last one reuses its runtime, saying so; a mismatch names what changed.
 
-A `RuntimeBuilder` made with `copyleft: true` builds a Linux or Windows platform's copyleft runtime (ADR 108) the same way, whole, in a work folder of its own, so that the two runtimes of a platform build on one computer without taking each other's place. Its archive, SBOM, NOTICES, and source bundle carry `-copyleft` after the platform's name, and its notices send a recipient to its own source bundle. On glibc Linux it unpacks the Ruby that the default runtime's build kept (`RuntimeBuilder::BuiltRuby`), since the two Rubies have the same inputs; on musl Linux and Windows it compiles Ruby again, as every build there does.
+A `RubyBuilder` made with `copyleft: true` builds a Linux or Windows platform's copyleft runtime (ADR 108) the same way, whole, in a work folder of its own, so that the two runtimes of a platform build on one computer without taking each other's place. Its archive, SBOM, NOTICES, and source bundle carry `-copyleft` after the platform's name, and its notices send a recipient to its own source bundle. On glibc Linux it unpacks the Ruby that the default runtime's build kept (`RubyBuilder::BuiltRuby`), since the two Rubies have the same inputs; on musl Linux and Windows it compiles Ruby again, as every build there does.
 
-CI builds each glibc Linux platform's copyleft runtime right after its default one, in the same step, and the two travel in one artifact, `runtime-PLATFORM`, since they have the same inputs and the plan decides once whether to build or reuse them; a release publishes both (`RuntimeBuilder.released`). CI builds no musl Linux or Windows copyleft runtime, since its build would compile a second Ruby with the same inputs as the default's.
+CI builds each glibc Linux platform's copyleft runtime right after its default one, in the same step, and the two travel in one artifact, `runtime-PLATFORM`, since they have the same inputs and the plan decides once whether to build or reuse them; a release publishes both (`RubyBuilder.released`). CI builds no musl Linux or Windows copyleft runtime, since its build would compile a second Ruby with the same inputs as the default's.
 
 ## Where AppImage's runtime comes from
 
-Every Linux runtime's `tools/appimage-runtime` is AppImage's type 2 runtime, which `RuntimeBuilder::AppImageRuntime` builds from the source of the release `sources.yml` pins, as AppImage's scripts build it but for their patch to libfuse (`RuntimeBuilder::AppImageRuntime` says why), with each library it links taken from a pin. Each of AppImage's builds links the versions its scripts list and the packages Alpine served on the day it ran, so a fix to one of those libraries reached an app only after AppImage built again. Fledge's build links the fix once the library's pin moves, and a move of zlib's pin changes Ruby's zlib extension and this program together.
+Every Linux runtime's `tools/appimage-runtime` is AppImage's type 2 runtime, which `RubyBuilder::AppImageRuntime` builds from the source of the release `sources.yml` pins, as AppImage's scripts build it but for their patch to libfuse (`RubyBuilder::AppImageRuntime` says why), with each library it links taken from a pin. Each of AppImage's builds links the versions its scripts list and the packages Alpine served on the day it ran, so a fix to one of those libraries reached an app only after AppImage built again. Fledge's build links the fix once the library's pin moves, and a move of zlib's pin changes Ruby's zlib extension and this program together.
 
-It links musl statically, so it builds in Alpine. A musl runtime's build, already in Alpine, builds it in place. The glibc image has no musl, so `.github/scripts/glibc-runtime.sh` builds it in the Alpine image the musl runtimes build in before it enters the glibc image, and names the file in `OUTFIT_APPIMAGE_RUNTIME`; the glibc build stops when no such file exists.
+It links musl statically, so it builds in Alpine. A musl runtime's build, already in Alpine, builds it in place. The glibc image has no musl, so `.github/scripts/glibc-ruby.sh` builds it in the Alpine image the musl runtimes build in before it enters the glibc image, and names the file in `OUTFIT_APPIMAGE_RUNTIME`; the glibc build stops when no such file exists.
 
 ## The tasks
 
 | Task | What it does |
 | - | - |
-| `rake runtime[PLATFORM]` | builds this computer's runtime, or PLATFORM's (such as `android` on a Mac or Linux), into `tmp/runtime` |
-| `rake runtime[PLATFORM,copyleft]` | builds PLATFORM's copyleft runtime into `tmp/runtime`, for a Linux or Windows platform |
-| `rake runtime:prove[PLATFORM]` | builds the runtime and runs CI's checks of apps built from it, before the push of a runtime change |
+| `rake ruby[PLATFORM]` | builds this computer's runtime, or PLATFORM's (such as `android` on a Mac or Linux), into `tmp/ruby` |
+| `rake ruby[PLATFORM,copyleft]` | builds PLATFORM's copyleft runtime into `tmp/ruby`, for a Linux or Windows platform |
+| `rake ruby:prove[PLATFORM]` | builds the runtime and runs CI's checks of apps built from it, before the push of a runtime change |
 
 ## Traps
 
 - **A runtime builds only on the platform it is for,** except Android's.
 - **A runtime's glibc floor is 2.28.** The Linux build names any of the runtime's files that needs a newer glibc, since every app built on that runtime would inherit the need.
-- **A runtime holds no version of Fledge's.** Its file names hold the version of the release that publishes it, and nothing in it does: its notices and SBOM list the commit that built it, its top folder and its source bundle's folder are named for the platform alone, and the iOS framework's bundle version is Ruby's. So one runtime ships unchanged in every release whose runtime files are the ones it was built from: a run that takes it from an earlier run names its files for its own version (`RuntimeBuilder#name_assets`), and a version commit's run takes every runtime from its parent's run (`tasks/ci_plan.rb`). A build in a container is given the commit as `OUTFIT_COMMIT` (`LicenseAudit.commit`).
-- **Pins move together.** A Ruby pin appears in several places; `runtime/upstreams.yml` says which pins each upstream moves, and [Project tools](project-tools.md) moves them.
+- **A runtime holds no version of Fledge's.** Its file names hold the version of the release that publishes it, and nothing in it does: its notices and SBOM list the commit that built it, its top folder and its source bundle's folder are named for the platform alone, and the iOS framework's bundle version is Ruby's. So one runtime ships unchanged in every release whose runtime files are the ones it was built from: a run that takes it from an earlier run names its files for its own version (`RubyBuilder#name_assets`), and a version commit's run takes every runtime from its parent's run (`tasks/ci_plan.rb`). A build in a container is given the commit as `OUTFIT_COMMIT` (`LicenseAudit.commit`).
+- **Pins move together.** A Ruby pin appears in several places; `inputs/upstreams.yml` says which pins each upstream moves, and [Project tools](project-tools.md) moves them.
 ## What this part doesn't do
 
 - Build a runtime during `fledge build`. Developers never compile Ruby.

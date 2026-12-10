@@ -71,7 +71,7 @@ namespace :lint do
   end
 
   # The compiler checks the launcher's warnings, and runs its static
-  # analyzer, when rake runtime builds it, which needs Ruby's headers;
+  # analyzer, when rake ruby builds it, which needs Ruby's headers;
   # formatting needs nothing, so it runs in the gate.
   desc "Check the launcher's and the mobile embedding API's C formatting with clang-format"
   task :c do

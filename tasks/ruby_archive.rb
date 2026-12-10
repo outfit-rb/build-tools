@@ -2,7 +2,7 @@
 
 require "fileutils"
 require "open3"
-require_relative "runtime_builder"
+require_relative "ruby_builder"
 
 # Builds the relocatable CRuby for glibc Linux and macOS, which a
 # runtime's build runs and the Unix recipe copies a runtime from, and
@@ -10,7 +10,7 @@ require_relative "runtime_builder"
 # folder, ruby/VERSION/, a prefix of Ruby's own layout: bin/, include/,
 # lib/ with the shared libruby and lib/ruby, and libexec/cert.pem.
 #
-# The Ruby is built as the musl runtimes' is (RuntimeBuilder::RubyBuild),
+# The Ruby is built as the musl runtimes' is (RubyBuilder::RubyBuild),
 # from ruby-build's ruby pin and musl-ruby's library pins, with YJIT and
 # ZJIT, by the Rust compiler ruby-build pins. On glibc Linux, bin/ruby
 # links libxcrypt, built from its pin as a runtime builds it, from
@@ -29,8 +29,8 @@ class RubyArchive
     "arm64-darwin" => "darwin64-arm64-cc",
   }.freeze
 
-  def initialize(platform: Outfit::Platform.local, work: File.join(RuntimeBuilder::ROOT, "tmp", "ruby-archive"),
-    builder: RuntimeBuilder.new(platform:, work:)
+  def initialize(platform: Outfit::Platform.local, work: File.join(RubyBuilder::ROOT, "tmp", "ruby-archive"),
+    builder: RubyBuilder.new(platform:, work:)
   )
     @platform = platform
     @work = work
@@ -47,7 +47,7 @@ class RubyArchive
 
   # Builds, prunes, and checks the Ruby, and returns its prefix, which a
   # macOS or glibc Linux runtime copies its Ruby from, as it would from
-  # an unpacked archive (RuntimeBuilder::Unix).
+  # an unpacked archive (RubyBuilder::Unix).
   def ruby
     FileUtils.rm_rf(build_dir)
     prefix = build(self.prefix)
@@ -77,7 +77,7 @@ class RubyArchive
   # The prefix the libraries Ruby's extensions link statically were
   # built into, with their headers, static libraries, and pkg-config
   # files, which a runtime keeps for gems to compile against
-  # (RuntimeBuilder::Unix::GEM_LIBRARIES) and the archive leaves out.
+  # (RubyBuilder::Unix::GEM_LIBRARIES) and the archive leaves out.
   def deps
     File.join(build_dir, "deps")
   end
@@ -89,7 +89,7 @@ class RubyArchive
   end
 
   # Removes from +prefix+ what a runtime removes from the Ruby it copies,
-  # with the code the runtimes use (RuntimeBuilder::Pruning), since no
+  # with the code the runtimes use (RubyBuilder::Pruning), since no
   # program reads it and the license audit then need not account for it:
   # debug symbols, the static libraries and headers of gems under
   # lib/ruby, documentation, the Java sources of JRuby's nkf, and a gem
@@ -100,19 +100,19 @@ class RubyArchive
   # them.
   def prune(prefix)
     ruby = File.join(prefix, "lib", "ruby")
-    removed = RuntimeBuilder::Pruning.prune(ruby, bundled_gems)
-    RuntimeBuilder::Pruning.prune_bin(File.join(prefix, "bin"), removed)
-    RuntimeBuilder::Pruning.strip_extensions(@builder, ruby) if linux?
+    removed = RubyBuilder::Pruning.prune(ruby, bundled_gems)
+    RubyBuilder::Pruning.prune_bin(File.join(prefix, "bin"), removed)
+    RubyBuilder::Pruning.strip_extensions(@builder, ruby) if linux?
     Dir.glob(File.join(prefix, "lib", "libruby*.{so.*,dylib}")).reject { |library| File.symlink?(library) }
-      .each { |library| RuntimeBuilder::Pruning.strip_libruby(@builder, library) }
+      .each { |library| RubyBuilder::Pruning.strip_libruby(@builder, library) }
   end
 
   # The bundled gems of the Ruby this archive is built from, as its own
-  # source lists them (gems/bundled_gems), and not as runtime/sources.yml
+  # source lists them (gems/bundled_gems), and not as inputs/sources.yml
   # lists those of the Ruby a runtime copies: the archive's Ruby may be
   # newer, and pruning by the older list would remove a gem it bundles.
   def bundled_gems
-    RuntimeBuilder::Pruning.bundled_gems(File.join(build_dir, "sources", "ruby"))
+    RubyBuilder::Pruning.bundled_gems(File.join(build_dir, "sources", "ruby"))
   end
 
   # Audits +prefix+ against the license policy as the runtimes are, and
@@ -154,11 +154,11 @@ class RubyArchive
   # configure finds no OpenSSL.
   def ruby_build(xcrypt)
     options = ["--enable-zjit", *(["ac_cv_lib_z_uncompress=no", "LIBS=-ldl"] if linux?)]
-    RuntimeBuilder::RubyBuild.new(builder: @builder, build_dir:, pins:,
+    RubyBuilder::RubyBuild.new(builder: @builder, build_dir:, pins:,
       openssl_target: OPENSSL_TARGETS.fetch(@platform.name), options:, library_path: xcrypt,
-      ldflags: linux? ? ["-static-libgcc", *RuntimeBuilder::Hardening::RUBY_LINK.fetch(:glibc)].join(" ") : nil,
-      certificates: RuntimeBuilder::SystemCertificates,
-      env: environment(xcrypt), make_options: linux? ? RuntimeBuilder::RubyBuild::Relocatable::PIE : [])
+      ldflags: linux? ? ["-static-libgcc", *RubyBuilder::Hardening::RUBY_LINK.fetch(:glibc)].join(" ") : nil,
+      certificates: RubyBuilder::SystemCertificates,
+      env: environment(xcrypt), make_options: linux? ? RubyBuilder::RubyBuild::Relocatable::PIE : [])
   end
 
   # Rewrites what Ruby's install recorded of the build folder, in
@@ -194,7 +194,7 @@ class RubyArchive
   end
 
   private def build(prefix)
-    xcrypt = linux? ? RuntimeBuilder::Linux.build_libxcrypt(@builder, build_dir) : nil
+    xcrypt = linux? ? RubyBuilder::Linux.build_libxcrypt(@builder, build_dir) : nil
     ruby_build(xcrypt).call(prefix)
     install_libcrypt(xcrypt, prefix) if xcrypt
     relocate(prefix, xcrypt)
@@ -306,7 +306,7 @@ class RubyArchive
     raise "#{ruby} has a RUNPATH, which LD_LIBRARY_PATH overrides" if dynamic.include?("(RUNPATH)")
     raise "#{ruby} has no RPATH of $ORIGIN/../lib" unless dynamic.include?("Library rpath: [$ORIGIN/../lib]")
 
-    foreign = dynamic.scan(/\(NEEDED\)\s+Shared library: \[([^\]]+)\]/).flatten.grep_v(RuntimeBuilder::Linux::ALLOWED)
+    foreign = dynamic.scan(/\(NEEDED\)\s+Shared library: \[([^\]]+)\]/).flatten.grep_v(RubyBuilder::Linux::ALLOWED)
     raise "#{ruby} needs libraries the archive does not hold: #{foreign.join(', ')}" unless foreign.empty?
   end
 

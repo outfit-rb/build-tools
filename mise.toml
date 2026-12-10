@@ -21,7 +21,7 @@ fetch_remote_versions_timeout = "5m"
 
 [tools]
 # Fledge runs on Ruby's master until Ruby 4.1.0 is out, as its runtimes'
-# Ruby is built from it (runtime/sources.yml's ruby-master). On macOS and
+# Ruby is built from it (inputs/sources.yml's ruby-master). On macOS and
 # Linux, mise's ruby-dev compiles it, once, and keeps that build until
 # mise uninstall ruby@ruby-dev. Once Ruby 4.1.0 is out, ruby-dev becomes
 # "latest", Ruby's newest release, along with the Ruby that README.md and
@@ -81,7 +81,7 @@ jq = "1.8.2"
 # iOS device and Simulator, and Android's arm64-v8a and x86_64), and
 # rust_lengths' for the desktop. The release CI's
 # RUST_TOOLCHAIN names, which the pin watch moves with ruby-build's
-# Rust (runtime/upstreams.yml, rust). mise
+# Rust (inputs/upstreams.yml, rust). mise
 # installs it with rustup, which checks every component it downloads
 # against the SHA-256 that release's manifest lists
 # (channel-rust-1.100.1.toml). x64 Windows's Rust is in mise.rust.toml,
@@ -116,8 +116,8 @@ windows-x64 = { asset_pattern = "alibi-x64-mingw-ucrt.zip" }
 windows-arm64 = { asset_pattern = "alibi-aarch64-mingw-ucrt.zip" }
 
 # patchelf removes the RUNPATH of the build's deps folder from openssl.so,
-# zlib.so, and fiddle.so when rake runtime builds a Linux runtime
-# (tasks/runtime_builder/linux.rb), and sets bin/ruby's RUNPATH
+# zlib.so, and fiddle.so when rake ruby builds a Linux runtime
+# (tasks/ruby_builder/linux.rb), and sets bin/ruby's RUNPATH
 # (tasks/ruby_archive.rb). The same release as CI's Ubuntu package, 0.18.0, from
 # NixOS/patchelf's own static builds, by the SHA-256 of each asset as
 # downloaded when it was pinned; the release publishes no checksums. It
@@ -129,9 +129,9 @@ platforms.linux-x64 = { url = "https://github.com/NixOS/patchelf/releases/downlo
 platforms.linux-arm64 = { url = "https://github.com/NixOS/patchelf/releases/download/0.18.0/patchelf-0.18.0-aarch64.tar.gz", checksum = "sha256:ae13e2effe077e829be759182396b931d8f85cfb9cfe9d49385516ea367ef7b2", bin_path = "bin" }
 
 # crane, go-containerregistry's, unpacks the image a glibc Linux runtime
-# is built in, by the digest runtime/sources.yml pins (manylinux), on a
+# is built in, by the digest inputs/sources.yml pins (manylinux), on a
 # computer without docker, for bubblewrap to enter
-# (.github/scripts/glibc-runtime.sh). By the SHA-256 the release's
+# (.github/scripts/glibc-ruby.sh). By the SHA-256 the release's
 # checksums.txt lists for each asset. It runs at build time only, and no
 # runtime carries it.
 [tools."http:crane"]
@@ -140,10 +140,10 @@ os = ["linux"]
 platforms.linux-x64 = { url = "https://github.com/google/go-containerregistry/releases/download/v0.22.1/go-containerregistry_Linux_x86_64.tar.gz", checksum = "sha256:0ab7a1d6932a213aed964ce97666c3077fe691c8606413674a8b3e0b9ec4cda0" }
 platforms.linux-arm64 = { url = "https://github.com/google/go-containerregistry/releases/download/v0.22.1/go-containerregistry_Linux_arm64.tar.gz", checksum = "sha256:898c0cff975f898a33e8c4580bdafb0e7c02c7faa33374e946762f97c4ab7110" }
 
-# 7-Zip unpacks the zip files of NSIS and llvm-mingw when rake runtime
-# builds a Windows runtime (tasks/runtime_builder/windows.rb, extract_7z),
+# 7-Zip unpacks the zip files of NSIS and llvm-mingw when rake ruby
+# builds a Windows runtime (tasks/ruby_builder/windows.rb, extract_7z),
 # which finds the 7za of 7-Zip's extra package, and Zstandard tarballs
-# where no zstd is (tasks/runtime_builder.rb, extract_tar_zst, and
+# where no zstd is (tasks/ruby_builder.rb, extract_tar_zst, and
 # tasks/pin_watch.rb), which find its 7zz on Linux.
 # GitHub's runners have 7-Zip already, a stock computer does not. 26.05,
 # from ip7z/7zip's own builds, by the SHA-256 GitHub records for each
@@ -219,7 +219,7 @@ platforms.windows-arm64 = { url = "https://github.com/PowerShell/PowerShell/rele
 # On macOS, XcodeGen, which writes the Xcode project of fledge ios project
 # (Outfit::MobileProject::IOS) and so runs in the iOS integration tests
 # and test/mobile_build_test.rb. A developer installs it themselves, and
-# so does CI, from runtime/sources.yml's mobile pin; this is the same
+# so does CI, from inputs/sources.yml's mobile pin; this is the same
 # release, by the same URL and SHA-256, which
 # test/contributor_tools_test.rb keeps equal to that pin. Its one zip
 # holds a universal binary for Apple silicon and Intel, in xcodegen/bin

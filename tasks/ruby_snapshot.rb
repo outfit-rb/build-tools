@@ -24,9 +24,9 @@ require "zlib"
 # as tasks/pin_move.rb moves Ruby's master.
 #
 # To build against the day's snapshot in a scratch clone, before
-# <tt>rake runtime</tt>:
+# <tt>rake ruby</tt>:
 #
-#   ruby tasks/ruby_snapshot.rb   # rewrites runtime/sources.yml and runtime/licenses.yml
+#   ruby tasks/ruby_snapshot.rb   # rewrites inputs/sources.yml and inputs/licenses.yml
 class RubySnapshot < Data.define(:date, :url, :sha256)
   # The index or the tarball is not what this expects.
   class Error < StandardError; end
@@ -37,12 +37,12 @@ class RubySnapshot < Data.define(:date, :url, :sha256)
   # The index of master's snapshot.
   INDEX = "#{BASE}snapshot-master.json".freeze
 
-  # The pins of runtime/sources.yml of the Rubies Fledge builds from a
+  # The pins of inputs/sources.yml of the Rubies Fledge builds from a
   # tarball, as paths: each phone's, musl's, and the Rubies Fledge
   # publishes for glibc Linux and macOS (ruby-build).
   FROM_SOURCE = [%w[mobile ruby-ios], %w[mobile ruby-android], %w[musl-ruby ruby], %w[ruby-build ruby]].freeze
 
-  # The component of runtime/licenses.yml that describes those Rubies.
+  # The component of inputs/licenses.yml that describes those Rubies.
   COMPONENT = "ruby"
 
   # The snapshot the index +json+ describes: its date, and its gzip
@@ -80,12 +80,12 @@ class RubySnapshot < Data.define(:date, :url, :sha256)
     with(url: "https://github.com/#{repository}/releases/download/#{self.class.tag(date, revision)}/#{File.basename(url)}")
   end
 
-  # The components of runtime/licenses.yml that name the same source by
+  # The components of inputs/licenses.yml that name the same source by
   # its version and download alone: Ruby's win32/win32.c, compiled into
   # the DLL of the Windows Ruby that Fledge builds from it.
   SAME_SOURCE = %w[ruby-win32-fledge].freeze
 
-  # The text of runtime/licenses.yml +text+ with the version, download,
+  # The text of inputs/licenses.yml +text+ with the version, download,
   # and evidence of Ruby's revision in the from-source Rubies' COMPONENT
   # made this snapshot's, whose Ruby is at +revision+, and the version
   # and download of each SAME_SOURCE component too.
@@ -95,7 +95,7 @@ class RubySnapshot < Data.define(:date, :url, :sha256)
     SAME_SOURCE.reduce(moved) { |result, id| move(result, id, was, revision, []) }
   end
 
-  # The text of runtime/sources.yml +text+ with each from-source Ruby's
+  # The text of inputs/sources.yml +text+ with each from-source Ruby's
   # url and sha256 this snapshot's, and every other line as it was.
   def pin(text)
     pins = YAML.safe_load(text)
@@ -106,7 +106,7 @@ class RubySnapshot < Data.define(:date, :url, :sha256)
 
   private def component(text, id)
     YAML.safe_load(text).fetch("components").find { |entry| entry.fetch("id") == id } or
-      raise Error, "runtime/licenses.yml has no #{id} component"
+      raise Error, "inputs/licenses.yml has no #{id} component"
   end
 
   # +text+ with the component +id+'s version and download made this
@@ -123,13 +123,13 @@ class RubySnapshot < Data.define(:date, :url, :sha256)
   end
 
   private def replace(text, old, new)
-    raise Error, "runtime/sources.yml has no #{old}" unless text.include?(old)
+    raise Error, "inputs/sources.yml has no #{old}" unless text.include?(old)
 
     text.gsub(old, new)
   end
 
   private def replace_once(text, old, new)
-    raise Error, "runtime/licenses.yml has #{old} #{text.scan(old).size} times" unless text.scan(old).one?
+    raise Error, "inputs/licenses.yml has #{old} #{text.scan(old).size} times" unless text.scan(old).one?
 
     text.sub(old, new)
   end
@@ -141,8 +141,8 @@ if $PROGRAM_NAME == __FILE__
   require_relative "download_cache"
   require_relative "../lib/outfit/download"
   root = File.expand_path("..", __dir__)
-  sources = File.join(root, "runtime", "sources.yml")
-  licenses = File.join(root, "runtime", "licenses.yml")
+  sources = File.join(root, "inputs", "sources.yml")
+  licenses = File.join(root, "inputs", "licenses.yml")
   snapshot = RubySnapshot.parse(Outfit::Download.read(RubySnapshot::INDEX))
   revision = RubySnapshot.revision(DownloadCache.new.fetch(snapshot.url, snapshot.sha256))
   File.write(sources, snapshot.pin(File.read(sources)))

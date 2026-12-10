@@ -14,7 +14,7 @@ require "uri"
 require "yaml"
 require "zlib"
 
-# Finds the pins of runtime/sources.yml that upstream has released a
+# Finds the pins of inputs/sources.yml that upstream has released a
 # newer version of.
 #
 # Every input a runtime is built from is pinned, so a security fix
@@ -22,7 +22,7 @@ require "zlib"
 # moves. Nothing in the pins says when upstream has moved, and a person
 # who has to remember to look will not, every day, for every input.
 #
-# This reads where each pin is released (runtime/upstreams.yml), asks
+# This reads where each pin is released (inputs/upstreams.yml), asks
 # each upstream once for what it has released, and says, for each, the
 # newest release in the pin's line and the newest beyond it. It changes
 # nothing: what it finds is for the scheduled workflow to act on.
@@ -60,7 +60,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
   # the oldest release newer than the pin came out, when the upstream
   # dates its releases, and whether that was more than HELD_DAYS ago; for
   # a pin whose newest release is one a reverted move took it to, that
-  # move's hold (runtime/upstreams.yml's reverted); and, for a pin whose
+  # move's hold (inputs/upstreams.yml's reverted); and, for a pin whose
   # only newer release is beyond its line, the day its line last
   # released, when the upstream dates it, and whether the line has ended;
   # and, for each newer release the watch does not take, the reason.
@@ -135,7 +135,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
   end
 
   # One Alpine package, read from its branch's index for each repository
-  # and architecture (apk in runtime/upstreams.yml). A branch keeps only
+  # and architecture (apk in inputs/upstreams.yml). A branch keeps only
   # each package's newest build, and CI installs NAME~UPSTREAM, the
   # version with its build number taken off, which any build of that
   # upstream version satisfies (.github/scripts/alpine-packages.sh). So a
@@ -238,7 +238,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
     private def file = File.basename(URI(url).path)
   end
 
-  # Where one input is released, as runtime/upstreams.yml says.
+  # Where one input is released, as inputs/upstreams.yml says.
   class Upstream < Data.define(:name, :pins, :field, :current, :url, :pattern, :line, :ships, :hold, :package, :modified,
     :snapshot, :msys2, :debs, :reverted, :toolset)
     # How many releases GitHub lists on one page at most.
@@ -248,7 +248,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
     # snapshot, as cache.ruby-lang.org writes it.
     SNAPSHOT = '"date": ?"(?<version>\\d{4}-\\d{2}-\\d{2})"'
 
-    # The upstream runtime/upstreams.yml names +name+ with +entry+, and
+    # The upstream inputs/upstreams.yml names +name+ with +entry+, and
     # the hold +reverted+ that file's reverted gives it, if any.
     def self.from(name, entry, reverted = nil)
       if (repository = entry["github"])
@@ -278,7 +278,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
         toolset: entry["toolset"] && ImageToolset.new(**entry["toolset"].transform_keys(&:to_sym)))
     end
 
-    # The version runtime/licenses.yml names for the pin at +version+:
+    # The version inputs/licenses.yml names for the pin at +version+:
     # an Alpine package's upstream version, since the license map
     # describes the code and a rebuild changes none of it.
     def released(version)
@@ -486,14 +486,14 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
 
   # The watch of the checkout at +root+.
   def self.load(root)
-    sources = YAML.safe_load_file(File.join(root, "runtime/sources.yml"))
-    file = YAML.safe_load_file(File.join(root, "runtime/upstreams.yml"))
+    sources = YAML.safe_load_file(File.join(root, "inputs/sources.yml"))
+    file = YAML.safe_load_file(File.join(root, "inputs/upstreams.yml"))
     holds = file["reverted"] || {}
     upstreams = watched(file.fetch("watched"), sources).map { |name, entry| Upstream.from(name, entry, holds[name]) }
     new(sources:, upstreams:, unwatched: file.fetch("unwatched"))
   end
 
-  # The watched upstreams of runtime/upstreams.yml's +entries+, by name,
+  # The watched upstreams of inputs/upstreams.yml's +entries+, by name,
   # each entry with apk made one upstream for each package of the mapping
   # +sources+ holds at its pin, named for that package's path there, with
   # what the entry's packages say of that package.
@@ -510,7 +510,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
     end.to_h
   end
 
-  # Every component of runtime/sources.yml, as a dotted path: each mapping
+  # Every component of inputs/sources.yml, as a dotted path: each mapping
   # that has a version, and each plain value that stands beside no
   # version, as mobile.xcode does.
   def components(node = sources, path = [])
@@ -599,7 +599,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
     taken ? withheld.select { |version, _| gem_version(version) > gem_version(taken) } : withheld
   end
 
-  # The mapping runtime/sources.yml holds at the one pin of +upstream+.
+  # The mapping inputs/sources.yml holds at the one pin of +upstream+.
   private def pinned(upstream) = sources.dig(*upstream.pins.first.split("."))
 
   # The day, as an ISO 8601 date, of +header+, a Last-Modified header of
@@ -623,7 +623,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
 
   private def version_of(upstream, pin)
     value = sources.dig(*pin.split("."))
-    raise Error, "runtime/sources.yml has no #{pin}" if value.nil?
+    raise Error, "inputs/sources.yml has no #{pin}" if value.nil?
 
     value = value.fetch(upstream.field) { raise Error, "#{pin} has no #{upstream.field}" } if value.is_a?(Hash)
     return value.to_s unless upstream.current

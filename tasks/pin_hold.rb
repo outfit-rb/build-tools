@@ -18,12 +18,12 @@ require_relative "pin_watch"
 # Pin-moved trailer names an upstream and a release (tasks/pin_move.rb),
 # with the red run that Cutter's build cop links in its revert. It
 # holds each upstream back from the newest such release still ahead of
-# its pin, in runtime/upstreams.yml's reverted list, and drops a hold
+# its pin, in inputs/upstreams.yml's reverted list, and drops a hold
 # once the pin has reached or passed its release, as a move to a newer
 # one does.
 #
 #   holds = PinHold.read(".")                  # what the history calls for
-#   text = PinHold.render(text, holds)         # runtime/upstreams.yml with them
+#   text = PinHold.render(text, holds)         # inputs/upstreams.yml with them
 class PinHold
   # The trailer of a move's commit that names the upstream and the
   # release it moved to.
@@ -37,14 +37,14 @@ class PinHold
   # What git revert writes into a revert's message.
   REVERTS = /^This reverts commit (\h{40})\b/
 
-  # The list in runtime/upstreams.yml that holds them, which is last in
+  # The list in inputs/upstreams.yml that holds them, which is last in
   # the file so that it can be written whole.
   LIST = /^reverted:.*\z/m
 
   # One reverted move: the upstream, the release it moved to, the red
   # run that the revert names, and the revert.
   class Revert < Data.define(:name, :version, :run, :revert)
-    # The hold, as runtime/upstreams.yml's reverted list gives it.
+    # The hold, as inputs/upstreams.yml's reverted list gives it.
     def to_h
       { "version" => version, "run" => run, "revert" => revert }.compact
     end
@@ -89,15 +89,15 @@ class PinHold
     end
   end
 
-  # +text+, runtime/upstreams.yml, with its reverted list +holds+.
+  # +text+, inputs/upstreams.yml, with its reverted list +holds+.
   def self.render(text, holds)
-    raise PinWatch::Error, "runtime/upstreams.yml ends with no reverted list" unless text.match?(LIST)
+    raise PinWatch::Error, "inputs/upstreams.yml ends with no reverted list" unless text.match?(LIST)
 
     list = holds.sort.map { |name, hold| "  #{name}: {#{hold.map { |key, value| "#{key}: #{JSON.generate(value.to_s)}" }.join(', ')}}\n" }
     text.sub(LIST, list.empty? ? "reverted: {}\n" : "reverted:\n#{list.join}")
   end
 
-  # The holds runtime/upstreams.yml's +text+ gives, by upstream.
+  # The holds inputs/upstreams.yml's +text+ gives, by upstream.
   def self.listed(text)
     YAML.safe_load(text).fetch("reverted") || {}
   end
@@ -117,13 +117,13 @@ class PinHold
 end
 
 # ruby tasks/pin_hold.rb [list]
-# rewrites runtime/upstreams.yml's reverted list from trunk's history at
+# rewrites inputs/upstreams.yml's reverted list from trunk's history at
 # HEAD, and prints each hold; with list, prints the holds the file gives
 # and changes nothing. Each line is NAME, VERSION, and the red run or the
 # revert, separated by tabs.
 if $PROGRAM_NAME == __FILE__
   root = File.expand_path("..", __dir__)
-  path = File.join(root, "runtime/upstreams.yml")
+  path = File.join(root, "inputs/upstreams.yml")
   holds = (ARGV.first == "list") ? PinHold.listed(File.read(path)) : PinHold.read(root)
   File.write(path, PinHold.render(File.read(path), holds)) unless ARGV.first == "list"
   holds.sort.each { |name, hold| puts [name, hold.fetch("version"), hold["run"] || hold["revert"]].join("\t") }

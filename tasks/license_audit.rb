@@ -16,7 +16,7 @@ require_relative "../lib/outfit/platform"
 
 # Accounts for everything in a runtime tree and checks it against
 # Fledge's license policy (Outfit::LicensePolicy) and the map of what
-# ships (runtime/licenses.yml).
+# ships (inputs/licenses.yml).
 #
 # A Fledge runtime is copied whole into every app built with it, so
 # whatever it carries, the app's developer distributes. The audit derives
@@ -38,13 +38,13 @@ require_relative "../lib/outfit/platform"
 #   ruby tasks/license_audit.rb --platform x86_64-linux --tree DIR
 # against an unpacked runtime. It exits 1 when the tree breaks the policy. With OUTFIT_LLVM
 # naming the bin folder of an LLVM, such as the llvm-mingw
-# runtime/sources.yml pins, it reads every platform's compiled files with
+# inputs/sources.yml pins, it reads every platform's compiled files with
 # LLVM's llvm-objdump and llvm-readobj; without, with this computer's
 # objdump, which reads ELF on Linux and ELF and Mach-O on a Mac.
 class LicenseAudit
   ROOT = File.expand_path("..", __dir__)
-  MAP = File.join(ROOT, "runtime", "licenses.yml")
-  SOURCES = File.join(ROOT, "runtime", "sources.yml")
+  MAP = File.join(ROOT, "inputs", "licenses.yml")
+  SOURCES = File.join(ROOT, "inputs", "sources.yml")
 
   # Words that name a copyleft license in a text file.
   COPYLEFT_WORDS = /GNU (?:Lesser |Library |Affero )?General Public License|\b(?:[AL]?GPL)(?:-?v?[123](?:\.[01])?)?\b|Eclipse Public License|Mozilla Public License|European Union Public Licen[cs]e|Common Development and Distribution License/
@@ -70,7 +70,7 @@ class LicenseAudit
   # (ReleaseName.folder).
   #
   # +fledge+ names the Fledge that built +tree+, for the entries of
-  # runtime/licenses.yml whose version is {fledge}: by default the commit
+  # inputs/licenses.yml whose version is {fledge}: by default the commit
   # that builds (LicenseAudit.commit).
   def initialize(platform:, tree:, map: MAP, sources: SOURCES, fledge: nil, readers: LicenseAudit.readers, archive: false, copyleft: false)
     @platform = platform
@@ -135,7 +135,7 @@ class LicenseAudit
   # of +report+'s violations, and each component whose license text
   # +notices+ cannot find, which NOTICES.txt could not carry.
   def self.problems(report, notices)
-    report.violations.map(&:to_s) + notices.missing.map { |id| "missing-notice: #{id} has no license text in runtime/notices/ or its gem" }
+    report.violations.map(&:to_s) + notices.missing.map { |id| "missing-notice: #{id} has no license text in inputs/notices/ or its gem" }
   end
 
   # The license policy's verdict on an SPDX license expression
@@ -148,7 +148,7 @@ class LicenseAudit
   # Where each of Ruby's own trees in the runtime starts: ruby/ in a
   # Windows runtime, the folder itself on macOS and Linux, and each
   # slice of an iOS runtime's XCFramework, which carries the Ruby that
-  # slice runs (runtime/licenses.yml, the platform's prefixes).
+  # slice runs (inputs/licenses.yml, the platform's prefixes).
   def prefixes
     @prefixes ||= @facts.fetch("prefixes") { [File.directory?(File.join(tree, "ruby", "lib", "ruby")) ? "ruby/" : ""] }
   end
@@ -173,7 +173,7 @@ class LicenseAudit
   # and its gems in, such as 4.1.0+5, which {abi} stands for: the one
   # folder of lib/ruby named for a version in the tree's Ruby trees
   # (#prefixes), as the Ruby the tree came from installed it
-  # (RuntimeBuilder.ruby_abi). In a tree with no Ruby library, such as an
+  # (RubyBuilder.ruby_abi). In a tree with no Ruby library, such as an
   # Android library on its own, it is the pattern of any such folder,
   # which then matches none. Raises ArgumentError when the tree holds
   # more than one.
@@ -207,7 +207,7 @@ class LicenseAudit
   end
 
   # The entries of +map+'s components that describe +platform+'s
-  # runtime, given +sources+, the pins of runtime/sources.yml: those whose
+  # runtime, given +sources+, the pins of inputs/sources.yml: those whose
   # platforms name it and whose ruby_build, if any, is or lists the
   # build of Ruby the platform's Ruby pin names (upstream, unless the pin
   # says build: fledge), or, with +archive+, Fledge's own,
@@ -220,7 +220,7 @@ class LicenseAudit
   # (tasks/pin_move.rb): a map that gives two entries one id is refused.
   def self.entries(map, sources, platform, archive: false)
     shared = map.fetch("components").map { |entry| entry.fetch("id") }.tally.select { |_id, count| count > 1 }.keys
-    raise ArgumentError, "runtime/licenses.yml gives more than one entry the id #{shared.join(', ')}" if shared.any?
+    raise ArgumentError, "inputs/licenses.yml gives more than one entry the id #{shared.join(', ')}" if shared.any?
 
     build = archive ? "fledge" : (sources.dig("ruby", "platforms", platform, "build") || "upstream")
     map.fetch("components").select do |entry|
@@ -229,7 +229,7 @@ class LicenseAudit
     end
   end
 
-  # +pattern+ with each token runtime/licenses.yml's patterns may hold
+  # +pattern+ with each token inputs/licenses.yml's patterns may hold
   # replaced: {arch}, {gem_arch}, and {so} from +facts+, the platform's
   # entry in the map's platforms; {prefix} and {abi}, which a tree
   # decides, from +prefix+ and +abi+, each called only when the pattern
@@ -333,7 +333,7 @@ class LicenseAudit
       if owner
         owners[path] = owner
       else
-        violate("unaccounted", path, "belongs to no component in runtime/licenses.yml and to no gem")
+        violate("unaccounted", path, "belongs to no component in inputs/licenses.yml and to no gem")
       end
     end
     owners

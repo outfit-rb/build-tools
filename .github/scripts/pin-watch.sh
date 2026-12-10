@@ -124,8 +124,8 @@ move() {
 # Holds, watches, and moves, on the checkout as it is.
 watch() {
   ruby tasks/pin_hold.rb >tmp/pin-holds.txt
-  if [ -n "$(git status --porcelain runtime/upstreams.yml)" ]; then
-    git add runtime/upstreams.yml
+  if [ -n "$(git status --porcelain inputs/upstreams.yml)" ]; then
+    git add inputs/upstreams.yml
     git "${bot[@]}" commit --quiet --file - <<EOF
 chore: hold back the pins whose moves were reverted
 
@@ -191,7 +191,7 @@ while IFS=$'\t' read -r name version source; do
   heading="$title $name $version"
   jq -e --arg t "$heading" 'any(.[]; .title == $t)' tmp/pin-issues.json >/dev/null && continue
   {
-    echo "The pin watch moved $name to $version, the move was reverted on trunk, and the watch holds the pin back from $version until $name releases a newer one (\`runtime/upstreams.yml\`, reverted)."
+    echo "The pin watch moved $name to $version, the move was reverted on trunk, and the watch holds the pin back from $version until $name releases a newer one (\`inputs/upstreams.yml\`, reverted)."
     echo
     case "$source" in
     "$server"/*/actions/runs/*)
@@ -212,6 +212,6 @@ jq -r '.[] | select(.state == "OPEN") | [.number, .title] | @tsv' tmp/pin-issues
   [[ "$heading" == "$title "* ]] || continue
   held=${heading#"$title "}
   awk -F '\t' -v held="$held" '$1 " " $2 == held { found = 1 } END { exit !found }' tmp/pin-holds.txt && continue
-  gh issue close "$number" --repo "$GITHUB_REPOSITORY" --comment "Trunk no longer holds back ${held% *} from ${held##* } (\`runtime/upstreams.yml\` at $(git rev-parse HEAD))."
+  gh issue close "$number" --repo "$GITHUB_REPOSITORY" --comment "Trunk no longer holds back ${held% *} from ${held##* } (\`inputs/upstreams.yml\` at $(git rev-parse HEAD))."
 done
 exit "$status"

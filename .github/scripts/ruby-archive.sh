@@ -2,7 +2,7 @@
 
 # Builds Fledge's own Ruby for glibc Linux, tasks/ruby_archive.rb's
 # archive, in Ubuntu 22.04, whose glibc 2.35 is the archive's floor.
-# Every input is pinned: the image by digest, in runtime/sources.yml
+# Every input is pinned: the image by digest, in inputs/sources.yml
 # (images.ubuntu-jammy, which the pin watch moves); the file of each
 # package apt installs, by its path in Ubuntu's archive and its SHA-256,
 # there too (ubuntu-jammy-packages); and, here, the Ruby that runs the
@@ -59,13 +59,13 @@ architecture() {
   esac
 }
 
-# Prints the image the build runs in, which runtime/sources.yml pins
+# Prints the image the build runs in, which inputs/sources.yml pins
 # (the index of every architecture's image, from Docker Hub), named with
 # its registry so that podman needs no list of them.
 image() {
   local pinned
-  pinned=$("$1/.github/scripts/pinned-images.sh" env "$1/runtime/sources.yml" | sed -n 's/^UBUNTU_JAMMY=//p')
-  [ -n "$pinned" ] || { echo "ruby-archive.sh: runtime/sources.yml pins no images.ubuntu-jammy" >&2; exit 1; }
+  pinned=$("$1/.github/scripts/pinned-images.sh" env "$1/inputs/sources.yml" | sed -n 's/^UBUNTU_JAMMY=//p')
+  [ -n "$pinned" ] || { echo "ruby-archive.sh: inputs/sources.yml pins no images.ubuntu-jammy" >&2; exit 1; }
   case $pinned in
     */*) echo "$pinned" ;;
     *) echo "docker.io/library/$pinned" ;;

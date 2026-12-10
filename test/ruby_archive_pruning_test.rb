@@ -8,7 +8,7 @@ require_relative "../tasks/ruby_archive"
 # through the pruning a runtime does before the license
 # audit reads it.
 class RubyArchivePruningTest < Minitest::Test
-  SOURCES = YAML.safe_load_file(File.join(RuntimeBuilder::ROOT, "runtime", "sources.yml"))
+  SOURCES = YAML.safe_load_file(File.join(RubyBuilder::ROOT, "inputs", "sources.yml"))
   RUBY = "lib/ruby/4.1.0+5"
   GEMS = "lib/ruby/gems/4.1.0+5"
 
@@ -85,7 +85,7 @@ class RubyArchivePruningTest < Minitest::Test
   end
 
   # The bundled gems of the Ruby the archive is built from, as its own
-  # source lists them. They need not be those runtime/sources.yml lists
+  # source lists them. They need not be those inputs/sources.yml lists
   # for the Ruby a runtime copies: an archive of a newer Ruby may bundle
   # a gem that list lacks (newer, here), and pruning by that list would
   # remove it.

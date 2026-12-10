@@ -4,7 +4,7 @@ require "rubygems"
 require_relative "../../lib/outfit/license_policy"
 
 class LicenseAudit
-  # The components an audited tree may hold: those runtime/licenses.yml
+  # The components an audited tree may hold: those inputs/licenses.yml
   # maps for its platform, and a component for each gem specification in
   # the tree, with the files and binaries each may own.
   class Inventory
@@ -13,7 +13,7 @@ class LicenseAudit
       @audit = audit
     end
 
-    # The components runtime/licenses.yml maps for the audit's platform
+    # The components inputs/licenses.yml maps for the audit's platform
     # and the build of Ruby its pin names (LicenseAudit.entries).
     def map_components
       LicenseAudit.entries(@audit.map, @audit.sources, @audit.platform, archive: @audit.archive).map do |entry|
@@ -30,7 +30,7 @@ class LicenseAudit
 
     # The license each gem's specification in the tree declares, as an
     # SPDX expression (Outfit::LicensePolicy.gem_license), by the gem's
-    # name, before runtime/licenses.yml corrects any: what the tree says,
+    # name, before inputs/licenses.yml corrects any: what the tree says,
     # whatever the map says of it. Raises when two gems of one name are
     # in the tree.
     def declared_licenses

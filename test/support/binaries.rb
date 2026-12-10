@@ -19,7 +19,7 @@ require "digest"
 # signs every Mach-O file it carries, and App Store Connect refuses an
 # iOS app that holds a Mach-O file outside a bundle's executable
 # (ITMS-90171). Each file's provenance is build.rb, run with the
-# llvm-mingw that runtime/sources.yml pins, and its licence is REUSE.toml's
+# llvm-mingw that inputs/sources.yml pins, and its licence is REUSE.toml's
 # for test/fixtures/binaries.
 module Binaries
   # Where the files are.

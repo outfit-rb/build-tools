@@ -22,7 +22,7 @@
 #
 # for a commit that changes a runtime, or the Ruby a parity check
 # compares one with, then proves the change once the fast check passes:
-# rake runtime:prove (tasks/runtime_proof.rb) builds this computer's
+# rake ruby:prove (tasks/runtime_proof.rb) builds this computer's
 # runtime, or PLATFORM's (android), and runs CI's checks of apps built
 # from it that the files changed since BASE reach.
 Dir.chdir(File.expand_path("..", __dir__))

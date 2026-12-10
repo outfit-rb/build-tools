@@ -2,10 +2,10 @@
 
 class PinWatch
   # The Debian packages a build installs from files, one set for each
-  # platform (such as ubuntu-jammy-packages in runtime/sources.yml), read
+  # platform (such as ubuntu-jammy-packages in inputs/sources.yml), read
   # from the Packages index of each suite and component of the archive
   # each platform's files come from (suites and components in
-  # runtime/upstreams.yml).
+  # inputs/upstreams.yml).
   #
   # Ubuntu's archive serves one build of a package in each suite of a
   # release, and only the newest in -updates and -security, so a pin of a
@@ -30,7 +30,7 @@ class PinWatch
     # The architecture Debian names each platform's packages for.
     ARCHITECTURES = { "x86_64-linux" => "amd64", "aarch64-linux" => "arm64" }.freeze
 
-    # The set runtime/upstreams.yml's +entry+ names.
+    # The set inputs/upstreams.yml's +entry+ names.
     def self.from(entry)
       new(suites: entry.fetch("suites"), components: entry.fetch("components"))
     end

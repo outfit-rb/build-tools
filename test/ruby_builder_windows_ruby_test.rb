@@ -1,0 +1,294 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+require_relative "../tasks/ruby_builder"
+
+# The parts of a Windows runtime whose Ruby is built from source that
+# need no Windows (RubyBuilder::WindowsRuby and what it shares with the
+# Windows recipe).
+class RubyBuilderWindowsRubyTest < Minitest::Test
+  SOURCES = YAML.safe_load_file(File.join(RubyBuilder::ROOT, "inputs", "sources.yml"))
+
+  # Records the commands it is asked to run, answers a download with its
+  # file name, and finds every tool on PATH by its own name.
+  class Builder
+    attr_reader :ran, :sources
+
+    def initialize(sources = SOURCES, platform: "x64-mingw-ucrt")
+      @sources = sources
+      @platform = Outfit::Platform.find(platform)
+      @ran = []
+    end
+
+    attr_reader :platform
+
+    def fetch(url, _sha256) = File.basename(url)
+    def which(*tools) = tools.first
+    def path(file) = file
+
+    def run(*command, **options)
+      command.shift if command.first.is_a?(Hash)
+      @ran << command
+      into = command.find { |argument| argument.start_with?("-o") }
+      FileUtils.mkdir_p(File.join(into.delete_prefix("-o"), "llvm-mingw-ucrt-x86_64", "bin")) if into
+      options
+    end
+  end
+
+  def make_files(root, files)
+    files.each do |file|
+      FileUtils.mkdir_p(File.dirname(File.join(root, file)))
+      FileUtils.touch(File.join(root, file))
+    end
+  end
+
+  def windows_ruby(dir, builder = Builder.new)
+    RubyBuilder::WindowsRuby.new(builder:, build_dir: dir, readers: nil)
+  end
+
+  # The Ruby is built with its platform's series of Outfit's patches,
+  # which keep a script's name and Ruby's $LOAD_PATH in UTF-8 and link
+  # openssl.so with Winsock before Ruby's library.
+  def test_the_ruby_is_built_with_its_platforms_patches
+    Dir.mktmpdir do |dir|
+      given = nil
+      windows_ruby = windows_ruby(dir)
+      windows_ruby.instance_variable_get(:@msys2).define_singleton_method(:install) { nil }
+      windows_ruby.define_singleton_method(:strip_debug) { |_prefix| nil }
+      windows_ruby.define_singleton_method(:check_imports) { |_prefix| nil }
+      build = RubyBuilder::RubyBuild
+      build.define_singleton_method(:new) do |**options|
+        given = options
+        Struct.new(:call).new("prefix")
+      end
+
+      begin
+        assert_equal "prefix", windows_ruby.tree
+      ensure
+        build.singleton_class.remove_method(:new)
+      end
+
+      assert_equal windows_ruby.__send__(:platform), given.fetch(:series)
+    end
+  end
+
+  # The options RubyBuild is given for +platform+, with its build stubbed.
+  def build_options(platform)
+    Dir.mktmpdir do |dir|
+      given = nil
+      windows_ruby = windows_ruby(dir, Builder.new(platform:))
+      windows_ruby.instance_variable_get(:@msys2).define_singleton_method(:install) { nil }
+      windows_ruby.define_singleton_method(:strip_debug) { |_prefix| nil }
+      windows_ruby.define_singleton_method(:check_imports) { |_prefix| nil }
+      build = RubyBuilder::RubyBuild
+      build.define_singleton_method(:new) do |**options|
+        given = options
+        Struct.new(:call).new("prefix")
+      end
+
+      begin
+        windows_ruby.tree
+      ensure
+        build.singleton_class.remove_method(:new)
+      end
+      given
+    end
+  end
+
+  # A gem that builds a library from source for the Ruby's host, as
+  # nokogiri does libiconv and libxml2 through mini_portile, reads
+  # host_alias, and host when host_alias is empty, from rbconfig.rb
+  # (nokogiri's extconf.rb, line 455 at 1.19.7). A Ruby configured with no
+  # target has an empty host_alias and the host x64-w64-mingw32, a
+  # triplet that no config.sub accepts; with the MSYS2's, as RubyInstaller
+  # configures its Ruby, host_alias is the triplet.
+  def test_the_ruby_is_configured_for_the_msys2_triplet_so_a_gem_builds_for_it
+    assert_includes build_options("x64-mingw-ucrt").fetch(:options), "--target=x86_64-w64-mingw32"
+    assert_includes build_options("aarch64-mingw-ucrt").fetch(:options), "--target=aarch64-w64-mingw32"
+  end
+
+  # OpenSSL 3.5's Configure has no target for MinGW on ARM64, so that
+  # build is given a target of Fledge's, in a configuration file Configure
+  # reads, and x64 uses OpenSSL's own mingw64.
+  def test_openssl_on_arm64_is_configured_with_a_target_of_fledges
+    arm = build_options("aarch64-mingw-ucrt")
+    config = RubyBuilder::WindowsRuby::OPENSSL_ARM64_CONFIG
+
+    assert_equal "mingwarm64", arm.fetch(:openssl_target)
+    assert_path_exists config
+    assert_includes File.read(config), %("mingwarm64" =>)
+    # MSYS2's programs read the file by its path in MSYS2's form (/d/a/...).
+    assert(arm.fetch(:openssl_options).any? { |option| option.start_with?("--config=") && option.end_with?("/inputs/openssl/mingwarm64.conf") })
+    assert_includes arm.fetch(:openssl_options), "no-asm"
+    assert_equal "mingw64", build_options("x64-mingw-ucrt").fetch(:openssl_target)
+    assert_empty build_options("x64-mingw-ucrt").fetch(:openssl_options)
+  end
+
+  # OpenSSL's Configure takes the target, then the options the build was
+  # given, before the options of how Ruby is built.
+  def test_the_openssl_configure_command_takes_the_options_the_build_is_given
+    Dir.mktmpdir do |dir|
+      builder = Builder.new
+      certificates = Module.new { def self.edit_openssl(_source) = nil }
+      pins = { "openssl" => { "url" => "https://example.com/openssl.tar.gz", "sha256" => "0" * 64 } }
+      build = RubyBuilder::RubyBuild.new(builder:, build_dir: dir, pins:, openssl_target: "mingwarm64",
+        openssl_options: %w[no-asm --config=/mingwarm64.conf], certificates:, library: RubyBuilder::RubyBuild::Shared)
+
+      build.__send__(:build_openssl, File.join(dir, "deps"))
+
+      configure = builder.ran.find { |command| command.first == "./Configure" }
+      assert_equal %w[./Configure mingwarm64 no-shared no-tests no-apps no-docs no-module no-asm --config=/mingwarm64.conf], configure.first(9)
+    end
+  end
+
+  # A gem compiled against MSYS2's zlib or libffi finds the DLL it imports
+  # in ruby_builtin_dlls, copied from the MSYS2 that built the Ruby.
+  def test_the_dlls_gems_compiled_against_msys2_import_come_from_its_msys2
+    Dir.mktmpdir do |dir|
+      bin = File.join(dir, "msys64", "ucrt64", "bin")
+      FileUtils.mkdir_p(bin)
+      RubyBuilder::WindowsRuby::GEM_DLLS.each { |name| File.write(File.join(bin, name), "MZ #{name}") }
+      ruby = File.join(dir, "ruby")
+
+      windows_ruby(dir).add_dlls(ruby)
+
+      assert_equal %w[libffi-8.dll libz-1.dll], Dir.children(File.join(ruby, "bin", "ruby_builtin_dlls")).sort
+      assert_equal "MZ libz-1.dll", File.read(File.join(ruby, "bin", "ruby_builtin_dlls", "libz-1.dll"))
+    end
+  end
+
+  # OpenSSL's and libyaml's headers, static libraries, and pkg-config files
+  # come with the Ruby, for gems to compile against, as the other
+  # desktops' runtimes hold them. A gem's extconf.rb that links -lcrypto
+  # without asking pkg-config for the static link also needs the
+  # libraries libcrypto.a needs on Windows, so libcrypto.pc lists them
+  # beside its other libraries.
+  def test_the_libraries_gems_compile_against_come_with_the_ruby
+    Dir.mktmpdir do |dir|
+      deps = File.join(dir, "ruby-build", "deps")
+      make_files(deps, %w[include/openssl/ssl.h include/yaml.h lib/libyaml.a lib/libz.a include/zlib.h])
+      File.binwrite(File.join(deps, "lib", "libcrypto.a"), "static crypto")
+      File.binwrite(File.join(deps, "lib", "libssl.a"), "static ssl")
+      FileUtils.mkdir_p(File.join(deps, "lib", "pkgconfig"))
+      # As MSYS2's make wrote them: its spelling of the folder, and LF.
+      msys2 = RubyBuilder::Msys2.new(builder: Builder.new, build_dir: dir).path(deps)
+      File.binwrite(File.join(deps, "lib", "pkgconfig", "libcrypto.pc"),
+        "prefix=#{msys2}\nlibdir=${prefix}/lib\nLibs: -L${libdir} -lcrypto\nLibs.private: -lws2_32 -lgdi32 -lcrypt32\n")
+      File.binwrite(File.join(deps, "lib", "pkgconfig", "yaml-0.1.pc"), "prefix=#{msys2}\nLibs: -L${libdir} -lyaml\n")
+      ruby = File.join(dir, "ruby")
+
+      windows_ruby(dir).add_gem_libraries(ruby)
+
+      assert_equal %w[include/openssl/ssl.h include/yaml.h lib/libcrypto.a lib/libcrypto.dll.a lib/libssl.a lib/libssl.dll.a lib/libyaml.a lib/pkgconfig/libcrypto.pc lib/pkgconfig/yaml-0.1.pc],
+        Dir.glob("**/*", base: ruby).select { |path| File.file?(File.join(ruby, path)) }.sort
+      assert_equal "prefix=${pcfiledir}/../..\nlibdir=${prefix}/lib\nLibs: -L${libdir} -lcrypto -lws2_32 -lgdi32 -lcrypt32\n" \
+        "Libs.private: -lws2_32 -lgdi32 -lcrypt32\n", File.binread(File.join(ruby, "lib", "pkgconfig", "libcrypto.pc"))
+      assert_equal "prefix=${pcfiledir}/../..\nLibs: -L${libdir} -lyaml\n", File.binread(File.join(ruby, "lib", "pkgconfig", "yaml-0.1.pc"))
+      assert_equal ["static crypto", "static ssl"], %w[libcrypto.dll.a libssl.dll.a].map { |name| File.binread(File.join(ruby, "lib", name)) }
+    end
+  end
+
+  # Ruby's configure records the libraries' folder in rbconfig.rb, and
+  # mkmf reads it back for every gem's dir_config("openssl"), so a gem
+  # would look in a folder only the building computer has. The Ruby that
+  # is shipped forgets it, as the macOS and Linux Rubies do
+  # (RubyArchive#relocate), and a folder it still names fails the build.
+  def test_the_folder_of_the_libraries_is_forgotten_by_rbconfig
+    Dir.mktmpdir do |dir|
+      deps = File.join(dir, "ruby-build", "deps")
+      rbconfig = File.join(dir, "prefix", "lib", "ruby", "4.1.0+5", "x64-mingw-ucrt", "rbconfig.rb")
+      FileUtils.mkdir_p(File.dirname(rbconfig))
+      File.binwrite(rbconfig, "  CONFIG[\"configure_args\"] = \" '--prefix=/x' '--with-openssl-dir=#{deps}' '--with-libyaml-dir=#{deps}' '--enable-shared'\"\r\n")
+
+      windows_ruby(dir).__send__(:forget_libraries, File.join(dir, "prefix"))
+
+      assert_equal "  CONFIG[\"configure_args\"] = \" '--prefix=/x' '--enable-shared'\"\r\n", File.binread(rbconfig)
+
+      File.binwrite(rbconfig, "  CONFIG[\"configure_args\"] = \" '--with-openssl-dir=D:/elsewhere/deps'\"\n")
+      error = assert_raises(RuntimeError) { windows_ruby(dir).__send__(:forget_libraries, File.join(dir, "prefix")) }
+      assert_includes error.message, "'--with-openssl-dir=D:/elsewhere/deps'"
+    end
+  end
+
+  # The runtime keeps the bundled gems the Ruby's own source lists, which
+  # may be newer than the list in inputs/sources.yml.
+  def test_the_bundled_gems_are_the_sources_own
+    Dir.mktmpdir do |dir|
+      list = File.join(dir, "ruby-build", "sources", "ruby", "gems", "bundled_gems")
+      FileUtils.mkdir_p(File.dirname(list))
+      File.write(list, "# a comment\nminitest 5.27.0 https://github.com/minitest/minitest\n\nwin32ole 1.9.3\n")
+
+      assert_equal %w[minitest win32ole], windows_ruby(dir).bundled_gems
+    end
+  end
+
+  # Ruby's DLL and extensions may import Windows' own DLLs and each other,
+  # in any case, and nothing else.
+  def test_a_file_that_imports_a_dll_windows_does_not_ship_is_named
+    binary = -> (needed) {
+      Outfit::Binary.new(format: :pe, needed:, rpaths: [], assemblies: [], macos_minimum: nil, macos_sdk: nil, glibc_minimum: nil,
+        subsystem: 3, soname: nil, architectures: [])
+    }
+    binaries = {
+      "bin/x64-ucrt-ruby410.dll" => binary.call(%w[KERNEL32.dll api-ms-win-crt-runtime-l1-1-0.dll WS2_32.dll]),
+      "lib/ruby/4.1.0+5/x64-mingw-ucrt/zlib.so" => binary.call(%w[X64-UCRT-RUBY410.DLL KERNEL32.dll]),
+      "lib/ruby/4.1.0+5/x64-mingw-ucrt/openssl.so" => binary.call(%w[x64-ucrt-ruby410.dll libcrypto-3-x64.dll]),
+    }
+
+    assert_equal ["lib/ruby/4.1.0+5/x64-mingw-ucrt/openssl.so: libcrypto-3-x64.dll"], RubyBuilder::WindowsRuby.foreign_imports(binaries)
+  end
+
+  # ruby-build pins a Rust for a platform whose Ruby builds ZJIT: none for
+  # Windows means no JIT, and a pin installs rustc and its standard
+  # library with their own installers, in the MSYS2.
+  def test_rust_is_installed_only_where_ruby_build_pins_one
+    Dir.mktmpdir do |dir|
+      assert_nil windows_ruby(dir).__send__(:install_rust)
+
+      rust = { "rustc" => { "url" => "https://example.com/rustc.tar.xz", "sha256" => "0" * 64 } }
+      sources = SOURCES.merge("ruby-build" => SOURCES.fetch("ruby-build").merge("rust" => { "platforms" => { "x64-mingw-ucrt" => rust } }))
+      builder = Builder.new(sources)
+
+      assert_equal File.join(dir, "rust"), windows_ruby(dir, builder).__send__(:install_rust)
+      commands = builder.ran.map { |command| command.drop(5) }
+      assert_equal [["tar", "-xJf", "rustc.tar.xz"], ["sh", "install.sh", "--prefix=#{RubyBuilder::Msys2.new(builder:, build_dir: dir).path(File.join(dir, 'rust'))}"]],
+        commands.map { |command| command.first(3) }
+    end
+  end
+
+  # llvm-mingw's Windows release is a zip file with one top folder, which
+  # becomes the toolchain's folder.
+  def test_llvm_mingws_windows_zip_unpacks_as_the_toolchain
+    Dir.mktmpdir do |dir|
+      builder = Builder.new
+      sources = SOURCES.merge("llvm-mingw" => {
+"hosts" => {
+"x86_64-linux" => {
+"url" => "https://example.com/llvm-mingw-ucrt-x86_64.zip",
+"sha256" => "0" * 64,
+},
+},
+})
+      builder.define_singleton_method(:sources) { sources }
+      builder.define_singleton_method(:host) { Outfit::Platform.find("x86_64-linux") }
+      recipe = RubyBuilder::Windows.new(builder:, build_dir: dir)
+
+      toolchain = recipe.__send__(:unpack_toolchain)
+
+      assert_equal File.join(dir, "llvm-mingw"), toolchain
+      assert_path_exists File.join(toolchain, "bin")
+      refute_path_exists "#{toolchain}.unpacked"
+    end
+  end
+
+  def test_a_zstandard_tarball_needs_zstd_or_7zz
+    Dir.mktmpdir do |dir|
+      before = ENV.fetch("PATH", nil)
+      ENV["PATH"] = dir
+      error = assert_raises(RuntimeError) { RubyBuilder.new(platform: Outfit::Platform.find("x64-mingw-ucrt")).extract_tar_zst("a.tar.zst", dir) }
+      assert_equal "unpacking a.tar.zst needs zstd or 7-Zip's 7zz on PATH", error.message
+    ensure
+      ENV["PATH"] = before
+    end
+  end
+end

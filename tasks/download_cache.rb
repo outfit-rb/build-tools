@@ -4,7 +4,7 @@ require "digest"
 require_relative "../lib/outfit/download"
 
 # The folder the build tasks download their pinned inputs into, each
-# checked against the SHA-256 runtime/sources.yml pins it to, and kept
+# checked against the SHA-256 inputs/sources.yml pins it to, and kept
 # under that SHA-256, so no build downloads what one before it already
 # has. By default it is the computer's, beside the runtimes and gems
 # fledge build keeps, and builds running at once share it: each file is

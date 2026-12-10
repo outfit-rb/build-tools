@@ -74,7 +74,7 @@ class PinWatchTest < Minitest::Test
   end
 
   def entry(name)
-    YAML.safe_load_file(File.join(ROOT, "runtime/upstreams.yml")).fetch("watched").fetch(name)
+    YAML.safe_load_file(File.join(ROOT, "inputs/upstreams.yml")).fetch("watched").fetch(name)
   end
 
   def finding(sources, name, upstream = entry(name), answers = Answers.new)
@@ -87,14 +87,14 @@ class PinWatchTest < Minitest::Test
 
     assert_includes watch.components, "mobile.xcode", "a plain value is a component"
     assert_includes watch.components, "mobile.ndk", "a mapping of components is not one"
-    assert_empty watch.unaccounted, "runtime/upstreams.yml names neither where these are released nor why they are not watched"
-    assert_empty named - watch.components, "runtime/upstreams.yml names what runtime/sources.yml does not pin"
+    assert_empty watch.unaccounted, "inputs/upstreams.yml names neither where these are released nor why they are not watched"
+    assert_empty named - watch.components, "inputs/upstreams.yml names what inputs/sources.yml does not pin"
   end
 
   # A reason why a pin is held or not watched that cites a document's
   # section sends a person to that section, which has to exist.
   def test_every_section_a_reason_cites_is_in_its_document
-    file = YAML.safe_load_file(File.join(ROOT, "runtime/upstreams.yml"))
+    file = YAML.safe_load_file(File.join(ROOT, "inputs/upstreams.yml"))
     reasons = file.fetch("unwatched").values + file.fetch("watched").values.filter_map { |entry| entry["hold"] }
     cited = reasons.flat_map { |reason| reason.scan(/([\w-]+\.md), "([^"]+)"/) }
 
@@ -102,7 +102,7 @@ class PinWatchTest < Minitest::Test
     cited.each do |document, section|
       headings = Dir.glob(File.join(ROOT, "docs", "**", document)).flat_map { |path| File.readlines(path).grep(/\A#+ /).map { |line| line.sub(/\A#+ /, "").chomp } }
 
-      assert_includes headings, section, "runtime/upstreams.yml cites #{document}, \"#{section}\""
+      assert_includes headings, section, "inputs/upstreams.yml cites #{document}, \"#{section}\""
     end
   end
 
@@ -193,7 +193,7 @@ class PinWatchTest < Minitest::Test
   UCRT64_DB = "https://repo.msys2.org/mingw/ucrt64/ucrt64.db"
   MSYS_DB = "https://repo.msys2.org/msys/x86_64/msys.db"
 
-  # MSYS2's set as runtime/sources.yml pins it, of GCC, its runtime
+  # MSYS2's set as inputs/sources.yml pins it, of GCC, its runtime
   # library, and zlib, and MSYS2's make, whose desc names what MSYS2's
   # base system supplies.
   def msys2(gcc: "16.2.0-7", libgcc: { name: "mingw-w64-ucrt-x86_64-libgcc", version: "16.2.0-7" }, today: Date.new(2026, 12, 8))
@@ -252,7 +252,7 @@ class PinWatchTest < Minitest::Test
     def self.file(name, version) = "Filename: #{path(name, version)}\nSize: 1\nSHA256: #{sha256(version)}\n"
   end
 
-  # A set of Ubuntu's packages as runtime/sources.yml pins it, of make and
+  # A set of Ubuntu's packages as inputs/sources.yml pins it, of make and
   # libc6, read from each suite's index of main for amd64: +updates+,
   # +security+, and +release+, each the packages it describes.
   def debs(updates: [%w[libc6 2.35-0ubuntu3.19]], security: [%w[libc6 2.35-0ubuntu3.18]],
@@ -363,7 +363,7 @@ class PinWatchTest < Minitest::Test
     beta = '<remotePackage path="ndk;31.0.1"><channelRef ref="channel-1"/></remotePackage>'
     found = finding({ "mobile" => { "ndk" => { "revision" => "29.0.1" } } }, "ndk", entry("ndk"),
       Answers.new(entry("ndk")["page"] => "#{beta}\n#{stable}\n"))
-    # rv-ruby, the Mac's Ruby until 2026-11-22, as runtime/upstreams.yml
+    # rv-ruby, the Mac's Ruby until 2026-11-22, as inputs/upstreams.yml
     # watched it: its listing has a rolling tag beside its dated ones.
     rv_ruby = { "pins" => ["ruby"], "field" => "release", "github" => "spinel-coop/rv-ruby", "tag" => '\A(?<version>\d{8})\z' }
     rv = finding({ "ruby" => { "release" => "20261023" } }, "rv-ruby", rv_ruby)
@@ -628,10 +628,10 @@ class PinWatchTest < Minitest::Test
 
   def test_the_watch_reads_each_hold_from_the_reverted_list
     Dir.mktmpdir do |root|
-      FileUtils.mkdir_p(File.join(root, "runtime"))
-      FileUtils.cp(File.join(ROOT, "runtime/sources.yml"), File.join(root, "runtime"))
-      text = File.read(File.join(ROOT, "runtime/upstreams.yml")).sub(/^reverted:.*\z/m, "")
-      File.write(File.join(root, "runtime/upstreams.yml"), "#{text}reverted:\n  libffi: {version: 9.9.9, run: https://example.com/1}\n")
+      FileUtils.mkdir_p(File.join(root, "inputs"))
+      FileUtils.cp(File.join(ROOT, "inputs/sources.yml"), File.join(root, "inputs"))
+      text = File.read(File.join(ROOT, "inputs/upstreams.yml")).sub(/^reverted:.*\z/m, "")
+      File.write(File.join(root, "inputs/upstreams.yml"), "#{text}reverted:\n  libffi: {version: 9.9.9, run: https://example.com/1}\n")
       upstreams = PinWatch.load(root).upstreams.to_h { |upstream| [upstream.name, upstream.reverted] }
 
       assert_equal({ "version" => "9.9.9", "run" => "https://example.com/1" }, upstreams.fetch("libffi"))
@@ -733,7 +733,7 @@ class PinWatchTest < Minitest::Test
   # app's developer; one that only builds or checks has neither. libgcc
   # and Rust's standard library are compiled into the musl runtimes.
   def test_an_alpine_package_ships_when_the_license_map_records_what_it_compiles_in
-    sources = YAML.safe_load_file(File.join(ROOT, "runtime/sources.yml"))
+    sources = YAML.safe_load_file(File.join(ROOT, "inputs/sources.yml"))
     packages = PinWatch.watched({ "alpine-packages" => entry("alpine-packages") }, sources)
 
     assert_equal(%w[gcc rust], packages.select { |_, upstream| upstream.fetch("ships", true) }.map { |_, upstream| upstream.fetch("package") }.sort)
@@ -745,7 +745,7 @@ class PinWatchTest < Minitest::Test
   def test_every_package_alpine_packages_sh_installs_is_pinned_and_every_pin_is_installed
     script = File.read(File.join(ROOT, ".github/scripts/alpine-packages.sh"))
     installed = script.scan(/^\s+\w+\) names="([^"]*)"/).flatten.flat_map(&:split).uniq
-    pinned = YAML.safe_load_file(File.join(ROOT, "runtime/sources.yml")).fetch("alpine-packages").keys
+    pinned = YAML.safe_load_file(File.join(ROOT, "inputs/sources.yml")).fetch("alpine-packages").keys
 
     refute_empty installed
     assert_equal pinned.sort, installed.sort

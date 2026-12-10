@@ -9,8 +9,8 @@ require_relative "../lib/outfit/error"
 # Moves the pins the watch found behind to upstream's newer release.
 #
 # A pin is a version, the URL of each file, and each file's SHA-256, and
-# its version is named again in a few files beside runtime/sources.yml:
-# runtime/licenses.yml's entries for what the pin builds, a file a tool
+# its version is named again in a few files beside inputs/sources.yml:
+# inputs/licenses.yml's entries for what the pin builds, a file a tool
 # reads (mise.toml, the Gradle wrapper's properties), and CHANGELOG.md.
 # A move rewrites all of them as text, so every comment stays, and takes
 # each new SHA-256 from upstream's own record of it: GitHub's digest of a
@@ -19,19 +19,19 @@ require_relative "../lib/outfit/error"
 # container image, pinned as REPOSITORY:TAG@sha256:DIGEST, moves its tag
 # and takes each new digest from the registry's listing of that tag.
 #
-# An upstream runtime/upstreams.yml marks with hold is never moved: its
+# An upstream inputs/upstreams.yml marks with hold is never moved: its
 # reason says what a person has to do instead. A move to a newer release
 # than the one a reverted move took the pin to clears that hold
 # (tasks/pin_hold.rb).
 #
-# Ruby's master (snapshot in runtime/upstreams.yml) moves to the day's
+# Ruby's master (snapshot in inputs/upstreams.yml) moves to the day's
 # snapshot, downloaded and checked against the SHA-256 Ruby's index gives
 # it, and pinned at the copy a pre-release of this repository keeps
 # (RubySnapshot), since Ruby serves only the newest snapshot. The move
 # says which copies to keep (keeps), and the workflow makes them.
 #
 #   move = PinMove.load(".", PinWatch::Fetch.new)
-#   move.call(finding)   # => {"runtime/sources.yml" => "...", ...}
+#   move.call(finding)   # => {"inputs/sources.yml" => "...", ...}
 class PinMove
   # Something about a pin, or about what its upstream answers, that a
   # move cannot take as it is.
@@ -46,7 +46,7 @@ class PinMove
   IMAGE = /\A(?<repository>[^\s:@]+):(?<tag>[^\s@]+)@sha256:(?<digest>\h{64})\z/
 
   # The file that lists each upstream and its hold.
-  UPSTREAMS = "runtime/upstreams.yml"
+  UPSTREAMS = "inputs/upstreams.yml"
 
   # What a move wrote, and the pre-releases a snapshot's move needs kept:
   # each a hash of the tag, the file, its title, and its notes.
@@ -58,7 +58,7 @@ class PinMove
   def self.load(root, fetch, **)
     file = YAML.safe_load_file(File.join(root, UPSTREAMS))
     holds = file["reverted"] || {}
-    entries = PinWatch.watched(file.fetch("watched"), YAML.safe_load_file(File.join(root, "runtime/sources.yml")))
+    entries = PinWatch.watched(file.fetch("watched"), YAML.safe_load_file(File.join(root, "inputs/sources.yml")))
     new(root, entries.to_h { |name, entry| [name, entry.merge({ "reverted" => holds[name] }.compact)] }, fetch, **)
   end
 
@@ -132,18 +132,18 @@ class PinMove
   # license map that +entry+ says describes one package (licensed) to
   # that package's new version.
   private def msys2(name, entry, upstream, from, to, changed)
-    pins = YAML.safe_load(read("runtime/sources.yml")).dig(*upstream.pins.first.split("."))
+    pins = YAML.safe_load(read("inputs/sources.yml")).dig(*upstream.pins.first.split("."))
     newest = upstream.msys2.newest(pins) { |url| @fetch.zstd(url) }.values.reduce(:merge)
     entry.fetch("licensed", {}).each { |id, base| licensed(id, base, newest, changed) }
     moved = newest.reject { |path, package| path == package.path }
-    text = rename(read("runtime/sources.yml"), upstream.pins.first.split("."), upstream, from, to)
+    text = rename(read("inputs/sources.yml"), upstream.pins.first.split("."), upstream, from, to)
     text = moved.reduce(text) do |result, (path, package)|
       signature = @fetch.sha256("#{upstream.msys2.mirror}/#{package.path}.sig")
       result.gsub(/^(\s+)#{Regexp.escape(path)}: \{sha256: \h{64}, signature: \h{64}\}$/) do
         "#{Regexp.last_match(1)}#{package.path}: {sha256: #{package.sha256}, signature: #{signature}}"
       end
     end
-    write("runtime/sources.yml", text, changed)
+    write("inputs/sources.yml", text, changed)
     write("CHANGELOG.md", changelog(read("CHANGELOG.md"), title(name), from, to), changed) if entry.fetch("ships", true)
   end
 
@@ -154,15 +154,15 @@ class PinMove
   # as it is.
   private def debs(upstream, from, to, changed)
     keys = upstream.pins.first.split(".")
-    newest = upstream.debs.newest(YAML.safe_load(read("runtime/sources.yml")).dig(*keys)) { |url| @fetch.call(url) }
+    newest = upstream.debs.newest(YAML.safe_load(read("inputs/sources.yml")).dig(*keys)) { |url| @fetch.call(url) }
     moved = newest.values.reduce(:merge).reject { |path, package| path == package.filename }
-    text = moved.reduce(rename(read("runtime/sources.yml"), keys, upstream, from, to)) do |result, (path, package)|
+    text = moved.reduce(rename(read("inputs/sources.yml"), keys, upstream, from, to)) do |result, (path, package)|
       result.gsub(/^(\s+)#{Regexp.escape(path)}: \h{64}$/) { "#{Regexp.last_match(1)}#{package.filename}: #{package.sha256}" }
     end
-    write("runtime/sources.yml", snapshot_day(text, keys.first, to), changed)
+    write("inputs/sources.yml", snapshot_day(text, keys.first, to), changed)
   end
 
-  # +text+ of runtime/sources.yml with the snapshot the set +name+ keeps
+  # +text+ of inputs/sources.yml with the snapshot the set +name+ keeps
   # its files in (kept-pool, a snapshot.debian.org archive at a day) taken
   # to the end of the day +to+: a snapshot holds no build published after
   # its day, so one left at the day the set was first pinned could not
@@ -188,10 +188,10 @@ class PinMove
 
     return if old == new
 
-    text = license(read("runtime/licenses.yml"), id, old.first, new.first)
+    text = license(read("inputs/licenses.yml"), id, old.first, new.first)
     released = [old.first, new.first].map { |version| PinWatch::Msys2Set.released(version) }
     text = license(text, id, *released) unless released.uniq.one?
-    write("runtime/licenses.yml", text, changed)
+    write("inputs/licenses.yml", text, changed)
   end
 
   # Moves the pins of Ruby's master that +entry+ names to the snapshot of
@@ -207,8 +207,8 @@ class PinMove
     path = downloads.fetch(day.url, day.sha256)
     revision = RubySnapshot.revision(path)
     kept = day.kept(@repository, revision)
-    write("runtime/sources.yml", kept.pin(read("runtime/sources.yml")), changed)
-    write("runtime/licenses.yml", kept.licenses(read("runtime/licenses.yml"), revision), changed)
+    write("inputs/sources.yml", kept.pin(read("inputs/sources.yml")), changed)
+    write("inputs/licenses.yml", kept.licenses(read("inputs/licenses.yml"), revision), changed)
     @keeps << keep(day, path, revision)
   rescue RubySnapshot::Error, Outfit::Error => e
     raise Error, e.message
@@ -217,7 +217,7 @@ class PinMove
   private def keep(day, path, revision)
     notes = "Pinned input, not a Fledge release.\n\nRuby's master of #{day.date}, revision `#{revision}`, as " \
       "cache.ruby-lang.org served it, unchanged, with the SHA-256 `#{day.sha256}`. Ruby serves only the newest " \
-      "snapshot there, so this release keeps it for the pins of `runtime/sources.yml` that name it.\n"
+      "snapshot there, so this release keeps it for the pins of `inputs/sources.yml` that name it.\n"
     {
 "tag" => RubySnapshot.tag(day.date, revision),
 "file" => path,
@@ -287,13 +287,13 @@ class PinMove
     named = upstream.with(field: release.fetch("field"), current: nil)
     pattern = Regexp.new(release.fetch("pattern").gsub("{version}", Regexp.escape(to)), Regexp::MULTILINE)
     name = @fetch.call(upstream.url)[pattern, "version"] or raise Error, "#{upstream.url} names no release of #{to}"
-    sources = YAML.safe_load(read("runtime/sources.yml"))
+    sources = YAML.safe_load(read("inputs/sources.yml"))
     old = PinWatch.new(sources:, upstreams: [named], unwatched: {}).current(named)
     parts << [entry.except("release", "licenses", "also").merge(release.slice("licenses", "also")), named, old, name]
   end
 
   private def move_sources(upstream, entry, from, to, changed)
-    text = read("runtime/sources.yml")
+    text = read("inputs/sources.yml")
     sources = YAML.safe_load(text)
     swaps = {}
     upstream.pins.each do |pin|
@@ -304,7 +304,7 @@ class PinMove
     end
     text = swaps.reduce(text) { |result, (old, new)| result.gsub(old, new) }
     check(text, upstream, to)
-    write("runtime/sources.yml", text, changed)
+    write("inputs/sources.yml", text, changed)
     swaps
   end
 
@@ -317,7 +317,7 @@ class PinMove
     paths = entry.fetch("fixtures", [])
     return if paths.empty?
 
-    pin = YAML.safe_load(read("runtime/sources.yml")).dig(*entry.fetch("pins").first.split("."))
+    pin = YAML.safe_load(read("inputs/sources.yml")).dig(*entry.fetch("pins").first.split("."))
     bytes = @fetch.call(pin.fetch("url")).b
     raise Error, "#{pin.fetch('url')} is not the file whose SHA-256 upstream records as #{pin.fetch('sha256')}" unless Digest::SHA256.hexdigest(bytes) == pin.fetch("sha256")
 
@@ -422,7 +422,7 @@ class PinMove
         "#{head}#{value.sub(from, to)}#{quote}#{comment}"
       end
     end
-    raise Error, "runtime/sources.yml's #{path.join('.')} has no #{upstream.field} that names #{from}" unless found
+    raise Error, "inputs/sources.yml's #{path.join('.')} has no #{upstream.field} that names #{from}" unless found
 
     lines.join
   end
@@ -435,7 +435,7 @@ class PinMove
     path.each_with_index do |key, depth|
       indent = "  " * depth
       start = (from...to).find { |index| lines[index].start_with?("#{indent}#{key}:") }
-      raise Error, "runtime/sources.yml has no #{path.join('.')}" unless start
+      raise Error, "inputs/sources.yml has no #{path.join('.')}" unless start
 
       stop = ((start + 1)...to).find { |index| lines[index] !~ /\A\s*(?:#|$)/ && lines[index][/\A */].size <= indent.size }
       from = start
@@ -453,7 +453,7 @@ class PinMove
     raise Error, e.message
   end
 
-  # Moves the entries of runtime/licenses.yml that +entry+ names
+  # Moves the entries of inputs/licenses.yml that +entry+ names
   # (licenses) from the release +upstream+'s pin held at +from+ to the
   # one at +to+, with each URL and SHA-256 of +swaps+, and the evidence
   # its entry's evidence finds for each release. An Alpine package's
@@ -464,7 +464,7 @@ class PinMove
     return if old == new || !entry["licenses"]
 
     swaps = swaps.merge(evidence(entry.fetch("evidence"), old, new)) if entry["evidence"]
-    entry.fetch("licenses").each { |id| write("runtime/licenses.yml", license(read("runtime/licenses.yml"), id, old, new, swaps), changed) }
+    entry.fetch("licenses").each { |id| write("inputs/licenses.yml", license(read("inputs/licenses.yml"), id, old, new, swaps), changed) }
   end
 
   # The evidence of the release +from+ and of +to+, each found by the
@@ -481,7 +481,7 @@ class PinMove
     { old => new }
   end
 
-  # +text+, runtime/licenses.yml, with the version moved in the entry
+  # +text+, inputs/licenses.yml, with the version moved in the entry
   # +id+, which is the only entry of that id (the license audit refuses
   # two): its version, its download, and the evidence its files hold,
   # and each SHA-256 of +swaps+ it records, as of a file the pin is.
@@ -492,7 +492,7 @@ class PinMove
 
       swaps.reduce(entry.gsub(from, to)) { |result, (old, new)| result.gsub(old, new) }
     end
-    raise Error, "runtime/licenses.yml has no entry #{id} that names #{from}" if moved == entries
+    raise Error, "inputs/licenses.yml has no entry #{id} that names #{from}" if moved == entries
 
     moved.join
   end
