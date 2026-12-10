@@ -173,6 +173,25 @@ jobs:
             *) mise x -- ruby tasks/ruby_builder.rb "$PLATFORM" ;;
           esac
 
+      # All of ruby/spec, from the tarball of the Ruby the ruby is built
+      # from, on the ruby as a person who takes it runs it
+      # (tasks/ruby_spec.rb): on musl Linux in the Alpine image the ruby
+      # was built in. A phone's ruby runs only inside a program that
+      # embeds it, on a simulator, an emulator, or a device (#4).
+      - name: Check the ${{ matrix.platform }} ruby with all of ruby/spec
+        if: matrix.platform != 'ios' && matrix.platform != 'android'
+        env:
+          KIND: ${{ matrix.kind }}
+        run: |
+          if [ "$KIND" = musl ]; then
+            image=$(ruby -ryaml -e 'print YAML.safe_load_file("inputs/sources.yml").dig("images", "alpine-ruby", "image")')
+            docker run --rm -v "$GITHUB_WORKSPACE:/outfit" -v "$HOME/.cache/outfit/downloads:/cache/outfit/downloads" -w /outfit \
+              -e PLATFORM -e XDG_CACHE_HOME=/cache -e OUTFIT_OWNER="$(id -u):$(id -g)" "docker.io/library/$image" \
+              sh -c 'trap ".github/scripts/hand-back.sh /outfit /cache/outfit" EXIT; .github/scripts/alpine-packages.sh build >/dev/null && ruby tasks/ruby_spec.rb "$PLATFORM"'
+          else
+            mise x -- ruby tasks/ruby_spec.rb "$PLATFORM"
+          fi
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ruby-${{ matrix.platform }}
