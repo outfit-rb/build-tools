@@ -60,7 +60,10 @@ jobs:
     permissions:
       contents: read
     env:
-      MISE_DISABLE_TOOLS: ruby
+      # Ruby is setup-ruby's (above), and the conda tools build mise's
+      # ruby-dev on macOS, which CI doesn't install; conda's Ruby on PATH
+      # would come before setup-ruby's.
+      MISE_DISABLE_TOOLS: ruby,conda:ruby,conda:autoconf,conda:automake,conda:yaml
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -122,7 +125,9 @@ jobs:
           - { platform: aarch64-mingw-ucrt, os: windows-11-arm, kind: host, minutes: 240 }
     env:
       PLATFORM: ${{ matrix.platform }}
-      MISE_DISABLE_TOOLS: ruby
+      # As the gate's: setup-ruby's Ruby, and none of the conda tools that
+      # build mise's ruby-dev on macOS.
+      MISE_DISABLE_TOOLS: ruby,conda:ruby,conda:autoconf,conda:automake,conda:yaml
       # The Android ruby's NDK, JDK, and SDK parts (mise.android.toml).
       MISE_ENV: ${{ matrix.platform == 'android' && 'android' || '' }}
     steps:
