@@ -56,7 +56,7 @@ check() {
   fi
   grep -F "VIOLATION: unlisted-binary: $extension:" "$work/tampered.txt"
   grep -F "gem-copyleft-1.0.0 is GPL-3.0-only, which the policy does not allow" "$work/tampered.txt"
-  pipx run --spec spdx-tools==0.8.3 pyspdxtools -i "$tree/notices/sbom.spdx.json"
+  uvx --from spdx-tools==0.8.3 pyspdxtools -i "$tree/notices/sbom.spdx.json"
 }
 
 word=$(ruby -r ./tasks/release_name -e 'print ReleaseName.platform(ARGV[0])' "$platform")
