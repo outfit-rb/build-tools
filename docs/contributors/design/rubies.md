@@ -22,12 +22,12 @@ A ruby is what a release publishes for one platform: CRuby built from Ruby's sou
 - **Each ruby builds on a computer of its platform.** `RubyBuilder#call` refuses any other host, but for Android's ruby, which the NDK builds on x86_64 Linux or on a Mac (`RubyBuilder::Mobile::PLATFORMS`). A cross-built ruby would be checked nowhere it runs.
 - **The license audit runs inside the build.** A ruby that breaks the license policy is never archived, so no later step can publish one.
 - **A build is reused only when its inputs match.** `RubyBuilder::Key` records everything a ruby is built from, and a build whose key matches the last one reuses its archive and says so; a mismatch names what changed. `RubyBuilder::BuiltRuby` keeps the Ruby that a glibc Linux build compiled, so that the platform's copyleft ruby unpacks it instead of compiling the same inputs again.
-- **A ruby holds no version of Outfit's.** Its files are named for the version of Ruby it holds, its notices name the commit that built it, and its top folder is named for its platform alone. So the same ruby can ship unchanged in every release whose inputs are the same.
+- **Nothing in a ruby carries Outfit's version.** Its files are named for the version of Ruby it holds, its notices give the commit that built it, and its top folder is named for its platform alone. So the same ruby can ship unchanged in every release whose inputs are the same.
 - **The specs come from Ruby's tarball.** `spec/ruby` and `spec/mspec` there are the ones Ruby's maintainers keep in step with that Ruby, so a move of Ruby's pin moves the specs, and nothing pins them apart.
 
 ## Copyleft rubies
 
-A glibc Linux platform has a copyleft ruby beside its default one, built whole in a separate work folder and published under separate names (`ReleaseName::COPYLEFT`, `RubyBuilder.released`): the default ruby holds only permissively licensed code. A Windows platform can build one, and no release publishes it.
+A glibc Linux platform has a copyleft ruby beside its default one, built whole in a separate work folder and published under separate names (`ReleaseName::COPYLEFT`, `RubyBuilder.released`). Both include the components `inputs/licenses.yml` lists for their platform, libxcrypt among them as the separate shared library `lib/libcrypt.so.2`. A Windows platform can build one, and no release publishes it.
 
 ## Traps
 
@@ -35,7 +35,7 @@ A glibc Linux platform has a copyleft ruby beside its default one, built whole i
 - **A program that loads libruby by its path.** On musl, the dynamic linker finds the libruby an extension needs only along the extension's RUNPATH, so each extension's RUNPATH is the ruby's `lib` from the extension's folder (`RubyBuilder::Musl`); glibc's finds a library already loaded by its name.
 - **Windows' C++ compiler.** Ruby's configure takes the x64 MSYS2's `cc.exe` for `CXX` as well, by the name `CC`, on a file system that ignores case, so the x64 Windows ruby is configured with `CXX=g++` (`RubyBuilder::WindowsRuby::CXX_OPTIONS`).
 - **Line endings.** A checkout that converts line endings, as GitHub's Windows runners make, would give the patches CRLF; outfit-rb/patches' `.gitattributes` keeps them as written.
-- **JITs.** The Android ruby has YJIT and ZJIT, each off until the program enables it (`RubyBuilder::Android`).
+- **JITs.** The Android ruby has YJIT and ZJIT, each off until the program turns it on (`RubyBuilder::Android`).
 
 ## What this part doesn't do
 
