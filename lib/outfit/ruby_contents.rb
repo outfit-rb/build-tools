@@ -4,175 +4,23 @@ require_relative "error"
 require_relative "archive"
 
 module Outfit
-  # What a ruby archive holds that an app's gems depend on: where its
-  # gems go, which gems it has, and which Ruby it runs.
-  #
-  # An app's gems join the ruby's default and bundled gems in Ruby's
-  # own gem folder, <tt>lib/ruby/gems/4.1.0+5</tt>, where RubyGems and
-  # Bundler find them. A gem the
-  # ruby already has at the same version is the ruby's, already
-  # audited, and must not be added twice; a gem must suit the ruby's
-  # Ruby. The ruby knows all three, so they are read from it rather
-  # than kept a second time elsewhere. A gem's compiled file may need one
-  # of the ruby's own shared libraries, too, where the loader finds it.
-  #
-  # This class reads a ruby archive once and keeps the gem folder, by
-  # the path of its <tt>specifications</tt> folder, the full name of every
-  # gem specification in it, the Ruby version RubyGems and Bundler compare
-  # gems and Gemfiles with (Gem.ruby_version), from RbConfig's MAJOR,
-  # MINOR, TEENY, and PATCHLEVEL and the ruby's DESCRIPTION file, and
-  # that patch level, the file name of every shared library it holds
-  # where a compiled file finds it, and the architecture its rbconfig.rb
-  # records, which is the platform RubyGems and Bundler see when the app
-  # runs (Gem::Platform.local), whatever computer it runs on.
-  #
-  # Use it to plan which of an app's gems a ruby needs.
-  #
-  # === Example
-  #
-  #--
-  # SPDX-SnippetBegin
-  # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-  # SPDX-License-Identifier: MIT-0
-  #++
-  #   contents = Outfit::RubyContents.read("ruby-4.1.0.x86_64_windows.tar.gz")
-  #   contents.gem_dir                    # => "lib/ruby/gems/4.1.0+5"
-  #   contents.ruby_version               # => "4.1.0.dev"
-  #   contents.patchlevel                 # => "-1"
-  #   contents.gems.include?("csv-3.3.5") # => true
-  #   contents.arch                       # => "x64-mingw-ucrt"
-  #--
-  # SPDX-SnippetEnd
-  #++
   class RubyContents < Data.define(:gem_dir, :gems, :ruby_version, :patchlevel, :libraries, :arch, :path, :plugins, :binaries,
     :extension_api)
-    ##
-    # :attr_reader: gem_dir
-    # Ruby's gem folder, relative to the ruby's top folder.
-
-    ##
-    # :attr_reader: gems
-    # The full name of every gem the ruby has, default gems included,
-    # such as <tt>csv-3.3.5</tt>.
-
-    ##
-    # :attr_reader: ruby_version
-    # The ruby's version of Ruby as its RubyGems reports it
-    # (Gem.ruby_version), such as <tt>4.1.0</tt>, <tt>4.1.0.preview1</tt>
-    # for a preview, or <tt>4.1.0.dev</tt> for a build of Ruby's master.
-
-    ##
-    # :attr_reader: patchlevel
-    # The ruby's patch level, RbConfig's PATCHLEVEL, which is
-    # its RUBY_PATCHLEVEL: <tt>-1</tt> for a preview or a build of Ruby's
-    # master, and <tt>0</tt> or more for a release. Bundler before 4.1
-    # compares a Gemfile's patch level with it (Bundler::RubyVersion.system).
-
-    ##
-    # :attr_reader: arch
-    # The ruby's architecture, RbConfig's +arch+, such as
-    # <tt>arm64-darwin23</tt>: the platform its RubyGems and Bundler call
-    # local (Gem::Platform.local).
-
-    ##
-    # :attr_reader: libraries
-    # The file name of every shared library the ruby holds where a
-    # compiled file that needs it by name finds it, sorted, such as
-    # <tt>x64-ucrt-ruby410.dll</tt>: on Windows, Ruby's DLL and the DLLs
-    # in <tt>ruby_builtin_dlls</tt>, and elsewhere every one, since the
-    # ruby places its own.
-
-    ##
-    # :attr_reader: path
-    # The ruby archive's path.
-
-    ##
-    # :attr_reader: plugins
-    # The path of every RubyGems plugin loader the ruby's gem folder
-    # holds, such as <tt>lib/ruby/gems/4.1.0+5/plugins/rdoc_plugin.rb</tt>,
-    # which a gem of the same name at another version would write to
-    # (Gem::Installer#generate_plugins).
-
-    ##
-    # :attr_reader: binaries
-    # The path of every file in the ruby's bin folder (#bin_dir), such
-    # as <tt>bin/rake</tt>: the programs of the gems it ships, which a gem
-    # of the same name at another version would write over.
-
-    ##
-    # :attr_reader: extension_api
-    # The name of the folder in which the ruby's RubyGems looks for a
-    # gem's compiled extensions (Gem.extension_api_version): the gem
-    # folder's name, such as <tt>4.1.0+5</tt>, with <tt>-static</tt> for
-    # a Ruby without a shared library, as the iOS ruby's is.
-
-    # The ruby's bin folder, where RubyGems writes a gem's executables
-    # (Gem.bindir): beside the gem folder's <tt>lib</tt>, at <tt>bin</tt>.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   contents.bin_dir # => "bin"
-    #--
-    # SPDX-SnippetEnd
-    #++
     def bin_dir
       [gem_dir.sub(%r{/?lib/ruby/gems/[^/]+\z}, ""), "bin"].reject(&:empty?).join("/")
     end
 
-    # A gem specification's path in a ruby: the gem folder, and the
-    # gem's full name.
     SPECIFICATION = %r{\A(?<gem_dir>(?:[^/]+/)*lib/ruby/gems/[^/]+)/specifications/(?:default/)?(?<full_name>[^/]+)\.gemspec\z}
-    # rbconfig.rb's path in a ruby, in Ruby's architecture folder.
     RBCONFIG = %r{\A(?:[^/]+/)*lib/ruby/\d[^/]*/[^/]+/rbconfig\.rb\z}
-    # The lines of rbconfig.rb that hold Ruby's version, a part each, and
-    # its patch level, -1 for a preview or a development build.
     VERSION_PARTS = /^\s*CONFIG\["(MAJOR|MINOR|TEENY|PATCHLEVEL)"\] = "(-?\d+)"/
-    # The file at a ruby's top that holds its Ruby's RUBY_DESCRIPTION,
-    # as far as the platform's name, such as <tt>ruby 4.1.0preview1
-    # (2026-10-11 master 2d08b5f42f)</tt>, which the ruby's build reads
-    # out of Ruby's own program or library. Ruby compiles the name of a
-    # preview or a development build into that string alone (+version.h+
-    # and +version.c+), and RubyGems reads it from there
-    # (Gem.ruby_version).
     DESCRIPTION = "RUBY_DESCRIPTION"
-    # The line of rbconfig.rb that holds Ruby's architecture.
     ARCH = /^\s*CONFIG\["arch"\] = "([^"]+)"/
-    # The line of rbconfig.rb that says Ruby is a shared library.
     SHARED = /^\s*CONFIG\["ENABLE_SHARED"\] = "yes"/
-    # A RubyGems plugin loader in a gem folder.
     PLUGIN = %r{\A(?:[^/]+/)*lib/ruby/gems/[^/]+/plugins/[^/]+_plugin\.[^/]+\z}
-    # The file name of a shared library: .so (with a version or not),
-    # .dylib, or .dll.
     LIBRARY = /\.(?:so(?:\.\d+)*|dylib|dll)\z/i
 
-    # The name of a Windows ruby's DLL, such as x64-ucrt-ruby410.dll.
     RUBY_DLL = /\A[\w-]*-ruby\d+\.dll\z/i
 
-    # The contents of the ruby archive at +path+, or of its folder
-    # +under+ (relative to the archive's top folder, ending in a
-    # <tt>/</tt>), such as an iOS ruby's XCFramework slice, which holds a
-    # Ruby of its own; its paths are then relative to
-    # that folder. Raises Outfit::Error when it holds no gem folder or no
-    # rbconfig.rb.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   Outfit::RubyContents.read(ruby).gem_dir # => "lib/ruby/gems/4.1.0+5"
-    #   Outfit::RubyContents.read(ios, under: "OutfittedRuby.xcframework/ios-arm64/").gem_dir
-    #   # => "lib/ruby/gems/4.1.0+5"
-    #--
-    # SPDX-SnippetEnd
-    #++
     def self.read(path, under: "")
       gem_dirs = [] # : Array[String]
       gems = [] # : Array[String]
@@ -218,35 +66,11 @@ module Outfit
         plugins: plugins.sort.freeze, binaries: binaries.sort.freeze, extension_api: "#{File.basename(contents.gem_dir)}#{'-static' unless shared}")
     end
 
-    # Whether the app's Ruby on Windows finds the DLL at +path+ when an
-    # extension imports it by name: Windows looks among the modules
-    # loaded, Ruby's DLL in +bin_dir+ first, which the launcher loads by
-    # its path, then in the folders the process's DLL search names, never
-    # beside the extension and never in Ruby's architecture folder. The
-    # folders it names are <tt>ruby_builtin_dlls</tt> in +bin_dir+, which
-    # the launcher and the ruby's ruby.exe add. (A RubyInstaller Ruby
-    # adds the architecture folder too, when its start-up runs; a Ruby
-    # Outfit builds has no such start-up and keeps no DLL there.)
     private_class_method def self.searched?(path, bin_dir)
       folder = File.dirname(path)
       folder == "#{bin_dir}/ruby_builtin_dlls" || (folder == bin_dir && File.basename(path).match?(RUBY_DLL))
     end
 
-    # The tool +name+ the ruby keeps in its <tt>tools</tt> folder
-    # (Outfit::Assembly::TOOLS), written into the folder +into+, where it
-    # runs; or nil when the ruby has none.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   contents.tool("llvm-readobj.exe", into: Dir.mktmpdir) # => "/tmp/d20261101-1-x/llvm-readobj.exe"
-    #--
-    # SPDX-SnippetEnd
-    #++
     def tool(name, into:)
       entry = Archive.names(path).find { |candidate| candidate.split("/", 2).last == "tools/#{name}" } or return nil
       target = File.join(into, name)
@@ -255,11 +79,6 @@ module Outfit
       target
     end
 
-    # The version of the Ruby whose rbconfig.rb is +rbconfig+ and whose
-    # RUBY_DESCRIPTION is +description+, as RubyGems reports it: MAJOR,
-    # MINOR, and TEENY, and, when PATCHLEVEL is -1, the name the
-    # description gives after them. A ruby built before it recorded
-    # its description has none, and reads as MAJOR, MINOR, and TEENY.
     private_class_method def self.ruby_version_in(rbconfig, description) # :nodoc:
       parts = rbconfig.scan(VERSION_PARTS).to_h
       version = %w[MAJOR MINOR TEENY].map { |part| parts[part] or return nil }.join(".")

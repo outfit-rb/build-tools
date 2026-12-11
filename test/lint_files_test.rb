@@ -30,10 +30,10 @@ class LintFilesTest < Minitest::Test
 
   def test_a_file_a_build_left_in_the_working_copy_is_in_none_of_the_gates_lists
     in_repository(
-      tracked: %w[lib/a.rb lib/a.txt examples/x/main.rb examples/x/README.md sig/a.rbs exe/b.rb README.rdoc bin/s],
+      tracked: %w[lib/a.rb lib/a.txt examples/x/main.rb examples/x/README.md sig/a.rbs sig/shims/c.rbs exe/b.rb README.rdoc bin/s],
       untracked: %w[examples/x/vendor/cache/rice-4.12.0/lib/rice.rb lib/scratch.rb exe/scratch.rb]
     ) do |root|
-      assert_equal %w[README.rdoc examples/x/main.rb lib/a.rb], LintFiles.documented(root).sort
+      assert_equal %w[README.rdoc examples/x/main.rb lib/a.rb sig/a.rbs], LintFiles.documented(root).sort
       assert_equal %w[exe/b.rb lib/a.rb], LintFiles.rated(root).sort
       assert_equal %w[examples/x/main.rb exe/b.rb lib/a.rb], LintFiles.ruby(root, inspected: Dir.glob("**/*.rb", base: root)).sort
     end

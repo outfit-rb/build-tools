@@ -1,5 +1,9 @@
 module Outfit
   module Download
+    # One try of a download, measured as its body arrives: it raises
+    # Stalled when the body comes slower than its Pace allows, and says on
+    # the log how far it got, every so often, when it takes long enough
+    # that a person or a CI log would otherwise see nothing for minutes.
     class Meter
       @url: String
       @pace: Pace
@@ -12,10 +16,15 @@ module Outfit
       @bytes: Integer
       @window_bytes: Integer
 
+      # A meter for the body of +url+, of +total+ bytes (or +nil+ when the
+      # server did not say), held to +pace+, and reporting on +log+.
       def initialize: (String url, Pace pace, Integer? total, _Output? log) -> void
 
+      # Counts +size+ more bytes of the body.
       def add: (Integer size) -> void
 
+      # Raises Stalled when the window that ends at +time+ is over and
+      # brought too little, and otherwise starts the next one.
       private def check: (Float time) -> void
 
       private def report: (Float time) -> void

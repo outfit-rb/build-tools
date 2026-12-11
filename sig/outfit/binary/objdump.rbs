@@ -1,39 +1,92 @@
 module Outfit
   class Binary
+    # What <tt>objdump -p</tt> prints, GNU's and LLVM's alike, which
+    # print ELF's dynamic section and version references in one form (LLVM
+    # matches GNU's): a header line per file, "FILE: file format
+    # elf64-x86-64", then for ELF a <tt>NEEDED</tt> line per library, a
+    # <tt>SONAME</tt> line for a library that names itself, a
+    # <tt>RUNPATH</tt> or <tt>RPATH</tt> line for a file that lists where
+    # to look for the libraries it needs, and, under
+    # "Version References:", a line per symbol version, and for
+    # Mach-O the header, with its processor, and each load command, as
+    # <tt>otool -h -l</tt> prints them (LLVM's objdump is otool's own
+    # code, llvm-otool), once for each slice of a universal file.
     module Objdump
+      # What to run the tool with before the files.
       ARGUMENTS: Array[String]
+      # A file's header line, "FILE: file format FORMAT", and a universal
+      # Mach-O file's, which Xcode's objdump prints with no format, as
+      # otool does: "FILE:" alone when the file has a slice for this
+      # computer's processor, the one slice it then prints, and otherwise
+      # "FILE (architecture ARCH):" before each slice.
       HEADER: Regexp
+      # The load commands that name a dylib the loader must find
+      # (Apple's mach-o/loader.h).
       DYLIB_COMMANDS: Array[String]
+      # By the cputype a Mach-O file's header gives, as otool prints it,
+      # the processor's name in Binary#architectures. An arm64e file's is
+      # ARM64 too, with a subtype of E.
       MACHO_CPUS: Hash[String, String]
 
+      # The options Outfit::Binary::Readers runs the tool with.
       def self.arguments: () -> Array[String]
 
+      # What the tool printed for each of +paths+ it read, by path.
       def self.sections: (String output, Array[String] paths) -> Hash[String, String]
 
+      # Whether +error+, what the tool wrote to its standard error, says
+      # it did not recognize the file at +path+: LLVM's "error: 'PATH':",
+      # or GNU's "PATH: file format not recognized".
       def self.rejected?: (String error, String path) -> bool
 
+      # The Binary +section+ describes: for a universal Mach-O file, the
+      # union of the slices the tool printed, each slice's load commands in
+      # turn. An ELF
+      # file's processor is not in what the tool prints (Binary.read).
       def self.binary: (String section) -> Binary
 
+      # The folders an ELF file's RUNPATH, or else its older RPATH, lists,
+      # in order, which the dynamic loader searches for a library the file
+      # needs.
       def self.run_paths: (String section) -> Array[String]
 
+      # The processors the Mach-O headers in +section+ name, one for each
+      # slice: "MH_MAGIC_64 ARM64 ALL ...".
       def self.cpus: (String section) -> Array[String]
 
+      # The dylibs the load +commands+ name, once each.
       def self.dylibs: (Array[String] commands) -> Array[String]
 
+      # The run paths the LC_RPATH load +commands+ name, in order.
       def self.rpaths: (Array[String] commands) -> Array[String]
 
+      # The install name a dylib's LC_ID_DYLIB load command among
+      # +commands+ gives it, or +nil+ for a file that has none, such as a
+      # bundle.
       def self.install_name: (Array[String] commands) -> String?
 
+      # The newest macOS the load +commands+ say the file runs on: an
+      # LC_BUILD_VERSION's minos for platform macos, or an older
+      # LC_VERSION_MIN_MACOSX's version.
       def self.macos: (Array[String] commands) -> String?
 
+      # The newest SDK the macOS load +commands+ (#macos_commands) record
+      # the file was built against.
       def self.macos_sdk: (Array[String] commands) -> String?
 
+      # The load +commands+ that say what macOS a file is for: an
+      # LC_BUILD_VERSION for platform macos, or an older
+      # LC_VERSION_MIN_MACOSX.
       def self.macos_commands: (Array[String] commands) -> Array[String]
 
+      # The greatest of +versions+, or +nil+ when there are none.
       def self.newest: (Array[String] versions) -> String?
 
+      # The newest <tt>GLIBC_X.Y</tt> among the file's version
+      # references, as X.Y.
       def self.glibc: (String section) -> String?
 
+      # +version+ as MAJOR.MINOR.
       def self.major_minor: (String version) -> String
     end
   end

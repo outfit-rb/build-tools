@@ -4,13 +4,7 @@ require "uri"
 
 module Outfit
   module Download
-    # One try of a download, measured as its body arrives: it raises
-    # Stalled when the body comes slower than its Pace allows, and says on
-    # the log how far it got, every so often, when it takes long enough
-    # that a person or a CI log would otherwise see nothing for minutes.
     class Meter # :nodoc:
-      # A meter for the body of +url+, of +total+ bytes (or +nil+ when the
-      # server did not say), held to +pace+, and reporting on +log+.
       def initialize(url, pace, total, log)
         @url = url
         @pace = pace
@@ -21,7 +15,6 @@ module Outfit
         @bytes = @window_bytes = 0
       end
 
-      # Counts +size+ more bytes of the body.
       def add(size)
         @bytes += size
         @window_bytes += size
@@ -30,8 +23,6 @@ module Outfit
         report(time)
       end
 
-      # Raises Stalled when the window that ends at +time+ is over and
-      # brought too little, and otherwise starts the next one.
       private def check(time)
         elapsed = time - @window
         return if elapsed < @pace.seconds

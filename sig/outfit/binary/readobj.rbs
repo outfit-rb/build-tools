@@ -1,14 +1,26 @@
 module Outfit
   class Binary
+    # What LLVM's <tt>llvm-readobj --file-headers --coff-imports</tt>
+    # prints for a PE file: "File: FILE", then its processor ("Arch:
+    # x86_64", "Arch: aarch64", from the header's Machine), then its
+    # headers, the Subsystem among them, then an <tt>Import</tt> block for each DLL the import
+    # table names and a <tt>DelayImport</tt> block for each the delay
+    # import table names, each beginning with the DLL's Name.
     module Readobj
+      # What to run the tool with before the files.
       ARGUMENTS: Array[String]
 
+      # The options Outfit::Binary::Readers runs the tool with.
       def self.arguments: () -> Array[String]
 
+      # What the tool printed for each of +paths+ it read, by path.
       def self.sections: (String output, Array[String] paths) -> Hash[String, String]
 
+      # Whether +error+ says the tool did not recognize the file at
+      # +path+: "error: 'PATH': ...".
       def self.rejected?: (String error, String path) -> bool
 
+      # The Binary +section+ describes.
       def self.binary: (String section) -> Binary
     end
   end

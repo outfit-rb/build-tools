@@ -1,57 +1,7 @@
 # frozen_string_literal: true
 
 module Outfit
-  # Which licenses may ship inside one of Outfit's rubies.
-  #
-  # Whoever takes a ruby into their software gives it to whoever receives
-  # that software. The rule is that they must be able to do so with no
-  # copyleft obligation beyond keeping notices: permissive licenses ship
-  # freely, Outfit's own files among them, which are MIT-0; the LGPL ships
-  # only as a separate shared library whose source Outfit publishes; and
-  # the GPL and the AGPL do not ship at all. The rule is for what Outfit
-  # puts in a ruby, not for the gems installed into it later, whose
-  # licenses are for whoever installs them.
-  #
-  # This module holds that policy and judges an SPDX license expression
-  # against it, as SPDX 2.3, annex D, reads one: +OR+ takes the least
-  # restrictive alternative, +AND+ the most restrictive part, and +WITH+
-  # an allowed exception makes the license it follows notice-only. The
-  # license audit judges every ruby with it.
-  #
-  # Use it to ask whether a license may ship.
-  #
-  # === Examples
-  #
-  #--
-  # SPDX-SnippetBegin
-  # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-  # SPDX-License-Identifier: MIT-0
-  #++
-  #   Outfit::LicensePolicy.category("MIT")                      # => :notice_only
-  #   Outfit::LicensePolicy.category("Ruby OR BSD-2-Clause")     # => :notice_only
-  #   Outfit::LicensePolicy.category("LGPL-2.1-or-later")        # => :shared_library
-  #   Outfit::LicensePolicy.category("GPL-3.0-only")             # => :forbidden
-  #   Outfit::LicensePolicy.gem_license(["MIT", "GPL-2.0-only"]) # => "MIT OR GPL-2.0-only"
-  #--
-  # SPDX-SnippetEnd
-  #++
   module LicensePolicy
-    # Licenses whose only obligation, for an unmodified copy shipped in a
-    # proprietary app, is to keep their notices. Artistic-1.0-Perl is the
-    # license Ruby's LEGAL offers for win32/win32.c and win32ole.c beside
-    # the GPL; unmodified, it asks for its notice and directions to the
-    # standard version (section 4a). OFL-1.1 lets fonts ship inside any
-    # software; only the fonts stay OFL. blessing is SQLite's dedication
-    # to the public domain, which asks nothing at all. LicenseRef-krb5 is
-    # MIT Kerberos's NOTICE, whose parts are all BSD, MIT, ISC, and
-    # OpenLDAP terms that ask for their notices (krb5's NOTICE at
-    # krb5-1.22.2-final), and which no single SPDX identifier names.
-    # Unicode-3.0 and Unicode-DFS-2016, the Unicode data licenses that
-    # ICU4X's Rust crates and unicode-ident carry, ask that the copyright
-    # and permission notice go with every copy, and nothing more. WTFPL,
-    # the terminfo crate's, asks nothing at all. bzip2-1.0.6, the license
-    # of the bzip2 module in NSIS's makensis, asks that a binary
-    # reproduce its notice, and nothing more.
     NOTICE_ONLY = %w[
       0BSD
       Apache-2.0
@@ -79,135 +29,36 @@ module Outfit
       blessing
     ].freeze
 
-    # Licenses whose copyleft reaches only the files they cover: allowed
-    # for ruby components that ship as unmodified files, such as the CA
-    # bundle, whose source form is the file itself.
     FILE_LEVEL = %w[EPL-2.0 MPL-2.0].freeze
 
-    # Allowed only for a ruby component that ships as its own shared
-    # library, with its source published, or that is linked into another
-    # component whose source Outfit publishes too.
     SHARED_LIBRARY = %w[LGPL-2.1-only LGPL-2.1-or-later LGPL-3.0-only LGPL-3.0-or-later].freeze
-    # Licenses that ask whoever distributes a binary to say where its
-    # source is: allowed for a ruby component whose source Outfit
-    # publishes beside the ruby and names in its notices, as the Common
-    # Public License asks (CPL-1.0, section 3).
     SOURCE_OFFER = %w[CPL-1.0].freeze
 
-    # Exceptions that make a GPL ruby library's code notice-only, or
-    # less, inside a program compiled with it.
     EXCEPTIONS = %w[Bison-exception-2.2 GCC-exception-3.1 LLVM-exception].freeze
 
-    # Names gemspecs use that are not SPDX identifiers, and the SPDX
-    # identifiers they mean.
     ALIASES = { "BSDL" => "BSD-2-Clause", "PSFL" => "PSF-2.0" }.freeze
 
-    # The verdicts, from least restrictive to most.
     CATEGORIES = %i[notice_only file_level source_offer shared_library forbidden].freeze
 
-    # The verdict on the SPDX expression +expression+: one of CATEGORIES.
-    # A copyleft license not listed above is forbidden, and so are an
-    # empty or malformed expression, an unknown license, and NOASSERTION.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   Outfit::LicensePolicy.category("GPL-3.0-or-later WITH GCC-exception-3.1") # => :notice_only
-    #   Outfit::LicensePolicy.category("MIT AND MPL-2.0")                         # => :file_level
-    #--
-    # SPDX-SnippetEnd
-    #++
     def self.category(expression)
       Expression.new(expression).category
     end
 
-    # Whether +expression+ asks nothing beyond keeping notices.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   Outfit::LicensePolicy.notice_only?("BSD-3-Clause") # => true
-    #   Outfit::LicensePolicy.notice_only?("LGPL-3.0-only") # => false
-    #--
-    # SPDX-SnippetEnd
-    #++
     def self.notice_only?(expression)
       category(expression) == :notice_only
     end
 
-    # The SPDX expression a gem's specification declares through its
-    # +licenses+: each name mapped through ALIASES, alternatives joined by
-    # +OR+, since RubyGems lists the licenses a gem may be taken under.
-    # NOASSERTION when it declares none.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   Outfit::LicensePolicy.gem_license(["Ruby", "BSDL"]) # => "Ruby OR BSD-2-Clause"
-    #   Outfit::LicensePolicy.gem_license([])               # => "NOASSERTION"
-    #--
-    # SPDX-SnippetEnd
-    #++
     def self.gem_license(licenses)
       return "NOASSERTION" if licenses.empty?
 
       licenses.map { |license| ALIASES.fetch(license, license) }.uniq.join(" OR ")
     end
 
-    # One SPDX license expression, parsed as it is judged.
-    #
-    # An expression is a small grammar (SPDX 2.3, annex D), and a verdict
-    # needs all of it: a license chosen from alternatives, a license that
-    # holds only with another, and a GPL lifted by an exception.
-    #
-    # This class reads the expression's tokens once, by recursive descent,
-    # and judges each license as it reads it.
-    #
-    # Use it through LicensePolicy.category.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   Outfit::LicensePolicy::Expression.new("(MIT OR LGPL-2.1-or-later) AND Apache-2.0").category
-    #   # => :notice_only
-    #--
-    # SPDX-SnippetEnd
-    #++
     class Expression
-      # Parses +text+.
       def initialize(text)
         @tokens = text.to_s.scan(/\(|\)|[A-Za-z0-9.+:-]+/)
       end
 
-      # The verdict: one of LicensePolicy::CATEGORIES.
-      #
-      # === Example
-      #
-      #--
-      # SPDX-SnippetBegin
-      # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-      # SPDX-License-Identifier: MIT-0
-      #++
-      #   Outfit::LicensePolicy::Expression.new("(MIT").category # => :forbidden
-      #--
-      # SPDX-SnippetEnd
-      #++
       def category
         return :forbidden if @tokens.empty?
 
@@ -215,26 +66,20 @@ module Outfit
         @tokens.empty? ? result : :forbidden
       end
 
-      # Licenses joined by OR: whoever ships may choose any, so the most
-      # permissive decides.
       private def disjunction
         operands("OR") { conjunction }.min_by { |category| rank(category) } || :forbidden
       end
 
-      # Licenses joined by AND: each must hold, so the strictest decides.
       private def conjunction
         operands("AND") { exception }.max_by { |category| rank(category) } || :forbidden
       end
 
-      # The verdict on each operand the block reads, for as long as
-      # +operator+ joins another.
       private def operands(operator)
         categories = [yield]
         categories << yield while @tokens.first == operator && @tokens.shift
         categories
       end
 
-      # Where +category+ is in CATEGORIES, from most permissive to least.
       private def rank(category)
         CATEGORIES.index(category) || CATEGORIES.size
       end

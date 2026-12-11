@@ -11,8 +11,11 @@ require "stringio"
 # (tasks/check.rake) narrows the lints to those a change touches. Also
 # how both find a tool on PATH.
 module LintFiles
-  # The files RDoc's coverage counts (Rakefile, RDoc::Task).
-  DOCUMENTED = %r{\A(?:(?:lib|examples)/.*\.rb|README\.rdoc)\z}
+  # The files RDoc's coverage counts (Rakefile, RDoc::Task): the doc
+  # comments are in sig/'s signatures, which RDoc reads beside the code;
+  # sig/shims/ types other projects' libraries, which aren't this one's
+  # to document.
+  DOCUMENTED = %r{\A(?:(?:lib|examples)/.*\.rb|sig/(?!shims/).*\.rbs|README\.rdoc)\z}
   # The first bytes of a file shellcheck checks.
   SHEBANGS = ["#!/usr/bin/env bash", "#!/bin/sh"].freeze
 
@@ -33,7 +36,7 @@ module LintFiles
 
   # The files RDoc documents and its coverage counts.
   def documented(root)
-    tracked(root, "lib", "examples", "README.rdoc").grep(DOCUMENTED)
+    tracked(root, "lib", "examples", "sig", "README.rdoc").grep(DOCUMENTED)
   end
 
   # The Ruby files RubyCritic rates.

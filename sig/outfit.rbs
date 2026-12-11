@@ -6,7 +6,9 @@ module Outfit
   # (RubyBuilder::Mobile::Platform), each named and either Windows or
   # not.
   interface _Target
+    # The target's name, such as <tt>"x86_64-linux"</tt> or <tt>"ios"</tt>.
     def name: () -> String
+    # Whether the target is Windows.
     def windows?: () -> bool
   end
 
@@ -14,6 +16,7 @@ module Outfit
 
   # Where a download says what it is doing, such as $stderr.
   interface _Output
+    # Writes each line, as IO#puts does.
     def puts: (*String) -> nil
   end
 end

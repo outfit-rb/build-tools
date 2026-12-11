@@ -1,11 +1,78 @@
 module Outfit
+  # Runs one of the tools a build hands its work to.
+  #
+  # Outfit's build builds and packs each platform's ruby with that
+  # platform's tools, such as tar, which packs and unpacks archives
+  # everywhere. A tool that fails says why on its own output, and one
+  # that is missing says nothing at all, so a build that only reported
+  # "failed" would leave the developer guessing.
+  #
+  # This module runs a command with arguments as an array, never through
+  # a shell, so paths with spaces stay whole. When the tool fails, the
+  # Outfit::Error it raises carries the tool's own output; when it is not
+  # on this computer, the error says what to install.
+  #
+  # Use it for every external tool a build runs.
+  #
+  # === Example
+  #
+  #--
+  # SPDX-SnippetBegin
+  # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+  # SPDX-License-Identifier: MIT-0
+  #++
+  #   Outfit::Command.run("hdiutil", "verify", "MyApp.dmg", install: "It comes with macOS.")
+  #   # => "...checksum of ... is VALID\n"
+  #--
+  # SPDX-SnippetEnd
+  #++
   module Command
+    # Runs +command+ with +env+ added to the environment, in the folder
+    # +chdir+ when one is given, with the file +input+ on its standard
+    # input when one is given, and returns its standard output and error
+    # together. Raises Outfit::Error with that output when the command
+    # fails, and with +install+, which says how to get the tool, when it
+    # is not on this computer.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Outfit::Command.run("tar", "-tf", "ruby.tar.gz", install: "Install tar.")
+    #--
+    # SPDX-SnippetEnd
+    #++
     def self.run: (*String command, install: String, ?env: Hash[String, String?], ?chdir: String?, ?input: String?) -> String
 
+    # Runs +command+ as #run does, in the folder +chdir+, with the file
+    # +input+ on its standard input when one is given, and returns only
+    # its standard output, as bytes.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Outfit::Command.read("tar", "-xOf", "ruby.tar.gz", "ruby/lib/rbconfig.rb", install: "Install tar.")
+    #--
+    # SPDX-SnippetEnd
+    #++
     def self.read: (*String command, install: String, ?chdir: String, ?input: String?) -> String
 
+    # The Outfit::Error that says +command+'s tool could not run, with
+    # +error+, the SystemCallError Ruby raised, as the reason, and +install+,
+    # which says how to get the tool, when it is given.
     def self.missing: (Array[String | Pathname] command, SystemCallError error, ?install: String?) -> Error
 
+    # +output+, a tool's, as text: a tool writes in the encoding of its
+    # console, such as Windows' OEM code page, which need not be UTF-8,
+    # so bytes that are not UTF-8 become U+FFFD rather than fail the
+    # message that quotes them.
     private def self.text: (String output) -> String
   end
 end
