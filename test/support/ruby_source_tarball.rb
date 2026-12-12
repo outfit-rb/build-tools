@@ -13,8 +13,12 @@ require_relative "../../tasks/download_cache"
 # its SHA-256. Whatever reads the LEGAL of a ruby's source through those
 # pins and that cache finds it there and downloads nothing.
 module RubySourceTarball
-  # A LEGAL with a non-ASCII byte, as Ruby's has.
-  LEGAL = "= LEGAL NOTICE INFORMATION\n\n[ext/example]\n\n  Copyright (c) Señor Example.\n"
+  # A LEGAL with a non-ASCII byte, as Ruby's has, that lists each path the
+  # license map names (inputs/licenses.yml, ruby's legal) and no other,
+  # as the LEGAL of the Ruby the map describes does.
+  LEGAL = YAML.safe_load_file(File.expand_path("../../inputs/licenses.yml", __dir__)).fetch("components")
+    .flat_map { |entry| entry.fetch("legal", []).flat_map { |part| part.fetch("paths") } }.uniq
+    .then { |paths| "= LEGAL NOTICE INFORMATION\n\n#{paths.map { |path| "[#{path}]\n" }.join}\n  Copyright (c) Señor Example.\n" }
 
   # The URL the pins give the tarball, which serves nothing.
   URL = "https://example.invalid/ruby.tar.gz"

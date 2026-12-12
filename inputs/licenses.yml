@@ -772,6 +772,11 @@ components:
           "enc/trans/JIS/UCS@SIP%JISX0213-1.src", "enc/trans/JIS/UCS@SIP%JISX0213-2.src"]
         license: LicenseRef-X0213-tables
         compiled_into: ["{prefix}lib/ruby/{abi}/{arch}/enc/trans/japanese_euc.{so}"]
+      # IBM's Big5 tables, which enc/trans/big5.trans imports (big5-tables,
+      # below, says why they are Unicode-3.0 AND ICU).
+      - paths: [enc/trans/ucm/glibc-BIG5-2.3.3.ucm, enc/trans/ucm/windows-950-2000.ucm, enc/trans/ucm/windows-950_hkscs-2001.ucm]
+        license: Unicode-3.0 AND ICU
+        compiled_into: ["{prefix}lib/ruby/{abi}/{arch}/enc/trans/big5.{so}"]
       # Lrama's parser for parse.y carries Bison's skeleton and its
       # exception, and so does ext/ripper/ripper.c, which Lrama makes
       # from the same skeleton for ripper.
@@ -885,6 +890,8 @@ components:
         why: vcpkg's port of mimalloc, for building Ruby with Visual C++, which Outfit's builds don't use.
       - paths: [missing/procstat_vm.c]
         why: Compiled only on FreeBSD.
+      - paths: [enc/trans/ucm/glibc-BIG5HKSCS-2.3.3.ucm]
+        why: In Ruby's source, but no transcoder imports it (enc/trans/big5.trans).
       - paths: [ext/socket/addrinfo.h, ext/socket/getaddrinfo.c, ext/socket/getnameinfo.c]
         why: >-
           Compiled only where the C library has no working getaddrinfo

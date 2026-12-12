@@ -71,9 +71,12 @@ class LicenseAudit
   #
   # +outfit+ names the commit that built +tree+, for the entries of
   # inputs/licenses.yml whose version is {outfit}: by default the commit
-  # of LicenseAudit.origin.
-  def initialize(platform:, tree:, map: MAP, sources: SOURCES, outfit: nil, readers: LicenseAudit.readers, archive: false, opt_in: false)
+  # of LicenseAudit.origin. +legal+ is the text of Ruby's LEGAL in the
+  # source the ruby is built from, every path of which the map's legal
+  # parts must name (#check_legal).
+  def initialize(platform:, tree:, map: MAP, sources: SOURCES, outfit: nil, readers: LicenseAudit.readers, archive: false, opt_in: false, legal: nil)
     @platform = platform
+    @legal = legal
     @archive = archive
     @opt_in = opt_in
     @readers = readers
@@ -122,6 +125,7 @@ class LicenseAudit
     check_macos_floor(binaries)
     check_signatures(binaries, owners, embeds)
     check_pins(components, files)
+    check_legal if @legal
     texts = CopyleftText.new(self, method(:violate))
     texts.check_files(files, owners, binaries)
     texts.check_gem_archives(files, owners)
@@ -481,6 +485,18 @@ class LicenseAudit
         end
       end
     end
+  end
+
+  # Ruby's LEGAL lists each path of others' code in its own line, in
+  # brackets. Each must be one that a legal part of the map names, on any
+  # platform or as code no ruby holds, so that a Ruby whose LEGAL lists
+  # new code fails until a person maps its license; and the map may name
+  # no path LEGAL doesn't list, which would describe another Ruby.
+  private def check_legal
+    listed = @legal.scan(/^\[(.+)\]$/).flatten.uniq
+    named = @map.fetch("components").flat_map { |entry| entry.fetch("legal", []).flat_map { |part| part.fetch("paths") } }.uniq
+    (listed - named).each { |path| violate("legal", "LEGAL", "Ruby's LEGAL lists #{path}, which no entry's legal in inputs/licenses.yml names") }
+    (named - listed).each { |path| violate("legal", "LEGAL", "an entry's legal in inputs/licenses.yml names #{path}, which Ruby's LEGAL doesn't list") }
   end
 
   private def violate(rule, path, message)

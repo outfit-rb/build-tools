@@ -20,6 +20,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** the license audit of every ruby that `rubies.yml` builds fails unless the `legal` parts of the caller's `licenses.yml` name each path that the `LEGAL` of the Ruby source the ruby is built from lists in brackets, and name no path it doesn't list. Each path is named by a part that gives its license and the files it reaches, or by one that says, as `why`, why no ruby holds it. A caller's `licenses.yml` copies this repository's entry `ruby`, `legal` and all, for the Ruby this repository's pins name, and maps each path a newer Ruby's `LEGAL` adds.
+
 ## [0.12.0] - 2026-12-12
 
 ### Added

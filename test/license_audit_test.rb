@@ -714,8 +714,9 @@ class LicenseAuditTest < Minitest::Test
     "#{@tree}-licenses.yml".tap { |path| File.write(path, YAML.dump(map)) }
   end
 
-  def audit_with_legal(legal, opt_in: true)
-    LicenseAudit.new(platform: "x86_64-linux", tree: @tree, map: map_with_legal(legal), outfit: "0.0.0", opt_in:, readers: TestReaders.all).call
+  def audit_with_legal(legal, opt_in: true, text: nil)
+    LicenseAudit.new(platform: "x86_64-linux", tree: @tree, map: map_with_legal(legal), outfit: "0.0.0", opt_in:, readers: TestReaders.all,
+      legal: text).call
   end
 
   ONIGMO = { "paths" => ["regcomp.c", "regexec.c"], "license" => "BSD-2-Clause", "compiled_into" => ["library"] }.freeze
@@ -765,6 +766,22 @@ class LicenseAuditTest < Minitest::Test
     assert_equal "(Ruby OR BSD-2-Clause) AND Zlib", report.license_of("lib/ruby/4.1.0+5/x86_64-linux/digest/md5.so")
     assert_equal "MIT", report.license_of("lib/ruby/4.1.0+5/bundler/vendor/thor/lib/thor.rb")
     assert_equal "LicenseRef-public-domain", report.license_of("include/ruby-4.1.0+5/ruby/st.h")
+  end
+
+  # Every path Ruby's LEGAL lists is one inputs/licenses.yml names, on
+  # some platform or with why no ruby holds it, so that code a new Ruby
+  # adds to LEGAL fails the audit until someone maps its license; and the
+  # map names no path LEGAL doesn't list, which would be another Ruby's.
+  def test_the_license_map_names_every_path_rubys_legal_lists_and_no_other
+    text = "= LEGAL\n\n[regcomp.c]\n[win32/win32.c]\n\n  Terms.\n\n[benchmark/so_array.rb]\n\n  Unclear.\n\n[ext/new/new.c]\n\n  New terms.\n"
+
+    expected = [
+      "legal: LEGAL: Ruby's LEGAL lists ext/new/new.c, which no entry's legal in inputs/licenses.yml names",
+      "legal: LEGAL: an entry's legal in inputs/licenses.yml names regexec.c, which Ruby's LEGAL doesn't list",
+    ]
+
+    assert_equal expected, audit_with_legal([ONIGMO, WIN32, BENCHMARKS], text:).violations.map(&:to_s)
+    assert_empty audit_with_legal([ONIGMO, WIN32, BENCHMARKS]).violations.map(&:to_s)
   end
 
   # Code that Ruby's LEGAL lists is judged by the policy as any
