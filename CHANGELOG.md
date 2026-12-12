@@ -18,6 +18,10 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+### Added
+
+- The build of each Windows ruby in `rubies.yml` compiles a program that embeds the ruby and names a CA certificate file with `ruby_embed_ssl_cert_file`, in the MSYS2 that builds the ruby, against the import library of Ruby's DLL, and runs it with only Windows' folders and the ruby's `bin/` on `PATH`. The build fails unless the ruby's OpenSSL trusts that file and not the one in `SSL_CERT_FILE`, as each macOS and Linux ruby's build does. A caller's `patches` whose Windows series leaves out `ruby-embed-ssl-cert-file.patch` fails that platform's build.
+
 ## [0.8.3] - 2026-12-12
 
 ### Changed

@@ -143,6 +143,36 @@ class RubyBuilder
       GemDllExtension.new(builder: @builder, msys2: @msys2, folder: File.join(@build_dir, "gem-dll-extension"), platform:, readers: @readers).check(stage)
     end
 
+    # The C compiler of the MSYS2 environment that builds each Windows
+    # platform's Ruby (Msys2::ENVIRONMENTS), which an app's C on that
+    # platform is compiled with.
+    COMPILERS = { "x64-mingw-ucrt" => "gcc", "aarch64-mingw-ucrt" => "clang" }.freeze
+
+    # Fails unless a program that embeds the ruby at +stage+, compiled
+    # in the MSYS2 against the import library of Ruby's DLL, and run as a
+    # computer without MSYS2 runs it, with the ruby's bin, which holds
+    # the DLL, on PATH, names the CA file the ruby's OpenSSL trusts
+    # (Embedder).
+    def check_embedder(stage)
+      embedder = Embedder.new(File.join(@build_dir, "embedder"), program: "embedder.exe")
+      lib = File.join(stage, "lib")
+      @msys2.run(COMPILERS.fetch(platform), *Embedder.include_options(stage), embedder.write, "-L#{lib}", "-l#{ruby_library(lib)}",
+        "-o", embedder.program, chdir: File.dirname(embedder.program))
+      outside = MiniatureExtension.environment
+      embedder.run(@builder, outside.merge("PATH" => [File.join(stage, "bin"), outside.fetch("PATH")].join(File::PATH_SEPARATOR)))
+    end
+
+    # The name a program links Ruby's DLL by, from its import library in
+    # +lib+: x64-ucrt-ruby410 for libx64-ucrt-ruby410.dll.a. OpenSSL's
+    # libraries there carry the names of import libraries too
+    # (#add_gem_libraries), and none of them names Ruby.
+    private def ruby_library(lib)
+      found = Dir.glob("lib*-ruby*.dll.a", base: lib)
+      raise "#{lib} holds no one import library of Ruby's DLL: #{found.join(', ')}" unless found.size == 1
+
+      found.first.to_s.delete_prefix("lib").delete_suffix(".dll.a")
+    end
+
     private def msys2_bin
       File.join(@msys2.root, @msys2.folder, "bin")
     end

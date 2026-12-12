@@ -29,7 +29,7 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
     def run(*command, **options)
       command.shift if command.first.is_a?(Hash)
       @ran << command
-      into = command.find { |argument| argument.start_with?("-o") }
+      into = command.find { |argument| argument.match?(/\A-o./) }
       FileUtils.mkdir_p(File.join(into.delete_prefix("-o"), "llvm-mingw-ucrt-x86_64", "bin")) if into
       options
     end
@@ -251,6 +251,77 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
       assert_path_exists File.join(dir, "gem-dll-extension", "gem_dlls.c")
       assert_equal [[ruby, "-I", ".", "-e", RubyBuilder::CxxExtension::USE], [ruby, "-I", ".", "-e", RubyBuilder::GemDllExtension::USE]],
         builder.ran.select { |command| command.first == ruby }
+    end
+  end
+
+  # A Windows ruby's tree with Ruby's headers and the import library of
+  # its DLL, beside the import libraries of OpenSSL that gems link.
+  def make_windows_ruby(stage, platform)
+    make_files(stage, [
+      "lib/ruby/4.1.0+5/rubygems.rb",
+      "include/ruby-4.1.0+5/#{platform}/ruby/config.h",
+      "lib/lib#{platform.sub('-mingw-ucrt', '').sub('aarch64', 'arm64')}-ucrt-ruby410.dll.a",
+      "lib/libssl.dll.a",
+      "lib/libcrypto.dll.a",
+    ])
+  end
+
+  # The build of each Windows ruby compiles a program that embeds the
+  # ruby with its MSYS2's C compiler, against the import library of
+  # Ruby's DLL, and runs it as a computer without MSYS2 runs it, with
+  # the ruby's bin, which holds the DLL, on PATH.
+  def test_each_windows_ruby_compiles_and_runs_a_program_that_embeds_it_without_msys2
+    { "x64-mingw-ucrt" => %w[gcc x64-ucrt-ruby410], "aarch64-mingw-ucrt" => %w[clang arm64-ucrt-ruby410] }.each do |platform, (cc, library)|
+      Dir.mktmpdir do |dir|
+        builder = EnvironmentBuilder.new(platform:)
+        stage = File.join(dir, "stage")
+        make_windows_ruby(stage, platform)
+        folder = File.join(dir, "embedder")
+        program = File.join(folder, "embedder.exe")
+
+        windows_ruby(dir, builder).check_embedder(stage)
+
+        compile, run = builder.runs
+        compiled = [
+          cc,
+          *RubyBuilder::Embedder.include_options(stage),
+          File.join(folder, "embedder.c"),
+          "-L#{File.join(stage, 'lib')}",
+          "-l#{library}",
+          "-o",
+          program,
+        ]
+        assert_equal compiled, compile.fetch(:command).drop(5), platform
+        assert_equal [program, File.join(folder, "named.pem"), File.join(folder, "script.rb")], run.fetch(:command)
+        outside = RubyBuilder::MiniatureExtension.environment
+        assert_equal [File.join(stage, "bin"), outside.fetch("PATH")].join(File::PATH_SEPARATOR), run.fetch(:env).fetch("PATH")
+        assert_nil run.fetch(:env).fetch("RUBYOPT")
+      end
+    end
+  end
+
+  # The program is checked last, once the ruby's tree holds everything
+  # it ships.
+  def test_a_windows_ruby_is_checked_after_its_extensions
+    Dir.mktmpdir do |dir|
+      steps = []
+      built = Object.new
+      built.define_singleton_method(:tree) { FileUtils.mkdir_p(File.join(dir, "tree")).first }
+      built.define_singleton_method(:bundled_gems) { [] }
+      %i[add_dlls add_gem_libraries check_extensions check_embedder].each { |step| built.define_singleton_method(step) { |_stage| steps << step } }
+      recipe = RubyBuilder::Windows.new(builder: Builder.new, build_dir: dir)
+      recipe.define_singleton_method(:toolchain) { dir }
+      recipe.define_singleton_method(:readers) { nil }
+      windows_ruby = RubyBuilder::WindowsRuby.singleton_class
+      windows_ruby.alias_method(:original_new, :new)
+      windows_ruby.define_method(:new) { |**| built }
+
+      recipe.build(File.join(dir, "stage"))
+
+      assert_equal %i[add_dlls add_gem_libraries check_extensions check_embedder], steps
+    ensure
+      windows_ruby.alias_method(:new, :original_new)
+      windows_ruby.remove_method(:original_new)
     end
   end
 

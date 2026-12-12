@@ -21,6 +21,7 @@ class RubyBuilder
       @built.add_dlls(stage)
       @built.add_gem_libraries(stage)
       @built.check_extensions(stage)
+      @built.check_embedder(stage)
     end
 
     def hardening_kind
