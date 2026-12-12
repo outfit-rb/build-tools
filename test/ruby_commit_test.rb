@@ -57,7 +57,19 @@ class RubyCommitTest < Minitest::Test
 
   def test_the_record_reads_back_as_the_commit_it_was_written_from
     assert_equal record, RubyCommit.load(record.dump)
-    assert_includes record.dump, "revision: #{@revision}\n"
+  end
+
+  # YAML reads an unquoted hash of all digits as a number, one with a
+  # leading 0 as octal, and one of digits with an e as a float, so the
+  # writer may quote any of them, or not; the record reads back as the
+  # same strings either way. The text is no part of what a record
+  # promises, so these hashes are fixed, where a commit's is not.
+  def test_a_record_reads_back_whatever_its_hashes_look_like_to_yaml
+    ["1" * 40, "0" * 40, "#{'0' * 39}7", "018fe46#{'0' * 33}", "1e#{'1' * 38}", "#{'1' * 39}e"].each do |hash|
+      pinned = record(revision: hash, sha256: hash.ljust(64, "0"), gems: { GEM => hash.ljust(64, "0") })
+
+      assert_equal pinned, RubyCommit.load(pinned.dump), hash
+    end
   end
 
   def test_a_record_that_lacks_a_field_or_is_no_mapping_fails
