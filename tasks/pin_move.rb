@@ -18,10 +18,12 @@ require_relative "../lib/outfit/error"
 # a move of a caller's pins the caller's changelog. A move rewrites
 # all of them as text, so every comment stays, and takes each new
 # SHA-256 from upstream's own record of it: GitHub's digest of a
-# release asset, or the .sha256 file beside a download. Only where the
-# upstream records none does it download the file and compute it. A
-# container image, pinned as REPOSITORY:TAG@sha256:DIGEST, moves its tag
-# and takes each new digest from the registry's listing of that tag.
+# release asset, the .sha256 file beside a download, or the SHA-256
+# beside each release in a listing, as crates.io's index has the
+# SHA-256 of each crate. Only where the upstream records none does it
+# download the file and compute it. A container image, pinned as
+# REPOSITORY:TAG@sha256:DIGEST, moves its tag and takes each new digest
+# from the registry's listing of that tag.
 #
 # An upstream inputs/upstreams.yml marks with hold is never moved: its
 # reason says what a person has to do instead. A move to a newer release
@@ -320,16 +322,25 @@ class PinMove
     raise Error, "#{url} stands beside #{stray.join(', ')}, which a move cannot know" unless stray.empty?
 
     new_url = url.gsub(from, to)
-    { url => new_url, mapping.fetch("sha256") => sha256(new_url, entry, upstream) }
+    { url => new_url, mapping.fetch("sha256") => sha256(new_url, entry, upstream, to) }
   end
 
-  # The SHA-256 of +url+, from upstream's record where it keeps one.
-  private def sha256(url, entry, upstream)
+  # The SHA-256 of +url+, the release +to+'s file, from upstream's record
+  # where it keeps one.
+  private def sha256(url, entry, upstream, to)
     case entry.fetch("checksum", upstream.github? ? "github" : "download")
     when "github" then digest(url, upstream) || @fetch.sha256(url)
     when "beside" then @fetch.call("#{url}.sha256")[/\A\h{64}\b/] || raise(Error, "#{url}.sha256 holds no SHA-256")
+    when "listed" then listed(entry, upstream, to)
     else @fetch.sha256(url)
     end
+  end
+
+  # The SHA-256 beside the release +to+ in the upstream's listing, which
+  # the entry's digest finds, with {version} for the release.
+  private def listed(entry, upstream, to)
+    pattern = Regexp.new(entry.fetch("digest").gsub("{version}", Regexp.escape(to)))
+    @fetch.call(upstream.url)[pattern, "sha256"] or raise Error, "#{upstream.url} lists no SHA-256 for #{to}"
   end
 
   # GitHub's listing escapes an asset's URL (LLVM's clang+llvm as

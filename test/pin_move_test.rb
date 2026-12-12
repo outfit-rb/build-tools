@@ -304,6 +304,55 @@ class PinMoveTest < Minitest::Test
     assert_equal pinned, Digest::SHA256.file(File.join(ROOT, CA_FIXTURE)).hexdigest
   end
 
+  # crates.io's index of webpki-root-certs: a line of JSON for each
+  # release, with the SHA-256 of its .crate (cksum), as crates.io serves
+  # it, cut to the keys the watch and the move read.
+  CRATES = "https://index.crates.io/we/bp/webpki-root-certs"
+  CRATE_SOURCES = <<~YAML
+    musl-ruby:
+      ca-certificates:
+        version: 1.0.0
+        url: https://static.crates.io/crates/webpki-root-certs/webpki-root-certs-1.0.0.crate
+        sha256: #{'c0' * 32}
+  YAML
+  CRATE = {
+    "pins" => ["musl-ruby.ca-certificates"],
+    "current" => nil,
+    "page" => CRATES,
+    "pattern" => '"vers":"(?<version>\\d+\\.\\d+\\.\\d+)"[^\\n]*"yanked":false',
+    "checksum" => "listed",
+    "digest" => '"vers":"{version}"[^\\n]*"cksum":"(?<sha256>\\h{64})"',
+    "fixtures" => [],
+    "licenses" => nil,
+  }.freeze
+
+  def crates_index(sums)
+    sums.map { |version, sha256| "{\"name\":\"webpki-root-certs\",\"vers\":\"#{version}\",\"deps\":[],\"cksum\":\"#{sha256}\",\"features\":{},\"yanked\":false}\n" }.join
+  end
+
+  # A listing with each release's SHA-256 beside its version, as
+  # crates.io's index has the SHA-256 of each crate, is upstream's own
+  # record, so the move takes it from there, and downloads nothing.
+  def test_a_move_takes_the_sha256_beside_the_new_release_in_the_listing
+    answers = Answers.new(CRATES => crates_index("1.0.0" => "c0" * 32, "1.0.1" => "c1" * 32, "1.0.10" => "ca" * 32))
+    checkout("inputs/sources.yml" => CRATE_SOURCES) do |root|
+      move = mover(root, answers, "ca-certificates" => CRATE)
+      move.call(finding("ca-certificates", "1.0.0", "1.0.1"))
+
+      assert_equal CRATE_SOURCES.gsub("1.0.0", "1.0.1").sub("c0" * 32, "c1" * 32), move.read("inputs/sources.yml")
+      assert_empty answers.downloaded
+    end
+  end
+
+  def test_a_move_whose_listing_lists_no_sha256_for_the_new_release_stops
+    checkout("inputs/sources.yml" => CRATE_SOURCES) do |root|
+      move = mover(root, Answers.new(CRATES => crates_index("1.0.0" => "c0" * 32)), "ca-certificates" => CRATE)
+      error = assert_raises(PinMove::Error) { move.call(finding("ca-certificates", "1.0.0", "1.0.1")) }
+
+      assert_equal "#{CRATES} lists no SHA-256 for 1.0.1", error.message
+    end
+  end
+
   def test_a_plain_value_pin_and_a_file_whose_pattern_no_longer_matches
     path = "tasks/android_project.rb"
     also = { "agp" => AGP.merge("also" => { path => ['AGP = "(?<version>[^"]+)"'] }) }

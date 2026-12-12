@@ -75,8 +75,11 @@
 # checksum: where each new SHA-256 comes from: github, the digest
 #   GitHub's API lists beside each release asset (the default for a
 #   repository); beside, the .sha256 file the upstream publishes beside
-#   each download; or download, the file downloaded and hashed (the
-#   default for a page). A github asset with no digest is downloaded.
+#   each download; listed, the SHA-256 the page lists beside each
+#   release, which digest, a pattern with {version} for the new
+#   version, finds in its sha256 capture; or download, the file
+#   downloaded and hashed (the default for a page). A github asset with
+#   no digest is downloaded.
 #   A container image, pinned as REPOSITORY:TAG@sha256:DIGEST, takes its
 #   new digest from its registry's record of the new tag (quay.io's or
 #   Docker Hub's).
