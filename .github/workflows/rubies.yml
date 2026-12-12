@@ -6,10 +6,11 @@
 # paths in its own repository, which the jobs read from its checkout
 # (.caller) before any build step: a record of a day's snapshot of
 # Ruby's master, to which they move Ruby's pin (snapshot,
-# tasks/ruby_snapshot.rb), and its pins with their license map and
-# notices, which take the place of inputs/'s (pins,
-# .github/scripts/caller-inputs.sh). Whatever the caller doesn't declare,
-# the jobs take from this repository.
+# tasks/ruby_snapshot.rb); its pins with their license map and notices,
+# which take the place of inputs/'s (pins); and its pin of
+# outfit-rb/patches, at whose commit they check the patches submodule out
+# (patches, both by .github/scripts/caller-inputs.sh). Whatever the
+# caller doesn't declare, the jobs take from this repository.
 #
 # Each job checks out this repository at the commit the caller names
 # (ref), which is the commit the caller calls this workflow at, so that
@@ -44,6 +45,15 @@ on:
           notices/, the license texts of the map's components. The three
           take the place of this repository's; empty builds from this
           repository's own.
+        type: string
+        default: ""
+      patches:
+        description: >-
+          The path, in the calling repository, of its submodule of
+          outfit-rb/patches, at a commit of outfit-rb/patches: every
+          ruby's build applies that commit's series in place of the
+          series of this repository's patches submodule; empty applies
+          this repository's.
         type: string
         default: ""
 
@@ -99,16 +109,18 @@ jobs:
       # checkout's that no build reads: actions/checkout puts a
       # repository only under the workspace.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: inputs.snapshot != '' || inputs.pins != ''
+        if: inputs.snapshot != '' || inputs.pins != '' || inputs.patches != ''
         with:
           path: .caller
           persist-credentials: false
 
-      - name: Take the calling repository's pins, license map, and notices
-        if: inputs.pins != ''
+      - name: Take the calling repository's pins and patches
+        if: inputs.pins != '' || inputs.patches != ''
+        timeout-minutes: 5
         env:
           PINS: ${{ inputs.pins }}
-        run: .github/scripts/caller-inputs.sh .caller "$PINS"
+          PATCHES: ${{ inputs.patches }}
+        run: .github/scripts/caller-inputs.sh .caller "$PINS" "$PATCHES"
 
       - name: Read the Ruby pin
         if: runner.os != 'Windows'
@@ -262,16 +274,18 @@ jobs:
       # checkout's that no build reads: actions/checkout puts a
       # repository only under the workspace.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: inputs.snapshot != '' || inputs.pins != ''
+        if: inputs.snapshot != '' || inputs.pins != '' || inputs.patches != ''
         with:
           path: .caller
           persist-credentials: false
 
-      - name: Take the calling repository's pins, license map, and notices
-        if: inputs.pins != ''
+      - name: Take the calling repository's pins and patches
+        if: inputs.pins != '' || inputs.patches != ''
+        timeout-minutes: 5
         env:
           PINS: ${{ inputs.pins }}
-        run: .github/scripts/caller-inputs.sh .caller "$PINS"
+          PATCHES: ${{ inputs.patches }}
+        run: .github/scripts/caller-inputs.sh .caller "$PINS" "$PATCHES"
 
       - name: Read the Ruby pin
         id: pin
