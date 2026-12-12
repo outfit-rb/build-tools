@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "../lib/outfit/license_policy"
 
 class LicensePolicyTest < Minitest::Test
   def test_takes_the_least_restrictive_alternative_and_the_most_restrictive_part
