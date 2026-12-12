@@ -81,7 +81,13 @@ class RubyBuilder
     #          platform, and ext/nkf is CRuby's). They are EPL-2.0 OR
     #          LGPL-2.1-or-later, the only copyleft text in a ruby besides
     #          license data (inputs/licenses.yml).
-    LEFT_OUT = { "nkf" => "ext/java/" }.freeze
+    # [rdoc's Darkfish images/] The Silk icons by Mark James, CC-BY-2.5
+    #          (rdoc's LEGAL.rdoc), which no template, stylesheet, or
+    #          script of Darkfish names, so that HTML a ruby's rdoc
+    #          generates is the same without them. docs/contributors/licensing.md
+    #          allows CC-BY-2.5 only in the opt-in ruby, and there only
+    #          where it improves the ruby, which unused icons don't.
+    LEFT_OUT = { "nkf" => "ext/java/", "rdoc" => "lib/rdoc/generator/template/darkfish/images/" }.freeze
 
     # Removes LEFT_OUT's folders from the gem folder +gems+: from each
     # gem's installed folder, and from its .gem in the cache, which holds

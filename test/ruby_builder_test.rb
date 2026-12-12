@@ -386,6 +386,37 @@ class RubyBuilderTest < Minitest::Test
     end
   end
 
+  # rdoc's Silk icons, CC-BY-2.5, which no template, stylesheet, or
+  # script of Darkfish names, go from the gem and from its .gem, and
+  # Darkfish's scripts stay.
+  def test_prune_left_out_removes_rdocs_silk_icons_from_the_gem_and_its_cache
+    Dir.mktmpdir do |gems|
+      darkfish = "lib/rdoc/generator/template/darkfish"
+      files = { "#{darkfish}/js/darkfish.js" => "// darkfish\n", "#{darkfish}/images/add.png" => "png", "#{darkfish}/images/zoom.png" => "png" }
+      files.each do |name, content|
+        FileUtils.mkdir_p(File.dirname(File.join(gems, "gems/rdoc-8.1.0", name)))
+        File.write(File.join(gems, "gems/rdoc-8.1.0", name), content)
+      end
+      spec = Gem::Specification.new do |gem|
+        gem.name = "rdoc"
+        gem.version = "8.1.0"
+        gem.summary = "rdoc"
+        gem.authors = ["x"]
+        gem.files = files.keys
+      end
+      FileUtils.mkdir_p(File.join(gems, "cache"))
+      capture_io { Dir.chdir(File.join(gems, "gems/rdoc-8.1.0")) { Gem::Package.build(spec, true, false, File.join(gems, "cache/rdoc-8.1.0.gem")) } }
+
+      RubyBuilder::Pruning.prune_left_out(gems)
+
+      refute_path_exists File.join(gems, "gems/rdoc-8.1.0", darkfish, "images")
+      assert_path_exists File.join(gems, "gems/rdoc-8.1.0", darkfish, "js/darkfish.js")
+      package = Gem::Package.new(File.join(gems, "cache/rdoc-8.1.0.gem"))
+      package.verify
+      assert_equal ["#{darkfish}/js/darkfish.js"], package.contents
+    end
+  end
+
   def make_files(root, files)
     files.each do |file|
       FileUtils.mkdir_p(File.dirname(File.join(root, file)))

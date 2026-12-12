@@ -755,11 +755,12 @@ gems:
       Its specification declares no license; it is Ruby's ext/win32, and
       its repository (ruby/win32-registry) carries Ruby's COPYING.
   rdoc:
-    license: Ruby AND BSD-3-Clause AND MIT AND OFL-1.1 AND CC-BY-2.5
+    license: Ruby AND BSD-3-Clause AND MIT AND OFL-1.1
     why: >-
       rdoc's LEGAL.rdoc: Darkfish is BSD-3-Clause, Aliki and the SDoc and
-      peg-markdown parts MIT, its Lato and Source Code Pro fonts OFL-1.1,
-      and Darkfish's Silk icons (famfamfam) CC-BY-2.5.
+      peg-markdown parts MIT, and its Lato and Source Code Pro fonts
+      OFL-1.1. Darkfish's Silk icons (famfamfam), CC-BY-2.5, are in no
+      ruby (RubyBuilder::Pruning::LEFT_OUT).
   reline:
     license: Ruby AND BSD-3-Clause
     why: reline's license_of_rb-readline (rb-readline, Park Heesob, BSD-3-Clause).
