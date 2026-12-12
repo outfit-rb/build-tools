@@ -18,6 +18,8 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-12
+
 ### Fixed
 
 - The Windows jobs of `rubies.yml` compile the extensions of ruby/spec's C API specs, and run those specs. The check ran without MSYS2's `make` on `PATH`, so a runner's MinGW `make` took its place, read none of the paths mkmf writes, and every C API spec failed while loading.
@@ -78,7 +80,8 @@ part of what a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.3.1
 [0.3.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.3.0
 [0.2.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.2.1
 [0.2.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.2.0
