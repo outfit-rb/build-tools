@@ -27,11 +27,12 @@ WHEREAS section 1 allows "terms of your choice",
 WHEREAS its one condition, "Eligible Compilation Processes", governs how the code was compiled, before a developer receives it,  
 THEREFORE (Claude Opus 5.5): both.
 
-## [GCC-exception-2.0](https://spdx.org/licenses/GCC-exception-2.0.html)
+## [GCC-exception-2.0](https://spdx.org/licenses/GCC-exception-2.0.html) and [GCC-exception-2.0-note](https://spdx.org/licenses/GCC-exception-2.0-note.html)
 
 WHEREAS it gives "unlimited permission to link the compiled version of this file into combinations with other programs, and to distribute those combinations without any restriction coming from the use of this file",  
 WHEREAS the license it accompanies still applies only to "modification of the file, and distribution when not linked into a combine executable",  
 WHEREAS none of these texts forbids terms or technical measures a store adds,  
+WHEREAS GCC-exception-2.0-note "is the same as GCC-exception-2.0 but adds a second paragraph": "people who make modified versions of this file are not obligated to grant this special exception",  
 THEREFORE (Claude Opus 5.5): both.
 
 ## [MPL-2.0](https://www.mozilla.org/media/MPL/2.0/index.txt)
@@ -41,6 +42,15 @@ WHEREAS Exhibit A places notices "where a recipient would be likely to look",
 WHEREAS an iOS user can't open an app bundle, so only the developer can inform users where they look,  
 WHEREAS section 3.1 forbids attempts to "restrict the recipients' rights", which a store's terms may do,  
 THEREFORE (Claude Opus 5.5, on balance): opt-in only.
+
+## [CPL-1.0](https://spdx.org/licenses/CPL-1.0.html)
+
+WHEREAS section 1 makes "any person or entity that distributes the Program" a Contributor,  
+WHEREAS section 3 allows object code under a distributor's "own license agreement" only if it "states that source code for the Program is available from such Contributor",  
+WHEREAS IBM's [CPL FAQ](http://web.archive.org/web/20110104182817/http://www.ibm.com:80/developerworks/library/os-cplfaq.html) says object code compiled "without modification" still needs "a statement that the source code is available from you",  
+WHEREAS the FAQ says "content released under the CPL may be distributed under the EPL", whose [1.0](https://www.eclipse.org/legal/epl/epl-v10.html) section 3 has the same words,  
+WHEREAS [EPL-2.0](https://spdx.org/licenses/EPL-2.0.html) section 3.1(b) allows another license only if it "effectively disclaims on behalf of all other Contributors all warranties and conditions",  
+THEREFORE (Claude Opus 5.5): opt-in only.
 
 ## [CDLA-Permissive-2.0](https://github.com/rustls/webpki-roots/blob/main/LICENSE-CCADB)
 
@@ -103,7 +113,7 @@ THEREFORE (Claude Opus 5.5): both.
 
 WHEREAS MIT requires its notice "in all copies or substantial portions of the Software",  
 WHEREAS ISC requires its notice to "appear in all copies",  
-WHEREAS Lucent's requires its notice "in all copies of any software which is or includes a copy",  
+WHEREAS [Lucent's](https://spdx.org/licenses/dtoa.html) requires its notice "in all copies of any software which is or includes a copy",  
 WHEREAS none of these texts forbids terms or technical measures a store adds,  
 THEREFORE (Claude Opus 5.5): both.
 
@@ -127,6 +137,14 @@ WHEREAS CC0-1.0 section 2 waives its rights "for any purpose whatsoever",
 WHEREAS MIT-0 omits MIT's one condition,  
 WHEREAS none of these texts forbids terms or technical measures a store adds,  
 THEREFORE (Claude Opus 5.5): both.
+
+## Statements that put code in the public domain
+
+WHEREAS Outfit is a product of setdef, a U.S. entity,  
+WHEREAS [GNU's license list](https://www.gnu.org/licenses/license-list.html#NoLicense) says some countries let authors "put code in the public domain" by "explicit action which can vary among jurisdictions",  
+WHEREAS [the same page](https://www.gnu.org/licenses/license-list.html#PublicDomain) says being in the public domain "is not a license" and means "no license is needed",  
+WHEREAS without a license there is no condition to meet and no ban on terms or technical measures a store adds,  
+THEREFORE (Claude Opus 5.5, on balance): both.
 
 ## Grants without conditions in Ruby's LEGAL
 
@@ -153,6 +171,13 @@ WHEREAS the license requires its notice to "appear with all copies" or in docume
 WHEREAS none of these texts forbids terms or technical measures a store adds,  
 THEREFORE (Claude Opus 5.5): both.
 
+## [ICU](https://spdx.org/licenses/ICU.html)
+
+WHEREAS its one condition puts the notice "in all copies of the Software" and "in supporting documentation",  
+WHEREAS its ban on a holder's name "in advertising or otherwise to promote the sale, use or other dealings in this Software" is kept by not using that name,  
+WHEREAS none of these texts forbids terms or technical measures a store adds,  
+THEREFORE (Claude Opus 5.5): both.
+
 ## [Unicode's mapping-file grant](http://web.archive.org/web/20040618175143id_/http://www.unicode.org/Public/MAPPINGS/OBSOLETE/EASTASIA/GB/GB2312.TXT)
 
 WHEREAS its one condition, that "this notice remains attached", is met by the notice in a ruby's `notices`,  
@@ -161,8 +186,7 @@ THEREFORE (Claude Opus 5.5): both.
 
 ## [PSF-2.0](https://spdx.org/licenses/PSF-2.0.html)
 
-WHEREAS test-unit's diff.rb credits only the "Python Software Foundation", under "the PSF license", not the older agreements its PSFL file also holds,  
-WHEREAS section 2 requires PSF's notice to be "retained in Python alone or in any derivative version", as diff.rb and the PSFL file in test-unit's gem retain it,  
+WHEREAS section 2 requires PSF's notice to be "retained in Python alone or in any derivative version",  
 WHEREAS section 3's "brief summary of the changes made to Python" binds whoever prepares the derivative work,  
 WHEREAS section 8 binds anyone "copying, installing or otherwise using Python" to the agreement,  
 WHEREAS the agreement's other sections only disclaim warranty and liability (4 and 5), end it on "material breach" (6), and withhold "PSF trademarks" (7),  
@@ -173,7 +197,7 @@ THEREFORE (Claude Opus 5.5, on balance): both.
 
 WHEREAS the exception allows distribution "under terms of your choice",  
 WHEREAS a ruby isn't "a parser generator using the skeleton",  
-WHEREAS GPL-3.0 section 7 lets such a part "be used separately under those permissions",  
+WHEREAS [GPL-3.0](https://spdx.org/licenses/GPL-3.0-or-later.html) section 7 lets such a part "be used separately under those permissions",  
 THEREFORE (Claude Opus 5.5): both.
 
 ## [GPL-1.0-or-later](https://spdx.org/licenses/GPL-1.0-or-later.html)
@@ -184,15 +208,15 @@ THEREFORE (Claude Opus 5.5): opt-in only.
 ## [Artistic-1.0-Perl](https://spdx.org/licenses/Artistic-1.0-Perl.html)
 
 WHEREAS "the Package" is "the collection of files distributed by the Copyright Holder, and derivatives of that collection of files created through textual modification",  
-WHEREAS the files in a ruby derived from such collections are win32/win32.c and include/ruby/win32.h, from "Intergraph Corporation", and win32ole's ext/win32ole/win32ole.c, from "Microsoft Corporation",  
-WHEREAS section 4(b) accepts object code that comes with "the machine-readable source of the Package with your modifications", which those three files are,  
+WHEREAS section 4(b) accepts object code that comes with "the machine-readable source of the Package with your modifications",  
 WHEREAS section 5 forbids charging "a fee for this Package itself",  
 WHEREAS section 5 allows it in "a larger (possibly commercial) software distribution provided that you do not advertise this Package as a product of your own",  
 WHEREAS that ban, like section 9's on using the holder's name "to endorse or promote products", is kept by not advertising, which shipping the ruby unchanged doesn't do,  
-WHEREAS section 3's "prominent notice in each changed file" binds whoever changes them, and Outfit's patches change none,  
+WHEREAS section 3's "prominent notice in each changed file" binds whoever changes a file,  
 WHEREAS it forbids neither terms nor technical measures a store adds,  
 THEREFORE (Claude Opus 5.5, on balance): both,  
-AND each Windows ruby holds those three files, as built, in `notices/sources/`.
+AND each ruby holds the source of its code under it in `notices/sources/`,  
+AND Outfit's patches must not change any file under it.
 
 ## [GPL-2.0-or-later](https://spdx.org/licenses/GPL-2.0-or-later.html)
 
@@ -205,12 +229,11 @@ THEREFORE (Claude Opus 5.5): opt-in only.
 WHEREAS its parts put notices "in the documentation and/or other materials provided with the distribution", or in all copies,  
 WHEREAS clause 5 binds whoever modifies files,  
 WHEREAS it puts only "Headers and IDLs imported from Wine" under the LGPL,  
-WHEREAS the Wine-derived headers a ruby reaches define GUID data and inline wrappers only "#ifdef INITGUID" or under WIDL_C_INLINE_WRAPPERS,  
 WHEREAS its Cephes part has no grant, only a "FIXME",  
 WHEREAS Cephes's published terms say it "may be used freely but it comes with no support or guarantee",  
 WHEREAS its author wrote, in the [debian-legal thread](https://lists.debian.org/debian-legal/2004/12/msg00295.html) the notice cites, that a distributor needs "only a permission that allows you to distribute it under your particular terms", and offered "an example boilerplate that worked for BSD",  
 WHEREAS the notice reads that as "a-like BSD", and says "it should be fine",  
-WHEREAS Debian ships Cephes in [SciPy](https://sources.debian.org/src/scipy/latest/debian/copyright/) as "Copyright: … Stephen L. Moshier, License: BSD-3-clause",  
+WHEREAS Debian ships Cephes in [SciPy](https://sources.debian.org/src/scipy/latest/debian/copyright/) as "Copyright: 1984, 1987, 1989, 2000 Stephen L. Moshier" under "License: BSD-3-clause",  
 THEREFORE (Claude Opus 5.5, on balance): both.
 
 ## Apple's agreements
