@@ -1,14 +1,27 @@
 # Changelog
 
-All notable changes to this project will be documented in this file.
+All notable changes to outfit-rb/build-tools, for the repositories that
+call its reusable workflows, are in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
-for what Outfit promises: each release holds the newest release of Ruby,
-for each platform, under the names and layout it documents. A newer release
-of the same major and minor version of Ruby, such as 4.1.1 after 4.1.0, or a
-platform added, is a minor change; a newer major or minor version of Ruby,
-such as 4.2.0 after 4.1.5, a platform taken out, or a change to the names or
-layout, is a breaking one.
+for what a caller relies on: the reusable workflows `rubies.yml` and
+`snapshot.yml`, their inputs, the layout of what a caller declares through
+them, and the versions of the libraries, tools, and images that the build
+code can build a ruby with. A new optional input, or a new version that the
+build code can build with, is no breaking change. An input taken out,
+renamed, or made required, a change to the layout a caller declares, and a
+version that the build code can no longer build with are breaking changes.
+The pins in this repository's `inputs/`, which a caller that declares no
+`pins` builds from, are not part of what a caller relies on.
 
 ## [Unreleased]
+
+### Added
+
+- `rubies.yml`, a reusable workflow that builds each platform's rubies on a runner of that platform, audits their licenses, checks them with all of ruby/spec on every platform but iOS and Android, and uploads the files a release publishes as the artifact `release`, which setdef/Cutter's release workflow takes.
+- The input `ref` of `rubies.yml`: the commit of outfit-rb/build-tools that the caller calls the workflow at, whose code builds every ruby.
+- The input `pins` of `rubies.yml`: the path of a folder in the calling repository with `sources.yml`, `licenses.yml`, and `notices/`, which every ruby is built from and audited against in place of this repository's.
+- The input `patches` of `rubies.yml`: the path of the calling repository's submodule of outfit-rb/patches, whose series every ruby's build applies.
+- The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
+- `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
