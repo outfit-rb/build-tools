@@ -37,7 +37,12 @@ module RubySpec
 
   # The examples that fail on a platform's ruby, each as its directory and
   # MSpec's description of it, with the reason it fails there.
-  FAILING = {}.freeze
+  FAILING = {
+    "library: Syslog.log accepts undefined priorities" =>
+      "musl's syslog() logs nothing, not even to stderr under LOG_PERROR, for a priority with a bit outside the " \
+      "facility and level (priority & ~0x3ff, in __vsyslog of src/misc/syslog.c, musl 1.2.6), and the example's " \
+      "priority, 1337, has one",
+  }.freeze.then { |musl| { "x86_64-linux-musl" => musl, "aarch64-linux-musl" => musl } }.freeze
 
   # What MSpec found in one directory: its counts, the examples that
   # failed or raised, each named for the directory and its description,
