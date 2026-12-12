@@ -18,6 +18,8 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-12
+
 ### Added
 
 - The inputs `source` and `source-sha256` of `rubies.yml`: the name of an artifact of the calling run that holds Ruby's source as one gzip tarball shaped as a release's, such as one that Ruby's `tool/make-snapshot` makes of a revision no day's snapshot holds, and the SHA-256 the job that made it computed. Every ruby is built from that tarball, checked against that SHA-256, in place of the Ruby pin of the caller's `pins` or `snapshot`. The artifact's name can't begin with `ruby-`.
@@ -62,7 +64,8 @@ part of what a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.2.1
 [0.2.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.2.0
 [0.1.3]: https://github.com/outfit-rb/build-tools/releases/tag/v0.1.3
 [0.1.2]: https://github.com/outfit-rb/build-tools/releases/tag/v0.1.2
