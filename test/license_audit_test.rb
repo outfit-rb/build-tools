@@ -6,6 +6,7 @@ require_relative "test_helper"
 require_relative "support/binaries"
 require_relative "support/ca_bundles"
 require_relative "support/ruby_source_pin"
+require_relative "support/ruby_source_tarball"
 require_relative "../tasks/license_audit"
 require "stringio"
 
@@ -25,7 +26,7 @@ class LicenseAuditTest < Minitest::Test
   ARCH = "lib/ruby/4.1.0+5/x86_64-linux"
 
   # Ruby's LEGAL, as the notices are given it.
-  LEGAL = "= LEGAL NOTICE INFORMATION\n"
+  LEGAL = RubySourceTarball::LEGAL
 
   def setup
     TestReaders.need(self, :elf)
@@ -637,6 +638,28 @@ class LicenseAuditTest < Minitest::Test
       "The gems installed into this ruby later, and any program that carries it, are not listed here"
   end
 
+  # Ruby's LEGAL is the one in the Ruby source the ruby is built from,
+  # which the notices are given, under Ruby's folder of license texts; a
+  # copy that folder holds, which may be another Ruby's, never ships.
+  def test_notices_give_rubys_legal_from_the_source_in_place_of_a_copy_among_the_notices
+    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0", opt_in: true)
+    report = audit_run.call
+    Dir.mktmpdir do |notices|
+      FileUtils.mkdir_p(File.join(notices, "ruby"))
+      File.write(File.join(notices, "ruby", "COPYING"), "Ruby's license\n")
+      File.write(File.join(notices, "ruby", "LEGAL"), "another Ruby's LEGAL\n")
+      text = LicenseAudit::Notices.new(report, commit: "5d14416a", map: audit_run.map, version: audit_run.ruby_version, legal: LEGAL, notices:).text
+
+      assert_includes text, "=== ruby/COPYING\n\nRuby's license\n"
+      assert_includes text, "=== ruby/LEGAL\n\n#{LEGAL.strip}\n"
+      assert_equal 1, text.scan("=== ruby/LEGAL").size
+      refute_includes text, "another Ruby's LEGAL"
+    end
+    shipped = LicenseAudit::Notices.new(report, commit: "5d14416a", map: audit_run.map, version: audit_run.ruby_version, legal: LEGAL).text
+    assert_includes shipped, "=== ruby/LEGAL\n\n#{LEGAL.strip}\n"
+    assert_equal 1, shipped.scan("=== ruby/LEGAL").size
+  end
+
   # Ruby's LEGAL and the license texts hold non-ASCII bytes, and a build
   # in a container has no locale, so Ruby's default external encoding is
   # US-ASCII there: the texts are read as UTF-8 whatever it is, as they
@@ -832,11 +855,28 @@ class LicenseAuditTest < Minitest::Test
     expect = File.join(@tree, "..", "#{File.basename(@tree)}-expect.yml")
     File.write(expect, ["unaccounted: stray.txt"].to_yaml)
 
-    assert_equal 1, LicenseAudit::CLI.new(["--platform", "x86_64-linux", "--opt-in", "--tree", @tree, "--version", "0.0.0"], out:).call
-    assert_includes out.string, "VIOLATION: unaccounted: stray.txt"
-    assert_equal 0, LicenseAudit::CLI.new(["--platform", "x86_64-linux", "--opt-in", "--tree", @tree, "--version", "0.0.0", "--expect", expect], out: StringIO.new).call
+    Dir.mktmpdir do |folder|
+      pins, downloads = RubySourceTarball.write(folder)
+      assert_equal 1, LicenseAudit::CLI.new(["--platform", "x86_64-linux", "--opt-in", "--tree", @tree, "--version", "0.0.0"], out:, pins:, downloads:).call
+      assert_includes out.string, "VIOLATION: unaccounted: stray.txt"
+      assert_equal 0, LicenseAudit::CLI.new(["--platform", "x86_64-linux", "--opt-in", "--tree", @tree, "--version", "0.0.0", "--expect", expect], out: StringIO.new, pins:,
+        downloads:).call
+    end
   ensure
     FileUtils.rm_f(expect)
+  end
+
+  # The command's audit of a ruby, such as the release's second audit of
+  # each ruby, writes the notices the build wrote: with the LEGAL of the
+  # Ruby source the pins name.
+  def test_the_commands_notices_hold_the_legal_of_the_source_the_pins_name
+    Dir.mktmpdir do |folder|
+      pins, downloads = RubySourceTarball.write(folder)
+      out = File.join(folder, "out")
+      LicenseAudit::CLI.new(["--platform", "x86_64-linux", "--opt-in", "--tree", @tree, "--out", out], out: StringIO.new, pins:, downloads:).call
+
+      assert_includes File.read(File.join(out, "NOTICES.txt"), encoding: "UTF-8"), "=== ruby/LEGAL\n\n#{LEGAL.strip}\n"
+    end
   end
 
   # The bytes each mobile ruby's one library holds of what is linked

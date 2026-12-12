@@ -4,6 +4,7 @@ require_relative "test_helper"
 require_relative "support/binaries"
 require_relative "support/ca_bundles"
 require_relative "support/ruby_source_pin"
+require_relative "support/ruby_source_tarball"
 require_relative "../tasks/ruby_builder"
 
 # The parts of rake ruby that need no compiler: the pins it reads, the
@@ -303,10 +304,18 @@ class RubyBuilderTest < Minitest::Test
     root
   end
 
+  # A builder of +name+'s ruby, or with +opt_in+ its opt-in ruby, whose
+  # Ruby pin names a tarball of Ruby's source in a download cache in
+  # +folder+ (RubySourceTarball), from which its notices take Ruby's LEGAL.
+  def pinned_builder(name, folder, opt_in: false)
+    sources, downloads = RubySourceTarball.write(folder)
+    RubyBuilder.new(platform: Outfit::Platform.find(name), sources:, downloads:, opt_in:)
+  end
+
   def test_license_writes_the_notices_and_sbom_of_a_runtime_that_meets_the_policy
     Dir.mktmpdir do |stage|
       report = nil
-      out, = capture_io { report = builder("x86_64-linux").license(linux_stage(stage, libxcrypt: false)) }
+      out, = Dir.mktmpdir { |folder| capture_io { report = pinned_builder("x86_64-linux", folder).license(linux_stage(stage, libxcrypt: false)) } }
 
       assert_equal "x86_64-linux: 5 files in 4 components meet the license policy\n", out
       assert_empty report.violations
@@ -325,8 +334,11 @@ class RubyBuilderTest < Minitest::Test
   # bundle, and its SBOM names it, not the default ruby beside it.
   def test_license_names_the_opt_in_ruby_in_its_notices_and_sbom
     Dir.mktmpdir do |stage|
-      opt_in = RubyBuilder.new(platform: Outfit::Platform.find("x86_64-linux"), opt_in: true)
-      capture_io { opt_in.license(linux_stage(stage)) }
+      opt_in = nil
+      Dir.mktmpdir do |folder|
+        opt_in = pinned_builder("x86_64-linux", folder, opt_in: true)
+        capture_io { opt_in.license(linux_stage(stage)) }
+      end
 
       notices = File.read(File.join(stage, "notices/NOTICES.txt"))
       libxcrypt = YAML.safe_load_file(File.expand_path("../inputs/sources.yml", __dir__)).dig("libxcrypt", "version")
@@ -342,8 +354,18 @@ class RubyBuilderTest < Minitest::Test
   # the opt-in ruby, so no entry of the default ruby's owns it.
   def test_license_refuses_libxcrypt_in_a_glibc_linux_default_ruby
     Dir.mktmpdir do |stage|
-      error = assert_raises(LicenseAudit::Failure) { capture_io { builder("x86_64-linux").license(linux_stage(stage)) } }
+      error = Dir.mktmpdir { |folder| assert_raises(LicenseAudit::Failure) { capture_io { pinned_builder("x86_64-linux", folder).license(linux_stage(stage)) } } }
       assert_includes error.message, "unaccounted: lib/libcrypt.so.2"
+    end
+  end
+
+  # The notices hold the LEGAL of the Ruby source the ruby is built from,
+  # the tarball its Ruby pin names, whichever Ruby that is.
+  def test_license_gives_the_notices_the_legal_of_the_ruby_source_its_pin_names
+    Dir.mktmpdir do |stage|
+      Dir.mktmpdir { |folder| capture_io { pinned_builder("x86_64-linux", folder).license(linux_stage(stage, libxcrypt: false)) } }
+
+      assert_includes File.read(File.join(stage, "notices/NOTICES.txt"), encoding: "UTF-8"), "=== ruby/LEGAL\n\n#{RubySourceTarball::LEGAL.strip}\n"
     end
   end
 
@@ -357,7 +379,7 @@ class RubyBuilderTest < Minitest::Test
       FileUtils.mkdir_p(File.join(gems, "gems/copyleft-1.0.0"))
       File.write(File.join(gems, "gems/copyleft-1.0.0/copyleft.rb"), "")
 
-      error = assert_raises(LicenseAudit::Failure) { builder("x86_64-linux").license(stage) }
+      error = Dir.mktmpdir { |folder| assert_raises(LicenseAudit::Failure) { pinned_builder("x86_64-linux", folder).license(stage) } }
       assert_includes error.message, "static-copyleft: bin/ruby: holds libxcrypt's code"
       assert_includes error.message, "gem-copyleft-1.0.0 is GPL-3.0-only, which the policy does not allow"
       refute_path_exists File.join(stage, "notices")

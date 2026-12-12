@@ -48,9 +48,11 @@ The audit runs inside every ruby's build, so a ruby that breaks the policy is ne
 ## Traps
 
 - **Add the component first.** A new library in a ruby fails the audit until its entry in `licenses.yml` lists its files, license, and notice. Write the entry before the pin in `sources.yml`.
+- **Ruby's `LEGAL` comes from the Ruby source the ruby is built from.** The builder, and the command line for the release's second audit of each ruby, read it from the tarball of Ruby's pin (`RubySource.legal`), and `Notices` writes it under `ruby/` in place of any `LEGAL` in `inputs/notices/ruby/`. A copy kept among the notices drifted from the source it described ([#44](https://github.com/outfit-rb/build-tools/issues/44)), and outfit-rb/builds-dev builds a new snapshot of Ruby's master each day. So the command line needs that tarball too, from the download cache or from the pin's URL.
 - **The notices describe the ruby alone.** They say so, and point at the source bundle of each release that publishes the ruby, with VERSION in its name, since a ruby holds no version of Outfit's; the gems installed into it later, and the programs that carry it, are for others to give notices for.
 
 ## What the audit doesn't do
 
 - Judge the gems installed into a ruby later.
+- Add to or correct Ruby's `LEGAL`, which is Ruby's to keep.
 - Give legal advice.

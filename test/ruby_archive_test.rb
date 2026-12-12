@@ -4,6 +4,7 @@ require_relative "test_helper"
 require_relative "support/binaries"
 require_relative "support/ca_bundles"
 require_relative "support/ruby_source_pin"
+require_relative "support/ruby_source_tarball"
 require_relative "../tasks/ruby_archive"
 
 class RubyArchiveTest < Minitest::Test
@@ -195,7 +196,8 @@ class RubyArchiveTest < Minitest::Test
     Dir.mktmpdir do |dir|
       prefix = File.join(dir, "ruby", "4.1.0-preview1")
       work = File.join(dir, "work")
-      ruby = archive("x86_64-linux", work, RubyBuilder.new(platform: Outfit::Platform.find("x86_64-linux"), work:, opt_in: true))
+      pins, ruby_downloads = RubySourceTarball.write(FileUtils.mkdir_p(File.join(dir, "ruby-source")).first)
+      ruby = archive("x86_64-linux", work, RubyBuilder.new(platform: Outfit::Platform.find("x86_64-linux"), work:, sources: pins, downloads: ruby_downloads, opt_in: true))
       rust = LicenseEvidence.of("rust-std-macos-linux")
       openssl = SOURCES.dig("musl-ruby", "openssl", "version")
       files = {

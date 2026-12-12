@@ -10,6 +10,7 @@ require_relative "download_cache"
 require_relative "license_audit"
 require_relative "release_archive"
 require_relative "release_name"
+require_relative "ruby_source"
 require_relative "../lib/outfit/download"
 require_relative "../lib/outfit/platform"
 
@@ -247,7 +248,8 @@ class RubyBuilder
 
   # Audits the ruby folder +stage+ against inputs/licenses.yml and
   # writes what it found into +stage+/notices: NOTICES.txt, which names
-  # every component and its license and holds every license text, and
+  # every component and its license and holds every license text, Ruby's
+  # LEGAL from the tarball of the Ruby pin among them, and
   # sbom.spdx.json, reading compiled files with +readers+
   # (Outfit::Binary::Readers). Raises LicenseAudit::Failure when the ruby breaks
   # the policy or a component's license text is nowhere, so that no such
@@ -258,7 +260,7 @@ class RubyBuilder
     commit = LicenseAudit.commit
     audit = LicenseAudit.new(platform: platform.name, tree: stage, outfit: commit, readers:, archive:, opt_in: @opt_in)
     report = audit.call
-    legal = File.read(LicenseAudit::Notices::LEGAL, encoding: "UTF-8")
+    legal = RubySource.legal(fetch_pin(sources.fetch("ruby")))
     notices = LicenseAudit::Notices.new(report, commit:, map: audit.map, version: audit.ruby_version, legal:, archive:)
     problems = LicenseAudit.problems(report, notices)
     raise LicenseAudit::Failure.new(platform.name, problems) unless problems.empty?

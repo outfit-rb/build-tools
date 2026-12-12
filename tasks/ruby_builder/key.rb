@@ -29,6 +29,7 @@ class RubyBuilder
         tasks/license_audit/**/*.rb
         tasks/release_archive.rb
         tasks/download_cache.rb
+        tasks/ruby_source.rb
       ],
       "library code" => %w[
         lib/outfit/platform.rb

@@ -15,12 +15,17 @@ class LicenseAudit
   # the same files publishes it unchanged: the address of a release's
   # source bundle has TAG in it, which the header says how to read.
   #
-  # A license text comes from the component's folder in inputs/notices/
+  # A license text comes from the component's folder in +notices+
   # (copied in below), from the license files a bundled gem ships in its
   # own folder, or, for a default gem, from Ruby's own COPYING and LEGAL.
-  # +legal+ is the text of that LEGAL, whose entries name the default gems
-  # it covers. #missing lists the components whose text none of these holds, which
+  # #missing lists the components whose text none of these holds, which
   # RubyBuilder refuses to ship.
+  #
+  # +legal+ is the text of Ruby's LEGAL in the source the ruby is built
+  # from, which lists the code of others in Ruby, and the default gems
+  # among it. It goes with Ruby's folder of license texts (RUBY), in place
+  # of any LEGAL that folder holds: a copy kept apart from the source,
+  # such as a caller's, may be another Ruby's.
   #
   # With +archive+, the file is the Ruby archive's (tasks/ruby_archive.rb),
   # and it
@@ -33,16 +38,18 @@ class LicenseAudit
     LICENSE_FILE = /\A(?:LICEN[CS]E|COPYING|BSDL|MIT-LICENSE|PSFL|LEGAL|license_of_)/i
     RUBY_LICENSES = ["Ruby", "Ruby OR BSD-2-Clause", "BSD-2-Clause OR Ruby"].freeze
 
-    # The copy of Ruby's LEGAL among the notices.
-    LEGAL = File.join(NOTICES, "ruby", "LEGAL")
+    # The folder of Ruby's license texts in +notices+, which Ruby's LEGAL
+    # goes with.
+    RUBY = "ruby"
 
-    def initialize(report, commit:, map:, version:, legal:, archive: false)
+    def initialize(report, commit:, map:, version:, legal:, archive: false, notices: NOTICES)
       @version = version
       @archive = archive
       @report = report
       @commit = commit
       @map = map
       @legal = legal
+      @notices = notices
     end
 
     # The ids of the components present whose license text is nowhere.
@@ -262,12 +269,15 @@ class LicenseAudit
       folders = present.flat_map { |component| Array(component.notice) }.uniq.sort
       gem_folders = present.filter_map { |component| component.gem_dir && @map.fetch("gems", {}).dig(component.name[/\A\S+/], "notice") }
       (folders + gem_folders).uniq.flat_map do |folder|
-        notice_files(folder).map { |path| "=== #{folder}/#{File.basename(path)}\n\n#{File.read(path, encoding: 'UTF-8').strip}\n" }
+        notice_texts(folder).map { |name, text| "=== #{folder}/#{name}\n\n#{text.strip}\n" }
       end
     end
 
-    private def notice_files(folder)
-      Dir.glob(File.join(NOTICES, folder, "*"))
+    # The license texts in +folder+ of the notices, by file name, and in
+    # Ruby's folder, Ruby's LEGAL.
+    private def notice_texts(folder)
+      texts = Dir.glob(File.join(@notices, folder, "*")).to_h { |path| [File.basename(path), File.read(path, encoding: "UTF-8")] }
+      (folder == RUBY) ? texts.merge("LEGAL" => @legal) : texts
     end
   end
 end

@@ -8,6 +8,9 @@ require "zlib"
 # a day's snapshot of Ruby's master, that holds the files of Ruby's
 # repository.
 module RubySource
+  # The tarball lacks a file Ruby's source holds.
+  class Error < StandardError; end
+
   # The bytes of each of +names+, paths under the top folder, that the
   # tarball +path+ holds, by name. A name the tarball lacks is missing
   # from the result. Reading stops once every name is found.
@@ -21,5 +24,12 @@ module RubySource
       end
       found
     end
+  end
+
+  # The text of Ruby's LEGAL in the tarball +path+: the code in Ruby's
+  # source that isn't Ruby's own, and the terms of each. Raises Error
+  # when the tarball holds none.
+  def self.legal(path)
+    read(path, ["LEGAL"]).fetch("LEGAL") { raise Error, "#{path} holds no LEGAL" }.force_encoding(Encoding::UTF_8)
   end
 end

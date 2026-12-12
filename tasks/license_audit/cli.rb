@@ -6,6 +6,8 @@ require "fileutils"
 require "json"
 require "optparse"
 require "yaml"
+require_relative "../download_cache"
+require_relative "../ruby_source"
 
 class LicenseAudit
   # The command line:
@@ -19,11 +21,17 @@ class LicenseAudit
   # the violations that file lists. The second writes the platform's LGPL
   # source bundle into DIR. With --opt-in, the tree is the platform's
   # opt-in ruby, and the bundle that ruby's.
+  #
+  # The audit reads the pins +pins+ (inputs/sources.yml), and its notices
+  # take Ruby's LEGAL from the source of Ruby they pin, which it finds in
+  # the download cache +downloads+ or downloads there.
   class CLI
-    def initialize(arguments, out: $stdout)
+    def initialize(arguments, out: $stdout, pins: SOURCES, downloads: DownloadCache.folder)
       @arguments = arguments.dup
       @out = out
       @options = {}
+      @pins = pins
+      @downloads = downloads
     end
 
     def call
@@ -60,14 +68,19 @@ class LicenseAudit
     private def audit
       tree = @options.fetch(:tree) { raise OptionParser::MissingArgument, "--tree" }
       commit = LicenseAudit.commit
-      audit = LicenseAudit.new(platform: @options.fetch(:platform), tree:, outfit: commit, opt_in: opt_in?)
+      audit = LicenseAudit.new(platform: @options.fetch(:platform), tree:, sources: @pins, outfit: commit, opt_in: opt_in?)
       report = audit.call
-      notices = Notices.new(report, commit:, map: audit.map, version: audit.ruby_version, legal: File.read(Notices::LEGAL, encoding: "UTF-8"))
+      notices = Notices.new(report, commit:, map: audit.map, version: audit.ruby_version, legal: legal(audit.sources.fetch("ruby")))
       outputs = { "sbom.spdx.json" => "#{JSON.pretty_generate(Spdx.new(report, commit:).to_h)}\n", "NOTICES.txt" => notices.text }
       write(outputs, @options[:out]) if @options[:out]
       write(outputs, File.join(report.tree, "notices")) if @options[:write]
       summarize(report)
       verdict(LicenseAudit.problems(report, notices))
+    end
+
+    # Ruby's LEGAL in the source of Ruby that +pin+ pins.
+    private def legal(pin)
+      RubySource.legal(DownloadCache.new(@downloads).fetch(pin.fetch("url"), pin.fetch("sha256"), mirrors: pin.fetch("mirrors", [])))
     end
 
     private def opt_in?

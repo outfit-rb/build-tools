@@ -18,6 +18,10 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+### Fixed
+
+- Each ruby's `NOTICES.txt` holds, as `ruby/LEGAL`, the `LEGAL` of the Ruby source that the ruby is built from: the tarball of the Ruby pin in a caller's `pins`, or of its `snapshot` or `source`. It held the copy in the pins' `notices/ruby/LEGAL`, which no move of the Ruby pin kept in step with Ruby's source. A caller's `pins` needs no `notices/ruby/LEGAL`, and a copy there never ships.
+
 ## [0.7.0] - 2026-12-12
 
 ### Changed
