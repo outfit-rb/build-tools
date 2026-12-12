@@ -131,6 +131,25 @@ class RubySpecTest < Minitest::Test
       RubySpec.environment("/r/bin/ruby", File.join("/tmp/rs1", "core")))
   end
 
+  # The check runs a platform's default ruby, or its opt-in ruby, from
+  # the archive the build left in tmp/ruby.
+  def test_the_ruby_under_test_is_the_default_or_the_opt_in_ruby_from_its_archive
+    Dir.mktmpdir do |root|
+      sources = { "ruby" => { "version" => "4.1.0" } }
+      %w[x86_64_linux x86_64_linux_optin].each do |word|
+        FileUtils.mkdir_p(File.join(root, "pack", "ruby-#{word}", "bin"))
+        File.write(File.join(root, "pack", "ruby-#{word}", "bin", "ruby"), word)
+        FileUtils.mkdir_p(File.join(root, "tmp", "ruby"))
+        Outfit::Archive.pack(File.join(root, "pack", "ruby-#{word}"), to: File.join(root, "tmp", "ruby", "ruby-4.1.0.#{word}.tar.gz"))
+      end
+
+      default = RubySpec.program("x86_64-linux", sources, root:, work: File.join(root, "work"))
+      opt_in = RubySpec.program("x86_64-linux", sources, root:, work: File.join(root, "work-optin"), opt_in: true)
+
+      assert_equal %w[x86_64_linux x86_64_linux_optin], [File.read(default), File.read(opt_in)]
+    end
+  end
+
   def test_every_directory_of_ruby_spec_runs
     assert_equal %w[command_line core language library optional security], RubySpec::DIRECTORIES.sort
   end

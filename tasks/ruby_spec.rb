@@ -27,7 +27,10 @@ require_relative "../lib/outfit/platform"
 # an example fails can depend on the computer that runs it as well as on
 # the ruby.
 #
-#   ruby tasks/ruby_spec.rb PLATFORM   # after ruby tasks/ruby_builder.rb PLATFORM
+#   ruby tasks/ruby_spec.rb PLATFORM [optin]   # after ruby tasks/ruby_builder.rb PLATFORM [optin]
+#
+# checks PLATFORM's default ruby, or with optin its opt-in ruby, against
+# the same list.
 module RubySpec
   # MSpec wrote no results Outfit can read.
   class Error < StandardError; end
@@ -107,14 +110,14 @@ module RubySpec
     judged.unexplained.empty? ? 0 : 1
   end
 
-  # Runs every directory of ruby/spec with +platform+'s ruby, which the
-  # build of the checkout at +root+ left in tmp/ruby, in the folder +work+,
-  # with Ruby's tarball from +downloads+, and returns each directory's
-  # Result.
-  def self.run(platform, root:, work:, downloads: DownloadCache.new)
+  # Runs every directory of ruby/spec with +platform+'s ruby, or with
+  # +opt_in+ its opt-in ruby, which the build of the checkout at +root+
+  # left in tmp/ruby, in the folder +work+, with Ruby's tarball from
+  # +downloads+, and returns each directory's Result.
+  def self.run(platform, root:, work:, downloads: DownloadCache.new, opt_in: false)
     sources = YAML.safe_load_file(File.join(root, "inputs", "sources.yml"))
     FileUtils.rm_rf(work)
-    ruby = ruby_program(platform, sources, root:, work:)
+    ruby = program(platform, sources, root:, work:, opt_in:)
     specs = unpack_specs(sources.fetch("ruby"), work:, downloads:)
     base = temporary_base(tmp: "/tmp", writable: File.writable?("/tmp"), windows: Gem.win_platform?, system: Dir.tmpdir)
     Dir.mktmpdir("rs", base) do |temporary|
@@ -152,12 +155,15 @@ module RubySpec
     Result.unreadable(directory, e)
   end
 
-  # The program of +platform+'s ruby, unpacked from its archive into +work+.
-  private_class_method def self.ruby_program(platform, sources, root:, work:)
-    archive = File.join(root, "tmp", "ruby", ReleaseName.assets(ReleaseName.ruby_version(sources), platform).fetch(:archive))
+  # The program of +platform+'s ruby, or with +opt_in+ its opt-in ruby's,
+  # unpacked from its archive in +root+'s tmp/ruby, where the build left
+  # it, into +work+. +sources+ holds the pins, which name the version of
+  # Ruby its archive is named for.
+  def self.program(platform, sources, root:, work:, opt_in: false)
+    archive = File.join(root, "tmp", "ruby", ReleaseName.assets(ReleaseName.ruby_version(sources), platform, opt_in:).fetch(:archive))
     Outfit::Archive.unpack(archive, into: File.join(work, "ruby"))
     program = Gem.win_platform? ? "ruby.exe" : "ruby"
-    File.join(work, "ruby", ReleaseName.folder(platform), "bin", program)
+    File.join(work, "ruby", ReleaseName.folder(platform, opt_in:), "bin", program)
   end
 
   # The folder of ruby/spec that Ruby's tarball, as +pin+ pins it, holds,
@@ -172,8 +178,9 @@ module RubySpec
 end
 
 if $PROGRAM_NAME == __FILE__
-  platform = ARGV.first or abort "usage: ruby tasks/ruby_spec.rb PLATFORM"
+  platform, kind = ARGV
+  abort "usage: ruby tasks/ruby_spec.rb PLATFORM [optin]" unless platform && [nil, "optin"].include?(kind)
   root = File.expand_path("..", __dir__)
-  results = RubySpec.run(platform, root:, work: File.join(root, "tmp", "ruby-spec", platform))
+  results = RubySpec.run(platform, root:, work: File.join(root, "tmp", "ruby-spec", [platform, kind].compact.join("-")), opt_in: kind == "optin")
   exit RubySpec.report(platform, results, RubySpec::FAILING.fetch(platform, {}))
 end

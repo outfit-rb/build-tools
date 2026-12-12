@@ -281,8 +281,11 @@ jobs:
       # windows-ruby-env.sh put first among them: the C API specs then
       # build their extensions with the next make on PATH, on a runner
       # MinGW's own in C:\mingw64\bin, which reads none of the /D/...
-      # paths mkmf writes for MSYS2's make.
-      - name: Check the ${{ matrix.platform }} ruby with all of ruby/spec
+      # paths mkmf writes for MSYS2's make. A glibc Linux platform's
+      # opt-in ruby, whose Ruby links libxcrypt, is checked too; every
+      # other opt-in ruby holds the default ruby's files
+      # (RubyBuilder::DefaultCopy), which the default ruby's check covers.
+      - name: Check the ${{ matrix.platform }} rubies with all of ruby/spec
         id: check
         if: matrix.platform != 'ios' && matrix.platform != 'android' && steps.build.outcome == 'success'
         continue-on-error: ${{ inputs.report-failures }}
@@ -299,6 +302,7 @@ jobs:
               ruby tasks/ruby_spec.rb "$PLATFORM"
             else
               mise x -- ruby tasks/ruby_spec.rb "$PLATFORM"
+              if [ "$KIND" = glibc ]; then mise x -- ruby tasks/ruby_spec.rb "$PLATFORM" optin; fi
             fi
           } 2>&1 | tee "$RUNNER_TEMP/check.log"
 

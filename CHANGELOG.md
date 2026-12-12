@@ -21,6 +21,7 @@ part of what a caller relies on.
 ### Added
 
 - `rubies.yml` builds an opt-in ruby for every platform, iOS and Android included, beside its default ruby, and checks its license audit, its notices, and its SBOM as it checks the default ruby's. The artifact `release` holds each opt-in ruby's archive, notices, and SBOM, named with `_optin` after the platform's word, such as `ruby-VERSION.macos_optin.tar.gz`. An opt-in ruby that holds no more than its platform's default ruby holds the same files.
+- `rubies.yml` checks the opt-in ruby of `x86_64-linux` and `aarch64-linux`, whose Ruby links libxcrypt, with all of ruby/spec, as it checks each default ruby; with `report-failures`, a platform whose opt-in ruby fails the check is left out of the release, as one whose default ruby fails.
 
 ### Changed
 
