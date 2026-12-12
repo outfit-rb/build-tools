@@ -53,6 +53,10 @@ class PinMove
   # the name an upstream's made gives it.
   MAKERS = { "ca-bundle" => RubyBuilder::CaBundle.method(:pem) }.freeze
 
+  # A file and its SHA-256 in an entry of inputs/licenses.yml, as text:
+  # YAML reads a SHA-256 of digits alone as a number.
+  RECORDED = /^ +"[^"\n]+": (\h{64})$/
+
   # What a move wrote: each file's text, by its path.
   attr_reader :texts
 
@@ -278,8 +282,8 @@ class PinMove
     return {} unless entry["made"]
 
     ids = entry.fetch("licenses", [])
-    recorded = YAML.safe_load(read("inputs/licenses.yml")).fetch("components").select { |component| ids.include?(component.fetch("id")) }
-    recorded.flat_map { |component| component.fetch("sha256", {}).values }.to_h { |sha256| [sha256, Digest::SHA256.hexdigest(bytes)] }
+    recorded = read("inputs/licenses.yml").split(/(?=^  - id: )/).select { |text| ids.any? { |id| text.start_with?("  - id: #{id}\n") } }
+    recorded.flat_map { |text| text.scan(RECORDED).flatten }.to_h { |sha256| [sha256, Digest::SHA256.hexdigest(bytes)] }
   end
 
   # Every mapping under +node+ with a URL.

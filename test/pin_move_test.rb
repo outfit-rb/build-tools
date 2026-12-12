@@ -393,14 +393,15 @@ class PinMoveTest < Minitest::Test
         download: https://static.crates.io/crates/webpki-root-certs/webpki-root-certs-1.0.0.crate
         files: ["{prefix}lib/ruby/{abi}/etc/ssl/cert.pem"]
         sha256:
-          "{prefix}lib/ruby/{abi}/etc/ssl/cert.pem": #{'b0' * 32}
+          "{prefix}lib/ruby/{abi}/etc/ssl/cert.pem": #{'10' * 32}
   YAML
   CRATE_FIXTURE = "test/fixtures/ca-bundle.pem"
 
   # A ruby holds the bundle made from the crate (RubyBuilder::CaBundle),
   # not the crate, so the SHA-256 the license map records for each
   # ruby's file, and the fixture the audit tests write there, are the
-  # bundle's.
+  # bundle's. A SHA-256 of digits alone, which YAML reads as a number,
+  # moves as the text it is.
   def test_a_move_of_a_pin_whose_file_a_ruby_makes_leaves_each_sha256_and_fixture_those_of_what_it_makes
     crate = WebpkiCrates.crate("1.0.1", { "Example Root CA" => WebpkiCrates.certificate("Example Root CA") })
     url = "https://static.crates.io/crates/webpki-root-certs/webpki-root-certs-1.0.1.crate"
@@ -411,7 +412,7 @@ class PinMoveTest < Minitest::Test
       move.call(finding("ca-certificates", "1.0.0", "1.0.1"))
       bundle = RubyBuilder::CaBundle.pem(crate)
 
-      assert_equal CRATE_LICENSES.gsub("1.0.0", "1.0.1").gsub("b0" * 32, Digest::SHA256.hexdigest(bundle)), move.read("inputs/licenses.yml")
+      assert_equal CRATE_LICENSES.gsub("1.0.0", "1.0.1").gsub(/(?:b0|10){32}/, Digest::SHA256.hexdigest(bundle)), move.read("inputs/licenses.yml")
       assert_equal bundle, move.read(CRATE_FIXTURE)
     end
   end
