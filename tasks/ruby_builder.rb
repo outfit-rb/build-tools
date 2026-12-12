@@ -170,8 +170,13 @@ class RubyBuilder
 
   # The versions of the compilers this ruby's build runs (Key.toolchain).
   def toolchain
-    cc = ENV.fetch("CC", platform.name.end_with?("-darwin") ? "clang" : "cc")
     Key.toolchain(Key.probes(platform, cc:))
+  end
+
+  # The C compiler a macOS or Linux ruby's build runs: the one +env+'s
+  # CC names, or else clang on macOS and cc elsewhere.
+  def cc(env = ENV)
+    env.fetch("CC", platform.name.end_with?("-darwin") ? "clang" : "cc")
   end
 
   # Why the ruby in the work folder must be built again, as a clause

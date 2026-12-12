@@ -837,6 +837,14 @@ class RubyBuilderTest < Minitest::Test
     assert_equal "ruby-#{linux.ruby_version}.arm64_linux.tar.gz", File.basename(linux.archive_path)
   end
 
+  # A macOS or Linux ruby is compiled with the C compiler CC names, or
+  # else with the platform's own: clang on macOS, cc on Linux.
+  def test_the_c_compiler_is_ccs_or_else_the_platforms_own
+    assert_equal "clang", builder("arm64-darwin").cc({})
+    assert_equal "cc", builder("x86_64-linux-musl").cc({})
+    assert_equal "gcc", builder("x86_64-linux").cc({ "CC" => "gcc" })
+  end
+
   def test_a_unix_runtime_builds_only_on_its_own_platform
     darwin = Outfit::Platform.find("arm64-darwin")
     linux = Outfit::Platform.find("x86_64-linux")
