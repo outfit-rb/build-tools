@@ -45,7 +45,7 @@ class RubyBuilderEmbedderTest < Minitest::Test
     end
   end
 
-  # The program names one file and SSL_CERT_FILE another, so that the
+  # The program is given one file and SSL_CERT_FILE holds another, so that the
   # script can tell which one OpenSSL trusts.
   def test_run_names_one_file_to_the_program_and_another_in_ssl_cert_file
     builder = Builder.new

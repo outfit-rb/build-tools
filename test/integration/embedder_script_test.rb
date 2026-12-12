@@ -27,13 +27,13 @@ class EmbedderScriptTest < Minitest::Test
   RUBY
 
   # A store that loads the named file beside OpenSSL's default file,
-  # which SSL_CERT_FILE names.
+  # whose path is in SSL_CERT_FILE.
   BESIDE = <<~RUBY
     OpenSSL::X509::Store.prepend(Module.new { def set_default_paths = super || add_file(OpenSSL::X509::DEFAULT_CERT_FILE) })
   RUBY
 
   # Runs the script after +prelude+, in a folder of its own, with
-  # SSL_CERT_FILE naming another file there, as Embedder#run does, and
+  # SSL_CERT_FILE holding another file there, as Embedder#run does, and
   # returns what it wrote and whether it succeeded.
   def script(prelude)
     Dir.mktmpdir do |dir|
@@ -69,6 +69,6 @@ class EmbedderScriptTest < Minitest::Test
     out, passed = script(CONSTANT + BESIDE)
 
     refute passed
-    assert_match(/OpenSSL trusts .*environment\.pem, the file SSL_CERT_FILE names/, out)
+    assert_match(/OpenSSL trusts .*environment\.pem, the file in SSL_CERT_FILE/, out)
   end
 end

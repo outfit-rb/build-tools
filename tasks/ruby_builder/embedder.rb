@@ -7,7 +7,7 @@ class RubyBuilder
   # certificate file the ruby's OpenSSL trusts with
   # ruby_embed_ssl_cert_file (outfit-rb/patches'
   # ruby-embed-ssl-cert-file.patch), and runs a script (SCRIPT) that fails
-  # unless OpenSSL trusts that file and not the one SSL_CERT_FILE names.
+  # unless OpenSSL trusts that file and not the one in SSL_CERT_FILE.
   # Each recipe compiles it against the finished ruby, with the compiler
   # an app's build on that platform uses, so that no ruby is archived
   # whose embedders can't name their CA file. The certificates are made
@@ -21,9 +21,9 @@ class RubyBuilder
     # The variable the program sets.
     VARIABLE = "ruby_embed_ssl_cert_file"
 
-    # The program: Ruby's own main.c, but that it names the file in its
-    # first argument as the CA file before Ruby starts, and hands Ruby
-    # the rest. It takes its arguments after ruby_sysinit, which on
+    # The program: it names the file in its first argument as the CA file,
+    # then starts Ruby with the rest as Ruby's main.c starts it
+    # (ruby_sysinit, ruby_init, ruby_options, and ruby_run_node). It takes its arguments after ruby_sysinit, which on
     # Windows reads them again from the command line.
     SOURCE = <<~C
       #include <ruby.h>
@@ -50,7 +50,7 @@ class RubyBuilder
 
     # What the program runs in the ruby: it writes an authority of its own
     # into the file the program named, named.pem beside it, and another
-    # into the file SSL_CERT_FILE names, and fails unless a store with
+    # into the file in SSL_CERT_FILE, and fails unless a store with
     # OpenSSL's default paths verifies a certificate the first issued and
     # not one the second issued.
     SCRIPT = <<~'RUBY'
@@ -79,14 +79,14 @@ class RubyBuilder
       named = File.expand_path("named.pem", __dir__)
       environment = ENV.fetch("SSL_CERT_FILE")
       # Before anything is written: in a ruby that ignores the variable,
-      # the constant names OpenSSL's own default file, which a build that
+      # the constant holds OpenSSL's own default file, which a build that
       # runs as root, as in CI's containers, could overwrite.
       unless File.expand_path(OpenSSL::X509::DEFAULT_CERT_FILE) == named
         raise "OpenSSL::X509::DEFAULT_CERT_FILE is #{OpenSSL::X509::DEFAULT_CERT_FILE}, not #{named}, the file the program named"
       end
 
       program_authority = certificate("Named by the program")
-      environment_authority = certificate("Named by SSL_CERT_FILE")
+      environment_authority = certificate("In SSL_CERT_FILE")
       File.write(named, program_authority.first.to_pem)
       File.write(environment, environment_authority.first.to_pem)
       store = OpenSSL::X509::Store.new
@@ -94,7 +94,7 @@ class RubyBuilder
       unless store.verify(certificate("server", program_authority).first)
         raise "OpenSSL does not trust #{named}, the file the program named: #{store.error_string}"
       end
-      raise "OpenSSL trusts #{environment}, the file SSL_CERT_FILE names" if store.verify(certificate("server", environment_authority).first)
+      raise "OpenSSL trusts #{environment}, the file in SSL_CERT_FILE" if store.verify(certificate("server", environment_authority).first)
 
       puts "A program that embeds the ruby names the CA certificate file its OpenSSL trusts"
     RUBY
@@ -122,7 +122,7 @@ class RubyBuilder
     end
 
     # Runs the program with +builder+ (RubyBuilder#run), naming one file
-    # to it while SSL_CERT_FILE names another, with +env+ besides. Raises
+    # to it and another in SSL_CERT_FILE, with +env+ besides. Raises
     # unless the ruby's OpenSSL trusts the file the program named alone.
     def run(builder, env = {})
       builder.run({ "SSL_CERT_FILE" => file("environment.pem"), **env }, program, file("named.pem"), file("script.rb"), chdir: @folder)
