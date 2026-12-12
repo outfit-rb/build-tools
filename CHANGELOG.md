@@ -18,6 +18,10 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+### Fixed
+
+- `pins.yml` leaves a blank line between the heading `## [Unreleased]` and the first entry it adds to a changelog that ends with that heading.
+
 ## [0.1.1] - 2026-12-12
 
 ### Added

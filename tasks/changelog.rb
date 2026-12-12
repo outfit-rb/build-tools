@@ -29,9 +29,10 @@ class Changelog
     elsif section.include?("### Changed\n\n") then section.sub(/^### Changed\n\n(?:- .*\n)*/) { |list| list + entry(title, from, to) }
     else
       at = section.index(/^### (?:Deprecated|Removed|Fixed|Security)\n/) || section.size
-      section.dup.insert(at, "### Changed\n\n#{entry(title, from, to)}\n")
+      blank = section[0...at].end_with?("\n\n") ? "" : "\n"
+      section.dup.insert(at, "#{blank}### Changed\n\n#{entry(title, from, to)}\n")
     end
-    text[0...head] + section + text[stop..].to_s
+    (text[0...head] + section + text[stop..].to_s).sub(/\n+\z/, "\n")
   end
 
   private def entry(title, from, to)

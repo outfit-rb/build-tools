@@ -31,6 +31,13 @@ class ChangelogTest < Minitest::Test
     assert_equal "## [Unreleased]\n\n### Changed\n\n- zlib 1.3.2, from 1.3.1.\n\n#{RELEASED}", moved
   end
 
+  # outfit-rb/builds' changelog, before its first release, ends with its
+  # heading.
+  def test_a_move_under_a_heading_that_ends_the_changelog_leaves_a_blank_line_after_it
+    assert_equal "# Changelog\n\n## [Unreleased]\n\n### Changed\n\n- zlib 1.3.2, from 1.3.1.\n",
+      changelog.moved("# Changelog\n\n## [Unreleased]\n", "zlib", "1.3.1", "1.3.2")
+  end
+
   def test_a_second_move_keeps_the_version_the_first_moved_from
     once = changelog.moved("## [Unreleased]\n", "zlib", "1.3.1", "1.3.2")
 
