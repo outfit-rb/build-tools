@@ -4,8 +4,8 @@ require "rubygems/package"
 require "zlib"
 
 # Ruby's source as one gzip tarball shaped as a release's: a single top
-# folder, such as ruby-VERSION/ for a release or snapshot-master/ for
-# a day's snapshot of Ruby's master, that holds the files of Ruby's
+# folder, such as ruby-VERSION/ for a release or ruby-source/ for one
+# made from a commit of Ruby's master, that holds the files of Ruby's
 # repository.
 module RubySource
   # The tarball lacks a file Ruby's source holds.

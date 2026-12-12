@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "json"
 require "open3"
 require_relative "test_helper"
 require_relative "support/loopback_server"
@@ -21,7 +22,11 @@ class RubyCommitTest < Minitest::Test
     @upstream ||= begin
       folder = Dir.mktmpdir
       Minitest.after_run { FileUtils.rm_rf(folder) }
-      files = { "version.h" => "#define RUBY_VERSION_TEENY 0\n", "gems/bundled_gems" => "minitest 6.1.0 https://github.com/minitest/minitest\n" }
+      files = {
+        "version.h" => "#define RUBY_VERSION_TEENY 0\n#define RUBY_PATCHLEVEL -1\n",
+        "include/ruby/version.h" => "#define RUBY_API_VERSION_MAJOR 4\n#define RUBY_API_VERSION_MINOR 1\n",
+        "gems/bundled_gems" => "# gem-name version repository-url [revision]\n\nminitest 6.1.0 https://github.com/minitest/minitest\n",
+      }
       revision = Repository.commit(folder, files)
       [folder, revision, Digest::SHA256.hexdigest(Repository.git(folder, "archive", "--format=tar", revision))]
     end
@@ -30,7 +35,13 @@ class RubyCommitTest < Minitest::Test
   def setup
     @root = Dir.mktmpdir
     @upstream, @revision, @sha256 = self.class.upstream
-    @server = LoopbackServer.new("/downloads/#{GEM}" => [200, {}, GEM_BYTES])
+    # RubyGems.org answers for the gem of one platform or another when the
+    # request names none, so this server answers only for the ruby
+    # platform's.
+    @server = LoopbackServer.new(
+      "/downloads/#{GEM}" => [200, {}, GEM_BYTES],
+      "/api/v2/rubygems/minitest/versions/6.1.0.json?platform=ruby" => [200, {}, JSON.generate("sha" => Digest::SHA256.hexdigest(GEM_BYTES), "platform" => "ruby")],
+    )
     @rubygems = @server.url("/")
   end
 
@@ -40,7 +51,7 @@ class RubyCommitTest < Minitest::Test
   end
 
   def record(**changes)
-    RubyCommit.new(revision: @revision, date: "2026-12-12", version: "4.1.0-dev", image: IMAGE, sha256: @sha256,
+    RubyCommit.new(revision: @revision, date: "2026-12-13", version: "4.1.0-dev", image: IMAGE, sha256: @sha256,
       gems: { GEM => Digest::SHA256.hexdigest(GEM_BYTES) }).with(**changes)
   end
 
@@ -109,7 +120,81 @@ class RubyCommitTest < Minitest::Test
     assert_match(/^ruby_commit\.rb: git -c http\.lowSpeedLimit=1000 .* fetch .* failed in /, err)
 
     _, err = capture_io { assert_equal 2, RubyCommit.main(["prepare", path]) }
-    assert_equal "#{RubyCommit::USAGE}\n", err
+    assert_equal RubyCommit::USAGE, err
+  end
+
+  # The record of master's newest commit, read from Ruby's repository and
+  # RubyGems.org, is the record a make checks against.
+  def test_the_newest_commit_is_the_tip_of_master_with_what_its_source_is_made_from
+    newest = quietly { RubyCommit.newest(@root, image: IMAGE, repository: @upstream, rubygems: @rubygems) }
+
+    assert_equal record, newest
+  end
+
+  def test_the_newest_commit_needs_an_image_by_its_digest
+    assert_raises(RubyCommit::Error) { quietly { RubyCommit.newest(@root, image: "ruby:4.1", repository: @upstream, rubygems: @rubygems) } }
+  end
+
+  def test_the_command_records_the_newest_commit_with_its_entry_in_the_changelog
+    path = File.join(@root, "ruby-master.yml")
+    changelog = File.join(@root, "CHANGELOG.md")
+    File.write(changelog, CHANGELOG)
+    out, = capture_io { assert_equal 0, RubyCommit.main(["record", IMAGE, path, changelog], repository: @upstream, rubygems: @rubygems) }
+
+    assert_equal record, RubyCommit.load(File.read(path))
+    assert_includes File.read(changelog), "### Changed\n\n- Ruby's master of 2026-12-13, 4.1.0-dev at [#{@revision[0, 10]}](https://github.com/ruby/ruby/tree/#{@revision[0, 10]}).\n"
+    assert_equal "Ruby's master of 2026-12-13, 4.1.0-dev at #{@revision}\n", out
+
+    File.delete(path)
+    capture_io { assert_equal 0, RubyCommit.main(["record", IMAGE, path], repository: @upstream, rubygems: @rubygems) }
+    assert_equal record, RubyCommit.load(File.read(path))
+
+    _, err = capture_io { assert_equal 1, RubyCommit.main(["record", IMAGE, path], repository: File.join(@root, "nowhere"), rubygems: @rubygems) }
+    assert_match(/^ruby_commit\.rb: git .* fetch .* failed in /, err)
+  end
+
+  CHANGELOG = <<~MARKDOWN
+    # Changelog
+
+    ## [Unreleased]
+
+    ## [0.1.0] - 2026-12-09
+
+    ### Changed
+
+    - Ruby's master of 2026-12-08, 4.1.0-dev at [0000000000](https://github.com/ruby/ruby/tree/0000000000).
+  MARKDOWN
+
+  def entry = "- Ruby's master of 2026-12-13, 4.1.0-dev at [#{@revision[0, 10]}](https://github.com/ruby/ruby/tree/#{@revision[0, 10]}).\n"
+
+  # Cutter releases a run whose changelog lists something new, so the
+  # commit is an entry of its own, and a released section is left as it
+  # is.
+  def test_the_changelog_gains_the_commit_under_unreleased
+    assert_equal CHANGELOG.sub("## [Unreleased]\n", "## [Unreleased]\n\n### Changed\n\n#{entry}"), record.changelog(CHANGELOG)
+  end
+
+  # Unreleased says what the next release holds, which is one commit.
+  def test_a_later_commit_replaces_the_one_not_yet_released
+    older = record(revision: "1" * 40, date: "2026-12-11")
+
+    assert_equal record.changelog(CHANGELOG), record.changelog(older.changelog(CHANGELOG))
+  end
+
+  # Keep a Changelog orders its kinds of change: Added, Changed,
+  # Deprecated, Removed, Fixed, Security.
+  def test_the_entry_goes_under_changed_in_keep_a_changelogs_order
+    added = CHANGELOG.sub("## [Unreleased]\n", "## [Unreleased]\n\n### Added\n\n- arm64_windows.\n\n### Fixed\n\n- A fix.\n")
+    changed = added.sub("## [Unreleased]\n", "## [Unreleased]\n\n### Changed\n\n- A change.\n")
+
+    assert_equal added.sub("### Fixed\n", "### Changed\n\n#{entry}\n### Fixed\n"), record.changelog(added)
+    assert_equal changed.sub("### Changed\n\n", "### Changed\n\n#{entry}"), record.changelog(changed)
+    only_added = CHANGELOG.sub("## [Unreleased]\n", "## [Unreleased]\n\n### Added\n\n- arm64_windows.\n")
+    assert_equal only_added.sub("- arm64_windows.\n", "- arm64_windows.\n\n### Changed\n\n#{entry}"), record.changelog(only_added)
+  end
+
+  def test_a_changelog_without_unreleased_fails
+    assert_raises(RubyCommit::Error) { record.changelog("# Changelog\n") }
   end
 
   # What the block returns, with what it writes kept out of the test's
@@ -125,20 +210,23 @@ class RubyCommitTest < Minitest::Test
   # The git the tests run, to make a repository and to read a checkout.
   module Repository
     # A commit of +files+, by path, in a new repository at +folder+.
+    # Its committer's day is 2026-12-13 in UTC and the 12th where it was
+    # made.
     def self.commit(folder, files)
-      git(folder, "init", "--quiet")
+      git(folder, "init", "--quiet", "--initial-branch=master")
       files.each do |path, text|
         FileUtils.mkdir_p(File.dirname(File.join(folder, path)))
         File.binwrite(File.join(folder, path), text)
       end
       git(folder, "add", "--all")
-      git(folder, "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "commit", "--quiet", "--message", "A commit")
+      git(folder, "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "commit", "--quiet", "--message", "A commit",
+        env: { "GIT_COMMITTER_DATE" => "2026-12-12T23:30:00-06:00" })
       git(folder, "rev-parse", "HEAD").strip
     end
 
     # The output of git, run in +folder+ with +arguments+.
-    def self.git(folder, *arguments)
-      output, status = Open3.capture2("git", *arguments, chdir: folder, binmode: true)
+    def self.git(folder, *arguments, env: {})
+      output, status = Open3.capture2(env, "git", *arguments, chdir: folder, binmode: true)
       raise "git #{arguments.join(' ')} failed" unless status.success?
 
       output

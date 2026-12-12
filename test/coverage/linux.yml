@@ -87,8 +87,8 @@ lib/outfit/command.rb:
     missed: 4
 lib/outfit/download.rb:
   lines:
-    percent: 81.55
-    missed: 19
+    percent: 85.43
+    missed: 15
   branches:
     percent: 45.94
     missed: 20
@@ -465,11 +465,11 @@ tasks/ruby_issues.rb:
     missed: 7
 tasks/ruby_snapshot.rb:
   lines:
-    percent: 79.43
-    missed: 22
+    percent: 83.58
+    missed: 11
   branches:
-    percent: 60.0
-    missed: 14
+    percent: 81.25
+    missed: 3
 tasks/ruby_spec.rb:
   lines:
     percent: 71.23

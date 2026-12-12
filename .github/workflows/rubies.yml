@@ -4,16 +4,15 @@
 # The CI of a repository that releases rubies calls it, at a commit of
 # this repository it pins. That caller declares what to build from by
 # paths in its own repository, which the jobs read from its checkout
-# (.caller) before any build step: a record of a day's snapshot of
-# Ruby's master, to which they move Ruby's pin (snapshot,
-# tasks/ruby_snapshot.rb); its pins with their license map and notices,
-# which take the place of inputs/'s (pins); and its pin of
+# (.caller) before any build step: its pins with their license map and
+# notices, which take the place of inputs/'s (pins); and its pin of
 # outfit-rb/patches, at whose commit they check the patches submodule out
 # (patches, both by .github/scripts/caller-inputs.sh). Whatever the
 # caller doesn't declare, the jobs take from this repository. In place of
 # the Ruby pin, the caller may give Ruby's source that an earlier job of
-# its run made, as an artifact, with the SHA-256 that job computed
-# (source and source-sha256, tasks/ruby_snapshot.rb take).
+# its run made, such as source.yml's of a commit of Ruby's master, as an
+# artifact, with the SHA-256 that job computed (source and source-sha256,
+# tasks/ruby_snapshot.rb take).
 #
 # A ruby that can't build, or that fails ruby/spec, leaves a record of
 # what failed, which ruby-issues.yml, called after the caller's release,
@@ -39,21 +38,12 @@ on:
           whose code builds every ruby.
         type: string
         required: true
-      snapshot:
-        description: >-
-          The path, in the calling repository, of a record of a day's
-          snapshot of Ruby's master to build every ruby from, as
-          tasks/ruby_snapshot.rb fetch writes it; empty builds every ruby
-          from the Ruby pin of sources.yml (see pins).
-        type: string
-        default: ""
       source:
         description: >-
           The name of an artifact of the calling run that holds Ruby's
           source as one gzip tarball shaped as a release's is
           (tool/make-snapshot), to build every ruby from in place of the
-          Ruby pin that pins or snapshot gives; empty builds from that
-          pin. The name can't begin with ruby-, as each build's artifact's
+          Ruby pin that pins gives; empty builds from that pin. The name can't begin with ruby-, as each build's artifact's
           does, or with unreleased-, as each record of a failure's does.
         type: string
         default: ""
@@ -152,7 +142,7 @@ jobs:
       # checkout's that no build reads: actions/checkout puts a
       # repository only under the workspace.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: inputs.snapshot != '' || inputs.pins != '' || inputs.patches != ''
+        if: inputs.pins != '' || inputs.patches != ''
         with:
           path: .caller
           persist-credentials: false
@@ -194,12 +184,6 @@ jobs:
       - name: Give Windows' Ruby what ridk enable and setup-ruby give it
         if: runner.os == 'Windows'
         run: .github/scripts/windows-ruby-env.sh
-
-      - name: Pin every ruby to the record of Ruby's master
-        if: inputs.snapshot != ''
-        env:
-          SNAPSHOT: ${{ inputs.snapshot }}
-        run: ruby tasks/ruby_snapshot.rb apply ".caller/$SNAPSHOT"
 
       # Ruby's source as an earlier job of the calling run made it, which
       # no URL serves: the step below keeps it in the download cache under
@@ -386,7 +370,7 @@ jobs:
       # checkout's that no build reads: actions/checkout puts a
       # repository only under the workspace.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: inputs.snapshot != '' || inputs.pins != '' || inputs.patches != ''
+        if: inputs.pins != '' || inputs.patches != ''
         with:
           path: .caller
           persist-credentials: false
@@ -407,12 +391,6 @@ jobs:
         with:
           ruby-version: ${{ steps.pin.outputs.ruby }}
           bundler: none
-
-      - name: Name the release's files for the record of Ruby's master
-        if: inputs.snapshot != ''
-        env:
-          SNAPSHOT: ${{ inputs.snapshot }}
-        run: ruby tasks/ruby_snapshot.rb apply ".caller/$SNAPSHOT"
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: inputs.source != ''

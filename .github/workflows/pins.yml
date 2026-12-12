@@ -42,10 +42,10 @@ on:
         required: true
       snapshot:
         description: >-
-          The path, in the calling repository, of its record of a day's
-          snapshot of Ruby's master, as rubies.yml takes it; given, the
-          watch leaves Ruby's pin of inputs/sources.yml, since
-          snapshot.yml moves what the rubies are built from.
+          The path, in the calling repository, of its record of a commit
+          of Ruby's master, as source.yml takes it; given, the watch
+          leaves Ruby's pin of inputs/sources.yml, since the record names
+          what the rubies are built from.
         type: string
         default: ""
       changelog:

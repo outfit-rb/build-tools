@@ -1,41 +1,24 @@
 # frozen_string_literal: true
 
-require "json"
 require "yaml"
 require_relative "ruby_source"
 
-# A day's snapshot of Ruby's master, as cache.ruby-lang.org publishes it.
+# Ruby's source as tool/make-snapshot makes it, in the shape of a
+# release's tarball, from a commit of Ruby's master that a calling
+# repository records (RubyCommit): an earlier job of the caller's run makes
+# it (source.yml), and every job pins its rubies to that tarball (.made),
+# which it keeps in the download cache in place of a download.
 #
-# A release of Ruby comes a few times a year, and nothing built from
-# one would meet a change in Ruby's master until the day the next Ruby
-# is released. Ruby's release tooling (tool/make-snapshot) publishes a
-# tarball of master every day, in the shape of a release's, beside an
-# index that gives its SHA-256.
+# A release of Ruby comes a few times a year, and nothing built from one
+# would meet a change in Ruby's master until the day the next Ruby is
+# released. This moves the pins of the rubies Outfit builds from source to
+# such a tarball (#pin), and the license audit's entries of Ruby with them
+# (#licenses).
 #
-# This moves the pins of the rubies Outfit builds from source to that
-# tarball (#pin), and the license audit's entries of Ruby with them
-# (#licenses). The SHA-256 is the index's, so the build still checks the
-# download. Ruby serves only the newest snapshot at that URL, so a pin of
-# it builds only until the next day's replaces it: the day's build of
-# Ruby's master runs the day Ruby publishes the snapshot, from a record
-# of it (#dump) that names its day, revision, and SHA-256. For a
-# revision no snapshot holds, a repository that calls rubies.yml makes
-# the tarball with tool/make-snapshot in an earlier job of the same run,
-# and every job pins its rubies to that tarball (.made), which it keeps
-# in the download cache in place of a download.
-#
-#   ruby tasks/ruby_snapshot.rb fetch FILE [CHANGELOG]   # writes the record of the day's snapshot, and its entry
-#   ruby tasks/ruby_snapshot.rb apply FILE   # rewrites inputs/sources.yml and inputs/licenses.yml
-#   ruby tasks/ruby_snapshot.rb take FOLDER SHA256   # the same, for the tarball in FOLDER, which it adds to the download cache
+#   ruby tasks/ruby_snapshot.rb take FOLDER SHA256   # rewrites inputs/sources.yml and inputs/licenses.yml for the tarball in FOLDER, which it adds to the download cache
 class RubySnapshot < Data.define(:date, :url, :sha256, :revision, :version)
-  # The index, the tarball, or a record is not what this expects.
+  # The tarball is not what this expects.
   class Error < StandardError; end
-
-  # Where the index and the tarballs are.
-  BASE = "https://cache.ruby-lang.org/pub/ruby/snapshot/"
-
-  # The index of master's snapshot.
-  INDEX = "#{BASE}snapshot-master.json".freeze
 
   # The pins of inputs/sources.yml of Ruby's source, which every ruby is
   # built from, as paths.
@@ -56,26 +39,6 @@ class RubySnapshot < Data.define(:date, :url, :sha256, :revision, :version)
 
   # The headers of a tarball that give Ruby's revision and version.
   HEADERS = %w[revision.h version.h include/ruby/version.h].freeze
-
-  # The snapshot an index names: its day, and its gzip tarball's URL and
-  # SHA-256.
-  Index = Data.define(:date, :url, :sha256) do
-    # The snapshot the index +json+ describes.
-    def self.parse(json)
-      entry = JSON.parse(json).first or raise Error, "the snapshot index lists no snapshot"
-      name = entry.dig("filename", "gz") or raise Error, "the snapshot index names no gzip tarball"
-      sha256 = entry.dig("sha256", "gz") or raise Error, "the snapshot index gives no SHA-256 for #{name}"
-      new(date: entry.fetch("date"), url: "#{BASE}#{name}", sha256:)
-    end
-  end
-
-  # The snapshot +index+ names, with Ruby's revision and version as the
-  # headers at the top of its tarball, at +path+, give them: the short
-  # revision of revision.h, and the version in ruby-build's words, such
-  # as 4.1.0-dev for master, whose patch level is -1.
-  def self.from(index, path)
-    new(**index.to_h, **described(RubySource.read(path, HEADERS)))
-  end
 
   # The snapshot in the tarball +path+, which tool/make-snapshot made from
   # a revision of Ruby's source in an earlier job of the same run, and
@@ -106,11 +69,17 @@ class RubySnapshot < Data.define(:date, :url, :sha256, :revision, :version)
   # The revision and version that +headers+, the text of each of HEADERS
   # by name, give.
   private_class_method def self.described(headers)
-    revision = define(headers, "revision.h", "RUBY_REVISION", /"(\h+)"/)
+    { revision: define(headers, "revision.h", "RUBY_REVISION", /"(\h+)"/), version: version(headers) }
+  end
+
+  # Ruby's version in ruby-build's words, such as 4.1.0-dev for master,
+  # whose patch level is -1, as +headers+, the text of version.h and
+  # include/ruby/version.h by name, give it.
+  def self.version(headers)
     major, minor = %w[MAJOR MINOR].map { |part| define(headers, "include/ruby/version.h", "RUBY_API_VERSION_#{part}", /(\d+)/) }
     teeny = define(headers, "version.h", "RUBY_VERSION_TEENY", /(\d+)/)
     dev = define(headers, "version.h", "RUBY_PATCHLEVEL", /(-?\d+)/) == "-1"
-    { revision:, version: "#{major}.#{minor}.#{teeny}#{'-dev' if dev}" }
+    "#{major}.#{minor}.#{teeny}#{'-dev' if dev}"
   end
 
   # The value the header +file+ of +headers+ defines +name+ as, the first
@@ -119,18 +88,6 @@ class RubySnapshot < Data.define(:date, :url, :sha256, :revision, :version)
     text = headers.fetch(file) { raise Error, "the tarball has no #{file}" }
     text[/^#\s*define #{name} #{value.source}/, 1] or raise Error, "#{file} defines no #{name}"
   end
-
-  # The snapshot the record +text+, as #dump writes it, names.
-  def self.load(text)
-    fields = YAML.safe_load(text)
-    missing = members.map(&:to_s) - fields.keys
-    raise Error, "the record of Ruby's snapshot gives no #{missing.join(', ')}" unless missing.empty?
-
-    new(**fields.slice(*members.map(&:to_s)).transform_keys(&:to_sym))
-  end
-
-  # The record of this snapshot, as YAML.
-  def dump = YAML.dump(to_h.transform_keys(&:to_s))
 
   # The text of inputs/sources.yml +text+ with each from-source Ruby's
   # version, url, and sha256 this snapshot's, and every other line as
@@ -161,32 +118,6 @@ class RubySnapshot < Data.define(:date, :url, :sha256, :revision, :version)
     SAME_SOURCE.reduce(moved) { |result, id| move(result, id, []) }
   end
 
-  # The kinds of change Keep a Changelog lists after Changed, in order.
-  AFTER_CHANGED = %w[Deprecated Removed Fixed Security].freeze
-
-  # The text of CHANGELOG.md +text+ with this snapshot as the one entry of
-  # Ruby's master under Unreleased, in its Changed: Unreleased says what
-  # the next release holds, which is one day's snapshot.
-  def changelog(text)
-    head = text.index("## [Unreleased]\n") or raise Error, "the changelog has no ## [Unreleased]"
-    start = head + "## [Unreleased]\n".size
-    stop = text.index(/^## \[/, start) || text.size
-    section = text[start...stop].gsub(/^- Ruby's master of .*\n/, "")
-    text[0...start] + changed(section, "- Ruby's master of #{date}, #{version} at [#{revision}](#{SOURCE}#{revision}).\n") + text[stop..]
-  end
-
-  # The section +section+ of a changelog with +entry+ first under its
-  # Changed, which goes where Keep a Changelog orders it when the
-  # section has none.
-  private def changed(section, entry)
-    later = section.index(/^### (?:#{AFTER_CHANGED.join('|')})\n/)
-    if section.include?("### Changed\n\n") then section.sub("### Changed\n\n", "### Changed\n\n#{entry}")
-    elsif later then section.dup.insert(later, "### Changed\n\n#{entry}\n")
-    elsif section.strip.empty? then "\n### Changed\n\n#{entry}#{section}"
-    else section.sub(/\n*\z/, "\n\n### Changed\n\n#{entry}\n")
-    end
-  end
-
   private def component(text, id)
     YAML.safe_load(text).fetch("components").find { |entry| entry.fetch("id") == id } or
       raise Error, "inputs/licenses.yml has no #{id} component"
@@ -213,34 +144,17 @@ class RubySnapshot < Data.define(:date, :url, :sha256, :revision, :version)
 end
 
 if $PROGRAM_NAME == __FILE__
-  command, *arguments = ARGV
-  counts = { "fetch" => 1..2, "apply" => 1..1, "take" => 2..2 }
-  abort "usage: ruby tasks/ruby_snapshot.rb fetch FILE [CHANGELOG] | apply FILE | take FOLDER SHA256" unless counts[command]&.cover?(arguments.size)
+  abort "usage: ruby tasks/ruby_snapshot.rb take FOLDER SHA256" unless ARGV.size == 3 && ARGV.first == "take"
+  # Only the command needs these, which take longer to load than the rest
+  # of the file runs.
+  require_relative "download_cache"
+  require_relative "../lib/outfit/download"
   root = File.expand_path("..", __dir__)
-  # Only the commands that use the download cache need these, which take
-  # longer to load than the rest of the file runs.
-  unless command == "apply"
-    require_relative "download_cache"
-    require_relative "../lib/outfit/download"
-  end
-  snapshot = case command
-  when "fetch"
-    record, changelog = arguments
-    index = RubySnapshot::Index.parse(Outfit::Download.read(RubySnapshot::INDEX))
-    RubySnapshot.from(index, DownloadCache.new.fetch(index.url, index.sha256)).tap do |day|
-      File.write(record, day.dump)
-      File.write(changelog, day.changelog(File.read(changelog))) if changelog
-    end
-  when "apply" then RubySnapshot.load(File.read(arguments.first))
-  else
-    tarball = RubySnapshot.tarball(arguments.first)
-    RubySnapshot.made(tarball, arguments.last).tap { |made| DownloadCache.new.add(tarball, made.url, made.sha256) }
-  end
-  unless command == "fetch"
-    sources = File.join(root, "inputs", "sources.yml")
-    licenses = File.join(root, "inputs", "licenses.yml")
-    File.write(sources, snapshot.pin(File.read(sources)))
-    File.write(licenses, snapshot.licenses(File.read(licenses)))
-  end
+  tarball = RubySnapshot.tarball(ARGV[1])
+  snapshot = RubySnapshot.made(tarball, ARGV[2]).tap { |made| DownloadCache.new.add(tarball, made.url, made.sha256) }
+  sources = File.join(root, "inputs", "sources.yml")
+  licenses = File.join(root, "inputs", "licenses.yml")
+  File.write(sources, snapshot.pin(File.read(sources)))
+  File.write(licenses, snapshot.licenses(File.read(licenses)))
   puts "Ruby's master of #{snapshot.date}, #{snapshot.version} at #{snapshot.revision}: #{snapshot.url}, SHA-256 #{snapshot.sha256}"
 end

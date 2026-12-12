@@ -6,19 +6,13 @@ require "zlib"
 require_relative "test_helper"
 require_relative "../tasks/ruby_snapshot"
 
-# A day's snapshot of Ruby's master moves the pins of the rubies Outfit
-# builds from source, and the license audit's entries of Ruby, to that
-# snapshot, and leaves everything else as it is.
+# Ruby's source as tool/make-snapshot makes it from a commit of Ruby's
+# master moves the pins of the rubies Outfit builds from source, and the
+# license audit's entries of Ruby, to that tarball, and leaves everything
+# else as it is.
 class RubySnapshotTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
   SHA = "7b1d8b0094e8258360200ff6cdbd4ab3e181882fa4c5b02aba1bee2289a431f1"
-
-  # snapshot-master.json as cache.ruby-lang.org served it on 2026-11-21,
-  # less the sizes and the other digests.
-  INDEX = <<~JSON
-    [{"date":"2026-11-20","filename":{"gz":"snapshot-master.tar.gz","xz":"snapshot-master.tar.xz","zip":"snapshot-master.zip"},
-      "sha256":{"gz":"#{SHA}","xz":"b273f67d267447af0a34f9f2f27f499e76e1f37132153500a6eb6abf327850f8"}}]
-  JSON
 
   # The headers that give a snapshot's version and revision, as Ruby's
   # master has them, less the lines between.
@@ -29,46 +23,20 @@ class RubySnapshotTest < Minitest::Test
     "snapshot-master/ext/x/revision.h" => %(#define RUBY_REVISION "0000000000"\n),
   }.freeze
 
-  def index = RubySnapshot::Index.parse(INDEX)
+  def snapshot = RubySnapshot.new(date: "2026-11-20", url: "https://github.com/ruby/ruby/tree/21ee43fb1e", sha256: SHA, revision: "21ee43fb1e", version: "4.1.0-dev")
 
-  def snapshot = RubySnapshot.new(date: "2026-11-20", url: index.url, sha256: SHA, revision: "21ee43fb1e", version: "4.1.0-dev")
-
-  def test_reads_the_days_gzip_tarball_and_its_sha256_from_the_index
-    assert_equal ["2026-11-20", "https://cache.ruby-lang.org/pub/ruby/snapshot/snapshot-master.tar.gz", SHA], index.to_h.values
-  end
-
-  def test_an_index_without_a_gzip_tarball_fails
-    assert_raises(RubySnapshot::Error) { RubySnapshot::Index.parse('[{"date":"2026-11-20","filename":{},"sha256":{}}]') }
-    assert_raises(RubySnapshot::Error) { RubySnapshot::Index.parse('[{"date":"2026-11-20","filename":{"gz":"a.tar.gz"},"sha256":{}}]') }
-    assert_raises(RubySnapshot::Error) { RubySnapshot::Index.parse("[]") }
-  end
+  def headers(changes = {}) = HEADERS.merge(changes).transform_keys { |name| name.delete_prefix("snapshot-master/") }
 
   # ruby-build names Ruby's master by its version and dev (4.1.0-dev),
-  # and the version.h of a snapshot of master gives a patch level of -1.
-  def test_reads_the_revision_and_the_version_from_the_tarballs_headers
-    in_tarball(HEADERS) do |tarball|
-      assert_equal snapshot, RubySnapshot.from(index, tarball)
-    end
+  # and the version.h of master gives a patch level of -1.
+  def test_reads_the_version_from_the_headers
+    assert_equal "4.1.0-dev", RubySnapshot.version(headers)
+    assert_equal "4.1.3", RubySnapshot.version(headers("snapshot-master/version.h" => "#define RUBY_VERSION_TEENY 3\n#define RUBY_PATCHLEVEL 120\n"))
   end
 
-  def test_a_snapshot_of_a_release_branch_has_no_dev_in_its_version
-    in_tarball(HEADERS.merge("snapshot-master/version.h" => "#define RUBY_VERSION_TEENY 3\n#define RUBY_PATCHLEVEL 120\n")) do |tarball|
-      assert_equal "4.1.3", RubySnapshot.from(index, tarball).version
-    end
-  end
-
-  def test_a_tarball_without_a_header_fails
-    HEADERS.keys.first(3).each do |name|
-      in_tarball(HEADERS.except(name)) do |tarball|
-        assert_raises(RubySnapshot::Error, name) { RubySnapshot.from(index, tarball) }
-      end
-    end
-  end
-
-  def test_a_header_without_its_definition_fails
-    in_tarball(HEADERS.merge("snapshot-master/revision.h" => "")) do |tarball|
-      assert_raises(RubySnapshot::Error) { RubySnapshot.from(index, tarball) }
-    end
+  def test_headers_without_a_header_or_its_definition_fail
+    assert_raises(RubySnapshot::Error) { RubySnapshot.version(headers.except("version.h")) }
+    assert_raises(RubySnapshot::Error) { RubySnapshot.version(headers("snapshot-master/include/ruby/version.h" => "")) }
   end
 
   # The revision.h tool/make-snapshot writes gives the day of the
@@ -122,15 +90,6 @@ class RubySnapshotTest < Minitest::Test
     end
   end
 
-  def test_the_record_reads_back_as_the_snapshot_it_was_written_from
-    assert_equal snapshot, RubySnapshot.load(snapshot.dump)
-    assert_includes snapshot.dump, %(date: '2026-11-20'\n)
-  end
-
-  def test_a_record_that_lacks_a_field_fails
-    assert_raises(RubySnapshot::Error) { RubySnapshot.load(snapshot.dump.sub(/^revision: .*\n/, "")) }
-  end
-
   # The real file, so a change to its shape fails here first.
   def test_moves_each_from_source_ruby_pin_to_the_snapshot_and_nothing_else
     before = File.read(File.join(ROOT, "inputs", "sources.yml"))
@@ -176,50 +135,6 @@ class RubySnapshotTest < Minitest::Test
     assert_raises(RubySnapshot::Error) { snapshot.licenses(before.sub("  - id: ruby\n", "  - id: ruby-elsewhere\n")) }
     assert_raises(RubySnapshot::Error) { snapshot.licenses(before.sub("  - id: ruby\n", "  - id: ruby\n    # evidence: \"#{revision}\"\n")) }
     assert_raises(RubySnapshot::Error) { snapshot.licenses(before.sub("  - id: ruby-win32\n", "  - id: ruby-elsewhere\n")) }
-  end
-
-  CHANGELOG = <<~MARKDOWN
-    # Changelog
-
-    ## [Unreleased]
-
-    ## [0.1.0] - 2026-12-09
-
-    ### Changed
-
-    - Ruby's master of 2026-12-08, 4.1.0-dev at [0000000000](https://github.com/ruby/ruby/tree/0000000000).
-  MARKDOWN
-
-  ENTRY = "- Ruby's master of 2026-11-20, 4.1.0-dev at [21ee43fb1e](https://github.com/ruby/ruby/tree/21ee43fb1e).\n"
-
-  # Cutter releases a run whose changelog lists something new, so the
-  # day's snapshot is an entry of its own, and a released section is
-  # left as it is.
-  def test_the_changelog_gains_the_snapshot_under_unreleased
-    assert_equal CHANGELOG.sub("## [Unreleased]\n", "## [Unreleased]\n\n### Changed\n\n#{ENTRY}"), snapshot.changelog(CHANGELOG)
-  end
-
-  # Unreleased says what the next release holds, which is one snapshot.
-  def test_a_later_snapshot_replaces_the_one_not_yet_released
-    older = RubySnapshot.new(date: "2026-11-19", url: index.url, sha256: SHA, revision: "1111111111", version: "4.1.0-dev")
-
-    assert_equal snapshot.changelog(CHANGELOG), snapshot.changelog(older.changelog(CHANGELOG))
-  end
-
-  # Keep a Changelog orders its kinds of change: Added, Changed,
-  # Deprecated, Removed, Fixed, Security.
-  def test_the_entry_goes_under_changed_in_keep_a_changelogs_order
-    added = CHANGELOG.sub("## [Unreleased]\n", "## [Unreleased]\n\n### Added\n\n- arm64_windows.\n\n### Fixed\n\n- A fix.\n")
-    changed = added.sub("## [Unreleased]\n", "## [Unreleased]\n\n### Changed\n\n- A change.\n")
-
-    assert_equal added.sub("### Fixed\n", "### Changed\n\n#{ENTRY}\n### Fixed\n"), snapshot.changelog(added)
-    assert_equal changed.sub("### Changed\n\n", "### Changed\n\n#{ENTRY}"), snapshot.changelog(changed)
-    only_added = CHANGELOG.sub("## [Unreleased]\n", "## [Unreleased]\n\n### Added\n\n- arm64_windows.\n")
-    assert_equal only_added.sub("- arm64_windows.\n", "- arm64_windows.\n\n### Changed\n\n#{ENTRY}"), snapshot.changelog(only_added)
-  end
-
-  def test_a_changelog_without_unreleased_fails
-    assert_raises(RubySnapshot::Error) { snapshot.changelog("# Changelog\n") }
   end
 
   private def in_tarball(files)

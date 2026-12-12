@@ -166,8 +166,8 @@ class PinWatchTest < Minitest::Test
     end
   end
 
-  # outfit-rb/builds-dev's Ruby comes from the day's snapshot of Ruby's
-  # master, which snapshot.yml records, so its watch leaves Ruby's pin.
+  # outfit-rb/builds-dev's Ruby comes from the commit of Ruby's master
+  # that its record names, so its watch leaves Ruby's pin.
   def test_a_watch_leaves_the_upstreams_it_is_told_to_leave
     calling do |root|
       watch = PinWatch.load(root, tools: ROOT, leave: ["ruby"])

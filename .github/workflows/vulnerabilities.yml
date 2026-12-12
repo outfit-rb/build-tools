@@ -31,10 +31,10 @@ on:
         required: true
       snapshot:
         description: >-
-          The path, in the calling repository, of its record of a day's
-          snapshot of Ruby's master, as rubies.yml takes it; given, the
-          watch asks about the Ruby of each release by the revision in the
-          record at the commit of the release's tag.
+          The path, in the calling repository, of its record of Ruby's
+          master, as source.yml takes it; given, the watch asks about the
+          Ruby of each release by the revision in the record at the commit
+          of the release's tag.
         type: string
         default: ""
 

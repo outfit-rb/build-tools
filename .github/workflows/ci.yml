@@ -1,8 +1,8 @@
 # The pipeline, on every push to trunk: the gate, and Cutter's release of
 # the run's commit when the gate passed and CHANGELOG.md lists something
 # new (setdef/Cutter's docs/reference/release.md). A release is this
-# repository's code: the repositories that release rubies call rubies.yml
-# and snapshot.yml at the commit of a release, so it publishes no file.
+# repository's code: the repositories that release rubies call its
+# workflows at the commit of a release, so it publishes no file.
 #
 # No ruby builds here. Each caller's CI builds every platform's rubies
 # with rubies.yml, and the gate checks the workflows with actionlint and

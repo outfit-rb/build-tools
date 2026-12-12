@@ -6,10 +6,11 @@ call its reusable workflows, are in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 for what a caller relies on: the reusable workflows `rubies.yml`,
-`source.yml`, `snapshot.yml`, `pins.yml`, `ruby-issues.yml`, and
-`vulnerabilities.yml`, their inputs and secrets, the layout of what a
-caller declares through them, and the versions of the libraries, tools, and images that the
-build code can build a ruby with. A new optional input, or a new
+`source.yml`, `pins.yml`, `ruby-issues.yml`, and `vulnerabilities.yml`,
+their inputs and secrets, the commands of `.github/scripts/ruby-source.sh`,
+the layout of what a caller declares through them, and the versions of
+the libraries, tools, and images that the build code can build a ruby
+with. A new optional input, or a new
 version that the build code can build with, is no breaking change. An
 input taken out, renamed, or made required, a change to the layout a
 caller declares, and a version that the build code can no longer build
@@ -22,6 +23,16 @@ a caller relies on.
 ### Added
 
 - `source.yml`, a reusable workflow that makes Ruby's source from the commit of Ruby's master that the calling repository's record names, with Ruby's `tool/make-snapshot`, as Ruby makes its snapshots, and uploads it as one gzip tarball, `ruby-source.tar.gz`, in an artifact of the caller's run. Its outputs are the artifact's name and the tarball's SHA-256, which `rubies.yml` takes as `source` and `source-sha256`. Its inputs are `ref`, the commit of outfit-rb/build-tools the caller calls it at; `record`, the path of the caller's record; and `artifact`, the artifact's name, `source` unless given. Its job asks the caller for `contents: read`. The record is YAML that gives the commit's whole hash as `revision`, the day of the commit as `date`, Ruby's version at it as `version`, the container image whose tools make the tarball, by digest, as `image`, the SHA-256 of the tar that `git archive --format=tar` in that image makes of the commit as `sha256`, and the SHA-256 of each bundled gem, by its file name, as `gems`. The job checks the commit's files and each gem against the record before anything reads them, and runs `tool/make-snapshot` without network, so a make fails rather than read anything the record doesn't pin. One record makes the same tarball each time.
+- `.github/scripts/ruby-source.sh`, run with docker or podman from a checkout of outfit-rb/build-tools. `ruby-source.sh record RECORD [CHANGELOG]`, run from the calling repository's checkout, writes to `RECORD` the record of the newest commit of Ruby's master that `source.yml` reads, made with the image the script pins, and gives the commit an entry in `CHANGELOG` under Unreleased, `- Ruby's master of DATE, VERSION at [REVISION](https://github.com/ruby/ruby/tree/REVISION).`, in place of any entry of Ruby's master there. `ruby-source.sh make RECORD FOLDER` makes `FOLDER/ruby-source.tar.gz` from a record, as `source.yml` does.
+
+### Changed
+
+- **Breaking:** the `snapshot` input of `pins.yml` and of `vulnerabilities.yml` is the path of the caller's record of a commit of Ruby's master, as `source.yml` reads it, in place of a record of a day's snapshot that Ruby published. `vulnerabilities.yml` still asks about the Ruby of a release made from a record of a day's snapshot.
+
+### Removed
+
+- **Breaking:** `snapshot.yml`, which recorded in the caller's trunk the snapshot of Ruby's master that Ruby published that day, and started the caller's CI. Ruby replaces that snapshot each day, so a record of it built nothing once Ruby made the next. A caller records the newest commit of Ruby's master with `ruby-source.sh record`, in a workflow of its own that commits the record.
+- **Breaking:** the `snapshot` input of `rubies.yml`, which built every ruby from a record of a day's snapshot that Ruby published. A caller builds from a commit of Ruby's master by making its source with `source.yml`, in a job before its call of `rubies.yml`, and giving the artifact and its SHA-256 as `source` and `source-sha256`.
 
 ### Fixed
 
