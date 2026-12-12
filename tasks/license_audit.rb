@@ -69,9 +69,9 @@ class LicenseAudit
   # platform's opt-in ruby, which its notices and SBOM name
   # (ReleaseName.folder).
   #
-  # +outfit+ names the commit of Outfit's that built +tree+, for the entries of
+  # +outfit+ names the commit that built +tree+, for the entries of
   # inputs/licenses.yml whose version is {outfit}: by default the commit
-  # that builds (LicenseAudit.commit).
+  # of LicenseAudit.origin.
   def initialize(platform:, tree:, map: MAP, sources: SOURCES, outfit: nil, readers: LicenseAudit.readers, archive: false, opt_in: false)
     @platform = platform
     @archive = archive
@@ -80,7 +80,7 @@ class LicenseAudit
     @tree = File.expand_path(tree)
     @map = YAML.safe_load_file(map)
     @sources = YAML.safe_load_file(sources)
-    @outfit = outfit || LicenseAudit.commit
+    @outfit = outfit || LicenseAudit.origin.commit
     @facts = @map.fetch("platforms").fetch(platform) { raise ArgumentError, "no platform #{platform} in #{map}" }
     @facts = tree_facts(@facts)
     @violations = []
@@ -241,24 +241,12 @@ class LicenseAudit
     File.fnmatch(expand(pattern), path, File::FNM_PATHNAME | File::FNM_EXTGLOB | File::FNM_DOTMATCH)
   end
 
-  # The commit of Outfit's builds that builds: OUTFIT_COMMIT in +env+, which the
-  # scripts that build in a container pass in, since the build there runs
-  # as another user than the checkout's owner, and git from 2.35.2
-  # refuses such a checkout (its safe.directory); or else the HEAD of the
-  # checkout at +root+. A ruby names it, and no release, so that any
+  # The repository and commit that build a ruby in the checkout at
+  # +root+ (Origin.of), which a ruby names, and no release, so that any
   # release whose ruby is built from the same files publishes the same
-  # ruby. Raises when
-  # neither tells.
-  def self.commit(env: ENV, root: ROOT)
-    given = env["OUTFIT_COMMIT"].to_s
-    return given unless given.empty?
-
-    out, status = Open3.capture2("git", "-C", root, "rev-parse", "HEAD", err: File::NULL)
-    raise "can't tell which commit of Outfit's builds builds: git rev-parse HEAD failed in #{root}, and OUTFIT_COMMIT is not set" unless status.success?
-
-    out.strip
-  rescue SystemCallError => e
-    raise "can't tell which commit of Outfit's builds builds: #{e.message}, and OUTFIT_COMMIT is not set"
+  # ruby.
+  def self.origin(env: ENV, root: ROOT)
+    Origin.of(env:, root:)
   end
 
   # The files this audit writes into a ruby's notices/, which it does
@@ -482,6 +470,7 @@ require_relative "license_audit/component"
 require_relative "license_audit/copyleft_text"
 require_relative "license_audit/failure"
 require_relative "license_audit/inventory"
+require_relative "license_audit/origin"
 require_relative "license_audit/policy"
 require_relative "license_audit/report"
 require_relative "license_audit/violation"

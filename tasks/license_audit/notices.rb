@@ -42,11 +42,11 @@ class LicenseAudit
     # goes with.
     RUBY = "ruby"
 
-    def initialize(report, commit:, map:, version:, legal:, archive: false, notices: NOTICES)
+    def initialize(report, origin:, map:, version:, legal:, archive: false, notices: NOTICES)
       @version = version
       @archive = archive
       @report = report
-      @commit = commit
+      @origin = origin
       @map = map
       @legal = legal
       @notices = notices
@@ -104,8 +104,8 @@ class LicenseAudit
       <<~HEADER
         Outfit's build of Ruby in this archive
 
-        This archive holds a Ruby that Outfit (https://github.com/outfit-rb/build-tools)
-        built at its commit #{@commit}. Ruby, and the libraries compiled into
+        This archive holds a Ruby that Outfit (#{@origin.repository})
+        built at its commit #{@origin.commit}. Ruby, and the libraries compiled into
         it or shipped beside it, are the work of the people below, under the
         licenses named. The full
         text of each license is at the end of this file. notices/sbom.spdx.json,

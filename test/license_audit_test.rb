@@ -27,6 +27,7 @@ class LicenseAuditTest < Minitest::Test
 
   # Ruby's LEGAL, as the notices are given it.
   LEGAL = RubySourceTarball::LEGAL
+  ORIGIN = LicenseAudit::Origin.new(repository: LicenseAudit::Origin::OUTFIT, commit: "5d14416a")
 
   def setup
     TestReaders.need(self, :elf)
@@ -234,7 +235,7 @@ class LicenseAuditTest < Minitest::Test
     File.binwrite(File.join(tree, "bin/ruby_builtin_dlls/libz-1.dll"), Binaries.pe(needed: %w[KERNEL32.dll], payload: LicenseEvidence.of("zlib-msys2-dll")))
     File.binwrite(File.join(tree, "bin/ruby_builtin_dlls/libffi-8.dll"), Binaries.pe(needed: %w[KERNEL32.dll], payload: LicenseEvidence.of("libffi-msys2-dll")))
     audit_run = LicenseAudit.new(platform: "x64-mingw-ucrt", tree:, outfit: "0.0.0", readers: TestReaders.all)
-    notices = LicenseAudit::Notices.new(audit_run.call, commit: "5d14416a", map: audit_run.map, version: audit_run.ruby_version, legal: LEGAL)
+    notices = LicenseAudit::Notices.new(audit_run.call, origin: ORIGIN, map: audit_run.map, version: audit_run.ruby_version, legal: LEGAL)
     text = notices.text
 
     assert_empty notices.missing
@@ -257,7 +258,7 @@ class LicenseAuditTest < Minitest::Test
     dlls.each { |dll| File.binwrite(File.join(tree, dll), Binaries.pe(needed: %w[KERNEL32.dll], payload: LicenseEvidence.of("llvm-cxx-runtime-msys2-dll"))) }
     arm = LicenseAudit.new(platform: "aarch64-mingw-ucrt", tree:, outfit: "0.0.0", readers: TestReaders.all)
     report = arm.call
-    text = LicenseAudit::Notices.new(report, commit: "5d14416a", map: arm.map, version: arm.ruby_version, legal: LEGAL).text
+    text = LicenseAudit::Notices.new(report, origin: ORIGIN, map: arm.map, version: arm.ruby_version, legal: LEGAL).text
 
     assert_equal ["llvm-cxx-runtime-msys2-dll"], dlls.map { |dll| report.owners.fetch(dll).id }.uniq
     assert_empty report.violations.select { |violation| dlls.include?(violation.path) }.map(&:to_s)
@@ -430,7 +431,7 @@ class LicenseAuditTest < Minitest::Test
       linux_bundle(directory, archive: true).copy_into(@tree)
     end
     run, report = archive_audit
-    notices = LicenseAudit::Notices.new(report, commit: "5d14416a", map: run.map, version: run.ruby_version, legal: LEGAL, archive: true)
+    notices = LicenseAudit::Notices.new(report, origin: ORIGIN, map: run.map, version: run.ruby_version, legal: LEGAL, archive: true)
     text = notices.text
 
     assert_empty report.violations.map(&:to_s)
@@ -602,7 +603,7 @@ class LicenseAuditTest < Minitest::Test
 
   def test_writes_an_spdx_sbom_that_accounts_for_every_file_and_link
     report = audit
-    sbom = LicenseAudit::Spdx.new(report, commit: "5d14416a", created: Time.utc(2026, 10, 26)).to_h
+    sbom = LicenseAudit::Spdx.new(report, origin: ORIGIN, created: Time.utc(2026, 10, 26)).to_h
     files = sbom.fetch("files").to_h { |file| [file.fetch("fileName"), file] }
     libruby = files.fetch("./lib/libruby.so.4.1.0").fetch("SPDXID")
     relationships = sbom.fetch("relationships").map { |relationship| relationship.values_at("spdxElementId", "relationshipType", "relatedSpdxElement") }
@@ -618,7 +619,7 @@ class LicenseAuditTest < Minitest::Test
   # SPDX requires each SPDXID once in a document, and the ruby's package
   # is a package beside its components', one of which is Ruby itself.
   def test_every_element_of_the_sbom_has_an_spdxid_of_its_own
-    sbom = LicenseAudit::Spdx.new(audit, commit: "5d14416a", created: Time.utc(2026, 10, 26)).to_h
+    sbom = LicenseAudit::Spdx.new(audit, origin: ORIGIN, created: Time.utc(2026, 10, 26)).to_h
     ids = [sbom, *sbom.fetch("packages"), *sbom.fetch("files")].map { |element| element.fetch("SPDXID") }
 
     assert_includes sbom.fetch("packages").map { |package| package.fetch("SPDXID") }, LicenseAudit::Spdx::RUBY_ID
@@ -631,7 +632,7 @@ class LicenseAuditTest < Minitest::Test
   # the opening says what is not listed.
   def test_notices_say_they_list_the_ruby_and_not_what_is_added_to_it
     audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0", opt_in: true)
-    text = LicenseAudit::Notices.new(audit_run.call, commit: "5d14416a", map: audit_run.map, version: audit_run.ruby_version, legal: LEGAL).text
+    text = LicenseAudit::Notices.new(audit_run.call, origin: ORIGIN, map: audit_run.map, version: audit_run.ruby_version, legal: LEGAL).text
 
     assert_equal "The ruby in this folder", text.lines.first.chomp
     assert_includes text.split("COMPONENTS").first.tr("\n", " "),
@@ -648,14 +649,14 @@ class LicenseAuditTest < Minitest::Test
       FileUtils.mkdir_p(File.join(notices, "ruby"))
       File.write(File.join(notices, "ruby", "COPYING"), "Ruby's license\n")
       File.write(File.join(notices, "ruby", "LEGAL"), "another Ruby's LEGAL\n")
-      text = LicenseAudit::Notices.new(report, commit: "5d14416a", map: audit_run.map, version: audit_run.ruby_version, legal: LEGAL, notices:).text
+      text = LicenseAudit::Notices.new(report, origin: ORIGIN, map: audit_run.map, version: audit_run.ruby_version, legal: LEGAL, notices:).text
 
       assert_includes text, "=== ruby/COPYING\n\nRuby's license\n"
       assert_includes text, "=== ruby/LEGAL\n\n#{LEGAL.strip}\n"
       assert_equal 1, text.scan("=== ruby/LEGAL").size
       refute_includes text, "another Ruby's LEGAL"
     end
-    shipped = LicenseAudit::Notices.new(report, commit: "5d14416a", map: audit_run.map, version: audit_run.ruby_version, legal: LEGAL).text
+    shipped = LicenseAudit::Notices.new(report, origin: ORIGIN, map: audit_run.map, version: audit_run.ruby_version, legal: LEGAL).text
     assert_includes shipped, "=== ruby/LEGAL\n\n#{LEGAL.strip}\n"
     assert_equal 1, shipped.scan("=== ruby/LEGAL").size
   end
@@ -674,7 +675,7 @@ class LicenseAuditTest < Minitest::Test
     $VERBOSE = nil
     Encoding.default_external = Encoding::US_ASCII
     begin
-      notices = LicenseAudit::Notices.new(report, commit: "5d14416a", map: audit_run.map, version: audit_run.ruby_version, legal: LEGAL)
+      notices = LicenseAudit::Notices.new(report, origin: ORIGIN, map: audit_run.map, version: audit_run.ruby_version, legal: LEGAL)
       text = notices.text
 
       assert_equal ["gem-ghost-1.0.0"], notices.missing
@@ -688,7 +689,7 @@ class LicenseAuditTest < Minitest::Test
 
   def test_notices_tell_the_recipient_how_to_replace_the_lgpl_library_and_where_its_source_is
     audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0", opt_in: true)
-    notices = LicenseAudit::Notices.new(audit_run.call, commit: "5d14416a", map: audit_run.map, version: audit_run.ruby_version, legal: LEGAL)
+    notices = LicenseAudit::Notices.new(audit_run.call, origin: ORIGIN, map: audit_run.map, version: audit_run.ruby_version, legal: LEGAL)
     text = notices.text
 
     assert_includes text, "LIBRARIES UNDER THE GNU LESSER GENERAL PUBLIC LICENSE"
@@ -706,12 +707,12 @@ class LicenseAuditTest < Minitest::Test
   # for.
   def test_only_notices_that_name_a_source_bundle_say_how_to_read_its_version
     audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "5d14416a", opt_in: true)
-    linux = LicenseAudit::Notices.new(audit_run.call, commit: "5d14416a", map: audit_run.map, version: audit_run.ruby_version, legal: LEGAL).text
+    linux = LicenseAudit::Notices.new(audit_run.call, origin: ORIGIN, map: audit_run.map, version: audit_run.ruby_version, legal: LEGAL).text
     Dir.mktmpdir do |tree|
       FileUtils.mkdir_p(File.join(tree, "lib/ruby/4.1.0+5"))
       File.write(File.join(tree, "lib/ruby/4.1.0+5/set.rb"), "class Set; end\n")
       phone = LicenseAudit.new(platform: "android", tree:, outfit: "5d14416a")
-      android = LicenseAudit::Notices.new(phone.call, commit: "5d14416a", map: phone.map, version: phone.ruby_version, legal: LEGAL).text
+      android = LicenseAudit::Notices.new(phone.call, origin: ORIGIN, map: phone.map, version: phone.ruby_version, legal: LEGAL).text
 
       assert_includes linux, "Where an address below says TAG, read it as the tag of an Outfit\nrelease that publishes this ruby."
       refute_includes android, "TAG"
@@ -719,10 +720,10 @@ class LicenseAuditTest < Minitest::Test
   end
 
   def test_the_commit_that_builds_is_the_one_given_or_else_the_checkouts
-    assert_equal "5d14416a", LicenseAudit.commit(env: { "OUTFIT_COMMIT" => "5d14416a" })
-    assert_match(/\A\h{40}\z/, LicenseAudit.commit(env: {}))
+    assert_equal "5d14416a", LicenseAudit.origin(env: { "OUTFIT_COMMIT" => "5d14416a" }).commit
+    assert_match(/\A\h{40}\z/, LicenseAudit.origin(env: {}).commit)
     Dir.mktmpdir do |directory|
-      error = assert_raises(RuntimeError) { LicenseAudit.commit(env: {}, root: File.join(directory, "absent")) }
+      error = assert_raises(RuntimeError) { LicenseAudit.origin(env: {}, root: File.join(directory, "absent")) }
       assert_includes error.message, "OUTFIT_COMMIT is not set"
     end
   end
@@ -814,9 +815,9 @@ class LicenseAuditTest < Minitest::Test
     assert_empty report.violations.map(&:to_s)
     assert_equal "libxcrypt-source", owners.fetch("notices/sources/libxcrypt/libxcrypt-4.5.2.tar.xz")
     assert_equal "libxcrypt-source", owners.fetch("notices/sources/libxcrypt/BUILD.txt")
-    sbom = LicenseAudit::Spdx.new(report, commit: "5d14416a", created: Time.utc(2026, 11, 4)).to_h
+    sbom = LicenseAudit::Spdx.new(report, origin: ORIGIN, created: Time.utc(2026, 11, 4)).to_h
     assert_includes sbom.fetch("files").map { |file| file.fetch("fileName") }, "./notices/sources/libxcrypt/libxcrypt-4.5.2.tar.xz"
-    text = LicenseAudit::Notices.new(report, commit: "5d14416a", map: run.map, version: run.ruby_version, legal: LEGAL).text
+    text = LicenseAudit::Notices.new(report, origin: ORIGIN, map: run.map, version: run.ruby_version, legal: LEGAL).text
     lgpl = text[/^LIBRARIES UNDER THE GNU LESSER.*?(?=^LICENSE TEXTS)/m].to_s
     assert_includes lgpl, "in this ruby, in\n\n  notices/sources/libxcrypt/\n"
     assert_includes lgpl, "\n  https://github.com/outfit-rb/builds/releases/download/TAG/ruby-#{run.ruby_version}.x86_64_linux_optin.lgpl-sources.tar.gz\n"
@@ -1011,7 +1012,7 @@ class LicenseAuditTest < Minitest::Test
       assert_equal "ruby", report.owners.fetch("lib/ruby/4.1.0+5/x86_64-linux-android/openssl.so").id
       assert_equal :system, report.links.fetch("OutfittedRuby.aar!jni/x86_64/libruby.so").fetch("liblog.so")
       %w[ruby openssl-mobile libyaml-mobile rust-std-android].each { |id| assert_includes report.present.map(&:id), id }
-      sbom = LicenseAudit::Spdx.new(report, commit: "5d14416a", created: Time.utc(2026, 10, 28)).to_h
+      sbom = LicenseAudit::Spdx.new(report, origin: ORIGIN, created: Time.utc(2026, 10, 28)).to_h
       assert_includes sbom.fetch("files").map { |file| file.fetch("fileName") }, "./OutfittedRuby.aar!jni/x86_64/libruby.so"
 
       FileUtils.mkdir_p(File.join(aar, "jni", "x86_64"))

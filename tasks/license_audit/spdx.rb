@@ -16,8 +16,8 @@ class LicenseAudit
   # packages: a file STATIC_LINKs each component compiled into it, and
   # DYNAMIC_LINKs each file in the ruby it loads.
   #
-  # It names the ruby by its platform, and Outfit by the +commit+ that
-  # built it, never by a release of Outfit's, as Notices does, so that
+  # It names the ruby by its platform, and Outfit by the commit of the
+  # +origin+ (Origin) that built it, never by a release of Outfit's, as Notices does, so that
   # every release whose ruby is built from the same files publishes it
   # unchanged.
   class Spdx
@@ -27,9 +27,9 @@ class LicenseAudit
     # The SPDXID of the ruby's own package (#ruby_package).
     RUBY_ID = "SPDXRef-Outfit-ruby"
 
-    def initialize(report, commit:, created: Time.at(Integer(ENV.fetch("SOURCE_DATE_EPOCH", Time.now.to_i.to_s))).utc)
+    def initialize(report, origin:, created: Time.at(Integer(ENV.fetch("SOURCE_DATE_EPOCH", Time.now.to_i.to_s))).utc)
       @report = report
-      @commit = commit
+      @commit = origin.commit
       @created = created
     end
 

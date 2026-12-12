@@ -108,7 +108,7 @@ class LicenseAudit
 
         #{components.map { |entry| "  #{entry.fetch('source')}/  #{entry.fetch('name')} #{entry.fetch('version')} (#{entry.fetch('license')})" }.join("\n")}
 
-        Outfit: https://github.com/outfit-rb/build-tools (#{commit})
+        Outfit: #{origin.repository} (#{origin.commit})
       README
     end
 
@@ -127,7 +127,7 @@ class LicenseAudit
         lib/libcrypt.so.2 in Outfit's #{@platform} ruby is libxcrypt
         #{pin.fetch('version')}, built from #{tarball} (SHA-256 #{pin.fetch('sha256')},
         from #{pin.fetch('url')}) by tasks/ruby_builder.rb
-        (RubyBuilder::Linux#build_libxcrypt) at Outfit's commit #{commit}, in
+        (RubyBuilder::Linux#build_libxcrypt) at Outfit's commit #{origin.commit}, in
         PyPA's manylinux_2_28 image (AlmaLinux 8) with the GCC of its
         gcc-toolset:
 
@@ -146,8 +146,8 @@ class LicenseAudit
       BUILD
     end
 
-    private def commit
-      @commit ||= LicenseAudit.commit
+    private def origin
+      @origin ||= LicenseAudit.origin
     end
   end
 end

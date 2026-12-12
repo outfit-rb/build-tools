@@ -257,17 +257,17 @@ class RubyBuilder
   # +stage+ is the Ruby prefix of a Ruby archive
   # (RubyArchive), audited and described as that.
   def license(stage, readers: LicenseAudit.readers, archive: false)
-    commit = LicenseAudit.commit
-    audit = LicenseAudit.new(platform: platform.name, tree: stage, outfit: commit, readers:, archive:, opt_in: @opt_in)
+    origin = LicenseAudit.origin
+    audit = LicenseAudit.new(platform: platform.name, tree: stage, outfit: origin.commit, readers:, archive:, opt_in: @opt_in)
     report = audit.call
     legal = RubySource.legal(fetch_pin(sources.fetch("ruby")))
-    notices = LicenseAudit::Notices.new(report, commit:, map: audit.map, version: audit.ruby_version, legal:, archive:)
+    notices = LicenseAudit::Notices.new(report, origin:, map: audit.map, version: audit.ruby_version, legal:, archive:)
     problems = LicenseAudit.problems(report, notices)
     raise LicenseAudit::Failure.new(platform.name, problems) unless problems.empty?
 
     FileUtils.mkdir_p(File.join(stage, "notices"))
     File.write(File.join(stage, "notices", "NOTICES.txt"), notices.text)
-    File.write(File.join(stage, "notices", "sbom.spdx.json"), "#{JSON.pretty_generate(LicenseAudit::Spdx.new(report, commit:).to_h)}\n")
+    File.write(File.join(stage, "notices", "sbom.spdx.json"), "#{JSON.pretty_generate(LicenseAudit::Spdx.new(report, origin:).to_h)}\n")
     puts "#{platform}: #{report.owners.size} files in #{report.present.size} components meet the license policy"
     report
   end

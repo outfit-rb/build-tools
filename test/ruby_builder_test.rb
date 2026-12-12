@@ -322,7 +322,7 @@ class RubyBuilderTest < Minitest::Test
       assert_equal %w[NOTICES.txt sbom.spdx.json], Dir.children(File.join(stage, "notices")).sort
       refute_includes File.read(File.join(stage, "notices/NOTICES.txt")), "libxcrypt"
       sbom = JSON.parse(File.read(File.join(stage, "notices/sbom.spdx.json")))
-      commit = LicenseAudit.commit
+      commit = LicenseAudit.origin.commit
       assert_equal "ruby-x86_64_linux", sbom.fetch("name")
       assert_equal ["Tool: outfit-license-audit-#{commit}"], sbom.dig("creationInfo", "creators")
       assert_equal %w[./bin/ruby ./lib/libruby.so.4.1 ./lib/libruby.so.4.1.0 ./lib/ruby/4.0.0/set.rb ./libexec/cert.pem],

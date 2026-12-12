@@ -69,11 +69,11 @@ class LicenseAudit
 
     private def audit
       tree = @options.fetch(:tree) { raise OptionParser::MissingArgument, "--tree" }
-      commit = LicenseAudit.commit
-      audit = LicenseAudit.new(platform: @options.fetch(:platform), tree:, sources: @pins, outfit: commit, opt_in: opt_in?)
+      origin = LicenseAudit.origin
+      audit = LicenseAudit.new(platform: @options.fetch(:platform), tree:, sources: @pins, outfit: origin.commit, opt_in: opt_in?)
       report = audit.call
-      notices = Notices.new(report, commit:, map: audit.map, version: audit.ruby_version, legal: legal(audit.sources.fetch("ruby")))
-      outputs = { "sbom.spdx.json" => "#{JSON.pretty_generate(Spdx.new(report, commit:).to_h)}\n", "NOTICES.txt" => notices.text }
+      notices = Notices.new(report, origin:, map: audit.map, version: audit.ruby_version, legal: legal(audit.sources.fetch("ruby")))
+      outputs = { "sbom.spdx.json" => "#{JSON.pretty_generate(Spdx.new(report, origin:).to_h)}\n", "NOTICES.txt" => notices.text }
       write(outputs, @options[:out]) if @options[:out]
       write(outputs, File.join(report.tree, "notices")) if @options[:write]
       summarize(report)
