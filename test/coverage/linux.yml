@@ -108,11 +108,11 @@ lib/outfit/platform.rb:
     missed: 0
 lib/outfit/ruby_contents.rb:
   lines:
-    percent: 88.73
-    missed: 8
+    percent: 100.0
+    missed: 0
   branches:
-    percent: 57.14
-    missed: 12
+    percent: 100.0
+    missed: 0
 tasks/check.rake:
   lines:
     percent: 0.0
