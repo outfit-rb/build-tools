@@ -130,7 +130,7 @@ components:
     first_party: true
     kind: program
     supplier: "Organization: setdef"
-    download: https://github.com/outfit-rb/build-tools
+    download: https://github.com/outfit-rb/builds
     notice: outfit
     ships: outfit.links and the Info.plist of OutfittedRuby.framework in each slice of OutfittedRuby.xcframework, and outfit.links and the manifest of OutfittedRuby.aar; and on Android compiled into lib/ruby/{abi}/{arch}/openssl.so
     platforms: [ios, android]
