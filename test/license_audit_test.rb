@@ -754,6 +754,23 @@ class LicenseAuditTest < Minitest::Test
     end
   end
 
+  # The command writes the bundle from the pins and the download cache it
+  # is given, as it audits from them, and names it for the version it is
+  # given.
+  def test_the_command_writes_the_source_bundle_from_its_pins_and_downloads
+    Dir.mktmpdir do |directory|
+      linux_bundle(directory)
+      out = StringIO.new
+      arguments = ["--platform", "x86_64-linux", "--opt-in", "--sources", File.join(directory, "bundles"), "--version", "0.0.0"]
+
+      assert_equal 0, LicenseAudit::CLI.new(arguments, out:, pins: File.join(directory, "sources.yml"), downloads: File.join(directory, "downloads")).call
+      path = File.join(directory, "bundles", "ruby-0.0.0.x86_64_linux_optin.lgpl-sources.tar.gz")
+      assert_equal "Wrote #{path}\n", out.string
+      unpacked = Outfit::Archive.unpack(path, into: File.join(directory, "unpacked"))
+      assert_equal "pretend libxcrypt-4.5.2.tar.xz", File.read(File.join(unpacked, "ruby-x86_64_linux_optin-lgpl-sources", "libxcrypt", "libxcrypt-4.5.2.tar.xz"))
+    end
+  end
+
   def linux_bundle(directory, archive: false)
     downloads = File.join(directory, "downloads")
     pin = lambda do |name|
