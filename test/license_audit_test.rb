@@ -8,6 +8,7 @@ require_relative "support/ca_bundles"
 require_relative "support/ruby_source_pin"
 require_relative "support/ruby_source_tarball"
 require_relative "../tasks/license_audit"
+require_relative "../tasks/ruby_builder"
 require "stringio"
 
 # The license audit against small ruby trees shaped like a Linux
