@@ -70,12 +70,17 @@ class RubySnapshot < Data.define(:date, :url, :sha256, :revision, :version)
   # revision of revision.h, and the version in ruby-build's words, such
   # as 4.1.0-dev for master, whose patch level is -1.
   def self.from(index, path)
-    headers = read_headers(path)
+    new(**index.to_h, **described(read_headers(path)))
+  end
+
+  # The revision and version that +headers+, the text of each of HEADERS
+  # by name, give.
+  private_class_method def self.described(headers)
     revision = define(headers, "revision.h", "RUBY_REVISION", /"(\h+)"/)
     major, minor = %w[MAJOR MINOR].map { |part| define(headers, "include/ruby/version.h", "RUBY_API_VERSION_#{part}", /(\d+)/) }
     teeny = define(headers, "version.h", "RUBY_VERSION_TEENY", /(\d+)/)
     dev = define(headers, "version.h", "RUBY_PATCHLEVEL", /(-?\d+)/) == "-1"
-    new(**index.to_h, revision:, version: "#{major}.#{minor}.#{teeny}#{'-dev' if dev}")
+    { revision:, version: "#{major}.#{minor}.#{teeny}#{'-dev' if dev}" }
   end
 
   # The text of each of HEADERS at the top of the tarball +path+, by name.
