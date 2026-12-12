@@ -51,6 +51,17 @@ module Outfit
       category(expression) == :notice_only
     end
 
+    def self.all_of(expressions)
+      return expressions.first.to_s if expressions.uniq.size == 1
+
+      terms = expressions.flat_map { |expression| expression.include?(" OR ") ? ["(#{expression})"] : expression.split(" AND ") }
+      terms.empty? ? "NOASSERTION" : terms.uniq.join(" AND ")
+    end
+
+    def self.ids(expression)
+      expression.scan(/[A-Za-z0-9.+:-]+/).reject { |token| %w[AND OR WITH NOASSERTION NONE].include?(token) }.uniq.sort
+    end
+
     def self.gem_license(licenses)
       return "NOASSERTION" if licenses.empty?
 

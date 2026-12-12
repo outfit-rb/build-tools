@@ -20,6 +20,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Changed
+
+- Each ruby's SBOM gives every file it lists, as its `licenseConcluded`, the license of the component that owns the file and of each component compiled into it, joined by `AND`, where it gave `NOASSERTION`; each component's package lists those licenses as its `licenseInfoFromFiles`; and the ruby's own package declares, and concludes, the licenses of every component it holds.
+
 ## [0.11.2] - 2026-12-12
 
 ### Added

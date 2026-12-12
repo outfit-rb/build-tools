@@ -135,6 +135,44 @@ module Outfit
     #++
     def self.notice_only?: (String expression) -> bool
 
+    # The SPDX expression for code under every one of +expressions+, such
+    # as a file that holds code of several licenses: the expressions joined
+    # by +AND+, each that offers a choice in parentheses, since +AND+ binds
+    # tighter than +OR+ (SPDX 2.3, annex D), and each license that two of
+    # them name named once. NOASSERTION when +expressions+ is empty.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Outfit::LicensePolicy.all_of(["Ruby OR BSD-2-Clause", "MIT", "MIT"]) # => "(Ruby OR BSD-2-Clause) AND MIT"
+    #   Outfit::LicensePolicy.all_of([])                                      # => "NOASSERTION"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def self.all_of: (Array[String] expressions) -> String
+
+    # The license and exception identifiers +expression+ names, each once,
+    # sorted: every license whose text goes with the code it covers. Empty
+    # for NOASSERTION.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Outfit::LicensePolicy.ids("GPL-3.0-or-later WITH GCC-exception-3.1 AND MIT")
+    #   # => ["GCC-exception-3.1", "GPL-3.0-or-later", "MIT"]
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def self.ids: (String expression) -> Array[String]
+
     # The SPDX expression a gem's specification declares through its
     # +licenses+: each name mapped through ALIASES, alternatives joined by
     # +OR+, since RubyGems lists the licenses a gem may be taken under.

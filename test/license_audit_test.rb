@@ -689,6 +689,23 @@ class LicenseAuditTest < Minitest::Test
     assert_equal "LGPL-2.1-or-later", sbom.fetch("packages").find { |package| package["name"].start_with?("libxcrypt") }.fetch("licenseConcluded")
   end
 
+  # A file is distributed under the license of the component that owns
+  # it and those of the components compiled into it, and the ruby under
+  # those of everything it holds.
+  def test_the_sbom_gives_each_file_the_licenses_of_the_code_in_it
+    report = audit
+    sbom = LicenseAudit::Spdx.new(report, origin: ORIGIN, created: Time.utc(2026, 12, 12)).to_h
+    files = sbom.fetch("files").to_h { |file| [file.fetch("fileName"), file.fetch("licenseConcluded")] }
+    ruby = sbom.fetch("packages").find { |package| package.fetch("SPDXID") == LicenseAudit::Spdx::RUBY_ID }
+
+    refute_includes files.values, "NOASSERTION"
+    assert_equal "Ruby OR BSD-2-Clause", files.fetch("./lib/ruby/4.1.0+5/set.rb")
+    assert_equal "LGPL-2.1-or-later", files.fetch("./lib/libcrypt.so.2")
+    assert_equal "(Ruby OR BSD-2-Clause) AND Apache-2.0 AND BSD-2-Clause", files.fetch("./#{ARCH}/openssl.so")
+    assert_equal Outfit::LicensePolicy.all_of(report.present.map(&:license)), ruby.fetch("licenseDeclared")
+    assert_equal ruby.fetch("licenseDeclared"), ruby.fetch("licenseConcluded")
+  end
+
   # SPDX requires each SPDXID once in a document, and the ruby's package
   # is a package beside its components', one of which is Ruby itself.
   def test_every_element_of_the_sbom_has_an_spdxid_of_its_own

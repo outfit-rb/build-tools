@@ -28,5 +28,12 @@ class LicenseAudit
     def present
       components.select { |component| !owned(component).empty? || !embedded_in(component).empty? }
     end
+
+    # The SPDX expression the file at +path+ is distributed under: its
+    # owner's license and the license of each component compiled into it.
+    def license_of(path)
+      ids = embeds.fetch(path, [])
+      Outfit::LicensePolicy.all_of([owners.fetch(path), *components.select { |component| ids.include?(component.id) }].map(&:license))
+    end
   end
 end

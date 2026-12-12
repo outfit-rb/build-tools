@@ -43,7 +43,7 @@ class LicenseAudit
         "name" => name,
         "documentNamespace" => "#{@origin.repository}/spdx/#{name}-#{@commit}-#{digest}",
         "creationInfo" => { "created" => @created.iso8601, "creators" => ["Tool: outfit-license-audit-#{@commit}"] },
-        "packages" => [ruby_package(name), *present.map { |component| package(component) }],
+        "packages" => [ruby_package(name, present), *present.map { |component| package(component) }],
         "files" => @report.owners.keys.sort.map { |path| file(path) },
         "hasExtractedLicensingInfos" => extracted(present),
         "relationships" => relationships(present),
@@ -52,8 +52,10 @@ class LicenseAudit
 
     # The ruby's package, which DESCRIBES the document and CONTAINS each
     # component's, under an SPDXID no component's package can have: each
-    # of those starts SPDXRef-Package- (#package_id), and Ruby is one.
-    private def ruby_package(name)
+    # of those starts SPDXRef-Package- (#package_id), and Ruby is one. Its
+    # license is every component's, since it holds them all.
+    private def ruby_package(name, present)
+      license = Outfit::LicensePolicy.all_of(present.map(&:license))
       {
         "SPDXID" => RUBY_ID,
         "name" => name,
@@ -62,8 +64,8 @@ class LicenseAudit
         "supplier" => "Organization: setdef",
         "downloadLocation" => @origin.releases,
         "filesAnalyzed" => false,
-        "licenseConcluded" => "NOASSERTION",
-        "licenseDeclared" => "NOASSERTION",
+        "licenseConcluded" => license,
+        "licenseDeclared" => license,
         "copyrightText" => "NOASSERTION",
         "primaryPackagePurpose" => "APPLICATION",
       }
@@ -88,7 +90,7 @@ class LicenseAudit
       }
       return package if owned.empty?
 
-      package.merge("licenseInfoFromFiles" => ["NOASSERTION"],
+      package.merge("licenseInfoFromFiles" => owned.flat_map { |path| Outfit::LicensePolicy.ids(@report.license_of(path)) }.uniq.sort,
         "packageVerificationCode" => { "packageVerificationCodeValue" => Digest::SHA1.hexdigest(owned.map { |path| sha1(path) }.sort.join) })
     end
 
@@ -100,7 +102,7 @@ class LicenseAudit
           { "algorithm" => "SHA1", "checksumValue" => sha1(path) },
           { "algorithm" => "SHA256", "checksumValue" => Digest::SHA256.hexdigest(bytes(path)) },
         ],
-        "licenseConcluded" => "NOASSERTION",
+        "licenseConcluded" => @report.license_of(path),
         "copyrightText" => "NOASSERTION",
       }
     end

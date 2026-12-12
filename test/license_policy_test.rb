@@ -59,6 +59,23 @@ class LicensePolicyTest < Minitest::Test
     refute Outfit::LicensePolicy.notice_only?("AGPL-3.0-or-later")
   end
 
+  # SPDX 2.3, annex D, binds AND tighter than OR, so an alternative joined
+  # to another license keeps its parentheses, and a license that two of
+  # the expressions name is named once.
+  def test_code_under_several_expressions_is_under_all_of_them
+    assert_equal "(Ruby OR BSD-2-Clause) AND Apache-2.0 AND BSD-2-Clause",
+      Outfit::LicensePolicy.all_of(["Ruby OR BSD-2-Clause", "Apache-2.0", "BSD-2-Clause", "Apache-2.0"])
+    assert_equal "Ruby AND BSD-3-Clause AND MIT", Outfit::LicensePolicy.all_of(["Ruby AND BSD-3-Clause", "MIT AND Ruby"])
+    assert_equal "MIT", Outfit::LicensePolicy.all_of(["MIT"])
+    assert_equal "Apache-2.0 WITH LLVM-exception AND MIT", Outfit::LicensePolicy.all_of(["Apache-2.0 WITH LLVM-exception", "MIT"])
+    assert_equal "NOASSERTION", Outfit::LicensePolicy.all_of([])
+  end
+
+  def test_the_licenses_and_exceptions_an_expression_names
+    assert_equal %w[Apache-2.0 BSD-2-Clause LLVM-exception Ruby], Outfit::LicensePolicy.ids("(Ruby OR BSD-2-Clause) AND Apache-2.0 WITH LLVM-exception AND Ruby")
+    assert_equal [], Outfit::LicensePolicy.ids("NOASSERTION")
+  end
+
   def test_a_gems_declared_licenses_are_alternatives
     assert_equal "Ruby OR BSD-2-Clause", Outfit::LicensePolicy.gem_license(%w[Ruby BSDL])
     assert_equal "MIT", Outfit::LicensePolicy.gem_license(%w[MIT MIT])
