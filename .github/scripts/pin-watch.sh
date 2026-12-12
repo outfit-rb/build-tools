@@ -31,19 +31,18 @@
 # It exits 1, after doing all it can, when a person is needed: an
 # upstream could not be read, a pin held for a person is overdue, a
 # pin's line has ended, a pin could not be moved or failed its checks, a
-# commit failed the gate, the pin of build-tools could not be read, has
-# a release beyond its line, or could not be moved with the push's
-# token, or trunk moved under every try to push.
+# commit failed the gate, the pin of build-tools could not be read or
+# has a release beyond its line, or trunk moved under every try to push.
 #
 # PIN_WATCH_CALLER is the path of a calling repository's checkout, whose
 # pins move, with PIN_WATCH_CHANGELOG the path of its changelog there
 # (CHANGELOG.md), and PIN_WATCH_LEAVE the upstreams the watch leaves, by
 # name, separated by spaces; empty watches this checkout's own pins.
-# PIN_WATCH_TOOLS_PUSH=false says the push's token can't change a
-# workflow, which GitHub refuses a run's own token, so the pin of
-# build-tools stays. PIN_WATCH_PUSH=false pushes nothing. GH_TOKEN is
-# the token gh uses, GITHUB_TOKEN the one GitHub's API is asked with for
-# releases, and GITHUB_REPOSITORY the repository that keeps the issues.
+# The calling repository's checkout has to push with a token that may
+# change a workflow, since the move of build-tools changes them.
+# PIN_WATCH_PUSH=false pushes nothing. GH_TOKEN is the token gh uses,
+# GITHUB_TOKEN the one GitHub's API is asked with for releases, and
+# GITHUB_REPOSITORY the repository that keeps the issues.
 set -euo pipefail
 
 : "${GITHUB_REPOSITORY:?}"
@@ -143,12 +142,6 @@ tools() {
   1) status=1 ;;
   esac
   [ -n "$(pins status --porcelain)" ] || return 0
-  if [ "${PIN_WATCH_TOOLS_PUSH:-true}" != true ]; then
-    echo "::error::the move of the pin of outfit-rb/build-tools changes workflows, which GitHub lets no run's own token push; pass pins.yml a token with the workflows permission, as its secret token"
-    pins reset --quiet --hard
-    status=1
-    return 0
-  fi
   pins add --all
   pins "${bot[@]}" commit --quiet --file "$PWD/tmp/tools-move-message.txt"
   gate "The move of build-tools" || status=1

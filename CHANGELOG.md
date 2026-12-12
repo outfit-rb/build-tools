@@ -18,6 +18,15 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** `pins.yml` pushes the moves with a token of the caller's GitHub App, which it takes through three new required settings, the ones setdef/Cutter's release workflow takes: the input `app-id`, the App's ID or client ID; the input `app-environment`, the name of the caller's environment that holds the App's private key, whose deployment rules have to allow `trunk`; and the secret `app-private-key`, the key, which the call passes by name even when the secret exists only in that environment. The App needs the contents and workflows permissions on the caller, and the token `pins.yml` mints from it is for the calling repository alone, with only those two permissions. Its job asks the caller for `contents: read`, `issues: write`, and `actions: read`.
+
+### Removed
+
+- The secret `token` of `pins.yml`: it pushes every move with the App's token, the move of the pin of outfit-rb/build-tools included.
+- The input `workflow` of `pins.yml`: GitHub starts the caller's CI on the push of the moves.
+
 ## [0.1.3] - 2026-12-12
 
 ### Added
