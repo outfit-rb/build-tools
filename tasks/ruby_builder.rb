@@ -224,15 +224,21 @@ class RubyBuilder
     ReleaseName.ruby_version(sources)
   end
 
-  # Every asset a release publishes but SHA256SUMS, sorted: the #assets
-  # of each ruby released for each desktop and phone platform
-  # (RubyBuilder.released), and its source bundle only where the
-  # platform ships a component whose source Outfit publishes.
+  # Every asset a release publishes but SHA256SUMS, sorted
+  # (RubyBuilder.platform_assets).
   def self.release_assets
-    [*Outfit::Platform.names, *Mobile::PLATFORMS.keys].flat_map do |name|
+    platform_assets.values.flatten.sort
+  end
+
+  # The assets a release publishes for each desktop and phone platform,
+  # by the platform's name, each list sorted: the #assets of each ruby
+  # released for it (RubyBuilder.released), and its source bundle only
+  # where the platform ships a component whose source Outfit publishes.
+  def self.platform_assets
+    [*Outfit::Platform.names, *Mobile::PLATFORMS.keys].to_h do |name|
       lgpl = !LicenseAudit::SourceBundle.new(platform: name).components.empty?
-      released(name).flat_map { |builder| builder.assets.filter_map { |kind, file| file if kind != :sources || lgpl } }
-    end.sort
+      [name, released(name).flat_map { |builder| builder.assets.filter_map { |kind, file| file if kind != :sources || lgpl } }.sort]
+    end
   end
 
   # Audits the ruby folder +stage+ against inputs/licenses.yml and

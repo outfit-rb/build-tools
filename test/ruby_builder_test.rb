@@ -183,6 +183,18 @@ class RubyBuilderTest < Minitest::Test
     assert_equal "gpl is not a kind of ruby: write copyleft for the platform's copyleft ruby, or nothing for its default ruby", error.message
   end
 
+  # The release's files job tells a platform's files apart, so that a
+  # platform whose job uploaded only some of them stands out.
+  def test_a_release_s_assets_are_grouped_by_the_platform_whose_job_builds_them
+    by_platform = RubyBuilder.platform_assets
+    ruby = "ruby-#{builder('x86_64-linux').ruby_version}"
+
+    assert_equal [*Outfit::Platform.names, "ios", "android"].sort, by_platform.keys.sort
+    assert_includes by_platform.fetch("x86_64-linux"), "#{ruby}.x86_64_linux_copyleft.tar.gz"
+    assert_equal ["#{ruby}.macos.notices.txt", "#{ruby}.macos.spdx.json", "#{ruby}.macos.tar.gz"], by_platform.fetch("arm64-darwin")
+    assert_equal RubyBuilder.release_assets, by_platform.values.flatten.sort
+  end
+
   # glibc Linux ships an LGPL library, libxcrypt, so its releases carry
   # its source; macOS, musl Linux, and Windows ship none. The phones'
   # rubies carry three each (test/mobile_ruby_test.rb).
