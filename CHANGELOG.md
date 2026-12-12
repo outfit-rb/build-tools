@@ -18,6 +18,8 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-12
+
 ### Changed
 
 - **Breaking:** the ARM64 Windows ruby holds LLVM's C++ runtime, `libc++.dll` and `libunwind.dll`, in `bin/`, from the CLANGARM64 packages of the MSYS2 it is built in, so a gem's C++ extension compiled with that MSYS2's `clang++`, or precompiled for `aarch64-mingw-ucrt` against that runtime, loads on a computer without MSYS2. A caller's `pins` declares them in `licenses.yml`, as this repository's entry `llvm-cxx-runtime-msys2-dll` does, with their license texts in `notices/llvm/`; without them, the license audit fails the ARM64 Windows rubies.
@@ -115,7 +117,8 @@ part of what a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.5.0
 [0.4.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.4.0
 [0.3.5]: https://github.com/outfit-rb/build-tools/releases/tag/v0.3.5
 [0.3.4]: https://github.com/outfit-rb/build-tools/releases/tag/v0.3.4
