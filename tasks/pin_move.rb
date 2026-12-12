@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "fileutils"
+require_relative "changelog"
 require_relative "pin_hold"
 require_relative "pin_watch"
 require_relative "../lib/outfit/error"
@@ -440,28 +441,9 @@ class PinMove
   private def record(name, entry, from, to, changed)
     return unless @changelog && entry.fetch("ships", true)
 
-    write(@changelog, changelog(read(@changelog), title(name), from, to), changed)
-  end
-
-  # +text+, the changelog, with the move under the unreleased changes:
-  # a line already there for +title+ keeps the version it moved from,
-  # since the next release's readers never had the one between.
-  private def changelog(text, title, from, to)
-    head = text.index("## [Unreleased]\n") or raise Error, "#{@changelog} has no [Unreleased] section"
-    stop = text.index(/^## \[/, head + 1) || text.size
-    section = text[head...stop]
-    line = /^- #{Regexp.escape(title)} \S+, from (\S+)\.\n/
-    section = if (earlier = section[line, 1]) then section.sub(line, entry(title, earlier, to))
-    elsif section.include?("### Changed\n\n") then section.sub(/^### Changed\n\n(?:- .*\n)*/) { |list| list + entry(title, from, to) }
-    else
-      at = section.index(/^### (?:Deprecated|Removed|Fixed|Security)\n/) || section.size
-      section.dup.insert(at, "### Changed\n\n#{entry(title, from, to)}\n")
-    end
-    text[0...head] + section + text[stop..].to_s
-  end
-
-  private def entry(title, from, to)
-    "- #{title} #{to}, from #{from}.\n"
+    write(@changelog, Changelog.new(@changelog).moved(read(@changelog), title(name), from, to), changed)
+  rescue Changelog::Error => e
+    raise Error, e.message
   end
 end
 
