@@ -49,12 +49,18 @@ class RubyBuilder
     end
 
     # Builds Ruby, and the libraries its extensions link statically, from
-    # their pins (RubyBuild), and returns the prefix, which the
+    # their pins (#ruby_build), and returns the prefix, which the
     # Unix recipe copies a ruby from.
     private def unpack_ruby
+      ruby_build.call
+    end
+
+    # How Ruby, and the libraries its extensions link statically, are
+    # built from their pins (RubyBuild).
+    def ruby_build
       RubyBuild.new(builder: @builder, build_dir: @build_dir, pins: @builder.sources.fetch("musl-ruby").merge("ruby" => @builder.sources.fetch("ruby")),
         openssl_target: "linux-#{ARCHES.fetch(@builder.platform.name)}",
-        ldflags: ["-static-libgcc", *Hardening::RUBY_LINK.fetch(:musl)].join(" "), make_options: RubyBuild::Relocatable::PIE).call
+        ldflags: ["-static-libgcc", *Hardening::RUBY_LINK.fetch(:musl)].join(" "), make_options: RubyBuild::Relocatable::PIE)
     end
 
     # The bundled gems of the source RubyBuild built Ruby from, which
