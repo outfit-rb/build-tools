@@ -164,7 +164,7 @@ class RubyBuilder
   # (BuiltRuby): fewer inputs than the ruby's.
   def ruby_key
     Key.new(root: ROOT, describing: "#{platform.name}'s Ruby on #{host.name}", toolchain:,
-      inputs: BuiltRuby.inputs(platform), left_out: {}, values: { "pins" => BuiltRuby.pins(sources, platform) })
+      inputs: BuiltRuby.inputs(platform), left_out: {}, values: { "pins" => BuiltRuby.pins(sources, platform, opt_in: @opt_in) })
   end
 
   # The versions of the compilers this ruby's build runs (Key.toolchain).
@@ -210,10 +210,10 @@ class RubyBuilder
   # Ruby +version+ (by default the version its pin names): its archive,
   # its SPDX SBOM and NOTICES (the same files as the archive's notices/),
   # and, but for a phone's, the source bundle of its LGPL libraries, if
-  # it ships any (ReleaseName.assets).
+  # it ships any (ReleaseName.assets, LicenseAudit::SourceBundle).
   def assets(version: ruby_version)
     named = ReleaseName.assets(version, platform.name, opt_in: @opt_in)
-    mobile? ? named.except(:sources) : named
+    (mobile? || source_bundle.components.empty?) ? named.except(:sources) : named
   end
 
   # The version of Ruby this ruby is built from, as its pin names it
@@ -230,12 +230,10 @@ class RubyBuilder
 
   # The assets a release publishes for each desktop and phone platform,
   # by the platform's name, each list sorted: the #assets of each ruby
-  # released for it (RubyBuilder.released), and its source bundle only
-  # where the platform ships a component whose source Outfit publishes.
+  # released for it (RubyBuilder.released).
   def self.platform_assets
     [*Outfit::Platform.names, *Mobile::PLATFORMS.keys].to_h do |name|
-      lgpl = !LicenseAudit::SourceBundle.new(platform: name).components.empty?
-      [name, released(name).flat_map { |builder| builder.assets.filter_map { |kind, file| file if kind != :sources || lgpl } }.sort]
+      [name, released(name).flat_map { |builder| builder.assets.values }.sort]
     end
   end
 

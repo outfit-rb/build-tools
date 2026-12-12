@@ -16,7 +16,7 @@ class LicenseAudit
     # The components inputs/licenses.yml maps for the audit's platform
     # and the build of Ruby its pin names (LicenseAudit.entries).
     def map_components
-      LicenseAudit.entries(@audit.map, @audit.platform, archive: @audit.archive).map do |entry|
+      LicenseAudit.entries(@audit.map, @audit.platform, archive: @audit.archive, opt_in: @audit.opt_in).map do |entry|
         Component.from_map(entry, @audit.method(:expand))
       end
     end

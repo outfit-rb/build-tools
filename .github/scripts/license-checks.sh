@@ -44,12 +44,13 @@ check() {
     echo "::error::$name's ruby holds notices/sources/, but its release publishes no bundle of those sources"
     exit 1
   fi
-  ruby tasks/license_audit.rb --platform "$platform" --tree "$tree"
+  case "$name" in *_optin) kind=--opt-in ;; *) kind= ;; esac
+  ruby tasks/license_audit.rb --platform "$platform" ${kind:+"$kind"} --tree "$tree"
   # The tampering goes into a copy, so that the SBOM check reads the
   # ruby as it was built.
   cp -R "$tree" "$work/tampered"
   extension=$(ruby .github/scripts/plant_gpl.rb "$platform" "$work/tampered")
-  if ruby tasks/license_audit.rb --platform "$platform" --tree "$work/tampered" > "$work/tampered.txt"; then
+  if ruby tasks/license_audit.rb --platform "$platform" ${kind:+"$kind"} --tree "$work/tampered" > "$work/tampered.txt"; then
     cat "$work/tampered.txt"
     echo "::error::the audit passed $name's ruby with a GPL library and a GPL gem in it"
     exit 1

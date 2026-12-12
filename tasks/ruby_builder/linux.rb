@@ -80,6 +80,12 @@ class RubyBuilder
       prefix
     end
 
+    # The opt-in ruby holds libxcrypt, which the default ruby doesn't
+    # (RubyArchive).
+    def opt_in_holds_more?
+      true
+    end
+
     def hardening_kind
       :glibc
     end

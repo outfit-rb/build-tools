@@ -24,11 +24,11 @@ class RubyBuilderBuiltRubyTest < Minitest::Test
     FileUtils.rm_rf(@work)
   end
 
-  def builder(sources = SOURCES, name: "x86_64-linux")
+  def builder(sources = SOURCES, name: "x86_64-linux", opt_in: false)
     path = File.join(@work, "sources-#{sources.hash}.yml")
     File.write(path, YAML.dump(sources))
     platform = Outfit::Platform.find(name)
-    RubyBuilder.new(platform:, host: platform, work: File.join(@work, "runtime"), sources: path).tap do |builder|
+    RubyBuilder.new(platform:, host: platform, work: File.join(@work, "runtime"), sources: path, opt_in:).tap do |builder|
       # The computer's compilers are inputs too (Key.toolchain), and asking
       # them would make each key a process or two slower.
       builder.define_singleton_method(:toolchain) { { "cc --version" => "cc 14" } }
@@ -72,13 +72,16 @@ class RubyBuilderBuiltRubyTest < Minitest::Test
 
     refute_equal(key, builder(moved(%w[ruby version], "4.1.1")).ruby_key.digest)
     refute_equal(key, builder(moved(%w[musl-ruby openssl version], "1.1.2")).ruby_key.digest)
-    refute_equal(key, builder(moved(%w[libxcrypt version], "1.2.4")).ruby_key.digest)
+    opt_in = builder(opt_in: true).ruby_key.digest
+    refute_equal(key, opt_in)
+    refute_equal(opt_in, builder(moved(%w[libxcrypt version], "1.2.4"), opt_in: true).ruby_key.digest)
   end
 
   def test_the_key_leaves_out_pins_the_ruby_is_not_built_from
     key = builder.ruby_key.digest
 
     assert_equal(key, builder(moved(%w[llvm-mingw version], "20261201")).ruby_key.digest)
+    assert_equal(key, builder(moved(%w[libxcrypt version], "1.2.4")).ruby_key.digest)
   end
 
   def test_the_key_reads_the_build_of_ruby_and_not_the_license_records
@@ -141,8 +144,9 @@ class RubyBuilderBuiltRubyTest < Minitest::Test
     assert_path_exists(archive.prefix)
   end
 
+  # An opt-in ruby's Ruby, which keeps libxcrypt beside it.
   def test_a_kept_ruby_unpacks_into_another_folder_with_its_libraries_found_there
-    builder = self.builder
+    builder = self.builder(opt_in: true)
     store = RubyBuilder::BuiltRuby.new(builder, folder: @store)
     key = builder.ruby_key
     quietly { store.keep(key, built(builder, "there")) }

@@ -116,6 +116,9 @@ signatures:
 #   archive:   false for an entry that describes only what a finished
 #              ruby holds and a Ruby archive (tasks/ruby_archive.rb)
 #              does not
+#   opt_in:    true for an entry that describes only what each of its
+#              platforms' opt-in rubies holds, and not their default
+#              rubies (docs/contributors/licensing.md, "Two rubies")
 components:
 
 
@@ -460,6 +463,7 @@ components:
     source: libxcrypt
     ships: lib/libcrypt.so.2, a shared library bin/ruby and lib/libruby.so load when they start
     platforms: [x86_64-linux, aarch64-linux]
+    opt_in: true
     # lib/libcrypt.so is the link a gem's -lcrypt finds the library by,
     # which the Ruby archive holds and a ruby does not.
     files: [lib/libcrypt.so.2, lib/libcrypt.so]
@@ -477,6 +481,7 @@ components:
     notice: libxcrypt
     ships: lib/libcrypt.a (a ruby leaves it out)
     platforms: [x86_64-linux, aarch64-linux]
+    opt_in: true
     files: ["{prefix}lib/libcrypt.a"]
     binaries: ["{prefix}lib/libcrypt.a"]
 
@@ -529,6 +534,7 @@ components:
     source: libxcrypt
     ships: notices/sources/libxcrypt/, in every app
     platforms: [x86_64-linux, aarch64-linux]
+    opt_in: true
     files: ["notices/sources/libxcrypt/**"]
 
   # The release of Ruby that Outfit builds, everywhere

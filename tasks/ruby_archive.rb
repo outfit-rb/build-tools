@@ -12,11 +12,16 @@ require_relative "ruby_builder"
 #
 # The Ruby is built as the musl rubies' is (RubyBuilder::RubyBuild),
 # from Ruby's source pin and musl-ruby's library pins, with YJIT and
-# ZJIT, by the Rust compiler ruby-build pins. On glibc Linux, bin/ruby
-# links libxcrypt, built from its pin as a ruby builds it, from
-# lib/libcrypt.so.2 beside it, and every compiled file must run on the
-# platform's floor (Outfit::Platform::GLIBC_MINIMUM and MACOS_MINIMUM).
+# ZJIT, by the Rust compiler ruby-build pins. On glibc Linux, the Ruby
+# of an opt-in ruby links libxcrypt, built from its pin as a ruby
+# builds it, from lib/libcrypt.so.2 beside it, and a default ruby's
+# takes Ruby's own crypt(3) (#ruby_build); every compiled file must run
+# on the platform's floor (Outfit::Platform::GLIBC_MINIMUM and MACOS_MINIMUM).
 class RubyArchive
+  # The answers to Ruby's configure that leave it to compile its own
+  # crypt(3) (#ruby_build).
+  OWN_CRYPT = %w[ac_cv_lib_crypt_crypt=no ac_cv_func_crypt=no ac_cv_func_crypt_r=no].freeze
+
   # OpenSSL's Configure target for each platform.
   OPENSSL_TARGETS = {
     "x86_64-linux" => "linux-x86_64",
@@ -58,10 +63,10 @@ class RubyArchive
   end
 
   # What #ruby leaves in the build folder that a ruby copies from, as
-  # paths relative to it: Ruby's prefix, #deps, #xcrypt on Linux, and the
-  # source's list of bundled gems (#bundled_gems).
+  # paths relative to it: Ruby's prefix, #deps, #xcrypt where it links
+  # libxcrypt, and the source's list of bundled gems (#bundled_gems).
   def outputs
-    ["ruby", "deps", *("libxcrypt-prefix" if linux?), File.join("sources", "ruby", "gems", "bundled_gems")]
+    ["ruby", "deps", *("libxcrypt-prefix" if xcrypt?), File.join("sources", "ruby", "gems", "bundled_gems")]
   end
 
   # The folder #ruby builds in, which it empties first.
@@ -81,6 +86,13 @@ class RubyArchive
   # ruby's launcher links too.
   def xcrypt
     File.join(build_dir, "libxcrypt-prefix")
+  end
+
+  # Whether the Ruby links libxcrypt: an opt-in ruby's on glibc Linux
+  # does, since licensing.md allows its LGPL-2.1-or-later only in the
+  # opt-in ruby.
+  def xcrypt?
+    linux? && @builder.opt_in?
   end
 
   # Removes from +prefix+ what a ruby removes from the Ruby it copies,
@@ -124,7 +136,7 @@ class RubyArchive
   # The source bundle of the archive's LGPL library, from the build's pins
   # and download cache.
   def source_bundle
-    LicenseAudit::SourceBundle.new(platform: @platform.name, downloads: @builder.downloads, archive: true)
+    LicenseAudit::SourceBundle.new(platform: @platform.name, downloads: @builder.downloads, archive: true, opt_in: @builder.opt_in?)
   end
 
   def version
@@ -142,13 +154,17 @@ class RubyArchive
   # read compressed debug sections, which pruning strips anyway), and the
   # manylinux image has one, so bin/ruby and the launcher would need
   # libz.so.1; the cached answer no keeps them to the C library, as the
-  # musl rubies' Ruby is. On Linux too, LIBS gives every extension
+  # musl rubies' Ruby is. Without +xcrypt+, the cached answers that
+  # neither libcrypt nor the C library has crypt or crypt_r have Ruby
+  # compile its own crypt(3), missing/crypt.c, as it does on Windows,
+  # whatever libcrypt the image has, which a computer running the ruby
+  # may lack. On Linux too, LIBS gives every extension
   # libdl: with a shared libruby an extension links only LIBS beside it,
   # and the static libcrypto that openssl.so links calls dlopen, which
   # glibc keeps in libdl before 2.34, so without it the extension's
   # configure finds no OpenSSL.
   def ruby_build(xcrypt)
-    options = ["--enable-zjit", *(["ac_cv_lib_z_uncompress=no", "LIBS=-ldl"] if linux?)]
+    options = ["--enable-zjit", *(["ac_cv_lib_z_uncompress=no", "LIBS=-ldl"] if linux?), *(OWN_CRYPT if linux? && !xcrypt)]
     RubyBuilder::RubyBuild.new(builder: @builder, build_dir:, pins:,
       openssl_target: OPENSSL_TARGETS.fetch(@platform.name), options:, library_path: xcrypt,
       ldflags: linux? ? ["-static-libgcc", *RubyBuilder::Hardening::RUBY_LINK.fetch(:glibc)].join(" ") : nil,
@@ -189,9 +205,10 @@ class RubyArchive
   end
 
   private def build(prefix)
-    xcrypt = linux? ? RubyBuilder::Linux.build_libxcrypt(@builder, build_dir) : nil
+    xcrypt = xcrypt? ? RubyBuilder::Linux.build_libxcrypt(@builder, build_dir) : nil
     ruby_build(xcrypt).call(prefix)
     install_libcrypt(xcrypt, prefix) if xcrypt
+    set_rpaths(prefix) if linux?
     relocate(prefix, xcrypt)
     prefix
   end
@@ -234,8 +251,7 @@ class RubyArchive
   end
 
   # Puts the libcrypt libruby links into the prefix's lib/, with the
-  # name the linker looks for when a gem's mkmf links -lcrypt, and has
-  # bin/ruby and libruby find it there wherever the prefix is.
+  # name the linker looks for when a gem's mkmf links -lcrypt.
   private def install_libcrypt(xcrypt, prefix)
     library = Dir.glob(File.join(xcrypt, "lib", "libcrypt.so.*")).find { |path| File.basename(path).match?(/\Alibcrypt\.so\.\d+\z/) }
     raise "libxcrypt built no libcrypt.so.N" unless library
@@ -243,8 +259,18 @@ class RubyArchive
     lib = File.join(prefix, "lib")
     FileUtils.cp(File.realpath(library), File.join(lib, File.basename(library)))
     FileUtils.ln_sf(File.basename(library), File.join(lib, "libcrypt.so"))
+  end
+
+  # On glibc Linux, has bin/ruby find libruby in the prefix's lib/, and
+  # where the Ruby links libxcrypt, libruby the libcrypt beside it,
+  # wherever the prefix is, by an RPATH: Ruby's install leaves bin/ruby a
+  # RUNPATH, which LD_LIBRARY_PATH overrides, so that another libruby on
+  # a person's LD_LIBRARY_PATH would load in its place (#check_libraries).
+  def set_rpaths(prefix)
     @builder.run("patchelf", "--force-rpath", "--set-rpath", "$ORIGIN/../lib", File.join(prefix, "bin", "ruby"))
-    Dir.glob(File.join(lib, "libruby.so.*")).reject { |library| File.symlink?(library) }.each do |library|
+    return unless xcrypt?
+
+    Dir.glob(File.join(prefix, "lib", "libruby.so.*")).reject { |library| File.symlink?(library) }.each do |library|
       @builder.run("patchelf", "--force-rpath", "--set-rpath", "$ORIGIN", library)
     end
   end

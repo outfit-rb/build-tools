@@ -74,8 +74,13 @@ class RubyBuilder
 
     # The pins of inputs/sources.yml a Ruby's build reads (RubyArchive):
     # Ruby's source, ruby-build's Rust, musl-ruby's libraries and CA
-    # bundle, libxcrypt, and the image and tools glibc Linux builds in.
-    PINS = %w[ruby ruby-build musl-ruby libxcrypt manylinux manylinux-ruby almalinux-perl].freeze
+    # bundle, and the image and tools glibc Linux builds in; and an opt-in
+    # ruby's Ruby reads OPT_IN_PINS too.
+    PINS = %w[ruby ruby-build musl-ruby manylinux manylinux-ruby almalinux-perl].freeze
+
+    # The pins only an opt-in ruby's Ruby reads: libxcrypt, which glibc
+    # Linux's links.
+    OPT_IN_PINS = %w[libxcrypt].freeze
 
     # The pins under mobile in inputs/sources.yml that iOS's Ruby is
     # built from, besides Ruby's source: the libraries it links.
@@ -110,11 +115,11 @@ class RubyBuilder
     end
 
     # The pins of +sources+ (inputs/sources.yml) the Ruby of +platform+'s
-    # ruby is built from.
-    def self.pins(sources, platform)
+    # ruby is built from, or with +opt_in+ its opt-in ruby's.
+    def self.pins(sources, platform, opt_in: false)
       return { "ruby" => sources["ruby"], **sources.fetch("mobile").slice(*IOS_LIBRARIES) } if platform.name == "ios"
 
-      PINS.to_h { |name| [name, sources[name]] }
+      [*PINS, *(OPT_IN_PINS if opt_in)].to_h { |name| [name, sources[name]] }
     end
 
     # +builder+ is the RubyBuilder whose Ruby this is; +folder+ is where

@@ -10,14 +10,15 @@ require "yaml"
 class LicenseAudit
   # The command line:
   #
-  #   ruby tasks/license_audit.rb --platform PLATFORM --tree DIR [--out DIR] [--write] [--expect FILE]
-  #   ruby tasks/license_audit.rb --platform PLATFORM --sources DIR
+  #   ruby tasks/license_audit.rb --platform PLATFORM [--opt-in] --tree DIR [--out DIR] [--write] [--expect FILE]
+  #   ruby tasks/license_audit.rb --platform PLATFORM [--opt-in] --sources DIR
   #
   # The first audits the tree, prints what it found, writes the SBOM and
   # NOTICES into --out (and with --write into the tree's notices/), and
   # exits 1 on any violation, or, with --expect, on any difference from
   # the violations that file lists. The second writes the platform's LGPL
-  # source bundle into DIR.
+  # source bundle into DIR. With --opt-in, the tree is the platform's
+  # opt-in ruby, and the bundle that ruby's.
   class CLI
     def initialize(arguments, out: $stdout)
       @arguments = arguments.dup
@@ -35,6 +36,7 @@ class LicenseAudit
     private def parse
       OptionParser.new do |parser|
         parser.on("--platform NAME") { |value| @options[:platform] = value }
+        parser.on("--opt-in") { @options[:opt_in] = true }
         parser.on("--tree DIR") { |value| @options[:tree] = value }
         parser.on("--out DIR") { |value| @options[:out] = value }
         parser.on("--write") { @options[:write] = true }
@@ -50,7 +52,7 @@ class LicenseAudit
     end
 
     private def sources
-      path = SourceBundle.new(platform: @options.fetch(:platform)).write(@options.fetch(:sources), version:)
+      path = SourceBundle.new(platform: @options.fetch(:platform), opt_in: opt_in?).write(@options.fetch(:sources), version:)
       @out.puts(path ? "Wrote #{path}" : "#{@options.fetch(:platform)} ships no LGPL library")
       0
     end
@@ -58,7 +60,7 @@ class LicenseAudit
     private def audit
       tree = @options.fetch(:tree) { raise OptionParser::MissingArgument, "--tree" }
       commit = LicenseAudit.commit
-      audit = LicenseAudit.new(platform: @options.fetch(:platform), tree:, outfit: commit)
+      audit = LicenseAudit.new(platform: @options.fetch(:platform), tree:, outfit: commit, opt_in: opt_in?)
       report = audit.call
       notices = Notices.new(report, commit:, map: audit.map, version: audit.ruby_version)
       outputs = { "sbom.spdx.json" => "#{JSON.pretty_generate(Spdx.new(report, commit:).to_h)}\n", "NOTICES.txt" => notices.text }
@@ -66,6 +68,10 @@ class LicenseAudit
       write(outputs, File.join(report.tree, "notices")) if @options[:write]
       summarize(report)
       verdict(LicenseAudit.problems(report, notices))
+    end
+
+    private def opt_in?
+      @options.fetch(:opt_in, false)
     end
 
     private def write(outputs, directory)

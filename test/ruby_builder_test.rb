@@ -138,7 +138,6 @@ class RubyBuilderTest < Minitest::Test
       archive: "ruby-1.2.3.x86_64_linux.tar.gz",
       sbom: "ruby-1.2.3.x86_64_linux.spdx.json",
       notices: "ruby-1.2.3.x86_64_linux.notices.txt",
-      sources: "ruby-1.2.3.x86_64_linux.lgpl-sources.tar.gz",
     }, builder("x86_64-linux").assets(version: "1.2.3"))
     windows = builder("x64-mingw-ucrt")
     assert_equal "ruby-#{windows.ruby_version}.x86_64_windows.tar.gz", windows.assets.fetch(:archive)
@@ -188,6 +187,12 @@ class RubyBuilderTest < Minitest::Test
     assert_instance_of RubyBuilder::Darwin, RubyBuilder.new(platform: darwin).recipe
   end
 
+  # glibc Linux's opt-in ruby holds libxcrypt, which its default ruby
+  # doesn't, so its own recipe builds it.
+  def test_a_glibc_linux_opt_in_ruby_is_built_by_its_platforms_recipe
+    assert_instance_of RubyBuilder::Linux, RubyBuilder.new(platform: Outfit::Platform.find("aarch64-linux"), opt_in: true).recipe
+  end
+
   def test_a_copied_opt_in_ruby_holds_the_default_rubys_files_but_its_notices
     Dir.mktmpdir do |directory|
       tree = File.join(directory, "ruby-macos")
@@ -231,16 +236,17 @@ class RubyBuilderTest < Minitest::Test
     assert_equal RubyBuilder.release_assets, by_platform.values.flatten.sort
   end
 
-  # glibc Linux ships an LGPL library, libxcrypt, so its releases carry
-  # its source; macOS, musl Linux, and Windows ship none. The phones'
+  # glibc Linux's opt-in ruby ships an LGPL library, libxcrypt, so its
+  # releases carry its source; its default ruby, and macOS, musl Linux,
+  # and Windows, ship none. The phones'
   # rubies carry three each (test/mobile_ruby_test.rb).
   def test_a_release_publishes_every_platforms_assets_and_the_lgpl_sources_where_they_ship
     assets = RubyBuilder.release_assets
     ruby = "ruby-#{builder('x86_64-linux').ruby_version}"
 
-    assert_equal 58, assets.size
+    assert_equal 56, assets.size
     assert_equal assets.sort, assets
-    assert_includes assets, "#{ruby}.arm64_linux.lgpl-sources.tar.gz"
+    refute_includes assets, "#{ruby}.arm64_linux.lgpl-sources.tar.gz"
     refute_includes assets, "#{ruby}.x86_64_windows.lgpl-sources.tar.gz"
     refute_includes assets, "#{ruby}.x86_64_linux_musl.lgpl-sources.tar.gz"
     refute_includes assets, "#{ruby}.macos.lgpl-sources.tar.gz"
@@ -269,16 +275,16 @@ class RubyBuilderTest < Minitest::Test
 
   # A small Linux ruby made of real (small) ELF files, shaped like
   # the one the Linux recipe stages, which a tool here must read.
-  def linux_stage(root)
+  def linux_stage(root, libxcrypt: true)
     TestReaders.need(self, :elf)
     rust = LicenseEvidence.of("rust-std-macos-linux")
     {
-      "lib/libruby.so.4.1.0" => Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "#{RubySourcePin.revision} #{rust} GCC: ("),
+      "lib/libruby.so.4.1.0" => Binaries.elf(needed: [*("libcrypt.so.2" if libxcrypt), "libc.so.6"], payload: "#{RubySourcePin.revision} #{rust} GCC: ("),
       "bin/ruby" => Binaries.elf(needed: %w[libc.so.6], payload: "GCC: ("),
-      "lib/libcrypt.so.2" => Binaries.elf(needed: %w[libc.so.6], payload: "XCRYPT_4.4\0yescrypt-ROMhash"),
+      "lib/libcrypt.so.2" => (Binaries.elf(needed: %w[libc.so.6], payload: "XCRYPT_4.4\0yescrypt-ROMhash") if libxcrypt),
       "lib/ruby/4.0.0/set.rb" => "class Set; end\n",
       "libexec/cert.pem" => CaBundles.pinned,
-    }.each do |path, bytes|
+    }.compact.each do |path, bytes|
       FileUtils.mkdir_p(File.dirname(File.join(root, path)))
       File.binwrite(File.join(root, path), bytes)
     end
@@ -289,21 +295,17 @@ class RubyBuilderTest < Minitest::Test
   def test_license_writes_the_notices_and_sbom_of_a_runtime_that_meets_the_policy
     Dir.mktmpdir do |stage|
       report = nil
-      out, = capture_io { report = builder("x86_64-linux").license(linux_stage(stage)) }
+      out, = capture_io { report = builder("x86_64-linux").license(linux_stage(stage, libxcrypt: false)) }
 
-      assert_equal "x86_64-linux: 6 files in 5 components meet the license policy\n", out
+      assert_equal "x86_64-linux: 5 files in 4 components meet the license policy\n", out
       assert_empty report.violations
       assert_equal %w[NOTICES.txt sbom.spdx.json], Dir.children(File.join(stage, "notices")).sort
-      notices = File.read(File.join(stage, "notices/NOTICES.txt"))
-      libxcrypt = YAML.safe_load_file(File.expand_path("../inputs/sources.yml", __dir__)).dig("libxcrypt", "version")
-      assert_includes notices, "libxcrypt, which backs String#crypt\n  Version: #{libxcrypt}\n  License: LGPL-2.1-or-later"
-      assert_includes notices, "/releases/download/TAG/ruby-#{builder('x86_64-linux').ruby_version}.x86_64_linux.lgpl-sources.tar.gz"
-      assert_includes notices, "=== libxcrypt/COPYING.LIB"
+      refute_includes File.read(File.join(stage, "notices/NOTICES.txt")), "libxcrypt"
       sbom = JSON.parse(File.read(File.join(stage, "notices/sbom.spdx.json")))
       commit = LicenseAudit.commit
       assert_equal "ruby-x86_64_linux", sbom.fetch("name")
       assert_equal ["Tool: outfit-license-audit-#{commit}"], sbom.dig("creationInfo", "creators")
-      assert_equal %w[./bin/ruby ./lib/libcrypt.so.2 ./lib/libruby.so.4.1 ./lib/libruby.so.4.1.0 ./lib/ruby/4.0.0/set.rb ./libexec/cert.pem],
+      assert_equal %w[./bin/ruby ./lib/libruby.so.4.1 ./lib/libruby.so.4.1.0 ./lib/ruby/4.0.0/set.rb ./libexec/cert.pem],
         sbom.fetch("files").map { |file| file.fetch("fileName") }
     end
   end
@@ -316,9 +318,21 @@ class RubyBuilderTest < Minitest::Test
       capture_io { opt_in.license(linux_stage(stage)) }
 
       notices = File.read(File.join(stage, "notices/NOTICES.txt"))
-      assert_includes notices, ".x86_64_linux_optin.lgpl-sources.tar.gz"
+      libxcrypt = YAML.safe_load_file(File.expand_path("../inputs/sources.yml", __dir__)).dig("libxcrypt", "version")
+      assert_includes notices, "libxcrypt, which backs String#crypt\n  Version: #{libxcrypt}\n  License: LGPL-2.1-or-later"
+      assert_includes notices, "/releases/download/TAG/ruby-#{opt_in.ruby_version}.x86_64_linux_optin.lgpl-sources.tar.gz"
+      assert_includes notices, "=== libxcrypt/COPYING.LIB"
       refute_includes notices, ".x86_64_linux.lgpl-sources.tar.gz"
       assert_equal "ruby-x86_64_linux_optin", JSON.parse(File.read(File.join(stage, "notices/sbom.spdx.json"))).fetch("name")
+    end
+  end
+
+  # libxcrypt is LGPL-2.1-or-later, which licensing.md allows only in
+  # the opt-in ruby, so no entry of the default ruby's owns it.
+  def test_license_refuses_libxcrypt_in_a_glibc_linux_default_ruby
+    Dir.mktmpdir do |stage|
+      error = assert_raises(LicenseAudit::Failure) { capture_io { builder("x86_64-linux").license(linux_stage(stage)) } }
+      assert_includes error.message, "unaccounted: lib/libcrypt.so.2"
     end
   end
 

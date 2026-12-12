@@ -44,7 +44,7 @@ class LicenseAudit
 
     # The components that ship on the platform with a source pin.
     def components
-      LicenseAudit.entries(@map, @platform, archive: @archive).select { |entry| entry["source"] && entry.fetch("kind") != "source" }
+      LicenseAudit.entries(@map, @platform, archive: @archive, opt_in: @opt_in).select { |entry| entry["source"] && entry.fetch("kind") != "source" }
     end
 
     # Writes each component's folder into the ruby folder +ruby+,

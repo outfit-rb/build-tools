@@ -71,7 +71,7 @@ class LicenseAuditTest < Minitest::Test
   end
 
   def audit
-    LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0").call
+    LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0", opt_in: true).call
   end
 
   def rules(report)
@@ -188,7 +188,7 @@ class LicenseAuditTest < Minitest::Test
       map.fetch("components").concat(components)
       File.write(map_path = File.join(directory, "map.yml"), map.to_yaml)
       File.write(sources = File.join(directory, "sources.yml"), YAML.safe_load_file(LicenseAudit::SOURCES).merge(PINS).to_yaml)
-      LicenseAudit.new(platform: "x86_64-linux", tree: @tree, map: map_path, sources:, outfit: "0.0.0").call
+      LicenseAudit.new(platform: "x86_64-linux", tree: @tree, map: map_path, sources:, outfit: "0.0.0", opt_in: true).call
     end
   end
 
@@ -351,7 +351,7 @@ class LicenseAuditTest < Minitest::Test
   end
 
   def archive_audit(**)
-    run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0", archive: true, **)
+    run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0", opt_in: true, archive: true, **)
     [run, run.call]
   end
 
@@ -426,6 +426,15 @@ class LicenseAuditTest < Minitest::Test
   # A pin's move rewrites the entries inputs/upstreams.yml names by id,
   # so an id names one entry: two builds of one component are two ids,
   # and a move of one cannot rewrite the other.
+  # An entry marked opt_in describes what only a platform's opt-in
+  # ruby holds.
+  def test_an_entry_only_opt_in_rubies_hold_is_left_out_of_the_default_rubys
+    map = { "components" => [{ "id" => "both", "platforms" => ["x86_64-linux"] }, { "id" => "opt-in", "platforms" => ["x86_64-linux"], "opt_in" => true }] }
+
+    assert_equal %w[both], LicenseAudit.entries(map, "x86_64-linux").map { |entry| entry.fetch("id") }
+    assert_equal %w[both opt-in], LicenseAudit.entries(map, "x86_64-linux", opt_in: true).map { |entry| entry.fetch("id") }
+  end
+
   def test_two_entries_of_one_id_are_refused
     components = [
       { "id" => "openssl", "platforms" => ["x86_64-linux"] },
@@ -538,7 +547,7 @@ class LicenseAuditTest < Minitest::Test
 
   def test_reads_the_libraries_elf_pe_and_mach_o_files_need
     TestReaders.need(self, :elf, :macho, :pe)
-    audit = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0", readers: TestReaders.all)
+    audit = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0", opt_in: true, readers: TestReaders.all)
     found = audit.compiled({
       "a.so" => Binaries.elf(needed: %w[libc.so.6 libcrypt.so.2]),
       "b.dll" => Binaries.pe(needed: %w[libgmp-10.dll KERNEL32.dll],
@@ -565,7 +574,7 @@ class LicenseAuditTest < Minitest::Test
     readers = Outfit::Binary::Readers.new(commands: TestReaders.all.commands.slice(:elf), install: "Set OUTFIT_LLVM.")
     write("#{ARCH}/stray.bundle", Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib]))
 
-    report = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0", readers:).call
+    report = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0", opt_in: true, readers:).call
 
     assert_includes rules(report), ["unreadable", "#{ARCH}/stray.bundle"]
   end
@@ -600,7 +609,7 @@ class LicenseAuditTest < Minitest::Test
   # licenses are for others to give. So the heading names the ruby, and
   # the opening says what is not listed.
   def test_notices_say_they_list_the_ruby_and_not_what_is_added_to_it
-    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0")
+    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0", opt_in: true)
     text = LicenseAudit::Notices.new(audit_run.call, commit: "5d14416a", map: audit_run.map, version: audit_run.ruby_version).text
 
     assert_equal "The ruby in this folder", text.lines.first.chomp
@@ -615,7 +624,7 @@ class LicenseAuditTest < Minitest::Test
   def test_notices_read_license_texts_as_utf8_whatever_the_default_encoding
     write_gem("ghost", "1.0.0", ["MIT"])
     File.delete(File.join(@tree, "lib/ruby/gems/4.1.0+5/gems/ghost-1.0.0/LICENSE.txt"))
-    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0")
+    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0", opt_in: true)
     report = audit_run.call
     default = Encoding.default_external
     verbose = $VERBOSE
@@ -635,13 +644,13 @@ class LicenseAuditTest < Minitest::Test
   end
 
   def test_notices_tell_the_recipient_how_to_replace_the_lgpl_library_and_where_its_source_is
-    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0")
+    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0", opt_in: true)
     notices = LicenseAudit::Notices.new(audit_run.call, commit: "5d14416a", map: audit_run.map, version: audit_run.ruby_version)
     text = notices.text
 
     assert_includes text, "LIBRARIES UNDER THE GNU LESSER GENERAL PUBLIC LICENSE"
     assert_includes text, "  lib/libcrypt.so.2"
-    assert_includes text, "https://github.com/outfit-rb/builds/releases/download/TAG/ruby-#{audit_run.ruby_version}.x86_64_linux.lgpl-sources.tar.gz"
+    assert_includes text, "https://github.com/outfit-rb/builds/releases/download/TAG/ruby-#{audit_run.ruby_version}.x86_64_linux_optin.lgpl-sources.tar.gz"
     assert_includes text, "=== libxcrypt/COPYING.LIB"
     refute_includes text, "AGPL"
     assert_includes text, "License text: lib/ruby/gems/4.1.0+5/gems/csv-3.3.5/LICENSE.txt"
@@ -653,7 +662,7 @@ class LicenseAuditTest < Minitest::Test
   # is named: a phone's ruby ships nothing whose source a license asks
   # for.
   def test_only_notices_that_name_a_source_bundle_say_how_to_read_its_version
-    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "5d14416a")
+    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "5d14416a", opt_in: true)
     linux = LicenseAudit::Notices.new(audit_run.call, commit: "5d14416a", map: audit_run.map, version: audit_run.ruby_version).text
     Dir.mktmpdir do |tree|
       FileUtils.mkdir_p(File.join(tree, "lib/ruby/4.1.0+5"))
@@ -688,11 +697,11 @@ class LicenseAuditTest < Minitest::Test
   # A sources.yml in +directory+ that pins libxcrypt to a small file
   # already in its download cache, and the
   # SourceBundle for x86_64-linux that reads it.
-  # An opt-in ruby's source bundle is named for that
-  # ruby, beside the default ruby's.
+  # The source bundle of glibc Linux's opt-in ruby, which holds
+  # libxcrypt, is named for that ruby; its default ruby has none.
   def test_an_opt_in_rubys_source_bundle_is_named_for_it
     Dir.mktmpdir do |directory|
-      path = linux_bundle(directory, opt_in: true).write(directory, version: "0.0.0")
+      path = linux_bundle(directory).write(directory, version: "0.0.0")
 
       assert_equal "ruby-0.0.0.x86_64_linux_optin.lgpl-sources.tar.gz", File.basename(path)
       unpacked = Outfit::Archive.unpack(path, into: File.join(directory, "unpacked"))
@@ -702,7 +711,7 @@ class LicenseAuditTest < Minitest::Test
     end
   end
 
-  def linux_bundle(directory, archive: false, opt_in: false)
+  def linux_bundle(directory, archive: false)
     downloads = File.join(directory, "downloads")
     pin = lambda do |name|
       in_download_cache(downloads, name, "pretend #{name}")
@@ -712,7 +721,7 @@ class LicenseAuditTest < Minitest::Test
     File.write(sources, {
       "libxcrypt" => { "version" => "4.5.2", **pin.call("libxcrypt-4.5.2.tar.xz") },
     }.to_yaml)
-    LicenseAudit::SourceBundle.new(platform: "x86_64-linux", sources:, downloads:, archive:, opt_in:)
+    LicenseAudit::SourceBundle.new(platform: "x86_64-linux", sources:, downloads:, archive:, opt_in: true)
   end
 
   # The app carries the source of each component whose license asks for
@@ -724,7 +733,7 @@ class LicenseAuditTest < Minitest::Test
     Dir.mktmpdir do |directory|
       assert_equal File.join(@tree, "notices/sources"), linux_bundle(directory).copy_into(@tree)
     end
-    run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0")
+    run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0", opt_in: true)
     report = run.call
     owners = report.owners.transform_values(&:id)
 
@@ -736,7 +745,7 @@ class LicenseAuditTest < Minitest::Test
     text = LicenseAudit::Notices.new(report, commit: "5d14416a", map: run.map, version: run.ruby_version).text
     lgpl = text[/^LIBRARIES UNDER THE GNU LESSER.*?(?=^LICENSE TEXTS)/m].to_s
     assert_includes lgpl, "in this ruby, in\n\n  notices/sources/libxcrypt/\n"
-    assert_includes lgpl, "\n  https://github.com/outfit-rb/builds/releases/download/TAG/ruby-#{run.ruby_version}.x86_64_linux.lgpl-sources.tar.gz\n"
+    assert_includes lgpl, "\n  https://github.com/outfit-rb/builds/releases/download/TAG/ruby-#{run.ruby_version}.x86_64_linux_optin.lgpl-sources.tar.gz\n"
     refute_includes lgpl, "  notices/sources/libxcrypt/BUILD.txt"
   end
 
@@ -746,7 +755,7 @@ class LicenseAuditTest < Minitest::Test
   # Ruby's file.
   def test_the_rubys_description_is_rubys
     write("RUBY_DESCRIPTION", DESCRIPTION)
-    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0")
+    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0", opt_in: true)
     report = audit_run.call
 
     assert_empty report.violations.map(&:to_s)
@@ -784,7 +793,7 @@ class LicenseAuditTest < Minitest::Test
     Dir.mktmpdir do |directory|
       bundle = linux_bundle(directory)
       path = bundle.write(directory, version: "0.0.0")
-      top = File.join(Outfit::Archive.unpack(path, into: File.join(directory, "unpacked")), "ruby-x86_64_linux-lgpl-sources")
+      top = File.join(Outfit::Archive.unpack(path, into: File.join(directory, "unpacked")), "ruby-x86_64_linux_optin-lgpl-sources")
       runtime = File.join(directory, "runtime")
       bundle.copy_into(runtime)
       assert_equal Dir.glob("**/*", base: top).sort - ["README.txt"], Dir.glob("**/*", base: File.join(runtime, "notices/sources")).sort
@@ -803,9 +812,9 @@ class LicenseAuditTest < Minitest::Test
     expect = File.join(@tree, "..", "#{File.basename(@tree)}-expect.yml")
     File.write(expect, ["unaccounted: stray.txt"].to_yaml)
 
-    assert_equal 1, LicenseAudit::CLI.new(["--platform", "x86_64-linux", "--tree", @tree, "--version", "0.0.0"], out:).call
+    assert_equal 1, LicenseAudit::CLI.new(["--platform", "x86_64-linux", "--opt-in", "--tree", @tree, "--version", "0.0.0"], out:).call
     assert_includes out.string, "VIOLATION: unaccounted: stray.txt"
-    assert_equal 0, LicenseAudit::CLI.new(["--platform", "x86_64-linux", "--tree", @tree, "--version", "0.0.0", "--expect", expect], out: StringIO.new).call
+    assert_equal 0, LicenseAudit::CLI.new(["--platform", "x86_64-linux", "--opt-in", "--tree", @tree, "--version", "0.0.0", "--expect", expect], out: StringIO.new).call
   ensure
     FileUtils.rm_f(expect)
   end

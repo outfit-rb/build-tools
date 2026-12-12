@@ -14,9 +14,12 @@ class RubyArchiveTest < Minitest::Test
   class Commands
     attr_reader :ran
 
-    def initialize
+    def initialize(opt_in: false)
       @ran = []
+      @opt_in = opt_in
     end
+
+    def opt_in? = @opt_in
 
     def sources
       SOURCES
@@ -62,6 +65,45 @@ class RubyArchiveTest < Minitest::Test
       assert_includes options, "CPPFLAGS=-I/xcrypt/include"
       assert_includes options, "LDFLAGS=-L/xcrypt/lib -static-libgcc -Wl,-z,relro,-z,now,-z,noexecstack"
     end
+  end
+
+  # A glibc Linux default ruby holds no libxcrypt, whatever libcrypt the
+  # computer that builds it has: its Ruby takes Ruby's own crypt(3), as
+  # Windows' does.
+  def test_a_glibc_ruby_without_libxcrypt_takes_rubys_own_crypt
+    Dir.mktmpdir do |dir|
+      without = archive("x86_64-linux", dir).ruby_build(nil).configure_options("/prefix", "/deps")
+      with = archive("x86_64-linux", dir).ruby_build("/xcrypt").configure_options("/prefix", "/deps")
+      mac = archive("arm64-darwin", dir).ruby_build(nil).configure_options("/prefix", "/deps")
+
+      assert_equal %w[ac_cv_lib_crypt_crypt=no ac_cv_func_crypt=no ac_cv_func_crypt_r=no], without.grep(/crypt/)
+      assert_empty with.grep(/\Aac_cv_.*crypt/)
+      assert_empty mac.grep(/crypt/)
+    end
+  end
+
+  # bin/ruby finds libruby in lib/, and an opt-in ruby's libruby the
+  # libcrypt beside it, by an RPATH, which LD_LIBRARY_PATH doesn't
+  # override, whether or not the Ruby links libxcrypt.
+  def test_a_glibc_rubys_programs_find_their_libraries_by_rpath
+    Dir.mktmpdir do |prefix|
+      FileUtils.mkdir_p(File.join(prefix, "lib"))
+      FileUtils.touch(File.join(prefix, "lib", "libruby.so.4.1.0"))
+      [[false, 1], [true, 2]].each do |opt_in, count|
+        commands = Commands.new(opt_in:)
+        archive("x86_64-linux", "work", commands).set_rpaths(prefix)
+
+        assert_equal ["patchelf", "--force-rpath", "--set-rpath", "$ORIGIN/../lib", File.join(prefix, "bin", "ruby")], commands.ran.first
+        assert_equal count, commands.ran.size
+      end
+    end
+  end
+
+  # Only the opt-in ruby's Ruby links the libxcrypt its build makes.
+  def test_only_a_glibc_opt_in_rubys_ruby_keeps_libxcrypt
+    assert_includes archive("x86_64-linux", "work", Commands.new(opt_in: true)).outputs, "libxcrypt-prefix"
+    refute_includes archive("x86_64-linux", "work").outputs, "libxcrypt-prefix"
+    refute_includes archive("arm64-darwin", "work", Commands.new(opt_in: true)).outputs, "libxcrypt-prefix"
   end
 
   # Lota and Tokra compile extensions against the archive wherever it is
@@ -136,7 +178,8 @@ class RubyArchiveTest < Minitest::Test
   end
 
   # What the archive carries is what a ruby carries: NOTICES.txt and the SBOM
-  # in notices/, and the source of its LGPL library in notices/sources/, made by
+  # in notices/, and, for an opt-in ruby's, the source of its LGPL library in
+  # notices/sources/, made by
   # the license audit, which refuses an archive holding a file nothing
   # accounts for.
   def test_the_archive_carries_notices_an_sbom_and_the_source_of_its_lgpl_library
@@ -144,7 +187,7 @@ class RubyArchiveTest < Minitest::Test
     Dir.mktmpdir do |dir|
       prefix = File.join(dir, "ruby", "4.1.0-preview1")
       work = File.join(dir, "work")
-      ruby = archive("x86_64-linux", work, RubyBuilder.new(platform: Outfit::Platform.find("x86_64-linux"), work:))
+      ruby = archive("x86_64-linux", work, RubyBuilder.new(platform: Outfit::Platform.find("x86_64-linux"), work:, opt_in: true))
       rust = LicenseEvidence.of("rust-std-macos-linux")
       openssl = SOURCES.dig("musl-ruby", "openssl", "version")
       files = {
@@ -170,7 +213,7 @@ class RubyArchiveTest < Minitest::Test
 "sha256" => Digest::SHA256.hexdigest(pretend),
 },
 }.to_yaml)
-      bundle = LicenseAudit::SourceBundle.new(platform: "x86_64-linux", sources:, downloads:, archive: true)
+      bundle = LicenseAudit::SourceBundle.new(platform: "x86_64-linux", sources:, downloads:, archive: true, opt_in: true)
 
       ruby.license(prefix, bundle:, readers: TestReaders.all)
 

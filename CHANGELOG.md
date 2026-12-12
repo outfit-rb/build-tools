@@ -24,6 +24,7 @@ part of what a caller relies on.
 
 ### Changed
 
+- The default rubies of `x86_64-linux` and `aarch64-linux` hold no libxcrypt, whose license is LGPL-2.1-or-later. Their `String#crypt` is Ruby's own, which computes the traditional DES hash and no other, and the artifact `release` holds no `lgpl-sources.tar.gz` for them. Their opt-in rubies hold libxcrypt, for its other hash formats, with its source. A caller's `licenses.yml` marks with `opt_in: true` each entry that describes only what a platform's opt-in ruby holds, as this repository's marks libxcrypt's three; an entry without it describes both rubies.
 - **Breaking:** the second ruby of a glibc Linux platform, which `rubies.yml` puts in the artifact `release` beside the platform's default ruby, is its opt-in ruby, and its files are named with `_optin` after the platform's word in place of `_copyleft`, such as `ruby-VERSION.x86_64_linux_optin.tar.gz`, whose folder is `ruby-x86_64_linux_optin`.
 
 ## [0.5.1] - 2026-12-12
