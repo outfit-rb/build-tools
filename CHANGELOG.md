@@ -18,6 +18,8 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-12
+
 ### Added
 
 - `pins.yml`, a reusable workflow that keeps the calling repository's pins current. It moves the caller's pin of outfit-rb/build-tools first, in every workflow that calls one of this repository's, to the commit of the newest release in the pin's line, and then each pin of the caller's `inputs/sources.yml` that its upstream has released a newer version of, with its entries in `inputs/licenses.yml`. Each move is a commit to the caller's `trunk`, with an entry in its changelog when a ruby holds what it moves, and the workflow starts the caller's CI workflow on them. Its inputs are `ref`, `snapshot`, `changelog`, `workflow`, and `push`, and its secret `token` moves the pin of outfit-rb/build-tools, which GitHub lets no run's token push.
@@ -33,5 +35,6 @@ part of what a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.1.1
 [0.1.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.1.0
