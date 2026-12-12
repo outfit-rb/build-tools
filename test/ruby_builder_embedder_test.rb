@@ -128,4 +128,102 @@ class RubyBuilderEmbedderTest < Minitest::Test
 
     assert_equal [:unpack, :copy, :finish, [:check, "/work/stage"]], steps
   end
+
+  # Records each command, and answers llvm-nm and llvm-readelf as the NDK's
+  # tools would for an openssl extension that imports +imported+ and
+  # needs +needed+.
+  class NdkBuilder < Builder
+    def initialize(imported: "ruby_embed_ssl_cert_file", needed: "libruby.so")
+      super(platform: "x86_64-linux")
+      @imported = imported
+      @needed = needed
+    end
+
+    def capture(*command)
+      case File.basename(command.first)
+      when "llvm-nm" then "                 U #{@imported}\n                 U rb_define_module\n"
+      when "llvm-readelf" then "  0x0000000000000001 (NEEDED)       Shared library: [#{@needed}]\n"
+      end
+    end
+  end
+
+  # An Android recipe whose NDK's tools are in /ndk/bin.
+  def android(builder, dir)
+    RubyBuilder::Android.new(builder:, build_dir: dir).tap { |recipe| recipe.define_singleton_method(:tools) { "/ndk/bin" } }
+  end
+
+  # An Android app's native code links libruby.so with the NDK's
+  # compiler; no build can run it, so the build links the program for
+  # each ABI, and reads that Ruby's openssl extension takes the variable
+  # from libruby.so, which it needs.
+  def test_an_android_ruby_build_links_a_program_that_embeds_it_and_reads_the_extensions_import
+    Dir.mktmpdir do |dir|
+      root = File.join(dir, "root")
+      make_ruby(root)
+      builder = NdkBuilder.new
+      target = RubyBuilder::Mobile::PLATFORMS.fetch("android").targets.first
+      folder = File.join(dir, target.name, "embedder")
+      openssl = "/package/liboutfittedrubyext.4.1.0+5.aarch64-linux-android.openssl.so"
+
+      android(builder, dir).check_embedder(target, root, "/package/libruby.so", ["/package/liboutfittedrubyext.4.1.0+5.json.so", openssl])
+
+      linked = [
+        "/ndk/bin/aarch64-linux-android26-clang",
+        "-fPIE",
+        "-pie",
+        *RubyBuilder::Embedder.include_options(root),
+        File.join(folder, "embedder.c"),
+        "-L/package",
+        "-lruby",
+        "-o",
+        File.join(folder, "embedder"),
+      ]
+      assert_equal [linked], builder.runs.map { |run| run.fetch(:command) }
+    end
+  end
+
+  # An openssl extension that defines the variable itself, or reads none,
+  # or doesn't need libruby.so, would ignore what an app's native code
+  # sets in libruby.so.
+  def test_an_android_ruby_fails_when_its_openssl_extension_takes_no_variable_from_libruby
+    Dir.mktmpdir do |dir|
+      root = File.join(dir, "root")
+      make_ruby(root)
+      target = RubyBuilder::Mobile::PLATFORMS.fetch("android").targets.first
+      openssl = "/package/liboutfittedrubyext.openssl.so"
+      check = -> (builder) { android(builder, dir).check_embedder(target, root, "/package/libruby.so", [openssl]) }
+
+      error = assert_raises(RuntimeError) { check.call(NdkBuilder.new(imported: "rb_define_module")) }
+      assert_equal "#{openssl} does not take ruby_embed_ssl_cert_file from libruby.so, where an app sets it", error.message
+      assert_raises(RuntimeError) { check.call(NdkBuilder.new(needed: "libc.so")) }
+      error = assert_raises(RuntimeError) { android(NdkBuilder.new, dir).check_embedder(target, root, "/package/libruby.so", []) }
+      assert_equal "the Android ruby for #{target.name} has no openssl extension", error.message
+    end
+  end
+
+  # Each ABI's program is linked once its extensions are copied out of
+  # its tree, which then holds only what both ABIs share.
+  def test_an_android_ruby_checks_each_abi_after_its_extensions_are_copied
+    Dir.mktmpdir do |dir|
+      steps = []
+      recipe = android(Builder.new, dir)
+      targets = RubyBuilder::Mobile::PLATFORMS.fetch("android").targets
+      recipe.instance_variable_set(:@roots, targets.to_h { |target| [target, "/#{target.name}"] })
+      recipe.define_singleton_method(:link) { |target, _root| ["/#{target.name}/libruby.so"] }
+      recipe.define_singleton_method(:extension_files) do |target, _root|
+        steps << [:copied, target.name]
+        [["/#{target.name}/openssl.so"], []]
+      end
+      recipe.define_singleton_method(:check_embedder) { |target, *rest| steps << [:checked, target.name, *rest] }
+      %i[merge_trees copy_certificates].each { |name| recipe.define_singleton_method(name) { |_stage| nil } }
+      recipe.define_singleton_method(:pack_aar) { |_libraries, _aar| nil }
+
+      recipe.__send__(:package, dir)
+
+      expected = targets.flat_map do |target|
+        [[:copied, target.name], [:checked, target.name, "/#{target.name}", "/#{target.name}/libruby.so", ["/#{target.name}/openssl.so"]]]
+      end
+      assert_equal expected, steps
+    end
+  end
 end

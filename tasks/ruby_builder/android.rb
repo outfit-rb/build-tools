@@ -186,6 +186,7 @@ class RubyBuilder
       libraries = @roots.to_h { |target, root| [target, link(target, root)] }
       links = @roots.flat_map do |target, root|
         files, lines = extension_files(target, root)
+        check_embedder(target, root, libraries.fetch(target).first, files)
         libraries.fetch(target).concat(files)
         [library_line(target), *lines]
       end
@@ -211,6 +212,27 @@ class RubyBuilder
       @builder.run(File.join(tools, "llvm-strip"), "--strip-unneeded", library)
       check(library)
       [library, program(target, folder)]
+    end
+
+    # Fails unless a program that embeds the ruby for +target+, which names
+    # its CA file with ruby_embed_ssl_cert_file, links with the NDK's
+    # compiler against Ruby's headers in +root+ and +library+, libruby.so,
+    # as an app's native code links it, and unless Ruby's openssl
+    # extension among +extensions+ needs libruby.so and imports the
+    # variable, which bionic then binds to libruby.so's, the one the app
+    # set. No build runs an Android program, so what the extension's store
+    # does with the file is proven where the desktops' builds run the same
+    # C (Embedder).
+    def check_embedder(target, root, library, extensions)
+      embedder = Embedder.new(File.join(@build_dir, target.name, "embedder"))
+      @builder.run(environment(target).fetch("CC"), "-fPIE", "-pie", *Embedder.include_options(root), embedder.write,
+        "-L#{File.dirname(library)}", "-l#{SONAME}", "-o", embedder.program)
+      openssl = extensions.find { |path| path.end_with?(".openssl.so") } or raise "the Android ruby for #{target.name} has no openssl extension"
+      imported = @builder.capture(File.join(tools, "llvm-nm"), "-D", "--undefined-only", openssl).split
+      needed = @builder.capture(File.join(tools, "llvm-readelf"), "-dW", openssl).scan(/\(NEEDED\)\s+Shared library: \[([^\]]+)\]/).flatten
+      return if imported.include?(Embedder::VARIABLE) && needed.include?(LIBRARY)
+
+      raise "#{openssl} does not take #{Embedder::VARIABLE} from #{LIBRARY}, where an app sets it"
     end
 
     # The LINKS line for +target+ from where Ruby's install puts a shared

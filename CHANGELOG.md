@@ -18,6 +18,10 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+### Added
+
+- The build of the Android ruby in `rubies.yml` links, for each ABI, a program that embeds the ruby and names a CA certificate file with `ruby_embed_ssl_cert_file`, with the NDK's compiler against `libruby.so`, and fails unless the ruby's openssl extension needs `libruby.so` and imports the variable. A caller's `patches` whose Android series leaves out `ruby-embed-ssl-cert-file.patch` fails the Android build.
+
 ## [0.8.4] - 2026-12-12
 
 ### Added
