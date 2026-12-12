@@ -106,7 +106,7 @@ class RubyIssues
     @out.puts("Reading the release #{tag}")
     release = @github.get("releases/tags/#{tag}")
     names = release.fetch("assets").map { |asset| asset.fetch("name") }
-    held = ReleaseName::PLATFORMS.keys.select { |platform| names.any? { |name| archive?(name, platform) } }
+    held = ReleaseName::PLATFORMS.keys.select { |platform| names.any? { |name| ReleaseName.archive?(name, platform) } }
     open_issues.each do |issue|
       platform = held.find { |each| issue.fetch("title") == "#{TITLE} #{each}" }
       next unless platform
@@ -122,10 +122,6 @@ class RubyIssues
     @out.puts("Listing the repository's open issues")
     @github.list("issues", state: "open").reject { |issue| issue.key?("pull_request") }
   end
-
-  # Whether +name+ is the archive of +platform+'s ruby (ReleaseName.assets),
-  # of any version of Ruby.
-  private def archive?(name, platform) = name.start_with?("ruby-") && name.end_with?(".#{ReleaseName.platform(platform)}.tar.gz")
 end
 
 if $PROGRAM_NAME == __FILE__

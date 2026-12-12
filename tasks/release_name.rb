@@ -53,6 +53,12 @@ module ReleaseName
     }
   end
 
+  # Whether +name+ is the archive of +platform+'s ruby (#assets), or of
+  # its opt-in ruby with +opt_in+, of any version of Ruby.
+  def self.archive?(name, platform, opt_in: false)
+    name.start_with?("ruby-") && name.end_with?(".#{platform(platform, opt_in:)}.tar.gz")
+  end
+
   # The version of Ruby that every ruby is built from, in ruby-build's
   # words (4.1.0, 4.1.0-preview1, 4.1.0-dev for Ruby's master), as
   # +sources+, the pins of inputs/sources.yml, give it.

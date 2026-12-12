@@ -34,6 +34,13 @@ class ReleaseNameTest < Minitest::Test
     assert_equal "ruby-x86_64_linux_optin", ReleaseName.folder("x86_64-linux", opt_in: true)
   end
 
+  def test_an_archive_is_known_by_its_platform_s_word_whatever_ruby_it_holds
+    assert ReleaseName.archive?("ruby-4.1.0-dev.macos.tar.gz", "arm64-darwin")
+    refute ReleaseName.archive?("ruby-4.1.0-dev.macos_optin.tar.gz", "arm64-darwin")
+    assert ReleaseName.archive?("ruby-4.1.0-dev.macos_optin.tar.gz", "arm64-darwin", opt_in: true)
+    refute ReleaseName.archive?("ruby-4.1.0-dev.macos.spdx.json", "arm64-darwin")
+  end
+
   def test_every_platform_has_a_word
     assert_equal (Outfit::Platform.names + %w[ios android]).sort, ReleaseName::PLATFORMS.keys.sort
   end
