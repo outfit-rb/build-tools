@@ -471,10 +471,11 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
   # Zstandard-compressed file unpacks to.
   Asked = Data.define(:bodies, :days, :unpacked)
 
-  # The watch of the checkout at +root+.
-  def self.load(root)
+  # The watch of the pins of the checkout at +root+, of the upstreams
+  # that the checkout of outfit-rb/build-tools at +tools+ lists.
+  def self.load(root, tools: root)
     sources = YAML.safe_load_file(File.join(root, "inputs/sources.yml"))
-    file = YAML.safe_load_file(File.join(root, "inputs/upstreams.yml"))
+    file = YAML.safe_load_file(File.join(tools, "inputs/upstreams.yml"))
     holds = file["reverted"] || {}
     upstreams = watched(file.fetch("watched"), sources).map { |name, entry| Upstream.from(name, entry, holds[name]) }
     new(sources:, upstreams:, unwatched: file.fetch("unwatched"))

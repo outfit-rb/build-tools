@@ -48,12 +48,14 @@ class PinMove
   # What a move wrote: each file's text, by its path.
   attr_reader :texts
 
-  # The move of the checkout at +root+, asking +fetch+ for upstreams'
-  # records, with each upstream's entry given its hold, if it has one,
-  # as reverted, and each move of an input that ships recorded in the
-  # checkout's file +changelog+, or in none when it is nil.
-  def self.load(root, fetch, changelog: nil)
-    file = YAML.safe_load_file(File.join(root, UPSTREAMS))
+  # The move of the pins of the checkout at +root+, of the upstreams that
+  # the checkout of outfit-rb/build-tools at +tools+ lists, asking
+  # +fetch+ for upstreams' records, with each upstream's entry given its
+  # hold, if it has one, as reverted, and each move of an input that
+  # ships recorded in the checkout's file +changelog+, or in none when it
+  # is nil.
+  def self.load(root, fetch, changelog: nil, tools: root)
+    file = YAML.safe_load_file(File.join(tools, UPSTREAMS))
     holds = file["reverted"] || {}
     entries = PinWatch.watched(file.fetch("watched"), YAML.safe_load_file(File.join(root, "inputs/sources.yml")))
     new(root, entries.to_h { |name, entry| [name, entry.merge({ "reverted" => holds[name] }.compact)] }, fetch, changelog:)

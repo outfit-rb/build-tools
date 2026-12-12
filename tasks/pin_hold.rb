@@ -51,9 +51,10 @@ class PinHold
   end
 
   # The holds that the history of +ref+ in the git checkout at +root+
-  # calls for, by upstream, given the checkout's pins and holds.
-  def self.read(root, ref = "HEAD")
-    watch = PinWatch.load(root)
+  # calls for, by upstream, given the checkout's pins and the holds of
+  # the checkout of outfit-rb/build-tools at +tools+.
+  def self.read(root, ref = "HEAD", tools: root)
+    watch = PinWatch.load(root, tools:)
     current = watch.upstreams.to_h { |upstream| [upstream.name, watch.current(upstream)] }
     held = watch.upstreams.select(&:reverted).to_h { |upstream| [upstream.name, upstream.reverted] }
     holds(held, reverts(root, ref), current)
