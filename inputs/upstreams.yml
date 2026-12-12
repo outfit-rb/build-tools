@@ -62,8 +62,9 @@
 #   {digits} for its digits alone; or ecosystem and package, the
 #   package OSV knows it by; or packages, for MSYS2's set, each
 #   package's base with the upstream whose release of the package's
-#   version the watch asks about; and none, why no source covers the
-#   input, or the rest of it.
+#   version the watch asks about, or with none, why no source covers
+#   that package, for each base that licensed names, and any other; and
+#   none, why no source covers the input, or the rest of it.
 #
 # What tasks/pin_move.rb needs to move the pin when the watch finds it
 # behind:
@@ -231,6 +232,12 @@ watched:
       packages:
         mingw-w64-zlib: zlib
         mingw-w64-libffi: libffi
+        # Read on 2026-12-12: OSV answered no record to a query of
+        # llvm/llvm-project's repository at llvmorg-12.0.0, -18.1.8, or
+        # -23.1.7, or of llvmorg-12.0.0's commit, and GitHub listed no
+        # published security advisory of the repository.
+        mingw-w64-libc++:
+          none: OSV holds no record of LLVM's repository, and LLVM publishes no security advisories on GitHub.
       none: "The compilers and tools that build the Windows ruby: OSV has no ecosystem for MSYS2's packages."
   llvm-mingw:
     pins: [llvm-mingw]
