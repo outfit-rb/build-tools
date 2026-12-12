@@ -20,6 +20,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.11.2] - 2026-12-12
+
 ### Added
 
 - The license audit takes ICU, the license of ICU 1.8.1 to ICU 57.1, as a license that asks only for its notice, as `docs/contributors/licensing.md` rules it, so a caller's license map can name a component under it.
@@ -276,7 +278,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.11.1...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.11.2...HEAD
+[0.11.2]: https://github.com/outfit-rb/build-tools/releases/tag/v0.11.2
 [0.11.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.11.1
 [0.11.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.11.0
 [0.10.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.10.1
