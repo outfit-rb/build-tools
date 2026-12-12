@@ -88,7 +88,7 @@ class LicenseAuditTest < Minitest::Test
     report = audit
 
     assert_empty report.violations.map(&:to_s)
-    assert_equal %w[gem-csv-3.3.5 libxcrypt openssl-macos-linux jdx-ruby-certificates ruby rust-std-macos-linux ca-certificates gcc-runtime].sort,
+    assert_equal %w[gem-csv-3.3.5 libxcrypt openssl-macos-linux jdx-ruby-certificates ruby rust-std-macos-linux ca-certificates gcc-runtime glibc-startup-x86_64].sort,
       report.present.map(&:id).sort
     assert_equal "lib/libcrypt.so.2", report.links.fetch("lib/libruby.so.4.1.0").fetch("libcrypt.so.2")
     assert_equal :system, report.links.fetch("lib/libruby.so.4.1.0").fetch("libc.so.6")
@@ -341,6 +341,32 @@ class LicenseAuditTest < Minitest::Test
     end
   end
 
+  # The C library's start files, which the linker puts into every program
+  # (crt1.o or Scrt1.o) and every program and library (crti.o, crtn.o,
+  # glibc's libc_nonshared.a), are a package of their own in each Linux
+  # ruby, under their license.
+  def test_each_linux_ruby_lists_the_c_librarys_start_files_in_its_programs_and_libraries
+    expected = {
+      ["x86_64-linux", true] => "glibc-startup-x86_64",
+      ["aarch64-linux", false] => "glibc-startup-aarch64",
+      ["aarch64-linux", true] => "glibc-startup-aarch64-opt-in",
+      ["x86_64-linux-musl", false] => "musl-startup",
+    }
+    expected.each do |(platform, opt_in), id|
+      Dir.mktmpdir do |tree|
+        { "bin/ruby" => Binaries.elf(needed: %w[libc.so.6]), "lib/ruby/4.1.0+5/#{platform}/etc.so" => Binaries.elf(needed: %w[libc.so.6]) }.each do |path, bytes|
+          FileUtils.mkdir_p(File.dirname(File.join(tree, path)))
+          File.binwrite(File.join(tree, path), bytes)
+        end
+        report = LicenseAudit.new(platform:, tree:, outfit: "0.0.0", opt_in:, readers: TestReaders.all).call
+        startup = report.present.find { |component| component.id == id }
+
+        assert startup, "#{platform}#{' opt-in' if opt_in} lists #{id}"
+        assert_equal ["bin/ruby", "lib/ruby/4.1.0+5/#{platform}/etc.so"], report.embedded_in(startup), id
+      end
+    end
+  end
+
   # An LGPL library linked into a component whose source Outfit does not
   # publish fails the policy.
   def test_an_lgpl_library_linked_into_a_component_whose_source_is_unpublished_fails
@@ -452,7 +478,18 @@ class LicenseAuditTest < Minitest::Test
     _run, report = archive_audit
 
     assert_empty report.violations.map(&:to_s)
-    assert_equal %w[ca-certificates gcc-runtime gem-csv-3.3.5 jdx-ruby-certificates libxcrypt libyaml-macos-linux openssl-macos-linux ruby rust-std-macos-linux],
+    assert_equal %w[
+      ca-certificates
+      gcc-runtime
+      gem-csv-3.3.5
+      glibc-startup-x86_64
+      jdx-ruby-certificates
+      libxcrypt
+      libyaml-macos-linux
+      openssl-macos-linux
+      ruby
+      rust-std-macos-linux
+],
       report.present.map(&:id).sort
   end
 
@@ -700,8 +737,8 @@ class LicenseAuditTest < Minitest::Test
 
     refute_includes files.values, "NOASSERTION"
     assert_equal "Ruby OR BSD-2-Clause", files.fetch("./lib/ruby/4.1.0+5/set.rb")
-    assert_equal "LGPL-2.1-or-later", files.fetch("./lib/libcrypt.so.2")
-    assert_equal "(Ruby OR BSD-2-Clause) AND Apache-2.0 AND BSD-2-Clause", files.fetch("./#{ARCH}/openssl.so")
+    assert_equal "LGPL-2.1-or-later AND LGPL-2.1-or-later WITH GCC-exception-2.0-note", files.fetch("./lib/libcrypt.so.2")
+    assert_equal "(Ruby OR BSD-2-Clause) AND LGPL-2.1-or-later WITH GCC-exception-2.0-note AND Apache-2.0 AND BSD-2-Clause", files.fetch("./#{ARCH}/openssl.so")
     assert_equal Outfit::LicensePolicy.all_of(report.present.map { |component| report.license_declared(component) }), ruby.fetch("licenseDeclared")
     assert_equal ruby.fetch("licenseDeclared"), ruby.fetch("licenseConcluded")
   end
@@ -762,8 +799,9 @@ class LicenseAuditTest < Minitest::Test
 
     assert_empty report.violations.map(&:to_s)
     assert_empty %w[BSD-3-Clause Bison-exception-2.2 CC0-1.0 ISC LicenseRef-public-domain dtoa] - Outfit::LicensePolicy.ids(report.license_of("lib/libruby.so.4.1.0"))
-    assert_equal %w[BSD-2-Clause LicenseRef-X0213-tables Ruby Unicode-3.0], Outfit::LicensePolicy.ids(report.license_of("lib/ruby/4.1.0+5/x86_64-linux/enc/trans/japanese_euc.so"))
-    assert_equal "(Ruby OR BSD-2-Clause) AND Zlib", report.license_of("lib/ruby/4.1.0+5/x86_64-linux/digest/md5.so")
+    assert_equal %w[BSD-2-Clause GCC-exception-2.0-note LGPL-2.1-or-later LicenseRef-X0213-tables Ruby Unicode-3.0],
+      Outfit::LicensePolicy.ids(report.license_of("lib/ruby/4.1.0+5/x86_64-linux/enc/trans/japanese_euc.so"))
+    assert_equal "(Ruby OR BSD-2-Clause) AND Zlib AND LGPL-2.1-or-later WITH GCC-exception-2.0-note", report.license_of("lib/ruby/4.1.0+5/x86_64-linux/digest/md5.so")
     assert_equal "MIT", report.license_of("lib/ruby/4.1.0+5/bundler/vendor/thor/lib/thor.rb")
     assert_equal "LicenseRef-public-domain", report.license_of("include/ruby-4.1.0+5/ruby/st.h")
   end

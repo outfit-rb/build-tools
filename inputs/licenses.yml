@@ -215,6 +215,68 @@ components:
       - files: [bin/ruby, "lib/libruby.so.*.*.*"]
         evidence: "GCC: ("
 
+  # The start files of the C library that the linker puts into each
+  # program (crt1.o or Scrt1.o, with the program's entry point) and into
+  # each program and shared library (crti.o and crtn.o, and glibc's
+  # libc_nonshared.a), from the glibc of the image each glibc ruby is
+  # built in (gcc-runtime, above). glibc's carry the LGPL with its linking
+  # exception, and the note that a modified file may drop it
+  # (sysdeps/x86_64/start.S, sysdeps/x86_64/crti.S, and csu/elf-init.c of
+  # glibc 2.28; sysdeps/aarch64/start.S and crti.S of glibc 2.39), but for
+  # aarch64's start code before glibc 2.37 (glibc-start-aarch64, above).
+  - id: glibc-startup-x86_64
+    name: glibc's start files (crt1.o, crti.o, crtn.o, and libc_nonshared.a), linked into each program and library
+    version: "2.28"
+    license: LGPL-2.1-or-later WITH GCC-exception-2.0-note
+    kind: program
+    download: https://sourceware.org/git/?p=glibc.git;a=tree;hb=glibc-2.28
+    notice: glibc
+    ships: compiled into bin/ruby, the shared libraries in lib/, and every extension
+    platforms: [x86_64-linux]
+    embedded:
+      - files: [bin/ruby, "lib/*.so*", "lib/ruby/**/*.so"]
+
+  - id: glibc-startup-aarch64
+    name: glibc's start files (crt1.o, crti.o, crtn.o, and libc_nonshared.a), linked into each program and library
+    version: "2.39"
+    license: LGPL-2.1-or-later WITH GCC-exception-2.0-note
+    kind: program
+    download: https://sourceware.org/git/?p=glibc.git;a=tree;hb=glibc-2.39
+    notice: glibc
+    ships: compiled into bin/ruby, the shared libraries in lib/, and every extension
+    platforms: [aarch64-linux]
+    opt_in: false
+    embedded:
+      - files: [bin/ruby, "lib/*.so*", "lib/ruby/**/*.so"]
+
+  - id: glibc-startup-aarch64-opt-in
+    name: glibc's start files but its start code (crti.o, crtn.o, and libc_nonshared.a), linked into each program and library
+    version: "2.28"
+    license: LGPL-2.1-or-later WITH GCC-exception-2.0-note
+    kind: program
+    download: https://sourceware.org/git/?p=glibc.git;a=tree;hb=glibc-2.28
+    notice: glibc
+    ships: compiled into bin/ruby, the shared libraries in lib/, and every extension
+    platforms: [aarch64-linux]
+    opt_in: true
+    embedded:
+      - files: [bin/ruby, "lib/*.so*", "lib/ruby/**/*.so"]
+
+  # musl's start files, from Alpine's musl-dev (inputs/sources.yml,
+  # alpine-packages), which the musl rubies' GCC links: MIT, with a grant
+  # that lets crt/* go without the notice (its COPYRIGHT).
+  - id: musl-startup
+    name: musl's start files (crt1.o, crti.o, and crtn.o), linked into each program and library
+    version: 1.2.6
+    license: MIT
+    kind: program
+    download: https://musl.libc.org/releases/musl-1.2.6.tar.gz
+    notice: musl
+    ships: compiled into bin/ruby, the shared libruby in lib/, and every extension
+    platforms: [x86_64-linux-musl, aarch64-linux-musl]
+    embedded:
+      - files: [bin/ruby, "lib/*.so*", "lib/ruby/**/*.so"]
+
   # The musl rubies build their Ruby from source in Alpine,
   # with Alpine's Rust and GCC, whose versions inputs/sources.yml pins
   # (alpine-packages).
@@ -1070,6 +1132,7 @@ texts:
   CC0-1.0: blake3/LICENSE_CC0
   CDLA-Permissive-2.0: ca-certificates/CDLA-Permissive-2.0.txt
   dtoa: ruby/LEGAL
+  GCC-exception-2.0-note: licenses/GCC-exception-2.0-note.txt
   GCC-exception-3.1: licenses/GCC-exception-3.1.txt
   GPL-1.0-or-later: licenses/GPL-1.0-or-later.txt
   GPL-3.0-or-later: licenses/GPL-3.0-or-later.txt

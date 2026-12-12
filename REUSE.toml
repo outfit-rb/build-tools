@@ -204,3 +204,15 @@ path = "inputs/notices/licenses/LicenseRef-Unicode-mapping-files.txt"
 precedence = "override"
 SPDX-FileCopyrightText = "1991-1999 Unicode, Inc."
 SPDX-License-Identifier = "LicenseRef-Unicode-mapping-files"
+
+[[annotations]]
+path = "inputs/notices/licenses/GCC-exception-2.0-note.txt"
+precedence = "override"
+SPDX-FileCopyrightText = "Free Software Foundation, Inc."
+SPDX-License-Identifier = "LGPL-2.1-or-later WITH GCC-exception-2.0-note"
+
+[[annotations]]
+path = "inputs/notices/musl/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2005-2020 Rich Felker, et al."
+SPDX-License-Identifier = "MIT"
