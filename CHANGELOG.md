@@ -18,6 +18,8 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-12
+
 ### Added
 
 - `rubies.yml` builds an opt-in ruby for every platform, iOS and Android included, beside its default ruby, and checks its license audit, its notices, and its SBOM as it checks the default ruby's. The artifact `release` holds each opt-in ruby's archive, notices, and SBOM, named with `_optin` after the platform's word, such as `ruby-VERSION.macos_optin.tar.gz`. An opt-in ruby that holds no more than its platform's default ruby holds the same files.
@@ -135,7 +137,8 @@ part of what a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.6.0
 [0.5.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.5.1
 [0.5.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.5.0
 [0.4.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.4.0
