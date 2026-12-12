@@ -80,11 +80,11 @@ lib/outfit/binary/readobj.rb:
     missed: 1
 lib/outfit/command.rb:
   lines:
-    percent: 68.42
-    missed: 6
+    percent: 100.0
+    missed: 0
   branches:
-    percent: 60.0
-    missed: 4
+    percent: 100.0
+    missed: 0
 lib/outfit/download.rb:
   lines:
     percent: 85.43
@@ -101,11 +101,11 @@ lib/outfit/download/meter.rb:
     missed: 5
 lib/outfit/platform.rb:
   lines:
-    percent: 89.74
-    missed: 4
+    percent: 100.0
+    missed: 0
   branches:
-    percent: 60.0
-    missed: 8
+    percent: 100.0
+    missed: 0
 lib/outfit/ruby_contents.rb:
   lines:
     percent: 88.73
