@@ -20,6 +20,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.14.2] - 2026-12-12
+
 ### Added
 
 - The notices and SBOM of the Android ruby that `rubies.yml` builds list bionic's start files, `crtbegin` and `crtend`, which the NDK links into its libraries and extensions, under BSD-2-Clause. A caller's `pins` declares them, as this repository's do: the entry `bionic-startup` in `licenses.yml`, with their notice in `notices/bionic/`.
@@ -307,7 +309,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.14.2...HEAD
+[0.14.2]: https://github.com/outfit-rb/build-tools/releases/tag/v0.14.2
 [0.14.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.14.0
 [0.13.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.13.0
 [0.12.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.12.0
