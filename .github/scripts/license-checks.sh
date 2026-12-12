@@ -1,6 +1,6 @@
 #!/bin/sh
-# The license audit's own checks on one platform's rubies, as ci.yml's
-# x86_64 Linux leg runs them for each ruby its run built: that the
+# The license audit's own checks on one platform's rubies, as rubies.yml's
+# job "The release's files" runs them for each ruby its run built: that the
 # release assets beside the archive in RUNTIMES are the very notices the
 # ruby carries, and its notices/sources/ the release's source bundle
 # byte for byte, but its README; that a second audit of the unpacked

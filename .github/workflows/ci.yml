@@ -1,21 +1,16 @@
-# The pipeline, on every push to trunk: the gate, a build of every ruby a
-# release publishes, each on a runner of its own platform, and Cutter's
-# release of the run's commit when every job passed and CHANGELOG.md
-# lists something new (setdef/Cutter's docs/reference/release.md).
+# The pipeline, on every push to trunk: the gate, and Cutter's release of
+# the run's commit when the gate passed and CHANGELOG.md lists something
+# new (setdef/Cutter's docs/reference/release.md). A release is this
+# repository's code: the repositories that release rubies call rubies.yml
+# and snapshot.yml at the commit of a release, so it publishes no file.
 #
-# The builds are rubies.yml's, which outfit-rb/builds-dev calls too: each
-# platform's rubies built as a contributor builds them, with rake ruby's
-# builder (tasks/ruby_builder.rb), which audits each ruby's licenses and
-# refuses to archive one that breaks the policy, and gathered into the one
-# artifact Cutter publishes, which fails when it lacks a platform's file
-# or holds another (tasks/release_files.rb), so that a release holds
-# every platform's ruby or none.
+# No ruby builds here. Each caller's CI builds every platform's rubies
+# with rubies.yml, and the gate checks the workflows with actionlint and
+# their shell scripts with shellcheck (docs/contributors/design/rubies.md).
 #
-# The build tasks run on Ruby's master (mise.toml): on Linux and macOS
-# setup-ruby's prebuilt build of it, which mise would otherwise compile
-# for minutes, and on Windows RubyInstaller's head build, which mise.toml
-# installs there. Every external input is pinned: actions by SHA, images
-# by digest (inputs/sources.yml), downloads by SHA-256.
+# The gate runs on Ruby's master (mise.toml), setup-ruby's prebuilt build
+# of it, which mise would otherwise compile for minutes. Every external
+# input is pinned: actions and workflows by SHA, downloads by SHA-256.
 
 name: CI
 
@@ -35,15 +30,13 @@ concurrency:
 
 permissions: {}
 
-# The scripts are bash's on every system: Git's bash on Windows.
 defaults:
   run:
     shell: bash
 
 jobs:
   # The version this run would release as, which Cutter's release job
-  # checks the run named. No file of a ruby holds Outfit's version: its
-  # assets are named for the version of Ruby (tasks/release_name.rb).
+  # checks the run named. No file of this repository states its version.
   version:
     uses: setdef/Cutter/.github/workflows/version.yml@2d8c0b21393b2ef0c90fd01941f195eb7bf44e68 # v0.10.5
     permissions:
@@ -100,27 +93,16 @@ jobs:
             exit 1
           fi
 
-  # Each ruby a release publishes, built on a runner of its platform,
-  # and the files a release publishes, in the artifact release
-  # (rubies.yml), from this commit's code.
-  rubies:
-    uses: ./.github/workflows/rubies.yml
-    permissions:
-      contents: read
-    with:
-      ref: ${{ github.sha }}
-
   # Cutter's release workflow, which needs every other job: it releases
   # nothing unless each passed. !cancelled() starts it after a job
   # failed, so that Cutter says why it holds the release, where GitHub
-  # would skip it with no word.
+  # would skip it with no word. It names no artifact, so a release has
+  # its notes, and the source archives GitHub attaches to every release.
   release:
-    needs: [version, check, rubies]
+    needs: [version, check]
     if: ${{ !cancelled() }}
     uses: setdef/Cutter/.github/workflows/release.yml@2d8c0b21393b2ef0c90fd01941f195eb7bf44e68 # v0.10.5
     permissions:
       contents: write
       actions: write
       issues: write
-    with:
-      artifact: release

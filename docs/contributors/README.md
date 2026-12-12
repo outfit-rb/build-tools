@@ -1,6 +1,6 @@
 # Contributor documentation
 
-What a contributor to outfit-rb/builds needs that no single place in the code can hold. CONTRIBUTING.md, "Writing things down", says what belongs here.
+What a contributor to outfit-rb/build-tools needs that no single place in the code can hold. CONTRIBUTING.md, "Writing things down", says what belongs here.
 
 The documentation for people who use the rubies is at [outfit-rb.github.io](https://outfit-rb.github.io/).
 
