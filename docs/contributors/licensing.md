@@ -125,6 +125,15 @@ WHEREAS restriction 3 binds only "any source distribution",
 WHEREAS none of these texts forbids terms or technical measures a store adds,  
 THEREFORE (Claude Opus 5.5): both.
 
+## [bzip2-1.0.6](https://spdx.org/licenses/bzip2-1.0.6.html)
+
+WHEREAS condition 1 binds only "Redistributions of source code",  
+WHEREAS condition 2 says an acknowledgment "is not required", and its ban on claiming "you wrote the original software" is kept by not claiming it,  
+WHEREAS condition 3 binds whoever alters "source versions",  
+WHEREAS condition 4's ban on using the author's name "to endorse or promote products" is kept by not using it,  
+WHEREAS none of these texts forbids terms or technical measures a store adds,  
+THEREFORE (Claude Opus 5.5): both.
+
 ## [BSL-1.0](https://spdx.org/licenses/BSL-1.0.html)
 
 WHEREAS its notice duty spares copies "solely in the form of machine-executable object code",  
