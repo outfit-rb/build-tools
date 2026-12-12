@@ -142,7 +142,7 @@ class RubyBuilder
 
     puts "#{label}: building, because #{reason}"
     FileUtils.rm_rf(build_dir)
-    FileUtils.rm_f([key_path, *assets.values.map { |name| File.join(@work, name) }])
+    FileUtils.rm_f(replaced_files)
     FileUtils.mkdir_p(stage)
     recipe.build(stage)
     recipe.verify_hardening(stage)
@@ -181,6 +181,14 @@ class RubyBuilder
     return "#{File.basename(absent.first)} is not there" unless absent.empty?
 
     key.mismatch(File.file?(key_path) ? File.read(key_path) : nil)
+  end
+
+  # The files a build of this ruby replaces in the work folder: the
+  # record of its key, and every file a release could publish for it,
+  # the source bundle among them even where this ruby ships none, as an
+  # earlier build of it may have.
+  def replaced_files
+    [key_path, *ReleaseName.assets(ruby_version, platform.name, opt_in: @opt_in).values.map { |name| File.join(@work, name) }]
   end
 
   # The file beside the archive that records the key the ruby was

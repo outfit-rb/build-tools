@@ -143,6 +143,17 @@ class RubyBuilderTest < Minitest::Test
     assert_equal "ruby-#{windows.ruby_version}.x86_64_windows.tar.gz", windows.assets.fetch(:archive)
   end
 
+  # A build replaces every file an earlier build of the same ruby may
+  # have left in the work folder, the source bundle of a ruby that ships
+  # none among them, so that no stale file reaches the release.
+  def test_a_build_replaces_the_source_bundle_an_earlier_build_left
+    default = builder("x86_64-linux")
+
+    refute default.assets.key?(:sources)
+    assert_includes default.replaced_files, File.join(File.dirname(default.archive_path), "ruby-#{default.ruby_version}.x86_64_linux.lgpl-sources.tar.gz")
+    assert_includes default.replaced_files, default.key_path
+  end
+
   # A Linux or Windows platform's opt-in ruby is built
   # whole, in a folder of its own, and published beside the default
   # ruby under names of its own.
