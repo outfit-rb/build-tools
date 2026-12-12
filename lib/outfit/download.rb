@@ -122,10 +122,11 @@ module Outfit
 
     private_class_method def self.get(url, redirects = REDIRECTS, credentials: nil, pace: PACE, env: ENV, &block) # :nodoc:
       uri = URI(url)
-      raise Error, "#{url} is not an http or https URL" unless uri.is_a?(URI::HTTP) && uri.host
+      host = uri.host
+      raise Error, "#{url} is not an http or https URL" unless uri.is_a?(URI::HTTP) && host && !host.empty?
 
       proxy = proxy_for(uri, env)
-      Net::HTTP.start(uri.host, uri.port, proxy&.hostname, proxy&.port, proxy&.user, proxy&.password,
+      Net::HTTP.start(host, uri.port, proxy&.hostname, proxy&.port, proxy&.user, proxy&.password,
         use_ssl: uri.scheme == "https", ignore_eof: false, read_timeout: pace.seconds) do |http|
         request = Net::HTTP::Get.new(uri.request_uri)
         if credentials

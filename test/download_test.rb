@@ -77,7 +77,7 @@ class DownloadTest < Minitest::Test
   end
 
   def test_a_url_that_is_not_http_or_https_raises
-    ["ftp://127.0.0.1/file", "file:///etc/hosts", "http:file"].each do |url|
+    ["ftp://127.0.0.1/file", "file:///etc/hosts", "http:file", "http:///file"].each do |url|
       error = assert_raises(Outfit::Error) { Outfit::Download.read(url) }
 
       assert_equal "#{url} is not an http or https URL", error.message
