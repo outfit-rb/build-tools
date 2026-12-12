@@ -156,7 +156,9 @@ SPDX-License-Identifier = "CDLA-Permissive-2.0"
 # The texts of the licenses that no folder of notices holds, from SPDX's
 # license list 3.29.0 (text/ of spdx/license-list-data), and of the
 # LicenseRefs, which the rubies' NOTICES.txt carries (inputs/licenses.yml,
-# texts).
+# texts). The Artistic License's text names no holder and ships as Perl's
+# file Artistic, whose README gives Perl's; SIL's OFL FAQ gives the OFL
+# text's.
 [[annotations]]
 path = ["inputs/notices/licenses/GPL-3.0-or-later.txt", "inputs/notices/licenses/GCC-exception-3.1.txt"]
 precedence = "override"
@@ -172,13 +174,13 @@ SPDX-License-Identifier = "GPL-1.0-or-later"
 [[annotations]]
 path = "inputs/notices/licenses/Artistic-1.0-Perl.txt"
 precedence = "override"
-SPDX-FileCopyrightText = "Larry Wall"
+SPDX-FileCopyrightText = "1993-2026 Larry Wall and others"
 SPDX-License-Identifier = "Artistic-1.0-Perl"
 
 [[annotations]]
 path = "inputs/notices/licenses/OFL-1.1.txt"
 precedence = "override"
-SPDX-FileCopyrightText = "2007 SIL International"
+SPDX-FileCopyrightText = "2005-2026 SIL Global"
 SPDX-License-Identifier = "OFL-1.1"
 
 [[annotations]]
