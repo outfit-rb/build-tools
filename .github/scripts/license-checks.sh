@@ -3,7 +3,7 @@
 # job "The release's files" runs them for each ruby its run built: that the
 # release assets beside the archive in RUNTIMES are the very notices the
 # ruby carries, and its notices/sources/ the release's source bundle
-# byte for byte, but its README; that a second audit of the unpacked
+# byte for byte, but its README, or that it carries neither; that a second audit of the unpacked
 # archive agrees with the build's; that the audit still fails when a
 # GPL library and a GPL gem are slipped in (.github/scripts/plant_gpl.rb);
 # and that the SPDX project's own tool accepts the SBOM. It checks the
@@ -31,19 +31,21 @@ check() {
   tree=$(echo "$work"/ruby-*)
   cmp "$tree/notices/sbom.spdx.json" "$rubies"/ruby-*."$name".spdx.json
   cmp "$tree/notices/NOTICES.txt" "$rubies"/ruby-*."$name".notices.txt
-  case "$platform" in
-    *-linux | *-linux-musl | *-mingw-ucrt)
-      mkdir -p "$work-bundle"
-      tar -xzf "$rubies"/ruby-*."$name".lgpl-sources.tar.gz -C "$work-bundle"
-      bundle=$(echo "$work-bundle"/ruby-*-lgpl-sources)
-      rm "$bundle/README.txt"
-      diff -r "$bundle" "$tree/notices/sources"
-      ;;
-    *)
-      if ls "$rubies"/ruby-*."$name".lgpl-sources.tar.gz 2>/dev/null; then echo "::error::$platform ships no LGPL library"; exit 1; fi
-      if [ -e "$tree/notices/sources" ]; then echo "::error::$platform's ruby holds notices/sources/, but ships nothing that asks for its source"; exit 1; fi
-      ;;
-  esac
+  # The license map, which a caller may declare, lists the code of each
+  # platform whose source a release publishes, and tasks/release_files.rb
+  # has checked that RUBIES holds the bundle exactly when the map lists
+  # some for this platform.
+  sources=$(echo "$rubies"/ruby-*."$name".lgpl-sources.tar.gz)
+  if [ -e "$sources" ]; then
+    mkdir -p "$work-bundle"
+    tar -xzf "$sources" -C "$work-bundle"
+    bundle=$(echo "$work-bundle"/ruby-*-lgpl-sources)
+    rm "$bundle/README.txt"
+    diff -r "$bundle" "$tree/notices/sources"
+  elif [ -e "$tree/notices/sources" ]; then
+    echo "::error::$name's ruby holds notices/sources/, but its release publishes no bundle of those sources"
+    exit 1
+  fi
   ruby tasks/license_audit.rb --platform "$platform" --tree "$tree"
   # The tampering goes into a copy, so that the SBOM check reads the
   # ruby as it was built.

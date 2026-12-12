@@ -18,6 +18,10 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+### Fixed
+
+- The job "The release's files" of `rubies.yml` checks a ruby whose platform ships nothing whose source a release publishes, such as a musl Linux or Windows ruby built from this repository's pins. It expected an LGPL source bundle beside every Linux and Windows ruby, and failed on the first such ruby that had none, so the run released nothing. It compares the bundle with the ruby's `notices/sources/` when the caller's license map lists code on that platform whose source a release publishes, and otherwise checks that the ruby holds no `notices/sources/`.
+
 ## [0.5.0] - 2026-12-12
 
 ### Changed
