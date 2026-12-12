@@ -1,6 +1,7 @@
 #!/bin/sh
 
 # The two lines CONTRIBUTING.md gives, for a habit's sake: tasks/setup.rb
-# holds every step, on every system.
+# holds every step, on every system, and --readers adds the LLVM tools
+# the tests need.
 mise trust -q mise.toml
-exec mise x -- ruby tasks/setup.rb
+exec mise x -- ruby tasks/setup.rb --readers

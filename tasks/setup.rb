@@ -6,13 +6,15 @@ require_relative "llvm_tools"
 
 # Sets a checkout up for a contributor, on every system, in one file
 # (CONTRIBUTING.md): installs the tools mise.toml pins, installs the
-# gems Gemfile.lock locks, unpacks the LLVM tools the tests read
-# compiled files with (LlvmTools), and builds the API documentation. A
-# person
-# types
+# gems Gemfile.lock locks, and builds the API documentation. Given
+# +readers+ (--readers on the command line), it also unpacks the LLVM
+# tools the tests read compiled files with (LlvmTools), a download of up
+# to 191 MB that only a run of the tests needs: a contributor's bin/setup,
+# bin/check, and CI's gate pass it, and a job that builds or watches does
+# not. A person types
 #
 #   mise trust -q mise.toml
-#   mise x -- ruby tasks/setup.rb
+#   mise x -- ruby tasks/setup.rb --readers
 #
 # and bin/check runs it first. It holds no step of its own for any one
 # system, and runs each command as an array of words, never through a
@@ -45,10 +47,11 @@ class Setup
 
   # +root+ is the checkout, +env+ the environment, +platform+ Ruby's
   # name for the system (RbConfig's host_os), +home+ the person's
-  # home folder, and +tools+ the LlvmTools to unpack (by default this
-  # computer's, from the pins under +root+).
+  # home folder, +readers+ whether to unpack the LLVM tools the tests
+  # read compiled files with, and +tools+ the LlvmTools to unpack (by
+  # default this computer's, from the pins under +root+).
   def initialize(root: File.expand_path("..", __dir__), env: ENV, runner: Runner.new, out: $stdout, err: $stderr,
-    platform: RbConfig::CONFIG.fetch("host_os"), home: Dir.home, tools: nil
+    platform: RbConfig::CONFIG.fetch("host_os"), home: Dir.home, readers: false, tools: nil
   )
     @root = root
     @env = env
@@ -57,13 +60,14 @@ class Setup
     @err = err
     @platform = platform
     @home = home
+    @readers = readers
     @tools = tools
   end
 
   # Sets the checkout up and returns the exit status: 0, or 1 at the
   # first command that fails.
   def run
-    return 1 unless locked { install && unpack_tools }
+    return 1 unless locked { install && (!@readers || unpack_tools) }
 
     # The documentation is for a contributor, not for CI.
     return 1 unless filled?("CI") || step(%w[mise x -- bundle exec rake rdoc], show: :failure)
@@ -181,4 +185,4 @@ class Setup
   private def filled?(name) = !@env.fetch(name, "").empty?
 end
 
-exit Setup.new.run if $PROGRAM_NAME == __FILE__
+exit Setup.new(readers: ARGV.include?("--readers")).run if $PROGRAM_NAME == __FILE__

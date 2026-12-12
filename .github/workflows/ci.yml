@@ -79,8 +79,9 @@ jobs:
           version: 2026.10.11
           install: false
 
+      # With the LLVM tools the tests read compiled files with.
       - name: Set up the checkout
-        run: ruby tasks/setup.rb
+        run: ruby tasks/setup.rb --readers
 
       - name: Run the gate
         run: |

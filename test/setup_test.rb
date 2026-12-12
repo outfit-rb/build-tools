@@ -76,8 +76,8 @@ class SetupTest < Minitest::Test
 
   def lock_path = File.join(@cache, "mise", "outfit-setup.lock")
 
-  def run_setup(env: {}, runner: Recorder.new, tools: Tools.new)
-    Setup.new(root: @root, env: { "XDG_CACHE_HOME" => @cache }.merge(env), runner:, out: @out, err: @err, tools:).run
+  def run_setup(env: {}, runner: Recorder.new, tools: Tools.new, readers: true)
+    Setup.new(root: @root, env: { "XDG_CACHE_HOME" => @cache }.merge(env), runner:, out: @out, err: @err, readers:, tools:).run
   end
 
   def test_with_nothing_missing_it_installs_checks_the_bundle_builds_the_docs_and_says_nothing
@@ -181,6 +181,14 @@ class SetupTest < Minitest::Test
 
     assert_equal 1, run_setup(runner: recorder, tools: Tools.new(false))
     assert_equal [MISSING, BUNDLE_CHECK, TOOLS], recorder.commands
+  end
+
+  # A build or a watch runs no test, so it unpacks nothing.
+  def test_without_readers_the_llvm_tools_are_not_fetched
+    recorder = Recorder.new
+
+    assert_equal 0, run_setup(runner: recorder, readers: false, tools: Tools.new(Outfit::Error.new("fetched")))
+    assert_equal [MISSING, BUNDLE_CHECK, RDOC], recorder.commands
   end
 
   def test_an_archive_that_cannot_be_had_says_why
