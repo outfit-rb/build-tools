@@ -81,6 +81,25 @@ class RubySpecTest < Minitest::Test
         core: 2159 files, 23933 examples, 2 failures, 1 errors
       ::warning::listed as failing on x86_64-linux, and passed: core: Dir.home works
       ::error::failed on x86_64-linux, with no reason in RubySpec::FAILING: core: Process.kill signals the process group if the PID is zero
+          Process.kill signals the process group if the PID is zero FAILED
+          Expected exit status is 0 but actual is 1
+          /spec/core/process/kill_spec.rb:68
+
+          An exception occurred during: after :each
+          Process.kill signals the process group if the PID is zero FAILED
+          Expected exit status is 0
+    TEXT
+  end
+
+  # A directory MSpec wrote no results for fails with what went wrong.
+  def test_the_report_says_why_a_directory_has_no_results
+    result = RubySpec::Result.unreadable("optional", RubySpec::Error.new("MSpec wrote no results for optional"))
+    out = StringIO.new
+
+    assert_equal 1, RubySpec.report("x64-mingw-ucrt", [result], {}, out:)
+    assert_includes out.string, <<~TEXT
+      ::error::failed on x64-mingw-ucrt, with no reason in RubySpec::FAILING: optional: MSpec's run
+          MSpec wrote no results for optional
     TEXT
   end
 

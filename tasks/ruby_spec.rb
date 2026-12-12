@@ -39,9 +39,10 @@ module RubySpec
   # MSpec's description of it, with the reason it fails there.
   FAILING = {}.freeze
 
-  # What MSpec found in one directory: its counts, and the examples that
-  # failed or raised, each named for the directory and its description.
-  Result = Data.define(:directory, :files, :examples, :failures, :errors, :failed) do
+  # What MSpec found in one directory: its counts, the examples that
+  # failed or raised, each named for the directory and its description,
+  # and what MSpec said of each, by name.
+  Result = Data.define(:directory, :files, :examples, :failures, :errors, :failed, :messages) do
     # The result in +text+, as MSpec's YAML formatter writes it, of the
     # run of +directory+. The formatter writes each exception with
     # String#inspect, which escapes a # before {, $, or @ as \#, an escape
@@ -56,12 +57,19 @@ module RubySpec
       end
       raise Error, "MSpec wrote no results for #{directory}" unless data.is_a?(Hash) && data.key?("examples")
 
-      failed = Array(data["exceptions"]).filter_map do |exception|
+      messages = Array(data["exceptions"]).each_with_object({}) do |exception, found|
         line = exception.lines.map(&:chomp).find { |each| each.end_with?(" FAILED", " ERROR") }
-        "#{directory}: #{line.sub(/ (?:FAILED|ERROR)\z/, '')}" if line
+        (found["#{directory}: #{line.sub(/ (?:FAILED|ERROR)\z/, '')}"] ||= []) << exception.chomp if line
       end
       new(directory:, files: data.fetch("files"), examples: data.fetch("examples"), failures: data.fetch("failures"),
-        errors: data.fetch("errors"), failed: failed.uniq.sort)
+        errors: data.fetch("errors"), failed: messages.keys.sort, messages: messages.transform_values { |each| each.join("\n\n") })
+    end
+
+    # The result of a run of +directory+ that left nothing to read, for
+    # the +error+ that says why.
+    def self.unreadable(directory, error)
+      name = "#{directory}: MSpec's run"
+      new(directory:, files: 0, examples: 0, failures: 0, errors: 1, failed: [name], messages: { name => error.message })
     end
   end
 
@@ -76,8 +84,9 @@ module RubySpec
 
   # Says on +out+ what +results+, the runs on +platform+'s ruby, found,
   # with GitHub's workflow commands for each failure +listed+ doesn't
-  # explain and each listed one that passed, and returns the exit status:
-  # 1 when a failure is unexplained, and 0 otherwise.
+  # explain, followed by what MSpec said of it, and each listed one that
+  # passed, and returns the exit status: 1 when a failure is unexplained,
+  # and 0 otherwise.
   def self.report(platform, results, listed, out: $stdout)
     out.puts "ruby/spec on the #{platform} ruby:"
     results.each do |result|
@@ -85,7 +94,11 @@ module RubySpec
     end
     judged = judge(results.flat_map(&:failed), listed)
     judged.passing.each { |example| out.puts "::warning::listed as failing on #{platform}, and passed: #{example}" }
-    judged.unexplained.each { |example| out.puts "::error::failed on #{platform}, with no reason in RubySpec::FAILING: #{example}" }
+    messages = results.map(&:messages).reduce({}, :merge)
+    judged.unexplained.each do |example|
+      out.puts "::error::failed on #{platform}, with no reason in RubySpec::FAILING: #{example}"
+      out.puts messages.fetch(example).lines.map { |line| line.strip.empty? ? "\n" : "    #{line.chomp}\n" }.join
+    end
     judged.unexplained.empty? ? 0 : 1
   end
 
@@ -131,7 +144,7 @@ module RubySpec
       chdir: specs)
     Result.parse(directory, File.exist?(output) ? File.read(output) : "")
   rescue Error => e
-    Result.new(directory:, files: 0, examples: 0, failures: 0, errors: 1, failed: ["#{directory}: #{e.message}"])
+    Result.unreadable(directory, e)
   end
 
   # The program of +platform+'s ruby, unpacked from its archive into +work+.

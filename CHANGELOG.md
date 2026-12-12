@@ -18,6 +18,10 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+### Added
+
+- When a ruby fails an example of ruby/spec that no reason explains, the log of its `rubies.yml` job gives what MSpec said of the example, its message and where it failed, below the error line with the example's description.
+
 ## [0.1.2] - 2026-12-12
 
 ### Fixed
