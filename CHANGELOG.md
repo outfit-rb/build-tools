@@ -20,6 +20,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-12
+
 ### Added
 
 - The opt-in `aarch64-linux` ruby that `rubies.yml` builds carries, in `notices/sources/glibc/`, the source RPM of the AlmaLinux build of glibc 2.28 whose start code its `bin/ruby` holds, under LGPL-2.1-or-later with no linking exception; the rest of `bin/ruby`'s object code, as `relink/bin/ruby/main.o`; and a `BUILD.txt` with the command that links `bin/ruby` again from that object code. Its `lgpl-sources.tar.gz` holds the same, and its notices name the start code, `bin/ruby`, and where the object code is. A caller's `pins` declares them, as this repository's do: the entries `glibc-start-aarch64` and `glibc-source` in `licenses.yml`, with the license text in `notices/glibc/`, and the source RPM as the `source` of `glibc` in `sources.yml`. Without them, the ruby holds the start code with neither. The build of a ruby whose license map has it carry glibc's source fails unless the glibc of its image is `glibc`'s `version`.
@@ -269,7 +271,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.11.1...HEAD
+[0.11.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.11.1
 [0.11.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.11.0
 [0.10.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.10.1
 [0.10.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.10.0
