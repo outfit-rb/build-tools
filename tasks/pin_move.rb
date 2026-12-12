@@ -46,20 +46,23 @@ class PinMove
 
   # The move of the checkout at +root+, asking +fetch+ for upstreams'
   # records, with each upstream's entry given its hold, if it has one,
-  # as reverted.
-  def self.load(root, fetch)
+  # as reverted, and each move of an input that ships recorded in the
+  # checkout's file +changelog+.
+  def self.load(root, fetch, changelog: "CHANGELOG.md")
     file = YAML.safe_load_file(File.join(root, UPSTREAMS))
     holds = file["reverted"] || {}
     entries = PinWatch.watched(file.fetch("watched"), YAML.safe_load_file(File.join(root, "inputs/sources.yml")))
-    new(root, entries.to_h { |name, entry| [name, entry.merge({ "reverted" => holds[name] }.compact)] }, fetch)
+    new(root, entries.to_h { |name, entry| [name, entry.merge({ "reverted" => holds[name] }.compact)] }, fetch, changelog:)
   end
 
   # The move of the checkout at +root+, of the upstreams +entries+ gives,
-  # by name, asking +fetch+ for their records.
-  def initialize(root, entries, fetch)
+  # by name, asking +fetch+ for their records, recording each move of an
+  # input that ships in the checkout's file +changelog+.
+  def initialize(root, entries, fetch, changelog: "CHANGELOG.md")
     @root = root
     @entries = entries
     @fetch = fetch
+    @changelog = changelog
     @texts = {}
   end
 
@@ -108,7 +111,7 @@ class PinMove
       part.fetch("also", {}).each { |path, patterns| write(path, also(read(path), path, patterns, swaps, old, new), changed) }
       from, to = old, new
     end
-    write("CHANGELOG.md", changelog(read("CHANGELOG.md"), title(name), from, to), changed) if entry.fetch("ships", true)
+    record(name, entry, from, to, changed)
   end
 
   # Moves MSYS2's set, +upstream+'s one pin, from the day +from+ to the
@@ -130,7 +133,7 @@ class PinMove
       end
     end
     write("inputs/sources.yml", text, changed)
-    write("CHANGELOG.md", changelog(read("CHANGELOG.md"), title(name), from, to), changed) if entry.fetch("ships", true)
+    record(name, entry, from, to, changed)
   end
 
   # Moves the entry +id+ of the license map, which describes the MSYS2
@@ -428,11 +431,17 @@ class PinMove
     end
   end
 
-  # +text+, CHANGELOG.md, with the move under the unreleased changes:
+  # Records the move of the upstream +name+, with +entry+, from +from+ to
+  # +to+ in the changelog, when what it pins ships.
+  private def record(name, entry, from, to, changed)
+    write(@changelog, changelog(read(@changelog), title(name), from, to), changed) if entry.fetch("ships", true)
+  end
+
+  # +text+, the changelog, with the move under the unreleased changes:
   # a line already there for +title+ keeps the version it moved from,
   # since the next release's readers never had the one between.
   private def changelog(text, title, from, to)
-    head = text.index("## [Unreleased]\n") or raise Error, "CHANGELOG.md has no [Unreleased] section"
+    head = text.index("## [Unreleased]\n") or raise Error, "#{@changelog} has no [Unreleased] section"
     stop = text.index(/^## \[/, head + 1) || text.size
     section = text[head...stop]
     line = /^- #{Regexp.escape(title)} \S+, from (\S+)\.\n/
