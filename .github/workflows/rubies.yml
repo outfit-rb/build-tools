@@ -1,9 +1,15 @@
 # Builds every ruby a release publishes, each on a runner of its own
 # platform, and gathers the files a release publishes into the one
 # artifact, named release, that setdef/Cutter's release workflow takes.
-# CI calls it (ci.yml), and so does outfit-rb/builds-dev's, at a commit of
-# this repository it pins, with the record of a day's snapshot of Ruby's
-# master to build every ruby from (tasks/ruby_snapshot.rb).
+# CI calls it (ci.yml), and so can another repository's CI, at a commit
+# of this repository it pins. That caller declares what to build from by
+# paths in its own repository, which the jobs read from its checkout
+# (.caller) before any build step: a record of a day's snapshot of
+# Ruby's master, to which they move Ruby's pin (snapshot,
+# tasks/ruby_snapshot.rb), and its pins with their license map and
+# notices, which take the place of inputs/'s (pins,
+# .github/scripts/caller-inputs.sh). Whatever the caller doesn't declare,
+# the jobs take from this repository.
 #
 # Each job checks out this repository at the commit the caller names
 # (ref), which is the commit the caller calls this workflow at, so that
@@ -27,7 +33,17 @@ on:
           The path, in the calling repository, of a record of a day's
           snapshot of Ruby's master to build every ruby from, as
           tasks/ruby_snapshot.rb fetch writes it; empty builds every ruby
-          from the pins of inputs/sources.yml.
+          from the Ruby pin of sources.yml (see pins).
+        type: string
+        default: ""
+      pins:
+        description: >-
+          The path, in the calling repository, of a folder laid out as
+          this repository's inputs/: sources.yml, the pins of what every
+          ruby is built from; licenses.yml, their license map; and
+          notices/, the license texts of the map's components. The three
+          take the place of this repository's; empty builds from this
+          repository's own.
         type: string
         default: ""
 
@@ -79,14 +95,20 @@ jobs:
           # outfit-rb/patches, whose series every ruby's build applies.
           submodules: true
 
-      # The calling repository's record of the snapshot of Ruby's master
-      # to build from, in a folder of the checkout's that no build reads:
-      # actions/checkout puts a repository only under the workspace.
+      # The calling repository, for what it declares, in a folder of the
+      # checkout's that no build reads: actions/checkout puts a
+      # repository only under the workspace.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: inputs.snapshot != ''
+        if: inputs.snapshot != '' || inputs.pins != ''
         with:
           path: .caller
           persist-credentials: false
+
+      - name: Take the calling repository's pins, license map, and notices
+        if: inputs.pins != ''
+        env:
+          PINS: ${{ inputs.pins }}
+        run: .github/scripts/caller-inputs.sh .caller "$PINS"
 
       - name: Read the Ruby pin
         if: runner.os != 'Windows'
@@ -236,14 +258,20 @@ jobs:
           # outfit-rb/patches, whose series every ruby's build applies.
           submodules: true
 
-      # The calling repository's record of the snapshot of Ruby's master
-      # to build from, in a folder of the checkout's that no build reads:
-      # actions/checkout puts a repository only under the workspace.
+      # The calling repository, for what it declares, in a folder of the
+      # checkout's that no build reads: actions/checkout puts a
+      # repository only under the workspace.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: inputs.snapshot != ''
+        if: inputs.snapshot != '' || inputs.pins != ''
         with:
           path: .caller
           persist-credentials: false
+
+      - name: Take the calling repository's pins, license map, and notices
+        if: inputs.pins != ''
+        env:
+          PINS: ${{ inputs.pins }}
+        run: .github/scripts/caller-inputs.sh .caller "$PINS"
 
       - name: Read the Ruby pin
         id: pin

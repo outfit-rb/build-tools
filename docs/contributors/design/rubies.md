@@ -6,7 +6,7 @@ A ruby is what a release publishes for one platform: CRuby built from Ruby's sou
 
 | Step | Where |
 | - | - |
-| Every input, by version and SHA-256, Ruby's source as one pin | `inputs/sources.yml`, moved by the pin watch (`inputs/upstreams.yml`, `tasks/pin_watch.rb`, `tasks/pin_move.rb`) |
+| Every input, by version and SHA-256, Ruby's source as one pin | `inputs/sources.yml`, moved by the pin watch (`inputs/upstreams.yml`, `tasks/pin_watch.rb`, `tasks/pin_move.rb`), or a caller's ([What a caller declares](#what-a-caller-declares)) |
 | Outfit's changes to Ruby's source, as a series per platform for each line of Ruby | the `patches` submodule, outfit-rb/patches, applied by `RubyBuilder::Patches` |
 | Building one platform's ruby on a computer of that platform | `RubyBuilder` (`tasks/ruby_builder.rb`), with a recipe per system: `Darwin`, `Linux`, `Musl`, `Windows`, `IOS`, and `Android` under `tasks/ruby_builder/` |
 | Auditing its licenses, and writing its notices, SBOM, and the source of its LGPL libraries | `LicenseAudit`, against `inputs/licenses.yml` ([License audit](license-audit.md)) |
@@ -15,7 +15,20 @@ A ruby is what a release publishes for one platform: CRuby built from Ruby's sou
 | Building every platform in CI, and gathering the release's files | `.github/workflows/rubies.yml`, `tasks/release_files.rb` |
 | Releasing | setdef/Cutter's workflows, from `.github/workflows/ci.yml` |
 
-`rubies.yml` is a reusable workflow so that outfit-rb/builds-dev builds Ruby's master with the same jobs: it checks out this repository at the commit its caller names, and, given a record of a day's snapshot of Ruby's master, moves Ruby's pin to that snapshot first (`tasks/ruby_snapshot.rb`).
+## What a caller declares
+
+`rubies.yml` is a reusable workflow, so that another repository builds its rubies with the same jobs that build this repository's. Each job checks out this repository at the commit the caller names (`ref`), and the caller declares what its rubies are built from as files in its own repository, giving the workflow each one's path. The jobs check the caller out beside this repository, in `.caller`, and take each declared file before any build step:
+
+| Input | What the caller declares | What the jobs do with it |
+| - | - | - |
+| `snapshot` | a record of a day's snapshot of Ruby's master | move Ruby's pin, and the license map's entries of Ruby, to that snapshot (`tasks/ruby_snapshot.rb apply`) |
+| `pins` | a folder laid out as `inputs/` is, with `sources.yml`, `licenses.yml`, and `notices/` | copy the three over `inputs/`'s (`.github/scripts/caller-inputs.sh`) |
+
+Whatever a caller doesn't declare, the jobs take from this repository, so a caller that declares nothing builds what this repository's CI builds. The jobs apply a snapshot after the pins, so a caller's record of Ruby's master moves the Ruby pin of the caller's `sources.yml`.
+
+- **A declared file takes the place of this repository's, rather than each reader taking a path.** The builder, the license audit, the snapshot task, the scripts under `.github/scripts/`, and steps of `rubies.yml` itself (the Xcode, the Alpine image) read `inputs/sources.yml`, `inputs/licenses.yml`, and `inputs/notices/` by those paths, some of them inside an Alpine container that sees only the workspace. With the caller's files there, none of them changes, and a contributor's build reads the same paths as CI's.
+- **The pins, their license map, and the notices come as one declaration.** The audit refuses a component whose version isn't its pin's, and one with no license text, so a caller's pins with this repository's license map would fail at the end of every build. A folder that has to hold all three fails at once, in the step that copies it.
+- **`inputs/openssl/` and `inputs/upstreams.yml` stay this repository's.** OpenSSL's Configure target for ARM64 Windows is part of the build code (`RubyBuilder::WindowsRuby`), and no build reads the pin watch's list of upstreams.
 
 ## Why a build is shaped this way
 
