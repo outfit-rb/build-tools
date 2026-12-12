@@ -67,8 +67,7 @@ module Outfit
     end
 
     private_class_method def self.searched?(path, bin_dir)
-      folder = File.dirname(path)
-      folder == "#{bin_dir}/ruby_builtin_dlls" || (folder == bin_dir && File.basename(path).match?(RUBY_DLL))
+      File.dirname(path) == bin_dir
     end
 
     def tool(name, into:)

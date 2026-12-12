@@ -84,9 +84,9 @@ module Outfit
     attr_reader patchlevel: String
     # The file name of every shared library the ruby holds where a
     # compiled file that needs it by name finds it, sorted, such as
-    # <tt>x64-ucrt-ruby410.dll</tt>: on Windows, Ruby's DLL and the DLLs
-    # in <tt>ruby_builtin_dlls</tt>, and elsewhere every one, since the
-    # ruby places its own.
+    # <tt>x64-ucrt-ruby410.dll</tt>: on Windows, the DLLs in the bin
+    # folder (#bin_dir), and elsewhere every one, since the ruby places
+    # its own.
     attr_reader libraries: Array[String]
     # The ruby's architecture, RbConfig's +arch+, such as
     # <tt>arm64-darwin23</tt>: the platform its RubyGems and Bundler call
@@ -175,14 +175,17 @@ module Outfit
     private def self.ruby_version_in: (String rbconfig, String? description) -> String?
 
     # Whether a ruby on Windows finds the DLL at +path+ when an
-    # extension imports it by name: Windows looks among the modules
-    # loaded, Ruby's DLL in +bin_dir+ first, which a program that embeds Ruby loads
-    # by its path, then in the folders the process's DLL search names, never
-    # beside the extension and never in Ruby's architecture folder. The
-    # folders it names are <tt>ruby_builtin_dlls</tt> in +bin_dir+, which
-    # such a program and the ruby's ruby.exe add. (A RubyInstaller Ruby
-    # adds the architecture folder too, when its start-up runs; a Ruby
-    # Outfit builds has no such start-up and keeps no DLL there.)
+    # extension imports it by name. Windows looks among the modules
+    # loaded, Ruby's DLL among them, then in the folder of the process's
+    # program and in the folder the program gave SetDllDirectoryW, before
+    # Windows' own folders and PATH. It doesn't look beside the
+    # extension, in Ruby's architecture folder, or in a folder below
+    # +bin_dir+. The program's folder is +bin_dir+ for the ruby's ruby.exe
+    # and for a program there that embeds Ruby's DLL; a program elsewhere
+    # that embeds it gives +bin_dir+ to SetDllDirectoryW. (A RubyInstaller
+    # Ruby adds its <tt>ruby_builtin_dlls</tt> folder and the architecture
+    # folder to the search when its start-up runs; a Ruby Outfit builds
+    # has no such start-up.)
     private def self.searched?: (String path, String bin_dir) -> bool
 
     private def self.build: (String path, Array[String] gem_dirs, Array[String] gems, String? version) -> RubyContents
