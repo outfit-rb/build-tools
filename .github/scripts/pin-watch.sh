@@ -130,21 +130,23 @@ gate() {
   return 1
 }
 
-# Moves a calling repository's pin of build-tools, and commits the move;
-# or else says why not, puts the checkout back, and sets status 1.
-tools() {
+# Moves a pin of a calling repository's that no file of inputs/ holds,
+# the one named $2, with the task $1, and commits the move; or else says
+# why not, and sets status 1. The task exits 3 when it moved the pin, 0
+# when the pin stays, and 1, after any move, when a person is needed.
+moved_by() {
   local found=0
-  rm -f tmp/tools-move-message.txt
-  ruby tasks/tools_pin.rb "${calling[@]}" "${changelog[@]}" --message tmp/tools-move-message.txt >tmp/tools-pin.txt 2>&1 || found=$?
-  shown tmp/tools-pin.txt
+  rm -f tmp/task-move-message.txt
+  ruby "$1" "${calling[@]}" "${changelog[@]}" --message tmp/task-move-message.txt >tmp/task-pin.txt 2>&1 || found=$?
+  shown tmp/task-pin.txt
   case "$found" in
   0) return 0 ;;
   1) status=1 ;;
   esac
   [ -n "$(pins status --porcelain)" ] || return 0
   pins add --all
-  pins "${bot[@]}" commit --quiet --file "$PWD/tmp/tools-move-message.txt"
-  gate "The move of build-tools" || status=1
+  pins "${bot[@]}" commit --quiet --file "$PWD/tmp/task-move-message.txt"
+  gate "The move of $2" || status=1
 }
 
 # Moves the pin $1, checks the move, and commits it; or else says why
@@ -167,7 +169,7 @@ move() {
 
 # Holds, watches, and moves, on the checkout as it is.
 watch() {
-  [ -z "$caller" ] || tools
+  [ -z "$caller" ] || moved_by tasks/tools_pin.rb build-tools
   ruby tasks/pin_hold.rb "${calling[@]}" >tmp/pin-holds.txt
   if [ -z "$caller" ] && [ -n "$(git status --porcelain inputs/upstreams.yml)" ]; then
     git add inputs/upstreams.yml
