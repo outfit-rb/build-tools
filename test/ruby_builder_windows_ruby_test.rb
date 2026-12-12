@@ -202,7 +202,9 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
   end
 
   # A gem compiled against MSYS2's zlib or libffi finds the DLL it imports
-  # in ruby_builtin_dlls, copied from the MSYS2 that built the Ruby.
+  # in bin, beside ruby.exe, the folder where Windows looks first for the
+  # DLLs of an extension ruby.exe loads; the DLL comes from the MSYS2 that
+  # built the Ruby.
   def test_the_dlls_gems_compiled_against_msys2_import_come_from_its_msys2
     Dir.mktmpdir do |dir|
       bin = File.join(dir, "msys64", "ucrt64", "bin")
@@ -212,16 +214,14 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
 
       windows_ruby(dir).add_dlls(ruby)
 
-      assert_equal %w[libffi-8.dll libz-1.dll], Dir.children(File.join(ruby, "bin", "ruby_builtin_dlls")).sort
-      assert_equal "MZ libz-1.dll", File.read(File.join(ruby, "bin", "ruby_builtin_dlls", "libz-1.dll"))
-      assert_equal %w[ruby_builtin_dlls], Dir.children(File.join(ruby, "bin"))
+      assert_equal %w[libffi-8.dll libz-1.dll], Dir.children(File.join(ruby, "bin")).sort
+      assert_equal "MZ libz-1.dll", File.read(File.join(ruby, "bin", "libz-1.dll"))
     end
   end
 
   # A C++ extension that the CLANGARM64 MSYS2's clang++ compiles imports
   # LLVM's C++ runtime, which no Windows computer has, so the ARM64 ruby
-  # holds it, from its MSYS2, beside ruby.exe, where Windows looks first
-  # for an extension's DLLs.
+  # holds it, from its MSYS2, beside ruby.exe, with the DLLs for gems.
   def test_the_arm64_ruby_holds_llvms_cxx_runtime_beside_ruby_exe
     Dir.mktmpdir do |dir|
       bin = File.join(dir, "msys64", "clangarm64", "bin")
@@ -231,9 +231,8 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
 
       windows_ruby(dir, Builder.new(platform: "aarch64-mingw-ucrt")).add_dlls(ruby)
 
-      assert_equal %w[libc++.dll libunwind.dll ruby_builtin_dlls], Dir.children(File.join(ruby, "bin")).sort
+      assert_equal %w[libc++.dll libffi-8.dll libunwind.dll libz-1.dll], Dir.children(File.join(ruby, "bin")).sort
       assert_equal "MZ libc++.dll", File.read(File.join(ruby, "bin", "libc++.dll"))
-      assert_equal %w[libffi-8.dll libz-1.dll], Dir.children(File.join(ruby, "bin", "ruby_builtin_dlls")).sort
     end
   end
 

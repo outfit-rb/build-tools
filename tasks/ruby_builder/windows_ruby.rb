@@ -23,20 +23,21 @@ class RubyBuilder
     # libffi's, which this Ruby holds none of, since its own extensions
     # link both statically. The ruby takes them from the pinned MSYS2
     # that built it, the same environment's builds a developer's gem
-    # compiled against, into ruby\bin\ruby_builtin_dlls, which the
-    # launcher and ruby.exe add to the folders Windows looks in for an
-    # extension's DLLs (windows.c, add_builtin_dlls).
+    # compiled against, into ruby\bin, beside ruby.exe, the folder where
+    # Windows looks first for the DLLs of an extension ruby.exe loads.
+    # Ruby adds no folder to that search (dln.c loads an extension with
+    # LoadLibraryW, and win32/ruby.manifest names no assembly), so no
+    # extension finds a DLL in a folder below bin, such as RubyInstaller's
+    # ruby_builtin_dlls, which RubyInstaller adds in its start-up code.
     GEM_DLLS = %w[libz-1.dll libffi-8.dll].freeze
 
     # LLVM's C++ runtime, which no Windows computer has, and which a gem's
     # C++ extension that the CLANGARM64 MSYS2's clang++ compiled imports:
     # libc++.dll, which holds libc++abi and libunwind too, and libunwind.dll,
     # for an extension that imports libunwind's functions from it. The ARM64
-    # ruby takes them from the MSYS2 that built it into ruby\bin, beside
-    # ruby.exe, the folder where Windows looks first for the DLLs of an
-    # extension ruby.exe loads. The x64 ruby holds none of GCC's C++
-    # runtime: an extension has it linked in, or its program supplies the
-    # DLLs.
+    # ruby takes them from the MSYS2 that built it into ruby\bin, as it
+    # takes GEM_DLLS. The x64 ruby holds none of GCC's C++ runtime: an
+    # extension has it linked in, or its program supplies the DLLs.
     CXX_RUNTIME = { "aarch64-mingw-ucrt" => %w[libc++.dll libunwind.dll] }.freeze
 
     # Ruby's configure takes cc for CC on MinGW, then, for a bare cc,
@@ -126,14 +127,12 @@ class RubyBuilder
       File.foreach(File.join(ruby_build_dir, "sources", "ruby", "gems", "bundled_gems")).filter_map { |line| line[/\A[^#\s]+/] }
     end
 
-    # Copies GEM_DLLS from the MSYS2 into the Ruby tree +ruby+, and the
-    # platform's CXX_RUNTIME.
+    # Copies GEM_DLLS and the platform's CXX_RUNTIME from the MSYS2 into
+    # the bin folder of the Ruby tree +ruby+.
     def add_dlls(ruby)
       bin = File.join(ruby, "bin")
-      builtin = File.join(bin, "ruby_builtin_dlls")
-      FileUtils.mkdir_p(builtin)
-      GEM_DLLS.each { |name| FileUtils.cp(File.join(msys2_bin, name), builtin) }
-      CXX_RUNTIME.fetch(platform, []).each { |name| FileUtils.cp(File.join(msys2_bin, name), bin) }
+      FileUtils.mkdir_p(bin)
+      [*GEM_DLLS, *CXX_RUNTIME.fetch(platform, [])].each { |name| FileUtils.cp(File.join(msys2_bin, name), bin) }
     end
 
     # Fails unless a C++ extension compiled against the ruby at +stage+

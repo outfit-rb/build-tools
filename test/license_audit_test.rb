@@ -231,9 +231,9 @@ class LicenseAuditTest < Minitest::Test
     TestReaders.need(self, :pe)
     tree = Dir.mktmpdir("license-audit-windows")
     FileUtils.mkdir_p(File.join(tree, "lib/ruby/4.1.0+6"))
-    FileUtils.mkdir_p(File.join(tree, "bin/ruby_builtin_dlls"))
-    File.binwrite(File.join(tree, "bin/ruby_builtin_dlls/libz-1.dll"), Binaries.pe(needed: %w[KERNEL32.dll], payload: LicenseEvidence.of("zlib-msys2-dll")))
-    File.binwrite(File.join(tree, "bin/ruby_builtin_dlls/libffi-8.dll"), Binaries.pe(needed: %w[KERNEL32.dll], payload: LicenseEvidence.of("libffi-msys2-dll")))
+    FileUtils.mkdir_p(File.join(tree, "bin"))
+    File.binwrite(File.join(tree, "bin/libz-1.dll"), Binaries.pe(needed: %w[KERNEL32.dll], payload: LicenseEvidence.of("zlib-msys2-dll")))
+    File.binwrite(File.join(tree, "bin/libffi-8.dll"), Binaries.pe(needed: %w[KERNEL32.dll], payload: LicenseEvidence.of("libffi-msys2-dll")))
     audit_run = LicenseAudit.new(platform: "x64-mingw-ucrt", tree:, outfit: "0.0.0", readers: TestReaders.all)
     notices = LicenseAudit::Notices.new(audit_run.call, origin: ORIGIN, map: audit_run.map, version: audit_run.ruby_version, legal: LEGAL)
     text = notices.text

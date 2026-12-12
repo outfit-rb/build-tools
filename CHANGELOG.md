@@ -18,6 +18,10 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** each Windows ruby holds `libz-1.dll` and `libffi-8.dll`, the DLLs that a gem's extension compiled against MSYS2's zlib or libffi imports, in `bin/`, beside `ruby.exe` and Ruby's DLL, and has no `bin/ruby_builtin_dlls/`, where no extension found them. Such an extension loads through `bin/ruby.exe` with nothing of MSYS2 on `PATH`, and through a program that embeds Ruby's DLL from `bin/`, or that gives `bin/` to `SetDllDirectoryW`. A caller's `pins` declares the two DLLs at their paths in `bin/` in `licenses.yml`, as this repository's entries `zlib-msys2-dll` and `libffi-msys2-dll` do; with their old paths, the license audit fails the Windows rubies.
+
 ## [0.7.1] - 2026-12-12
 
 ### Fixed

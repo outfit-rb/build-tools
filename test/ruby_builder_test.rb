@@ -741,7 +741,7 @@ class RubyBuilderTest < Minitest::Test
         bin/ruby.exe
         bin/rubyw.exe
         bin/x64-ucrt-ruby400.dll
-        bin/ruby_builtin_dlls/libz-1.dll
+        bin/libz-1.dll
         bin/bundle
         bin/bundle.bat
         bin/gem.cmd
@@ -769,8 +769,8 @@ class RubyBuilderTest < Minitest::Test
         bin/bundle
         bin/bundle.bat
         bin/gem.cmd
+        bin/libz-1.dll
         bin/ruby.exe
-        bin/ruby_builtin_dlls/libz-1.dll
         bin/rubyw.exe
         bin/x64-ucrt-ruby400.dll
         include/ruby-4.0.0/ruby.h
