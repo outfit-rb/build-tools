@@ -186,21 +186,16 @@ class RubyBuilderMsys2Test < Minitest::Test
     assert_empty RubyBuilder::RubyBuild::Relocatable.openssl_make
   end
 
-  # Windows' Ruby keeps its CA bundle where RubyInstaller's keeps one, and
-  # its openssl.rb points OpenSSL there unless SSL_CERT_FILE names another
-  # file, so an app finds its certificates with no folder of OpenSSL's own.
-  def test_a_windows_ruby_reads_the_ca_bundle_it_carries
+  # Windows' Ruby keeps its CA bundle in its library folder, where its
+  # openssl.rb, from Outfit's patches to Ruby's source, points OpenSSL
+  # unless SSL_CERT_FILE names another file, so an app finds its
+  # certificates with no folder of OpenSSL's own.
+  def test_a_windows_ruby_keeps_its_ca_bundle_in_its_library_folder
     Dir.mktmpdir do |prefix|
       lib = File.join(prefix, "lib", "ruby", "4.1.0+5")
       FileUtils.mkdir_p(lib)
-      File.write(File.join(lib, "openssl.rb"), "require 'openssl.so'\n")
-      certificates = RubyBuilder::WindowsRuby::Certificates
 
-      certificates.edit_ruby(File.join(prefix, "lib", "ruby"))
-
-      assert_equal File.join(lib, "etc", "ssl", "cert.pem"), certificates.bundle(prefix)
-      assert_equal "ENV[\"PORTABLE_RUBY_SSL_CERT_FILE\"] = ENV[\"SSL_CERT_FILE\"] || " \
-        "File.join(RbConfig::CONFIG[\"rubylibdir\"], \"etc\", \"ssl\", \"cert.pem\")\nrequire 'openssl.so'\n", File.read(File.join(lib, "openssl.rb"))
+      assert_equal File.join(lib, "etc", "ssl", "cert.pem"), RubyBuilder::WindowsRuby::BUNDLE.call(prefix)
     end
   end
 end

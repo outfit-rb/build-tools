@@ -10,8 +10,8 @@ class RubyBuilder
   # left is reused only when nothing it is built from has changed. A
   # ruby's inputs are the pins (inputs/sources.yml), the rest of
   # inputs/ (the notices, the license records, and OpenSSL's
-  # configuration), Outfit's patches to Ruby's source and the code that
-  # applies them (the patches submodule), the build tasks and the parts of
+  # configuration), Outfit's patches to Ruby's source and to OpenSSL's and
+  # the code that applies them (the patches submodule), the build tasks and the parts of
   # lib/ they use, the platform, the computer that builds, and
   # the toolchain's versions. No version of Outfit's is among them:
   # nothing a ruby holds names one.
@@ -21,7 +21,7 @@ class RubyBuilder
     INPUTS = {
       "pins" => %w[inputs/sources.yml],
       "inputs" => %w[inputs/**/*],
-      "patches" => %w[patches/lib/series.rb patches/*/series.yml patches/*/*.patch],
+      "patches" => %w[patches/lib/series.rb patches/*/series.yml patches/*/*.patch patches/openssl/*/series.yml patches/openssl/*/*.patch],
       "build tasks" => %w[
         tasks/ruby_builder.rb
         tasks/ruby_builder/**/*.rb

@@ -7,7 +7,7 @@ A ruby is what a release of rubies, such as one of outfit-rb/builds', publishes 
 | Step | Where |
 | - | - |
 | Every input, by version and SHA-256, Ruby's source as one pin | `inputs/sources.yml`, moved by the pin watch (`inputs/upstreams.yml`, `tasks/pin_watch.rb`, `tasks/pin_move.rb`), or a caller's ([What a caller declares](#what-a-caller-declares)), moved by `pins.yml` ([How a caller's pins move](#how-a-callers-pins-move)) |
-| Outfit's changes to Ruby's source, as a series per platform for each line of Ruby | the `patches` submodule, outfit-rb/patches, or a caller's, applied by `RubyBuilder::Patches` |
+| Outfit's changes to Ruby's source and to OpenSSL's, as a series per platform for each line of Ruby and each line of OpenSSL | the `patches` submodule, outfit-rb/patches, or a caller's, applied by `RubyBuilder::Patches` |
 | Building one platform's ruby on a computer of that platform | `RubyBuilder` (`tasks/ruby_builder.rb`), with a recipe per system: `Darwin`, `Linux`, `Musl`, `Windows`, `IOS`, and `Android` under `tasks/ruby_builder/` |
 | Auditing its licenses, and writing its notices, SBOM, and the source of its LGPL libraries | `LicenseAudit`, against `inputs/licenses.yml` ([License audit](license-audit.md)) |
 | Naming the files a release publishes | `ReleaseName` (`tasks/release_name.rb`) |

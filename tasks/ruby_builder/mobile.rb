@@ -241,8 +241,7 @@ class RubyBuilder
     end
 
     # Prunes the Ruby installed in +root+ as a desktop ruby prunes
-    # Ruby, and has its openssl.rb point OpenSSL at the ruby's CA
-    # certificates (Certificates).
+    # Ruby.
     private def finish_tree(root)
       ruby = File.join(root, "lib", "ruby")
       # Every bundled gem, as Ruby's own install puts them in a desktop's
@@ -251,7 +250,6 @@ class RubyBuilder
       # (lib/win32/registry.rb, line 166 at 0.1.2): requiring it raises
       # Fiddle::DLError on a phone as on a desktop.
       Pruning.prune(ruby, bundled_gems)
-      Certificates.point_openssl_rb(ruby)
     end
 
     # The bundled gems the Ruby's own source lists (Pruning.bundled_gems),
@@ -398,15 +396,16 @@ class RubyBuilder
     end
 
     # OpenSSL with its own target for the platform, no shared library, no
-    # programs, tests, or documents, and no loadable modules, reading its
-    # CA certificates from the variable rv-ruby's OpenSSL reads them from
-    # (Certificates).
+    # programs, tests, or documents, and no loadable modules, from its
+    # source with the platform's series of Outfit's patches (Patches),
+    # which has it read its CA certificate file from the variable the
+    # ruby's openssl.rb sets.
     private def build_openssl(target)
       prefix = File.join(@build_dir, target.name, "openssl")
       return prefix if File.file?(File.join(prefix, "lib", "libssl.a"))
 
       source = unpack(pin("openssl"), "#{target.name}-openssl")
-      Certificates.rename_variable(source)
+      Patches.apply_openssl(source, @builder.platform.name, pin("openssl").fetch("version"))
       logged("#{target.name}-openssl-configure", "./Configure", target.openssl, "no-shared", "no-tests", "no-apps", "no-docs",
         "no-module", *openssl_options(target), "--prefix=#{prefix}", "--libdir=lib", chdir: source, env: openssl_environment(target))
       logged("#{target.name}-openssl-make", "make", "-j#{Etc.nprocessors}", "build_libs", chdir: source, env: openssl_environment(target))
@@ -416,7 +415,7 @@ class RubyBuilder
 
     # Writes the pinned CA bundle into the folder +libexec+ as cert.pem
     # (CaBundle), where a desktop ruby keeps the same bundle and
-    # openssl.rb points OpenSSL (Certificates).
+    # openssl.rb, from Outfit's patches, points OpenSSL.
     private def copy_certificates(libexec)
       certificates = pin("ca-certificates")
       CaBundle.write(@builder.fetch(certificates.fetch("url"), certificates.fetch("sha256")), File.join(libexec, "cert.pem"))

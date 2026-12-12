@@ -74,6 +74,72 @@ class MobileRubyTest < Minitest::Test
     assert_equal %w[arm64-darwin x86_64-linux], pins.fetch("ndk").fetch("hosts").keys.sort
   end
 
+  # Records each command and answers a download with its file name, for
+  # a phone's recipe that builds a pinned source; tar unpacks OpenSSL's
+  # tarball as the files of +lines+, by path.
+  class PinnedPhone
+    attr_reader :ran, :sources, :platform
+
+    def initialize(platform, lines)
+      @platform = RubyBuilder.platform(platform)
+      @sources = YAML.safe_load_file(File.join(RubyBuilder::ROOT, "inputs", "sources.yml"))
+      @lines = lines
+      @ran = []
+    end
+
+    def fetch(url, _sha256) = File.basename(url)
+
+    def run(*command, **)
+      @ran << command
+      return unless command.first == "tar"
+
+      @lines.each do |path, text|
+        file = File.join(command[command.index("-C") + 1], path)
+        FileUtils.mkdir_p(File.dirname(file))
+        File.write(file, text)
+      end
+    end
+  end
+
+  # Each phone's OpenSSL is built from its source with the platform's
+  # series of Outfit's patches to OpenSSL's source, and a source the
+  # series doesn't apply to stops the build before OpenSSL's Configure,
+  # naming the patch.
+  def test_a_phones_openssl_takes_its_series_of_outfits_patches
+    version = RubyBuilder.new(platform: mobile("android")).sources.dig("mobile", "openssl", "version")
+    series = Series.load(File.join(RubyBuilder::Patches::OPENSSL, version[/\A\d+\.\d+/]), "android")
+    header = File.join("include", "internal", "common.h")
+    context = series.patches.flat_map { |patch| File.readlines(patch).grep(/\A[ -]/).reject { |line| line.start_with?("--- ") } }.join.gsub(/^./, "")
+
+    built = openssl_built("android", header => context)
+    assert_includes File.read(File.join(built.source, header)), %(#define X509_CERT_FILE_EVP "PORTABLE_RUBY_SSL_CERT_FILE"\n)
+    assert(built.builder.ran.any? { |command| command.include?("./Configure") })
+
+    error = assert_raises(RuntimeError) { openssl_built("android", header => "#define X509_CERT_FILE_EVP \"SSL_CERT_FILE\"\n") }
+    assert_match(/\AOutfit's patches for android do not apply to OpenSSL #{Regexp.escape(version)}: portable-ruby-ssl-cert-file\.patch does not apply/,
+      error.message)
+  end
+
+  Built = Data.define(:source, :builder)
+
+  # Builds the first target's OpenSSL for the phone +name+ from a source
+  # of the files +lines+ holds, with no NDK, in a folder that lasts while
+  # the test runs, and returns OpenSSL's source and the commands run.
+  private def openssl_built(name, lines)
+    dir = Dir.mktmpdir
+    @folders = [*@folders, dir]
+    builder = PinnedPhone.new(name, lines)
+    recipe = RubyBuilder::Android.new(builder:, build_dir: dir)
+    recipe.define_singleton_method(:openssl_environment) { |_target| {} }
+    target = RubyBuilder::Mobile::PLATFORMS.fetch(name).targets.first
+    recipe.__send__(:build_openssl, target)
+    Built.new(source: File.join(dir, "sources", "#{target.name}-openssl"), builder:)
+  end
+
+  def teardown
+    FileUtils.rm_rf(@folders) if @folders
+  end
+
   # A mobile ruby ships no LGPL library, so its release carries the
   # ruby, its SBOM, and its NOTICES.
   def test_a_release_publishes_each_mobile_runtime_with_its_sbom_and_notices

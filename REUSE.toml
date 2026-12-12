@@ -18,13 +18,13 @@ SPDX-License-Identifier = "CC-BY-SA-4.0"
 
 # What ends up in a ruby: the files whose text the build copies into
 # every ruby (its notices and SBOM, written from the license map; the
-# lines its openssl.rb gains; the header of its CA bundle; the bundle
+# header of its CA bundle; the bundle
 # identifiers, manifest, and outfit.links of a phone's ruby), so that
 # anyone who takes a ruby owes nothing for it. A snippet of another
 # project's code in them keeps its own license.
 [[annotations]]
 path = ["inputs/licenses.yml", "inputs/notices/outfit/**", "tasks/license_audit/notices.rb", "tasks/license_audit/spdx.rb",
-  "tasks/ruby_builder/ca_bundle.rb", "tasks/ruby_builder/certificates.rb", "tasks/ruby_builder/system_certificates.rb", "tasks/ruby_builder/ios.rb",
+  "tasks/ruby_builder/ca_bundle.rb", "tasks/ruby_builder/ios.rb",
   "tasks/ruby_builder/android.rb", "tasks/ruby_builder/mobile.rb"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 setdef"

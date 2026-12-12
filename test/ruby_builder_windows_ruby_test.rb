@@ -190,10 +190,9 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
   def test_the_openssl_configure_command_takes_the_options_the_build_is_given
     Dir.mktmpdir do |dir|
       builder = Builder.new
-      certificates = Module.new { def self.edit_openssl(_source) = nil }
       pins = { "openssl" => { "url" => "https://example.com/openssl.tar.gz", "sha256" => "0" * 64 } }
       build = RubyBuilder::RubyBuild.new(builder:, build_dir: dir, pins:, openssl_target: "mingwarm64",
-        openssl_options: %w[no-asm --config=/mingwarm64.conf], certificates:, library: RubyBuilder::RubyBuild::Shared)
+        openssl_options: %w[no-asm --config=/mingwarm64.conf], library: RubyBuilder::RubyBuild::Shared)
 
       build.__send__(:build_openssl, File.join(dir, "deps"))
 

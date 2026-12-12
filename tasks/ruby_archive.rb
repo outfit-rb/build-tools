@@ -168,7 +168,6 @@ class RubyArchive
     RubyBuilder::RubyBuild.new(builder: @builder, build_dir:, pins:, series: @platform.name,
       openssl_target: OPENSSL_TARGETS.fetch(@platform.name), options:, library_path: xcrypt,
       ldflags: linux? ? ["-static-libgcc", *RubyBuilder::Hardening::RUBY_LINK.fetch(:glibc)].join(" ") : nil,
-      certificates: RubyBuilder::SystemCertificates,
       env: environment(xcrypt), make_options: linux? ? RubyBuilder::RubyBuild::Relocatable::PIE : [])
   end
 

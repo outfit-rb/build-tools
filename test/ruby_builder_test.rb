@@ -900,12 +900,19 @@ class RubyBuilderTest < Minitest::Test
   end
 
   # Pinned commands whose tar writes the lines of Ruby's and OpenSSL's
-  # sources the musl recipe edits, and that stop at Ruby's configure.
-  # Ruby's source holds, besides, the lines that the platform's series
-  # of Outfit's patches changes, as each patch's diff has them, so that
-  # git applies the series as it does to the pinned source.
+  # sources that the platform's series of Outfit's patches to each
+  # changes, as each patch's diff has them, so that git applies each
+  # series as it does to the pinned source, and that stop at Ruby's
+  # configure. Ruby's source holds, besides, a line the musl recipe
+  # reads. With +openssl+ false, OpenSSL's source holds none of the lines
+  # its series changes.
   class UnpackedMusl < Pinned
     Configured = Class.new(StandardError)
+
+    def initialize(sources, openssl: true)
+      super(sources)
+      @openssl = openssl
+    end
 
     def run(*command, chdir: nil, **)
       super
@@ -917,19 +924,19 @@ class RubyBuilderTest < Minitest::Test
 
     private def write(folder)
       if folder.end_with?("openssl")
-        FileUtils.mkdir_p(File.join(folder, "include", "internal"))
-        File.write(File.join(folder, "include", "internal", "common.h"), "getenv(\"SSL_CERT_FILE\")\n")
+        version = sources.dig("musl-ruby", "openssl", "version")
+        write_patched_lines(folder, File.join(RubyBuilder::Patches::OPENSSL, version[/\A\d+\.\d+/])) if @openssl
       elsif folder.end_with?("ruby")
-        write_patched_lines(folder)
+        write_patched_lines(folder, File.join(RubyBuilder::Patches::FOLDER, sources.dig("ruby", "version")[/\A\d+\.\d+/]))
         File.write(File.join(folder, "thread.c"),
           "    if (threadptr_initialized(target_th) && target_th->has_dedicated_nt) {\n")
       end
     end
 
-    # Writes into +folder+ each file x86_64-linux-musl's series changes,
-    # holding the lines its hunks match, in order.
-    private def write_patched_lines(folder)
-      line = File.join(RubyBuilder::Patches::FOLDER, sources.dig("ruby", "version")[/\A\d+\.\d+/])
+    # Writes into +folder+ each file x86_64-linux-musl's series in the
+    # line folder +line+ changes, holding the lines its hunks match, in
+    # order.
+    private def write_patched_lines(folder, line)
       files = Hash.new { |hash, file| hash[file] = +"" }
       Series.load(line, "x86_64-linux-musl").patches.each do |patch|
         file = nil
@@ -960,6 +967,31 @@ class RubyBuilderTest < Minitest::Test
       assert_raises(UnpackedMusl::Configured) { recipe.__send__(:unpack_ruby) }
       assert_equal "    if (threadptr_initialized(target_th) && target_th->has_dedicated_nt) {\n",
         File.read(File.join(dir, "sources", "ruby", "thread.c"))
+    end
+  end
+
+  # The musl ruby's OpenSSL is built from its source with the platform's
+  # series of Outfit's patches to OpenSSL's source, and a source that
+  # the series doesn't apply to stops the build before OpenSSL's
+  # Configure, naming the patch.
+  def test_a_musl_rubys_openssl_takes_its_series_of_outfits_patches
+    sources = YAML.safe_load_file(File.join(RubyBuilder::ROOT, "inputs", "sources.yml"))
+    version = Regexp.escape(sources.dig("musl-ruby", "openssl", "version"))
+    Dir.mktmpdir do |dir|
+      commands = UnpackedMusl.new(sources)
+      commands.define_singleton_method(:platform) { Outfit::Platform.find("x86_64-linux-musl") }
+
+      assert_raises(UnpackedMusl::Configured) { RubyBuilder::Musl.new(builder: commands, build_dir: dir).__send__(:unpack_ruby) }
+      assert_includes File.read(File.join(dir, "sources", "openssl", "include", "internal", "common.h")),
+        %(#define X509_CERT_FILE_EVP "PORTABLE_RUBY_SSL_CERT_FILE"\n)
+    end
+    Dir.mktmpdir do |dir|
+      commands = UnpackedMusl.new(sources, openssl: false)
+      commands.define_singleton_method(:platform) { Outfit::Platform.find("x86_64-linux-musl") }
+
+      error = assert_raises(RuntimeError) { RubyBuilder::Musl.new(builder: commands, build_dir: dir).__send__(:unpack_ruby) }
+      assert_match(/\AOutfit's patches for x86_64-linux-musl do not apply to OpenSSL #{version}: /, error.message)
+      refute(commands.ran.any? { |command| command.include?("./Configure") })
     end
   end
 

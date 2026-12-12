@@ -70,7 +70,7 @@ class RubyBuilder
       # GCC's C++ driver on x64 (CXX_OPTIONS).
       prefix = RubyBuild.new(builder: @builder, build_dir: ruby_build_dir, pins:, series: platform, openssl_target: OPENSSL_TARGETS.fetch(platform),
         openssl_options:,
-        library: RubyBuild::Shared, runner: @msys2, certificates: Certificates, options: ["--target=#{@msys2.chost}", *CXX_OPTIONS.fetch(platform, []), *("--enable-zjit" if rust)],
+        library: RubyBuild::Shared, runner: @msys2, bundle: BUNDLE, options: ["--target=#{@msys2.chost}", *CXX_OPTIONS.fetch(platform, []), *("--enable-zjit" if rust)],
         env: rust ? { "PATH" => File.join(rust, "bin") } : {}, ldflags: [*("-static-libgcc" if platform == "x64-mingw-ucrt"), *Hardening::RUBY_LINK.fetch(:windows)].join(" ")).call
       forget_libraries(prefix)
       strip_debug(prefix)
@@ -249,32 +249,15 @@ class RubyBuilder
       end
     end
 
-    # How this Ruby finds its CA certificates: in the bundle it carries,
+    # Where the Ruby at a prefix keeps its CA bundle:
     # lib/ruby/ABI/etc/ssl/cert.pem (to which installed.yml's Windows
-    # delivery adds an authority), unless SSL_CERT_FILE names another, and
-    # never in
+    # delivery adds an authority), where the Windows series' openssl.rb
+    # points OpenSSL unless SSL_CERT_FILE names another, and never in
     # OpenSSL's compiled-in folder (Shared), which an app run without an
-    # installer does not have. OpenSSL reads the file from a variable of
-    # its own, renamed as Certificates renames it, which openssl.rb sets
-    # before it loads openssl.so.
-    module Certificates
-      def self.bundle(prefix)
-        ruby = File.join(prefix, "lib", "ruby")
-        File.join(ruby, RubyBuilder.ruby_abi(ruby), "etc", "ssl", "cert.pem")
-      end
-
-      def self.edit_openssl(source) = RubyBuilder::Certificates.rename_variable(source)
-
-      def self.edit_ruby(ruby)
-        openssl_rb = File.join(ruby, RubyBuilder.ruby_abi(ruby), "openssl.rb")
-        text = File.read(openssl_rb)
-        raise "#{openssl_rb} no longer requires 'openssl.so'" unless text.include?("require 'openssl.so'")
-
-        File.write(openssl_rb, text.sub("require 'openssl.so'", <<~RUBY.chomp))
-          ENV["#{RubyBuilder::Certificates::VARIABLE}"] = ENV["SSL_CERT_FILE"] || File.join(RbConfig::CONFIG["rubylibdir"], "etc", "ssl", "cert.pem")
-          require 'openssl.so'
-        RUBY
-      end
+    # installer does not have.
+    BUNDLE = lambda do |prefix|
+      ruby = File.join(prefix, "lib", "ruby")
+      File.join(ruby, RubyBuilder.ruby_abi(ruby), "etc", "ssl", "cert.pem")
     end
 
     private def ruby_build_dir

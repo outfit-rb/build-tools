@@ -7,7 +7,7 @@ require "zlib"
 
 class RubyBuilder
   # The CA bundle each ruby holds, which its OpenSSL verifies TLS
-  # connections against wherever Certificates or SystemCertificates
+  # connections against wherever the openssl.rb of Outfit's patches
   # points it there: made from the file that the pin ca-certificates of
   # inputs/sources.yml downloads, and written where the ruby keeps its
   # bundle. RubyBuild writes it into the Ruby it builds for a desktop,

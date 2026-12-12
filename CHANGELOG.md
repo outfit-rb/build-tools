@@ -19,6 +19,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** `rubies.yml` builds each ruby's OpenSSL from its source with the platform's series in the caller's `patches` of the line of the OpenSSL that `sources.yml` pins, such as `openssl/3.5` for OpenSSL 3.5.10, and takes the lines of each ruby's `openssl.rb` that tell OpenSSL where its CA certificates are from the platform's series of Ruby's line, as it takes every other change to Ruby's source. It made both changes in code before. A caller's `patches` needs outfit-rb/patches at 6906e34 or a later commit: at an earlier commit with no `openssl/`, every build fails at OpenSSL, and at d9e8930, which has `openssl/` and no patches to `openssl.rb`, the OpenSSL of the musl Linux, Windows, and phone rubies would trust neither the CA certificates the ruby carries nor the file in `SSL_CERT_FILE`. Each ruby trusts the same CA certificates as it did, and `SSL_CERT_FILE` has the same effect.
+
 ## [0.8.10] - 2026-12-12
 
 ### Fixed

@@ -89,7 +89,8 @@ class RubyBuilderIOSRubiesTest < Minitest::Test
     patches/lib/series.rb
     patches/4.1/series.yml
     patches/4.1/setproctitle-phones.patch
-    tasks/ruby_builder/certificates.rb
+    patches/openssl/3.5/series.yml
+    patches/openssl/3.5/portable-ruby-ssl-cert-file.patch
     tasks/ruby_builder/recipe.rb
     tasks/ruby_builder.rb
     tasks/download_cache.rb

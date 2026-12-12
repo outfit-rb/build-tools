@@ -3,12 +3,14 @@
 require_relative "../../patches/lib/series"
 
 class RubyBuilder
-  # Outfit's patches to Ruby's source, from the patches submodule, which
-  # pins outfit-rb/patches by commit: each line of Ruby's patches in a
-  # folder named for it, such as 4.1, with each platform's series in
-  # its series.yml.
+  # Outfit's patches to Ruby's source and to OpenSSL's, from the patches
+  # submodule, which pins outfit-rb/patches by commit: each line of Ruby's
+  # patches in a folder named for it, such as 4.1, and each line of
+  # OpenSSL's in a folder of OPENSSL, such as 3.5, with each platform's
+  # series in its series.yml.
   module Patches
     FOLDER = File.join(ROOT, "patches")
+    OPENSSL = File.join(FOLDER, "openssl")
 
     # Applies +platform+'s series of the line of +name+'s version +version+
     # (4.1 for 4.1.0-dev) in +lines+, the folder of the lines of +name+'s
@@ -21,5 +23,10 @@ class RubyBuilder
     rescue Series::Failure => e
       raise "Outfit's patches for #{platform} do not apply to #{name} #{version}: #{e.message}"
     end
+
+    # Applies +platform+'s series of the line of OpenSSL's version
+    # +version+ (3.5 for every 3.5 release) to OpenSSL's unpacked source
+    # +source+, as .apply does.
+    def self.apply_openssl(source, platform, version) = apply(source, platform, version, lines: OPENSSL, name: "OpenSSL")
   end
 end

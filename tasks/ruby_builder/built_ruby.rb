@@ -39,16 +39,16 @@ class RubyBuilder
         tasks/ruby_builder.rb
         tasks/ruby_builder/built_ruby.rb
         tasks/ruby_builder/ca_bundle.rb
-        tasks/ruby_builder/certificates.rb
         tasks/ruby_builder/linux.rb
         tasks/ruby_builder/mobile.rb
         tasks/ruby_builder/patches.rb
         tasks/ruby_builder/pruning.rb
         tasks/ruby_builder/ruby_build.rb
-        tasks/ruby_builder/system_certificates.rb
         patches/lib/series.rb
         patches/*/series.yml
         patches/*/*.patch
+        patches/openssl/*/series.yml
+        patches/openssl/*/*.patch
         lib/outfit/binary.rb
         lib/outfit/binary/**/*.rb
         lib/outfit/download.rb
@@ -64,7 +64,6 @@ class RubyBuilder
         tasks/download_cache.rb
         tasks/ruby_builder.rb
         tasks/ruby_builder/built_ruby.rb
-        tasks/ruby_builder/certificates.rb
         tasks/ruby_builder/ios_cross_build.rb
         tasks/ruby_builder/mobile.rb
         tasks/ruby_builder/recipe.rb
@@ -72,6 +71,8 @@ class RubyBuilder
         patches/lib/series.rb
         patches/*/series.yml
         patches/*/*.patch
+        patches/openssl/*/series.yml
+        patches/openssl/*/*.patch
         lib/outfit/download.rb
       ],
     }.freeze

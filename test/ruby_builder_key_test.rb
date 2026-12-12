@@ -13,6 +13,7 @@ class RubyBuilderKeyTest < Minitest::Test
     "tasks/ruby_builder/linux.rb" => "# linux\n",
     "lib/outfit/download.rb" => "# download\n",
     "patches/4.1/umask-permission-bits.patch" => "Subject: umask\n",
+    "patches/openssl/3.5/portable-ruby-ssl-cert-file.patch" => "Subject: variable\n",
   }.freeze
 
   def setup
@@ -78,6 +79,15 @@ class RubyBuilderKeyTest < Minitest::Test
   def test_a_changed_patch_names_the_patches
     recorded = key.to_json
     write("patches/4.1/umask-permission-bits.patch", "Subject: umask, changed\n")
+
+    assert_equal("its patches changed since it was built", key.mismatch(recorded))
+  end
+
+  # A ruby's OpenSSL holds its platform's series of Outfit's patches to
+  # OpenSSL's source, so a patch of those that changed builds it again.
+  def test_a_changed_patch_to_openssl_names_the_patches
+    recorded = key.to_json
+    write("patches/openssl/3.5/portable-ruby-ssl-cert-file.patch", "Subject: variable, changed\n")
 
     assert_equal("its patches changed since it was built", key.mismatch(recorded))
   end

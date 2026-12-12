@@ -10,9 +10,10 @@ class RubyBuilder
   # that finds its library from the program that holds it, YJIT, every
   # extension a shared object, and OpenSSL, libyaml, libffi, and zlib
   # built from their pins and linked statically into the extensions that
-  # use them, with the pinned CA bundle as libexec/cert.pem (CaBundle),
-  # found as rv-ruby finds them (Certificates) or as the computer's own
-  # programs do (SystemCertificates). The musl recipe builds its Ruby
+  # use them, with the pinned CA bundle as libexec/cert.pem (CaBundle).
+  # Ruby and OpenSSL each take the platform's series of Outfit's patches
+  # (Patches), which have openssl.rb tell OpenSSL where the CA
+  # certificates are. The musl recipe builds its Ruby
   # with it, and RubyArchive the Ruby of the macOS and glibc Linux
   # rubies. On Windows it
   # builds Ruby's DLL instead (Shared), in an MSYS2 of the build's own
@@ -75,23 +76,23 @@ class RubyBuilder
 
     # +pins+ holds the pins of ruby, openssl, libyaml, libffi, zlib, and
     # ca-certificates; +series+ names the platform whose series of
-    # Outfit's patches Ruby takes (Patches), or nil for none;
+    # Outfit's patches Ruby and OpenSSL take (Patches), or nil for none;
     # +openssl_target+ is OpenSSL's Configure target and +openssl_options+
     # the options beyond the common ones that Configure takes; +options+ are
     # configure options beyond the common ones, and +ldflags+ the LDFLAGS
     # Ruby links with, or +nil+ for none (macOS). A +library_path+ names a prefix of other libraries
     # Ruby's configure may find (libxcrypt's, on glibc Linux), and +env+
     # sets variables of every step's environment (the Rust compiler's
-    # PATH, say). +certificates+ edits OpenSSL's source and Ruby's
-    # openssl.rb for how the Ruby finds CA certificates: Certificates, as
-    # rv-ruby finds them, or SystemCertificates. +library+ is how
+    # PATH, say). +bundle+ gives, from the prefix, where the Ruby keeps
+    # its CA bundle, which the platform's openssl.rb points OpenSSL at,
+    # or is nil for libexec/cert.pem. +library+ is how
     # Ruby is built, Relocatable or Shared, and +runner+ runs each step and
     # gives each path as its programs read it: the builder itself
     # (RubyBuilder#run and #path), or an Msys2. +make_options+ are
     # variables make takes beside the Makefile's, when it builds and when
     # it installs.
     def initialize(builder:, build_dir:, pins:, openssl_target:, series: nil, openssl_options: [], options: [], ldflags: "-static-libgcc",
-      library_path: nil, env: {}, certificates: Certificates, library: Relocatable, runner: builder, make_options: []
+      library_path: nil, env: {}, bundle: nil, library: Relocatable, runner: builder, make_options: []
     )
       @builder = builder
       @build_dir = build_dir
@@ -103,7 +104,7 @@ class RubyBuilder
       @ldflags = ldflags
       @library_path = library_path
       @env = env
-      @certificates = certificates
+      @bundle = bundle
       @library = library
       @runner = runner
       @make_options = make_options
@@ -127,14 +128,13 @@ class RubyBuilder
       logged("ruby-install", "make", "install-nodoc", *@make_options, chdir: source, env:)
       ca = @pins.fetch("ca-certificates")
       CaBundle.write(@builder.fetch(ca.fetch("url"), ca.fetch("sha256")), bundle(prefix))
-      @certificates.edit_ruby(File.join(prefix, "lib", "ruby"))
       prefix
     end
 
-    # Where the Ruby at +prefix+ keeps its CA bundle: where +certificates+
-    # says, when it says, or else libexec/cert.pem.
+    # Where the Ruby at +prefix+ keeps its CA bundle: where +bundle+
+    # says, when there is one, or else libexec/cert.pem.
     private def bundle(prefix)
-      @certificates.respond_to?(:bundle) ? @certificates.bundle(prefix) : File.join(prefix, "libexec", "cert.pem")
+      @bundle ? @bundle.call(prefix) : File.join(prefix, "libexec", "cert.pem")
     end
 
     # With Mobile::NO_GIT, the build takes the bundled gems the pinned
@@ -186,8 +186,9 @@ class RubyBuilder
     end
 
     private def build_openssl(prefix)
-      source = unpack(@pins.fetch("openssl"), "openssl")
-      @certificates.edit_openssl(source)
+      openssl = @pins.fetch("openssl")
+      source = unpack(openssl, "openssl")
+      Patches.apply_openssl(source, @series, openssl.fetch("version")) if @series
       logged("openssl-configure", "./Configure", @openssl_target, "no-shared", "no-tests", "no-apps", "no-docs", "no-module",
         *@openssl_options, *@library.openssl, "--prefix=#{@runner.path(prefix)}", "--libdir=lib", chdir: source)
       logged("openssl-make", "make", "-j#{Etc.nprocessors}", "build_libs", *@library.openssl_make, chdir: source)

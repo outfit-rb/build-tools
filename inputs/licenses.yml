@@ -504,9 +504,10 @@ components:
     sha256:
       "{prefix}libexec/cert.pem": 6c3c82a6b5321a02c2071c8c6faa1e1f33d53ca333d7598ac3baeeb994986e7a
 
-  # jdx/ruby's lookup of CA certificates, which Outfit's build of Ruby
-  # takes (RubyBuilder::SystemCertificates): its lines of
-  # openssl.rb, and its OpenSSL's default certificate file and folder,
+  # jdx/ruby's lookup of CA certificates, which Outfit's patches for
+  # macOS and glibc Linux take (patches/4.1/openssl-bundled-cert-file-fallback.patch
+  # and patches/openssl/3.5/system-default-cert-paths.patch): its lines
+  # of openssl.rb, and its OpenSSL's default certificate file and folder,
   # compiled into the openssl extension. Its version is the jdx/ruby
   # release whose commit the code was taken from.
   - id: jdx-ruby-certificates
