@@ -18,6 +18,8 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-12
+
 ### Added
 
 - `pins.yml` moves the caller's submodule of outfit-rb/patches, the one its calls of `rubies.yml` give as `patches`, to the newest commit of outfit-rb/patches' `trunk` whose CI passed. The move comes after the pin of outfit-rb/build-tools and before the pins of `inputs/`, in a commit of its own, with an entry in the caller's changelog of the commit it moved to and the one it moved from. A caller whose calls of `rubies.yml` give no `patches` has nothing moved, and a run fails when the submodule they give isn't one, or when none of the 100 newest commits of outfit-rb/patches' `trunk` passed its CI.
@@ -91,7 +93,8 @@ part of what a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.3.2...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.3.3...HEAD
+[0.3.3]: https://github.com/outfit-rb/build-tools/releases/tag/v0.3.3
 [0.3.2]: https://github.com/outfit-rb/build-tools/releases/tag/v0.3.2
 [0.3.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.3.1
 [0.3.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.3.0
