@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "tmpdir"
 require_relative "error"
 
 module Outfit
@@ -34,21 +33,6 @@ module Outfit
         readers.read(format, found).each { |path, binary| binaries[path] = with_machine(path, with_assemblies(path, binary)) }
       end
       paths.filter_map { |path| (binary = binaries[path]) && [path, binary] }.to_h
-    end
-
-    def self.parse(files, readers:)
-      compiled = files.select { |_, bytes| format_of(bytes.byteslice(0, 8).to_s) }
-      return {} if compiled.empty?
-
-      Dir.mktmpdir("outfit-binary") do |dir|
-        names = compiled.keys.each_with_index.to_h { |name, index| [File.join(dir, index.to_s), name] }
-        names.each { |path, name| File.binwrite(path, compiled.fetch(name)) }
-        read(names.keys, readers:).transform_keys { |path| names.fetch(path) }
-      end
-    end
-
-    def for?(cpu)
-      architectures.empty? || architectures.include?(cpu)
     end
 
     private_class_method def self.archive # :nodoc:

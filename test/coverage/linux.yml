@@ -52,11 +52,11 @@ lib/outfit/archive.rb:
     missed: 5
 lib/outfit/binary.rb:
   lines:
-    percent: 84.09
-    missed: 7
+    percent: 100.0
+    missed: 0
   branches:
-    percent: 75.0
-    missed: 4
+    percent: 85.71
+    missed: 2
 lib/outfit/binary/objdump.rb:
   lines:
     percent: 96.49

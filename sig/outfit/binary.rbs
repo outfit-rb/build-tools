@@ -142,43 +142,6 @@ module Outfit
     #++
     def self.read: (Array[String] paths, readers: Readers) -> Hash[String, Binary]
 
-    # The Binary of each of +files+ (names, and their bytes) that holds
-    # compiled code, by its name, as #read reads them from a file each.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   files = { "lib/ext.so" => File.binread("ext.so"), "lib/ext.rb" => "require 'ext.so'\n" }
-    #   Outfit::Binary.parse(files, readers: Outfit::Binary::Readers.local("linux")).keys # => ["lib/ext.so"]
-    #--
-    # SPDX-SnippetEnd
-    #++
-    def self.parse: (Hash[String, String] files, readers: Readers) -> Hash[String, Binary]
-
-    # Whether a process on +cpu+ (Outfit::Platform#cpu) could load the
-    # file: when it holds code for that processor, among others in a
-    # universal Mach-O file, or when its #architectures could not be
-    # read, so that no check lets a file off for what its reader did not
-    # say.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   binary.architectures            # => ["aarch64"]
-    #   binary.for?("x86_64")           # => false
-    #--
-    # SPDX-SnippetEnd
-    #++
-    def for?: (String cpu) -> bool
-
     private def self.archive: () -> Binary
 
     # +binary+, with the assemblies the manifest in the PE file at +path+
