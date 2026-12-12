@@ -88,6 +88,12 @@ class PinHoldTest < Minitest::Test
     end
   end
 
+  # The line pin-watch.sh reads each hold from, to keep its issue.
+  def test_a_holds_line_gives_the_name_the_release_and_the_red_run_or_else_the_revert
+    assert_equal "libffi\t3.7.3\t#{RUN}", PinHold.line("libffi", "version" => "3.7.3", "run" => RUN, "revert" => "a" * 40)
+    assert_equal "libffi\t3.7.3\t#{'a' * 40}", PinHold.line("libffi", "version" => "3.7.3", "revert" => "a" * 40)
+  end
+
   def test_runtime_upstreams_yml_ends_with_its_reverted_list
     text = File.read(File.join(ROOT, "inputs/upstreams.yml"))
 

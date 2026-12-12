@@ -100,6 +100,13 @@ class PinHold
     text.sub(LIST, list.empty? ? "reverted: {}\n" : "reverted:\n#{list.join}")
   end
 
+  # The line that gives the hold +hold+ of the pin +name+: the name, the
+  # release, and the red run or else the revert, separated by tabs, as
+  # each task that lists holds prints it for .github/scripts/pin-watch.sh.
+  def self.line(name, hold)
+    [name, hold.fetch("version"), hold["run"] || hold["revert"]].join("\t")
+  end
+
   # The holds inputs/upstreams.yml's +text+ gives, by upstream.
   def self.listed(text)
     YAML.safe_load(text).fetch("reverted") || {}
@@ -134,5 +141,5 @@ if $PROGRAM_NAME == __FILE__
   path = File.join(tools, "inputs/upstreams.yml")
   holds = (args.first == "list") ? PinHold.listed(File.read(path)) : PinHold.read(root, tools:)
   File.write(path, PinHold.render(File.read(path), holds)) unless args.first == "list"
-  holds.sort.each { |name, hold| puts [name, hold.fetch("version"), hold["run"] || hold["revert"]].join("\t") }
+  holds.sort.each { |name, hold| puts PinHold.line(name, hold) }
 end
