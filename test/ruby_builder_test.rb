@@ -114,11 +114,17 @@ class RubyBuilderTest < Minitest::Test
 
   # A pin names mirrors only where RubyBuilder#fetch_pin reads it, so
   # that a mirror is tried: RubyBuilder::Msys2, which reads
-  # MSYS2's base archive, its signature, and the keyring.
+  # MSYS2's base archive, its signature, and the keyring, and
+  # .github/scripts/glibc-ruby.sh, which reads the AlmaLinux 10 Perl
+  # packages through .github/scripts/fetch_pin.rb.
   def test_only_the_pins_fetch_pin_reads_name_mirrors_and_each_is_https
-    mirrored = mirrored_pins(builder("x86_64-linux").sources)
+    sources = builder("x86_64-linux").sources
+    mirrored = mirrored_pins(sources)
+    perls = sources.fetch("almalinux-10-perl").flat_map do |name, pin|
+      pin.key?("platforms") ? pin.fetch("platforms").keys.map { |platform| ["almalinux-10-perl", name, "platforms", platform] } : [["almalinux-10-perl", name]]
+    end
 
-    assert_equal [%w[msys2 base], %w[msys2 base signature], %w[msys2 keyring]], mirrored.keys.sort
+    assert_equal [%w[msys2 base], %w[msys2 base signature], %w[msys2 keyring], *perls].sort, mirrored.keys.sort
     mirrored.each_value do |urls|
       refute_empty urls
       urls.each { |url| assert_match(%r{\Ahttps://}, url) }
@@ -1048,6 +1054,38 @@ class RubyBuilderTest < Minitest::Test
         RubyBuilder::Linux.above_glibc_floor(stage, "2.17", readers: TestReaders.all)
       assert_equal ["lib/ruby/4.1.0+5/x86_64-linux/socket.so (2.41)"],
         RubyBuilder::Linux.above_glibc_floor(stage, "2.34", readers: TestReaders.all)
+    end
+  end
+
+  # Answers getconf GNU_LIBC_VERSION as a computer with glibc +version+
+  # does, for the ruby of +platform+.
+  GlibcComputer = Struct.new(:platform, :version) do
+    def capture(*command)
+      raise "asked #{command.inspect}" unless command == %w[getconf GNU_LIBC_VERSION]
+
+      "glibc #{version}\n"
+    end
+  end
+
+  # A glibc ruby holds the start code of the glibc it is linked against,
+  # so its build fails unless that glibc is the ruby's floor: on
+  # aarch64-linux an older one holds start code without glibc's linking
+  # exception, and a newer one files the floor check would catch anyway.
+  def test_a_glibc_ruby_is_linked_against_the_glibc_of_its_floor
+    Dir.mktmpdir do |stage|
+      FileUtils.mkdir_p(File.join(stage, "bin"))
+      File.binwrite(File.join(stage, "bin", "ruby"), Binaries.elf(needed: %w[libc.so.6], versions: %w[GLIBC_2.2.5 GLIBC_2.34 GLIBC_2.17]))
+      platform = Outfit::Platform.find("aarch64-linux")
+
+      assert_nil RubyBuilder::Linux.check_glibc(stage, "2.39", builder: GlibcComputer.new(platform, "2.39"), readers: TestReaders.all)
+      error = assert_raises(RuntimeError) do
+        RubyBuilder::Linux.check_glibc(stage, "2.39", builder: GlibcComputer.new(platform, "2.28"), readers: TestReaders.all)
+      end
+      assert_equal "aarch64-linux's ruby is built against glibc 2.28, and its floor is glibc 2.39", error.message
+      error = assert_raises(RuntimeError) do
+        RubyBuilder::Linux.check_glibc(stage, "2.28", builder: GlibcComputer.new(platform, "2.28"), readers: TestReaders.all)
+      end
+      assert_equal "these need a glibc newer than 2.28, the floor of aarch64-linux apps: bin/ruby (2.34)", error.message
     end
   end
 

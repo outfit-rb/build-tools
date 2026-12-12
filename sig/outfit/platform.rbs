@@ -37,10 +37,18 @@ module Outfit
     # libruby are built for it, and no file in the ruby may need a newer
     # one (the build of Ruby sets it).
     MACOS_MINIMUM: String
-    # The oldest glibc a Linux ruby runs on: manylinux_2_28's, the image
-    # a glibc ruby is built in, as low as a maintained upstream gives it.
-    # A ruby's build fails if any of its files needs a newer one.
+    # The oldest glibc a glibc Linux ruby runs on, unless
+    # DEFAULT_GLIBC_MINIMUMS raises it for the platform's default ruby:
+    # manylinux_2_28's, the image such a ruby is built in, as low as a
+    # maintained upstream gives it. A ruby's build fails unless it links
+    # against this glibc, and if any of its files needs a newer one.
     GLIBC_MINIMUM: String
+    # The oldest glibc the default ruby of each platform named here runs
+    # on, which is newer than GLIBC_MINIMUM: on aarch64-linux, the first
+    # glibc whose start code, which every program links, carries glibc's
+    # linking exception in a maintained upstream's image (manylinux_2_39).
+    # That platform's opt-in ruby keeps GLIBC_MINIMUM.
+    DEFAULT_GLIBC_MINIMUMS: Hash[String, String]
 
     # The RubyGems platform name, such as <tt>"x86_64-linux"</tt>.
     attr_reader name: String
@@ -187,10 +195,12 @@ module Outfit
     #++
     def musl?: () -> bool
 
-    # The oldest glibc the platform's rubies run on (GLIBC_MINIMUM), or +nil+
-    # for a platform that is not Linux with glibc.
+    # The oldest glibc the platform's default ruby runs on, or with
+    # +opt_in+ its opt-in ruby (GLIBC_MINIMUM, unless
+    # DEFAULT_GLIBC_MINIMUMS raises it for the default ruby), or +nil+ for a
+    # platform that is not Linux with glibc.
     #
-    # === Example
+    # === Examples
     #
     #--
     # SPDX-SnippetBegin
@@ -198,10 +208,13 @@ module Outfit
     # SPDX-License-Identifier: MIT-0
     #++
     #   Outfit::Platform.find("x86_64-linux").glibc_minimum # => "2.28"
+    #   Outfit::Platform.find("aarch64-linux").glibc_minimum # => "2.39"
+    #   Outfit::Platform.find("aarch64-linux").glibc_minimum(opt_in: true) # => "2.28"
+    #   Outfit::Platform.find("aarch64-linux-musl").glibc_minimum # => nil
     #--
     # SPDX-SnippetEnd
     #++
-    def glibc_minimum: () -> String?
+    def glibc_minimum: (?opt_in: bool) -> String?
 
 
     # The platform's name.

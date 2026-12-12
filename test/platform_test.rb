@@ -7,11 +7,11 @@ require "outfit/platform"
 # and which of them a computer is.
 class PlatformTest < Minitest::Test
   # Each platform's operating system, processor, and the oldest macOS or
-  # glibc a ruby for it runs on.
+  # glibc its default ruby runs on.
   FACTS = {
     "arm64-darwin" => { os: "darwin", cpu: "aarch64", windows: false, musl: false, macos: "26.0", glibc: nil },
     "x86_64-linux" => { os: "linux", cpu: "x86_64", windows: false, musl: false, macos: nil, glibc: "2.28" },
-    "aarch64-linux" => { os: "linux", cpu: "aarch64", windows: false, musl: false, macos: nil, glibc: "2.28" },
+    "aarch64-linux" => { os: "linux", cpu: "aarch64", windows: false, musl: false, macos: nil, glibc: "2.39" },
     "x86_64-linux-musl" => { os: "linux", cpu: "x86_64", windows: false, musl: true, macos: nil, glibc: nil },
     "aarch64-linux-musl" => { os: "linux", cpu: "aarch64", windows: false, musl: true, macos: nil, glibc: nil },
     "x64-mingw-ucrt" => { os: "windows", cpu: "x86_64", windows: true, musl: false, macos: nil, glibc: nil },
@@ -37,6 +37,26 @@ class PlatformTest < Minitest::Test
     FACTS.each do |name, facts|
       assert_equal facts, facts_of(Outfit::Platform.find(name)), name
     end
+  end
+
+  # An opt-in glibc Linux ruby runs on glibc 2.28, whatever its default
+  # ruby needs; no other platform's opt-in ruby runs on a glibc.
+  def test_each_opt_in_ruby_knows_the_oldest_glibc_it_runs_on
+    floors = FACTS.keys.to_h { |name| [name, Outfit::Platform.find(name).glibc_minimum(opt_in: true)] }
+
+    assert_equal({ "x86_64-linux" => "2.28", "aarch64-linux" => "2.28" }, floors.compact)
+  end
+
+  # glibc's aarch64 start code, which GCC links into every program, carries
+  # glibc's linking exception from glibc 2.37 (glibc commit 06d4381dd81e);
+  # before it, sysdeps/aarch64/start.S is LGPL-2.1-or-later alone, which
+  # docs/contributors/licensing.md allows only in the opt-in ruby. So the
+  # default aarch64-linux ruby, built against the glibc of its floor, needs
+  # a glibc whose start code carries the exception.
+  def test_the_default_aarch64_linux_ruby_needs_a_glibc_whose_start_code_carries_its_exception
+    floor = Outfit::Platform.find("aarch64-linux").glibc_minimum
+
+    assert_operator Gem::Version.new(floor), :>=, Gem::Version.new("2.37")
   end
 
   def test_a_platform_is_its_name_as_text

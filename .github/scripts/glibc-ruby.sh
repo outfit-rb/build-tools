@@ -1,18 +1,22 @@
 #!/usr/bin/env bash
 
-# Builds a glibc Linux ruby (ruby tasks/ruby_builder.rb) in
-# manylinux_2_28, whose glibc 2.28 is the ruby's floor, so that
-# what the builder compiles there (bin/ruby, libruby, libxcrypt,
+# Builds a glibc Linux ruby (ruby tasks/ruby_builder.rb) in the image
+# whose glibc is the ruby's floor (Outfit::Platform#glibc_minimum), so
+# that what the builder compiles there (bin/ruby, libruby, libxcrypt,
 # and Ruby itself, where the platform's Ruby pin names no archive)
-# needs no newer glibc than that.
+# needs no newer glibc than that, and every program holds that glibc's
+# start code: manylinux_2_28, whose glibc is 2.28, for x86_64-linux's
+# rubies and aarch64-linux's opt-in ruby, and manylinux_2_39, whose glibc
+# is 2.39, for aarch64-linux's default ruby, since glibc's aarch64 start
+# code carries glibc's linking exception only from glibc 2.37.
 #
 #   .github/scripts/glibc-ruby.sh PLATFORM [optin]
 #
 # runs the build in the image, on a computer of PLATFORM's architecture
 # (x86_64-linux or aarch64-linux), and leaves the ruby where rake
 # ruby leaves it, in tmp/ruby/: PLATFORM's default ruby, or with
-# optin its opt-in ruby, which unpacks the Ruby the
-# default ruby's build kept (RubyBuilder::BuiltRuby). It runs the image with docker, as
+# optin its opt-in ruby, which builds a Ruby of its own
+# (RubyBuilder::BuiltRuby). It runs the image with docker, as
 # CI's runners have it (podman's docker command serves too). On a
 # computer without docker, and with no root to install it, it unpacks
 # the image with crane (go-containerregistry's, which mise.toml pins on
@@ -29,23 +33,28 @@
 #   .github/scripts/glibc-ruby.sh --in-image PLATFORM KIND ARCHIVE PACKAGE...
 #
 # is what runs in the image: it checks ARCHIVE, that Ruby as the image
-# sees it, and each PACKAGE, inputs/sources.yml's almalinux-perl in its
-# order, by their SHA-256 again, installs the packages together, and
-# runs the builder with that Ruby, for the ruby KIND names, default
-# or optin. It is for this image only.
+# sees it, and each PACKAGE, the image's AlmaLinux Perl packages in
+# inputs/sources.yml's order, by their SHA-256 again, installs the
+# packages together, and runs the builder with that Ruby, for the ruby
+# KIND names, default or optin. It is for these images only.
 #
-# The image is PyPA's, pinned by digest in inputs/sources.yml
-# (manylinux): manylinux_2_28 is AlmaLinux 8 with a newer GCC from its
-# gcc-toolset, binutils, make, Perl, xz, and patchelf, which is
-# everything the builder runs but two Perl modules AlmaLinux ships
-# apart: open (perl-open), which libxcrypt's configure loads, and
-# IPC::Cmd and Time::Piece, which OpenSSL's Configure loads; those
-# packages and the ones they need that the image lacks are pinned beside
-# the image (almalinux-perl). manylinux2014, whose
+# The images are PyPA's, pinned by digest in inputs/sources.yml:
+# manylinux_2_28 (manylinux, and glibc's image for aarch64-linux's
+# opt-in ruby) is AlmaLinux 8 with a newer GCC from its gcc-toolset, and
+# manylinux_2_39 (manylinux) AlmaLinux 10 with its own GCC; each has
+# binutils, make, Perl, xz, and patchelf, which is everything the builder
+# runs but some Perl modules AlmaLinux ships apart: on AlmaLinux 8, open
+# (perl-open), which libxcrypt's configure loads, and IPC::Cmd and
+# Time::Piece, which OpenSSL's Configure loads, and on AlmaLinux 10 those
+# OpenSSL's Configure and make load; those packages and the ones they
+# need that the image lacks are pinned beside the images (almalinux-perl
+# and almalinux-10-perl). manylinux2014, whose
 # glibc is 2.17, would lower the floor further, but its base, CentOS 7,
 # reached end of life on 2024-06-30 (pypa/manylinux's README), and the
 # floor stays as low as a maintained image gives
-# (Outfit::Platform::GLIBC_MINIMUM).
+# (Outfit::Platform::GLIBC_MINIMUM). The build of aarch64-linux's opt-in
+# ruby carries the source of its image's glibc (inputs/sources.yml,
+# glibc), so that image moves only with that source.
 # Move the pins on purpose, and rebuild both platforms.
 
 set -euo pipefail
@@ -65,14 +74,29 @@ architecture() {
   esac
 }
 
-# Sets ruby, the words after tasks/ruby_builder.rb that build the
+# Sets build, the words after tasks/ruby_builder.rb that build the
 # ruby KIND names: the platform's default ruby, or its opt-in
-# ruby.
+# ruby; and perls, the key in inputs/sources.yml of the AlmaLinux Perl
+# packages the image of that ruby needs (#image).
 runtime_kind() {
   case $1 in
     default) build=("$platform") ;;
     optin) build=("$platform" optin) ;;
     *) usage ;;
+  esac
+  case "$platform $1" in
+    "aarch64-linux default") perls=almalinux-10-perl ;;
+    *) perls=almalinux-perl ;;
+  esac
+}
+
+# Prints the image the ruby is built in, by its digest: aarch64-linux's
+# opt-in ruby's is the one whose glibc's source that ruby carries
+# (glibc), and every other the platform's (manylinux).
+image() {
+  case "$platform $kind" in
+    "aarch64-linux optin") pin glibc image ;;
+    *) pin manylinux images "$platform" ;;
   esac
 }
 
@@ -81,13 +105,14 @@ pin() {
   ruby -ryaml -e 'puts YAML.safe_load_file("inputs/sources.yml").dig(*ARGV)' "$@"
 }
 
-# Prints the keys of the pin of each of inputs/sources.yml's
-# almalinux-perl packages for the platform, a package a line.
+# Prints the keys of the pin of each of the image's AlmaLinux Perl
+# packages for the platform (perls), a package a line.
 perl_packages() {
   ruby -ryaml -e '
-    YAML.safe_load_file("inputs/sources.yml").fetch("almalinux-perl").each do |name, pin|
-      puts ["almalinux-perl", name, *(pin.key?("platforms") ? ["platforms", ARGV[0]] : [])].join(" ")
-    end' "$platform"
+    perls, platform = ARGV
+    YAML.safe_load_file("inputs/sources.yml").fetch(perls).each do |name, pin|
+      puts [perls, name, *(pin.key?("platforms") ? ["platforms", platform] : [])].join(" ")
+    end' "$perls" "$platform"
 }
 
 # Outfit builds each platform on a computer of that platform, so a
@@ -116,7 +141,7 @@ in_image() {
   export PATH CC=gcc
   ruby -v
   while read -ra keys; do
-    echo "$(pin "${keys[@]}" sha256)  ${packages[index]:?one PACKAGE for each almalinux-perl package}" | sha256sum --strict -c -
+    echo "$(pin "${keys[@]}" sha256)  ${packages[index]:?one PACKAGE for each AlmaLinux Perl package of the image}" | sha256sum --strict -c -
     index=$((index + 1))
   done < <(perl_packages)
   [ "$index" = "${#packages[@]}" ] || usage
@@ -156,7 +181,7 @@ on_host() {
     esac
   done
   local image
-  image=$(pin manylinux images "$platform")
+  image=$(image)
   set -- .github/scripts/glibc-ruby.sh --in-image "$platform" "$kind" "/cache/outfit/downloads/${archive#"$cache"/}" \
     "${packages[@]/#"$cache"//cache/outfit/downloads}"
   # The ruby's notices hold the commit it is built at: OUTFIT_COMMIT, of

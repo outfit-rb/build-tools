@@ -374,11 +374,11 @@ tasks/ruby_builder/key.rb:
     missed: 2
 tasks/ruby_builder/linux.rb:
   lines:
-    percent: 80.0
-    missed: 7
+    percent: 86.84
+    missed: 5
   branches:
-    percent: 33.33
-    missed: 4
+    percent: 75.0
+    missed: 2
 tasks/ruby_builder/mobile.rb:
   lines:
     percent: 60.0

@@ -9,8 +9,8 @@
 # macOS and glibc Linux build that Ruby with musl-ruby's
 # libraries, below: on a Mac, where its files declare macOS 26.0,
 # Outfit::Platform::MACOS_MINIMUM, which the build sets, and on glibc
-# Linux in the manylinux_2_28 image (manylinux, below), whose glibc 2.28
-# every ELF file of the ruby keeps to.
+# Linux in the image whose glibc is the ruby's floor (manylinux and
+# glibc, below), which every ELF file of the ruby keeps to.
 #
 # Windows builds that Ruby with musl-ruby's libraries, from the
 # msys2 pins below (RubyBuilder::WindowsRuby), on a Windows computer of
@@ -146,15 +146,31 @@ libxcrypt:
   url: https://github.com/besser82/libxcrypt/releases/download/v4.5.2/libxcrypt-4.5.2.tar.xz
   sha256: 71513a31c01a428bccd5367a32fd95f115d6dac50fb5b60c779d5c7942aec071
 
-# The image the glibc Linux rubies are built in
-# (.github/scripts/glibc-ruby.sh): PyPA's manylinux_2_28, AlmaLinux 8
-# with glibc 2.28 and a newer GCC, one image a week, by the digest of each
-# processor's image of the release (version), each from quay.io's API.
+# The images the glibc Linux rubies are built in
+# (.github/scripts/glibc-ruby.sh), PyPA's, one a week, by the digest of
+# each processor's image of the release (version), each from quay.io's
+# API: for x86_64-linux, manylinux_2_28, AlmaLinux 8 with glibc 2.28 and
+# a newer GCC; for aarch64-linux's default ruby, manylinux_2_39,
+# AlmaLinux 10 with glibc 2.39, the oldest glibc of a maintained image
+# whose aarch64 start code, which every program links, carries glibc's
+# linking exception (glibc 2.37 and later). aarch64-linux's opt-in ruby
+# is built in the image glibc names, below.
 manylinux:
   version: 2026.12.08-1
   images:
     x86_64-linux: quay.io/pypa/manylinux_2_28_x86_64:2026.12.08-1@sha256:7b5703aadd717d6713068e4b088f2112377b303ca887904d560361a1d1e753ad
-    aarch64-linux: quay.io/pypa/manylinux_2_28_aarch64:2026.12.08-1@sha256:ad6bdfde3385d3777b359fa9a6e54a952336271dd0a96f428b62e09c9aaf853b
+    aarch64-linux: quay.io/pypa/manylinux_2_39_aarch64:2026.12.08-1@sha256:5d0239d538c3efbe6c50e4e715aef1acbc8709dbd36c82985deadf51a557ee7c
+
+# The glibc aarch64-linux's opt-in ruby is built against, in
+# manylinux_2_28 for aarch64, so that the ruby runs on glibc 2.28: AlmaLinux
+# 8.10's build of glibc 2.28 (version, as rpm names the image's
+# glibc-devel). Its aarch64 start code carries no linking exception, and
+# the ruby's bin/ruby holds it, which docs/contributors/licensing.md
+# allows only in the opt-in ruby. The image and the glibc move together,
+# by a person (inputs/upstreams.yml).
+glibc:
+  version: 2.28-251.el8_10.53
+  image: quay.io/pypa/manylinux_2_28_aarch64:2026.12.08-1@sha256:ad6bdfde3385d3777b359fa9a6e54a952336271dd0a96f428b62e09c9aaf853b
 
 # The Ruby that runs the builder in the manylinux image, which has none
 # (.github/scripts/glibc-ruby.sh): jdx/ruby's relocatable build of Ruby
@@ -269,6 +285,100 @@ almalinux-perl:
       aarch64-linux:
         url: https://repo.almalinux.org/almalinux/8.10/AppStream/aarch64/os/Packages/perl-version-0.99.24-1.el8.aarch64.rpm
         sha256: 3ce3f62c4d5837df361c5cb00c92269c9f31de2367f60d081d84841c022c1211
+
+# The Perl modules OpenSSL's Configure and make load that manylinux_2_39,
+# AlmaLinux 10, lacks: FindBin, lib, IPC::Cmd, and Time::Piece, and the
+# packages they need that the image lacks, as dnf resolved them in
+# AlmaLinux 10.3's own image for x86_64, with the image's Perl packages,
+# on 2026-12-12, and as AlmaLinux 10.3 builds them for aarch64:
+# perl-lib, perl-Time-HiRes, perl-Time-Piece, and perl-version hold
+# compiled code, so one file for the processor. AlmaLinux moves a
+# retired release's tree to vault.almalinux.org under the same path,
+# which each package names as its mirror.
+almalinux-10-perl:
+  perl-FindBin:
+    version: 1.54-515.el10_2
+    url: https://repo.almalinux.org/almalinux/10.3/AppStream/aarch64/os/Packages/perl-FindBin-1.54-515.el10_2.noarch.rpm
+    mirrors: [https://vault.almalinux.org/10.3/AppStream/aarch64/os/Packages/perl-FindBin-1.54-515.el10_2.noarch.rpm]
+    sha256: 541141d26cff39e511d41ad2e104dbedff7ae004eb7b60a75f1d264f0da639e7
+  perl-lib:
+    version: 0.65-515.el10_2
+    platforms:
+      aarch64-linux:
+        url: https://repo.almalinux.org/almalinux/10.3/AppStream/aarch64/os/Packages/perl-lib-0.65-515.el10_2.aarch64.rpm
+        mirrors: [https://vault.almalinux.org/10.3/AppStream/aarch64/os/Packages/perl-lib-0.65-515.el10_2.aarch64.rpm]
+        sha256: e57d01df82a99384d1cad5492494e2634c3fdfa1754fe0988ff9521ede96a231
+  perl-IPC-Cmd:
+    version: 1.04-512.el10
+    url: https://repo.almalinux.org/almalinux/10.3/AppStream/aarch64/os/Packages/perl-IPC-Cmd-1.04-512.el10.noarch.rpm
+    mirrors: [https://vault.almalinux.org/10.3/AppStream/aarch64/os/Packages/perl-IPC-Cmd-1.04-512.el10.noarch.rpm]
+    sha256: 3ccc494901ce2e9d8962854853f53c1ea8dbd03f865bb03e411d68b87a6d1123
+  perl-ExtUtils-MM-Utils:
+    version: 7.70-513.el10
+    url: https://repo.almalinux.org/almalinux/10.3/AppStream/aarch64/os/Packages/perl-ExtUtils-MM-Utils-7.70-513.el10.noarch.rpm
+    mirrors: [https://vault.almalinux.org/10.3/AppStream/aarch64/os/Packages/perl-ExtUtils-MM-Utils-7.70-513.el10.noarch.rpm]
+    sha256: dee9c8ba2297fa3f6b2959e5a2632ce74672511e41456a37634ee658cdbf63ca
+  perl-I18N-LangTags:
+    version: 0.45-515.el10_2
+    url: https://repo.almalinux.org/almalinux/10.3/AppStream/aarch64/os/Packages/perl-I18N-LangTags-0.45-515.el10_2.noarch.rpm
+    mirrors: [https://vault.almalinux.org/10.3/AppStream/aarch64/os/Packages/perl-I18N-LangTags-0.45-515.el10_2.noarch.rpm]
+    sha256: 069d8a8848580110635885e2c251c7423daaed882265d3fe5c2f4465f09dd325
+  perl-Locale-Maketext:
+    version: 1.33-512.el10
+    url: https://repo.almalinux.org/almalinux/10.3/AppStream/aarch64/os/Packages/perl-Locale-Maketext-1.33-512.el10.noarch.rpm
+    mirrors: [https://vault.almalinux.org/10.3/AppStream/aarch64/os/Packages/perl-Locale-Maketext-1.33-512.el10.noarch.rpm]
+    sha256: 29ae938b0e5100d904d8762ef4fa21f3d6e1ee9c8afec19e01f9698fed8c9157
+  perl-Locale-Maketext-Simple:
+    version: 0.21-515.el10_2
+    url: https://repo.almalinux.org/almalinux/10.3/AppStream/aarch64/os/Packages/perl-Locale-Maketext-Simple-0.21-515.el10_2.noarch.rpm
+    mirrors: [https://vault.almalinux.org/10.3/AppStream/aarch64/os/Packages/perl-Locale-Maketext-Simple-0.21-515.el10_2.noarch.rpm]
+    sha256: ae46f3e2dc6318944c86ec74827ce3532cdb6a197c6944b69e880923c4c65136
+  perl-Module-CoreList:
+    version: 5.20260119-1.el10
+    url: https://repo.almalinux.org/almalinux/10.3/AppStream/aarch64/os/Packages/perl-Module-CoreList-5.20260119-1.el10.noarch.rpm
+    mirrors: [https://vault.almalinux.org/10.3/AppStream/aarch64/os/Packages/perl-Module-CoreList-5.20260119-1.el10.noarch.rpm]
+    sha256: e7cb5df7b068a1140cbce550a2a4409e0a3bf9cde28c78eaa16b6601ef1e431f
+  perl-Module-Load:
+    version: 0.36-511.el10
+    url: https://repo.almalinux.org/almalinux/10.3/AppStream/aarch64/os/Packages/perl-Module-Load-0.36-511.el10.noarch.rpm
+    mirrors: [https://vault.almalinux.org/10.3/AppStream/aarch64/os/Packages/perl-Module-Load-0.36-511.el10.noarch.rpm]
+    sha256: 04b36e1069ef8dee690a71ae89c7c9c900d61ed5a26a15329effede65cb8b680
+  perl-Module-Load-Conditional:
+    version: 0.74-511.el10
+    url: https://repo.almalinux.org/almalinux/10.3/AppStream/aarch64/os/Packages/perl-Module-Load-Conditional-0.74-511.el10.noarch.rpm
+    mirrors: [https://vault.almalinux.org/10.3/AppStream/aarch64/os/Packages/perl-Module-Load-Conditional-0.74-511.el10.noarch.rpm]
+    sha256: ae72e90cfed7b2e8245b59bc59615e1eaadb238415ac3222403dd50f4633b2c2
+  perl-Module-Metadata:
+    version: 1.000038-512.el10
+    url: https://repo.almalinux.org/almalinux/10.3/AppStream/aarch64/os/Packages/perl-Module-Metadata-1.000038-512.el10.noarch.rpm
+    mirrors: [https://vault.almalinux.org/10.3/AppStream/aarch64/os/Packages/perl-Module-Metadata-1.000038-512.el10.noarch.rpm]
+    sha256: a71f44b490196cc1ce6e2064923e7669722cfe8215234d2d44b5e88476bb48bb
+  perl-Params-Check:
+    version: 0.38-511.el10
+    url: https://repo.almalinux.org/almalinux/10.3/AppStream/aarch64/os/Packages/perl-Params-Check-0.38-511.el10.noarch.rpm
+    mirrors: [https://vault.almalinux.org/10.3/AppStream/aarch64/os/Packages/perl-Params-Check-0.38-511.el10.noarch.rpm]
+    sha256: a1ed4bda809da65e7217926249ba1699f45ca68e1a8a1acbe235d0e22c74731e
+  perl-Time-HiRes:
+    version: 1.9777-511.el10
+    platforms:
+      aarch64-linux:
+        url: https://repo.almalinux.org/almalinux/10.3/AppStream/aarch64/os/Packages/perl-Time-HiRes-1.9777-511.el10.aarch64.rpm
+        mirrors: [https://vault.almalinux.org/10.3/AppStream/aarch64/os/Packages/perl-Time-HiRes-1.9777-511.el10.aarch64.rpm]
+        sha256: 4d9efaaa85e93e7bd81637a404f9f9ec3a752b47d1d9af1071803e5b64d8c5bd
+  perl-Time-Piece:
+    version: 1.3401-515.el10_2
+    platforms:
+      aarch64-linux:
+        url: https://repo.almalinux.org/almalinux/10.3/AppStream/aarch64/os/Packages/perl-Time-Piece-1.3401-515.el10_2.aarch64.rpm
+        mirrors: [https://vault.almalinux.org/10.3/AppStream/aarch64/os/Packages/perl-Time-Piece-1.3401-515.el10_2.aarch64.rpm]
+        sha256: e3a2f0cb2d876be19ee41cf599b0c04cba8d797dabd054c02b558a8cd9eee7f0
+  perl-version:
+    version: 0.99.32-4.el10
+    platforms:
+      aarch64-linux:
+        url: https://repo.almalinux.org/almalinux/10.3/AppStream/aarch64/os/Packages/perl-version-0.99.32-4.el10.aarch64.rpm
+        mirrors: [https://vault.almalinux.org/10.3/AppStream/aarch64/os/Packages/perl-version-0.99.32-4.el10.aarch64.rpm]
+        sha256: 60be5e5b2fe3dc9c3c28a838301e8f868578ba31d627d445a2f7f149b69463d5
 
 # The Docker Hub images CI runs in, each by tag and by the digest of the
 # tag's multi-platform index, from Docker Hub's record of the tag, which

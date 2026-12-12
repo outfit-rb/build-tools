@@ -79,13 +79,13 @@ class RubyBuilder
 
     # The pins of inputs/sources.yml a Ruby's build reads (RubyArchive):
     # Ruby's source, ruby-build's Rust, musl-ruby's libraries and CA
-    # bundle, and the image and tools glibc Linux builds in; and an opt-in
+    # bundle, and the images and tools glibc Linux builds in; and an opt-in
     # ruby's Ruby reads OPT_IN_PINS too.
-    PINS = %w[ruby ruby-build musl-ruby manylinux manylinux-ruby almalinux-perl].freeze
+    PINS = %w[ruby ruby-build musl-ruby manylinux manylinux-ruby almalinux-perl almalinux-10-perl].freeze
 
     # The pins only an opt-in ruby's Ruby reads: libxcrypt, which glibc
-    # Linux's links.
-    OPT_IN_PINS = %w[libxcrypt].freeze
+    # Linux's links, and glibc, whose image aarch64-linux's is built in.
+    OPT_IN_PINS = %w[libxcrypt glibc].freeze
 
     # The pins under mobile in inputs/sources.yml that iOS's Ruby is
     # built from, besides Ruby's source: the libraries it links.

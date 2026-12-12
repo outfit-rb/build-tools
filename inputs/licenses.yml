@@ -163,6 +163,11 @@ components:
       - files: ["{prefix}lib/libruby{.so.*.*.*,.*.dylib}"]
         evidence: /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/
 
+  # The glibc rubies link the GCC of the image each is built in
+  # (inputs/sources.yml, manylinux and glibc): manylinux_2_28's
+  # gcc-toolset-14 for both x86_64-linux rubies and aarch64-linux's opt-in
+  # ruby, and manylinux_2_39's AlmaLinux 10 GCC for aarch64-linux's
+  # default ruby.
   - id: gcc-runtime
     name: GCC's runtime library (libgcc), linked statically into bin/ruby and libruby (-static-libgcc)
     version: 14.2.1
@@ -170,7 +175,33 @@ components:
     kind: program
     download: https://gcc.gnu.org/
     ships: compiled into bin/ruby and the shared libruby in lib/
-    platforms: [x86_64-linux, aarch64-linux]
+    platforms: [x86_64-linux]
+    embedded:
+      - files: [bin/ruby, "lib/libruby.so.*.*.*"]
+        evidence: "GCC: ("
+
+  - id: gcc-runtime-aarch64-opt-in
+    name: GCC's runtime library (libgcc), linked statically into bin/ruby and libruby (-static-libgcc)
+    version: 14.2.1
+    license: GPL-3.0-or-later WITH GCC-exception-3.1
+    kind: program
+    download: https://gcc.gnu.org/
+    ships: compiled into bin/ruby and the shared libruby in lib/
+    platforms: [aarch64-linux]
+    opt_in: true
+    embedded:
+      - files: [bin/ruby, "lib/libruby.so.*.*.*"]
+        evidence: "GCC: ("
+
+  - id: gcc-runtime-aarch64
+    name: GCC's runtime library (libgcc), linked statically into bin/ruby and libruby (-static-libgcc)
+    version: 14.4.1
+    license: GPL-3.0-or-later WITH GCC-exception-3.1
+    kind: program
+    download: https://gcc.gnu.org/
+    ships: compiled into bin/ruby and the shared libruby in lib/
+    platforms: [aarch64-linux]
+    opt_in: false
     embedded:
       - files: [bin/ruby, "lib/libruby.so.*.*.*"]
         evidence: "GCC: ("

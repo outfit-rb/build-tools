@@ -44,9 +44,23 @@ class RubyBuilder
       Dir.glob(File.join(stage, "lib", "ruby", "**", "*.so")).each do |extension|
         @builder.run("patchelf", "--remove-rpath", extension) unless @builder.capture("patchelf", "--print-rpath", extension).strip.empty?
       end
-      floor = @builder.platform.glibc_minimum.to_s
-      late = Linux.above_glibc_floor(stage, floor, readers: Outfit::Binary::Readers.local("linux"))
-      raise "these need a glibc newer than #{floor}, the floor of #{@builder.platform} apps: #{late.join(', ')}" unless late.empty?
+      Linux.check_glibc(stage, @builder.platform.glibc_minimum(opt_in: @builder.opt_in?).to_s, builder: @builder,
+        readers: Outfit::Binary::Readers.local("linux"))
+    end
+
+    # Fails unless the ruby at +stage+ was linked against the glibc of its
+    # floor, +floor+, whose start code its every program holds, as getconf
+    # in +builder+'s computer names it, and no ELF file of it needs a newer
+    # glibc (Linux.above_glibc_floor, reading with +readers+). An older
+    # glibc would hold the ruby to its floor and still link in another
+    # glibc's start code, which on aarch64 before glibc 2.37 has no linking
+    # exception (Outfit::Platform::DEFAULT_GLIBC_MINIMUMS).
+    def self.check_glibc(stage, floor, builder:, readers:)
+      linked = builder.capture("getconf", "GNU_LIBC_VERSION").strip.delete_prefix("glibc ")
+      raise "#{builder.platform}'s ruby is built against glibc #{linked}, and its floor is glibc #{floor}" unless linked == floor
+
+      late = Linux.above_glibc_floor(stage, floor, readers:)
+      raise "these need a glibc newer than #{floor}, the floor of #{builder.platform} apps: #{late.join(', ')}" unless late.empty?
     end
 
     # Each ELF file in +stage+ that needs a newer glibc than +floor+, as

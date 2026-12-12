@@ -11,6 +11,8 @@ module Outfit
 
     GLIBC_MINIMUM = "2.28"
 
+    DEFAULT_GLIBC_MINIMUMS = { "aarch64-linux" => "2.39" }.freeze
+
     def self.names
       NAMES
     end
@@ -61,8 +63,10 @@ module Outfit
       name.end_with?("-linux-musl")
     end
 
-    def glibc_minimum
-      (os == "linux" && !musl?) ? GLIBC_MINIMUM : nil
+    def glibc_minimum(opt_in: false)
+      return nil unless os == "linux" && !musl?
+
+      opt_in ? GLIBC_MINIMUM : DEFAULT_GLIBC_MINIMUMS.fetch(name, GLIBC_MINIMUM)
     end
 
     def to_s

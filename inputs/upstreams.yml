@@ -158,16 +158,17 @@ watched:
       git: https://github.com/ruby/ruby
       tag: v{version}
       none: "The default and bundled gems a ruby carries: each is a package of its own, at the version Ruby's source holds, which the watch doesn't read."
-  # PyPA's manylinux_2_28 image, which the glibc Linux rubies build
-  # in, from quay.io's listing of its tags, newest first (the first page
-  # of 100 holds the newest). Each processor's image has its own
-  # repository with the same tags; the x86_64 one is asked, and the move
-  # takes each repository's digest of the new tag from the same API.
+  # PyPA's manylinux images, manylinux_2_28 for x86_64 and
+  # manylinux_2_39 for aarch64, which the glibc Linux rubies build in,
+  # from quay.io's listing of the first's tags, newest first (the first
+  # page of 100 holds the newest). Each image has its own repository, and
+  # PyPA tags every one with each release; the move takes each
+  # repository's digest of the new tag from the same API.
   manylinux:
     pins: [manylinux]
     page: https://quay.io/api/v1/repository/pypa/manylinux_2_28_x86_64/tag/?onlyActiveTags=true&limit=100
     pattern: '"name": ?"(?<version>\d{4}\.\d{2}\.\d{2}-\d+)"'
-    names: [manylinux_2_28]
+    names: [manylinux]
     advisories:
       none: An image, whose packages only the image itself lists; and OSV matches a pinned build of AlmaLinux 8 to the records of every module stream, not only its own.
   # The Docker Hub images CI runs in. A tag that names a release moves in
@@ -359,7 +360,8 @@ watched:
 unwatched:
   msys2.base: Runs the build's shell and make, and ships nothing; the move cannot rewrite the mirrors and signature beside its URL, so a person moves it when the MSYS programs of msys2.packages (make, Perl) need a newer MSYS2 runtime than it holds.
   msys2.keyring: Checks the packages' signatures, and ships nothing; it moves when MSYS2 signs a package with a key it lacks.
-  manylinux-ruby: Runs the glibc rubies' builder in the manylinux image, and ships nothing; a person moves it with the ruby pin.
+  manylinux-ruby: Runs the glibc rubies' builder in the manylinux images, and ships nothing; a person moves it with the ruby pin.
+  glibc: Every program of aarch64-linux's opt-in ruby holds the start code of the image's glibc, the build that version names, so the image moves only with its version, which the move cannot read from the image; a person moves both.
   almalinux-perl.perl-open: AlmaLinux's repository keeps every build it has published, of this Perl's stream and of module streams for other Perls, so the pinned build keeps resolving and a newer one is a choice of stream, which the move cannot make; and its version-release (1.11-423.el8_10.1) is no version Ruby's Gem::Version can order. A person moves the AlmaLinux Perl packages together when the image's Perl needs it.
   almalinux-perl.perl-encoding: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
   almalinux-perl.perl-Filter: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
@@ -375,6 +377,21 @@ unwatched:
   almalinux-perl.perl-Time-HiRes: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
   almalinux-perl.perl-Time-Piece: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
   almalinux-perl.perl-version: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
+  almalinux-10-perl.perl-FindBin: AlmaLinux 10.3's repository holds the build of each package that manylinux_2_39's Perl needs, and a newer build comes with a newer image, whose Perl a person reads; its version-release (1.54-515.el10_2) is no version Ruby's Gem::Version can order. A person moves the AlmaLinux 10 Perl packages together when the image's Perl needs it.
+  almalinux-10-perl.perl-lib: Its newest build cannot be read mechanically, as almalinux-10-perl.perl-FindBin's cannot; it moves with that package.
+  almalinux-10-perl.perl-IPC-Cmd: Its newest build cannot be read mechanically, as almalinux-10-perl.perl-FindBin's cannot; it moves with that package.
+  almalinux-10-perl.perl-ExtUtils-MM-Utils: Its newest build cannot be read mechanically, as almalinux-10-perl.perl-FindBin's cannot; it moves with that package.
+  almalinux-10-perl.perl-I18N-LangTags: Its newest build cannot be read mechanically, as almalinux-10-perl.perl-FindBin's cannot; it moves with that package.
+  almalinux-10-perl.perl-Locale-Maketext: Its newest build cannot be read mechanically, as almalinux-10-perl.perl-FindBin's cannot; it moves with that package.
+  almalinux-10-perl.perl-Locale-Maketext-Simple: Its newest build cannot be read mechanically, as almalinux-10-perl.perl-FindBin's cannot; it moves with that package.
+  almalinux-10-perl.perl-Module-CoreList: Its newest build cannot be read mechanically, as almalinux-10-perl.perl-FindBin's cannot; it moves with that package.
+  almalinux-10-perl.perl-Module-Load: Its newest build cannot be read mechanically, as almalinux-10-perl.perl-FindBin's cannot; it moves with that package.
+  almalinux-10-perl.perl-Module-Load-Conditional: Its newest build cannot be read mechanically, as almalinux-10-perl.perl-FindBin's cannot; it moves with that package.
+  almalinux-10-perl.perl-Module-Metadata: Its newest build cannot be read mechanically, as almalinux-10-perl.perl-FindBin's cannot; it moves with that package.
+  almalinux-10-perl.perl-Params-Check: Its newest build cannot be read mechanically, as almalinux-10-perl.perl-FindBin's cannot; it moves with that package.
+  almalinux-10-perl.perl-Time-HiRes: Its newest build cannot be read mechanically, as almalinux-10-perl.perl-FindBin's cannot; it moves with that package.
+  almalinux-10-perl.perl-Time-Piece: Its newest build cannot be read mechanically, as almalinux-10-perl.perl-FindBin's cannot; it moves with that package.
+  almalinux-10-perl.perl-version: Its newest build cannot be read mechanically, as almalinux-10-perl.perl-FindBin's cannot; it moves with that package.
 
 # The moves of pins that were reverted on trunk, which the pin watch writes
 # from trunk's history (tasks/pin_hold.rb) and nobody edits: each upstream,
