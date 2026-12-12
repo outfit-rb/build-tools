@@ -18,6 +18,8 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-12
+
 ### Changed
 
 - The job of `rubies.yml` for a platform whose ruby can't build, or fails ruby/spec, uploads what failed as the artifact `unreleased-PLATFORM` without `report-failures` too, and still fails, so setdef/Cutter's release workflow releases no ruby from the run. A caller whose release holds every platform's ruby or none can call `ruby-issues.yml` after its release job, as a caller with `report-failures` does, to keep an issue open for each such platform until a release holds that platform's ruby.
@@ -166,7 +168,8 @@ part of what a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.8.1
 [0.8.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.8.0
 [0.7.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.7.1
 [0.7.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.7.0
