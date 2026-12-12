@@ -20,6 +20,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Removed
+
+- **Breaking:** releases 0.1.0 through 0.14.0, and their tags `v0.1.0` through `v0.14.0`, no longer exist, and the commits they named aren't on the trunk. A caller that pins one of them must pin this release's commit instead, in every `uses:` line and `ref:` that calls this repository's workflows.
+
 ## [0.14.2] - 2026-12-12
 
 ### Added
