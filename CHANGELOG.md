@@ -18,6 +18,10 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+### Changed
+
+- The job of `rubies.yml` for a platform whose ruby can't build, or fails ruby/spec, uploads what failed as the artifact `unreleased-PLATFORM` without `report-failures` too, and still fails, so setdef/Cutter's release workflow releases no ruby from the run. A caller whose release holds every platform's ruby or none can call `ruby-issues.yml` after its release job, as a caller with `report-failures` does, to keep an issue open for each such platform until a release holds that platform's ruby.
+
 ## [0.8.0] - 2026-12-12
 
 ### Changed

@@ -1,9 +1,9 @@
 # Keeps one open issue in the calling repository for each platform whose
-# ruby the run's rubies.yml, called with report-failures, couldn't
-# release (tasks/ruby_issues.rb): it opens the issue with what failed
-# and a link to the run, writes each later failure into it while it is
-# open, and closes it once a release that the caller published holds
-# that platform's ruby. The caller calls it after setdef/Cutter's release
+# ruby the run's rubies.yml couldn't build or check
+# (tasks/ruby_issues.rb): it opens the issue with what failed and a link
+# to the run, writes each later failure into it while it is open, and
+# closes it once a release that the caller published holds that
+# platform's ruby. The caller calls it after setdef/Cutter's release
 # job, with the tag that job published, since only then is a ruby
 # released.
 #

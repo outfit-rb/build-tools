@@ -15,11 +15,11 @@
 # its run made, as an artifact, with the SHA-256 that job computed
 # (source and source-sha256, tasks/ruby_snapshot.rb take).
 #
-# A ruby that can't build, or that fails ruby/spec, fails its job, so
-# that setdef/Cutter releases no ruby from the run, unless the caller
-# sets report-failures: the job then succeeds with none of that ruby's
-# files and a record of what failed, which ruby-issues.yml, called after
-# the caller's release, keeps in an issue, and the release holds each
+# A ruby that can't build, or that fails ruby/spec, leaves a record of
+# what failed, which ruby-issues.yml, called after the caller's release,
+# keeps in an issue. Its job fails, so that setdef/Cutter releases no
+# ruby from the run, unless the caller sets report-failures: the job then
+# succeeds with none of that ruby's files, and the release holds each
 # other platform's ruby.
 #
 # Each job checks out this repository at the commit the caller names
@@ -85,13 +85,13 @@ on:
       report-failures:
         description: >-
           true lets the job of a platform whose ruby can't build, or
-          fails ruby/spec, succeed with none of that ruby's files, and
-          upload what failed as the artifact unreleased-PLATFORM, which
-          ruby-issues.yml keeps in an issue once the caller calls it
-          after its release; the release's files then hold each
-          platform's ruby that built and passed. false, the default,
-          fails that job, so that the release holds every platform's
-          ruby or none.
+          fails ruby/spec, succeed with none of that ruby's files; the
+          release's files then hold each platform's ruby that built and
+          passed. false, the default, fails that job, so that the
+          release holds every platform's ruby or none. Either way, the
+          job uploads what failed as the artifact unreleased-PLATFORM,
+          which ruby-issues.yml keeps in an issue once the caller calls
+          it after its release.
         type: boolean
         default: false
 
@@ -322,9 +322,11 @@ jobs:
           retention-days: 7
 
       # The record ruby-issues.yml reads (RubyIssues::Failure): the step
-      # that failed, and the end of what it wrote.
+      # that failed, and the end of what it wrote. Without
+      # report-failures, the failed step has failed the job, and
+      # !cancelled() runs this and the upload after it all the same.
       - name: Record why the ${{ matrix.platform }} ruby isn't released
-        if: steps.build.outcome == 'failure' || steps.check.outcome == 'failure'
+        if: ${{ !cancelled() && (steps.build.outcome == 'failure' || steps.check.outcome == 'failure') }}
         env:
           BUILT: ${{ steps.build.outcome }}
         run: |
@@ -334,12 +336,15 @@ jobs:
           echo "$step" >"$record/step"
           tail -n 60 "$RUNNER_TEMP/$step.log" >"$record/output.txt"
 
+      # overwrite replaces a record of the same name that an earlier
+      # attempt of the job uploaded, which would otherwise fail the upload.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: steps.build.outcome == 'failure' || steps.check.outcome == 'failure'
+        if: ${{ !cancelled() && (steps.build.outcome == 'failure' || steps.check.outcome == 'failure') }}
         with:
           name: unreleased-${{ matrix.platform }}
           path: ${{ runner.temp }}/unreleased
           if-no-files-found: error
+          overwrite: true
           retention-days: 7
 
       - name: Key the pinned downloads by the files they are

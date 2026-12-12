@@ -6,9 +6,9 @@ require_relative "release_name"
 # rubies.yml couldn't release, through +github+, a GitHubAPI of the
 # caller, saying on +out+ what it is about to do before each request.
 #
-# With report-failures, a build job that couldn't build its platform's
-# ruby, or whose ruby failed ruby/spec, leaves a record of it in the run
-# (Failure) instead of failing. For each record, this opens an issue
+# A build job that couldn't build its platform's ruby, or whose ruby
+# failed ruby/spec, leaves a record of it in the run (Failure), and with
+# report-failures succeeds. For each record, this opens an issue
 # titled for the platform, or writes the failure into the one that is
 # open; once the caller publishes a release that holds the platform's
 # ruby, it closes that issue. An issue of the platform that a person
