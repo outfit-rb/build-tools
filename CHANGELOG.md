@@ -5,17 +5,22 @@ call its reusable workflows, are in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
-for what a caller relies on: the reusable workflows `rubies.yml` and
-`snapshot.yml`, their inputs, the layout of what a caller declares through
-them, and the versions of the libraries, tools, and images that the build
-code can build a ruby with. A new optional input, or a new version that the
-build code can build with, is no breaking change. An input taken out,
-renamed, or made required, a change to the layout a caller declares, and a
-version that the build code can no longer build with are breaking changes.
-The pins in this repository's `inputs/`, which a caller that declares no
-`pins` builds from, are not part of what a caller relies on.
+for what a caller relies on: the reusable workflows `rubies.yml`,
+`snapshot.yml`, and `pins.yml`, their inputs and secrets, the layout of
+what a caller declares through them, and the versions of the libraries,
+tools, and images that the build code can build a ruby with. A new
+optional input, or a new version that the build code can build with, is no
+breaking change. An input taken out, renamed, or made required, a change
+to the layout a caller declares, and a version that the build code can no
+longer build with are breaking changes. The pins in this repository's
+`inputs/`, which a caller that declares no `pins` builds from, are not
+part of what a caller relies on.
 
 ## [Unreleased]
+
+### Added
+
+- `pins.yml`, a reusable workflow that keeps the calling repository's pins current. It moves the caller's pin of outfit-rb/build-tools first, in every workflow that calls one of this repository's, to the commit of the newest release in the pin's line, and then each pin of the caller's `inputs/sources.yml` that its upstream has released a newer version of, with its entries in `inputs/licenses.yml`. Each move is a commit to the caller's `trunk`, with an entry in its changelog when a ruby holds what it moves, and the workflow starts the caller's CI workflow on them. Its inputs are `ref`, `snapshot`, `changelog`, `workflow`, and `push`, and its secret `token` moves the pin of outfit-rb/build-tools, which GitHub lets no run's token push.
 
 ## [0.1.0] - 2026-12-12
 

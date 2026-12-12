@@ -6,7 +6,7 @@ A ruby is what a release of rubies, such as one of outfit-rb/builds', publishes 
 
 | Step | Where |
 | - | - |
-| Every input, by version and SHA-256, Ruby's source as one pin | `inputs/sources.yml`, moved by the pin watch (`inputs/upstreams.yml`, `tasks/pin_watch.rb`, `tasks/pin_move.rb`), or a caller's ([What a caller declares](#what-a-caller-declares)) |
+| Every input, by version and SHA-256, Ruby's source as one pin | `inputs/sources.yml`, moved by the pin watch (`inputs/upstreams.yml`, `tasks/pin_watch.rb`, `tasks/pin_move.rb`), or a caller's ([What a caller declares](#what-a-caller-declares)), moved by `pins.yml` ([How a caller's pins move](#how-a-callers-pins-move)) |
 | Outfit's changes to Ruby's source, as a series per platform for each line of Ruby | the `patches` submodule, outfit-rb/patches, or a caller's, applied by `RubyBuilder::Patches` |
 | Building one platform's ruby on a computer of that platform | `RubyBuilder` (`tasks/ruby_builder.rb`), with a recipe per system: `Darwin`, `Linux`, `Musl`, `Windows`, `IOS`, and `Android` under `tasks/ruby_builder/` |
 | Auditing its licenses, and writing its notices, SBOM, and the source of its LGPL libraries | `LicenseAudit`, against `inputs/licenses.yml` ([License audit](license-audit.md)) |
@@ -30,7 +30,7 @@ Whatever a caller doesn't declare, the jobs take from this repository, so a call
 - **A declared file takes the place of this repository's, rather than each reader taking a path.** The builder, the license audit, the snapshot task, the scripts under `.github/scripts/`, and steps of `rubies.yml` itself (the Xcode, the Alpine image) read `inputs/sources.yml`, `inputs/licenses.yml`, and `inputs/notices/` by those paths, some of them inside an Alpine container that sees only the workspace. With the caller's files there, none of them changes, and a contributor's build reads the same paths as CI's.
 - **The pins, their license map, and the notices come as one declaration.** The audit refuses a component whose version isn't its pin's, and one with no license text, so a caller's pins with this repository's license map would fail at the end of every build. The step that copies the folder fails when any of the three is missing, before any build starts.
 - **A caller pins outfit-rb/patches as this repository does, with a submodule.** The jobs read the commit from the caller's tree, with no need to check its submodules out, and move the `patches` submodule that the checkout of this repository already holds, since the builder loads the series' code (`patches/lib/series.rb`) and the series from that folder. A commit that isn't outfit-rb/patches' fails the fetch, whatever URL the caller's `.gitmodules` gives.
-- **`inputs/openssl/` and `inputs/upstreams.yml` stay this repository's.** OpenSSL's Configure target for ARM64 Windows is part of the build code (`RubyBuilder::WindowsRuby`), and no build reads the pin watch's list of upstreams.
+- **`inputs/openssl/` and `inputs/upstreams.yml` stay this repository's.** OpenSSL's Configure target for ARM64 Windows is part of the build code (`RubyBuilder::WindowsRuby`), and no build reads the pin watch's list of upstreams: `pins.yml` reads it from this repository's checkout.
 
 ## This repository's CI and releases
 
@@ -39,6 +39,30 @@ This repository's CI builds no ruby. It runs the gate on each push, and setdef/C
 - **The callers build every platform, so this repository's CI doesn't.** Building every ruby takes a runner of each of nine platforms, and a ruby that failed on one would hold back each release of the code that the other eight build with. outfit-rb/builds-dev builds Ruby's master each day with the commit of this repository it pins.
 - **The gate reads the workflows and runs none of them.** actionlint checks `rubies.yml` and `snapshot.yml`, and shellcheck each of their `run:` scripts and the shell scripts under `.github/scripts/`. A change to how a ruby builds is proven before the push by building that ruby with `rake ruby` on each platform the change reaches, as `bin/check` says.
 - **A release publishes no file.** A caller runs the workflows from this repository at a commit, never from a download, and GitHub attaches the tagged tree to every release.
+
+## How a caller's pins move
+
+`pins.yml` is the pin watch of a repository that calls `rubies.yml`, which calls it on a daily schedule. Its job runs `.github/scripts/pin-watch.sh`, as this repository's `pin-watch.yml` does, with this repository checked out at the release the caller pins and the caller's trunk in `.caller`. The tasks take `--caller .caller`: they read the caller's `inputs/sources.yml` and `inputs/licenses.yml`, read this repository's `inputs/upstreams.yml`, and commit in the caller's checkout. So the code and the list of upstreams that move a caller's pins are those of the release that builds them.
+
+- **The pin of outfit-rb/build-tools moves before the other pins.** A release of this repository can add a version of a library that the build code builds, so the caller's CI should build each move after it with that release. `tasks/tools_pin.rb` moves the commit in every `uses:` line that calls one of this repository's workflows, and in each `ref:` beside it, to the commit of the newest release's tag, with the release's version as a comment. The run's other moves still come from the tasks and list of upstreams of the release the run started at, and the next day's run uses the release the pin moved to. That is safe as long as each release builds every version the release before it in its line built.
+- **The pin moves only to a release, and only within its line.** The watch moves the pin to a tag's commit, never to trunk's tip, and never moves a pin of a commit of no release to a release that comes before that commit (GitHub's compare). Cutter raises a release beyond the pin's line, `0.2.0` after `0.1.x` or `2.0.0` after `1.x`, for a breaking change, which changes what a caller declares, so the watch tells of it and fails, and a person moves the pin.
+- **The run's token can't move that pin.** GitHub refuses a push that changes a workflow to any token without its workflows permission, which a run's token never has. The caller gives `pins.yml` the secret `token`, a GitHub App's or a person's, which pushes every move and starts the caller's CI by its push. Without it, the run takes the move of this repository's pin back, moves the other pins with the run's token, starts CI with `workflow_dispatch`, and fails.
+- **A pin whose version this repository's own files name follows this repository's pin.** `mise.toml`'s Rust builds the Android ruby, so with a caller's pin of Rust ahead of it, that build's license audit would fail. For an upstream whose entry has `also` (or `release`'s `also`), the watch moves a caller's pin to the version this repository's pin holds at that release, and asks the upstream nothing (`PinWatch.coded?`). This is why this repository still watches its own pins: its move rewrites those files, and the callers' pins reach that version with its next release.
+- **A caller's move writes only the caller's files.** The caller holds none of the files that `also`, `fixtures`, and `verified` list, so its entries lose them (`PinWatch.calling`), and its moves write `inputs/sources.yml`, `inputs/licenses.yml`, and its changelog. The caller's pins live in `inputs/`: `pins.yml` takes no `pins` input, as `rubies.yml` does.
+- **Holds come from the caller's history.** `inputs/upstreams.yml`'s list of holds is this repository's trunk's, so for a caller `tasks/pin_hold.rb` reads only the caller's reverts and writes their holds into the run's copy of the list, and nothing commits it. The issues for holds open in the caller's repository.
+- **A caller's moves pass no gate before the push.** A caller has no gate, so each move passes only `tasks/pin_check.rb` (each new download against its SHA-256, and the license map's entries), and the caller's CI builds it.
+- **A caller whose rubies are built from the day's snapshot keeps the watch off Ruby's pin.** `snapshot.yml` moves what such a caller's rubies are built from, so when the caller gives `pins.yml` its `snapshot`, the watch leaves the upstream `ruby` (`--leave ruby`): a move of a pin that no build of that caller reads would write a changelog entry for a Ruby that no release holds.
+
+### Traps
+
+- **A move of this repository's own pins writes nothing in `CHANGELOG.md`,** so Cutter releases it only with the next change that does. Until then, a caller's pin that follows this repository's, such as Rust's, waits.
+- **No build cop reverts a caller's move.** A move that turns a caller's trunk red stays until a person reverts it, and the revert then holds the release back.
+- **Two scheduled workflows push to a caller's trunk.** The pin watch starts over on trunk's new tip when a push loses the race, up to three times, but `snapshot.yml`'s job pushes once and fails, so a caller schedules the two hours apart.
+
+### What it doesn't do
+
+- Move a caller's submodule of outfit-rb/patches.
+- Move a caller's pins past what the release it pins can build, or a caller that pins this repository by anything but a commit in its `uses:` lines.
 
 ## Why a build is shaped this way
 
