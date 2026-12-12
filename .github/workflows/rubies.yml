@@ -131,8 +131,6 @@ jobs:
       # As the gate's: setup-ruby's Ruby, and none of the conda tools that
       # build mise's ruby-dev on macOS.
       MISE_DISABLE_TOOLS: ruby,conda:ruby,conda:autoconf,conda:automake,conda:yaml
-      # The Android ruby's NDK, JDK, and SDK parts (mise.android.toml).
-      MISE_ENV: ${{ matrix.platform == 'android' && 'android' || '' }}
     steps:
       # outfit-rb/build-tools at the commit the caller names, which may be
       # another repository's than the run's.

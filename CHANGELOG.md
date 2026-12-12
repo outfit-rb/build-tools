@@ -18,6 +18,11 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+### Changed
+
+- The Android job of `rubies.yml` installs no NDK but the one that `sources.yml` pins under `mobile`, the caller's when it declares `pins`, which the Android ruby is built with. It installed a second NDK as well, the one this repository pinned apart from `sources.yml`, with a JDK, packages of Android's SDK, an emulator, and two system images, some 5 GB that no step of the job used.
+- `pins.yml` moves a caller's pin of the NDK, `ndk` under `mobile` in `sources.yml`, to the newest stable NDK that Google's SDK repository lists, as it moves the caller's other pins. It moved that pin only to the NDK this repository pinned at the release the caller pins.
+
 ## [0.8.2] - 2026-12-12
 
 ### Added

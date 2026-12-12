@@ -329,8 +329,6 @@ watched:
       field: version
       pattern: 'path="ndk;{version}">(?:(?!</remotePackage>).)*?<url>android-ndk-(?<version>r\d+[a-z]?)-linux\.zip</url>'
       licenses: [compiler-rt-ndk]
-      also:
-        mise.android.toml: ['\[tools\."http:android-ndk"\]\nversion = "(?<version>[^"]+)"']
   # The Xcode whose compilers build the macOS and iOS rubies, which CI
   # selects by version on its macos-26 runners, since Apple publishes no
   # download to pin: the versions the readme of that image, in GitHub's

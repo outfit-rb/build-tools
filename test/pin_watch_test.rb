@@ -153,6 +153,19 @@ class PinWatchTest < Minitest::Test
     end
   end
 
+  # The Android recipe builds with the NDK of the pins it is given, and no
+  # file of build-tools' own names one, so a calling repository's pin of
+  # the NDK moves to the newest release Google lists, as any other pin.
+  def test_a_calling_repositorys_pin_of_the_ndk_moves_to_the_release_its_upstream_lists
+    calling("30.0.16248370" => "30.0.16138531") do |root|
+      answers = Answers.new
+      ndk = PinWatch.load(root, tools: ROOT).run(answers).find { |finding| finding.name == "ndk" }
+
+      assert_equal [:newer, "30.0.16138531", "30.0.16248370"], [ndk.status, ndk.current, ndk.newer]
+      assert_includes answers.asked, entry("ndk").fetch("page"), "the version is Google's listing's, not build-tools' pin"
+    end
+  end
+
   # outfit-rb/builds-dev's Ruby comes from the day's snapshot of Ruby's
   # master, which snapshot.yml records, so its watch leaves Ruby's pin.
   def test_a_watch_leaves_the_upstreams_it_is_told_to_leave

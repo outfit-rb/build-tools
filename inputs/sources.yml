@@ -330,10 +330,9 @@ ruby:
 # Common CA Database as rustls publishes them in webpki-root-certs, the
 # crate the desktop rubies' bundle is made from too
 # (RubyBuilder::CaBundle). The NDK is pinned for each computer that
-# runs it, and Gradle, which packs the Android ruby's AAR with the
-# Android Gradle plugin at agp, by its distribution's SHA-256. Xcode is
-# chosen by version on the computer that builds, since Apple publishes
-# no download to pin.
+# runs it, and the Android ruby is built with that NDK and no other.
+# Xcode is chosen by version on the computer that builds, since Apple
+# publishes no download to pin.
 mobile:
   openssl:
     version: 3.5.10
