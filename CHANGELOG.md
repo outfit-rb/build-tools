@@ -18,6 +18,8 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+## [0.8.4] - 2026-12-12
+
 ### Added
 
 - The build of each Windows ruby in `rubies.yml` compiles a program that embeds the ruby and names a CA certificate file with `ruby_embed_ssl_cert_file`, in the MSYS2 that builds the ruby, against the import library of Ruby's DLL, and runs it with only Windows' folders and the ruby's `bin/` on `PATH`. The build fails unless the ruby's OpenSSL trusts that file and not the one in `SSL_CERT_FILE`, as each macOS and Linux ruby's build does. A caller's `patches` whose Windows series leaves out `ruby-embed-ssl-cert-file.patch` fails that platform's build.
@@ -185,7 +187,8 @@ part of what a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.8.3...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.8.4...HEAD
+[0.8.4]: https://github.com/outfit-rb/build-tools/releases/tag/v0.8.4
 [0.8.3]: https://github.com/outfit-rb/build-tools/releases/tag/v0.8.3
 [0.8.2]: https://github.com/outfit-rb/build-tools/releases/tag/v0.8.2
 [0.8.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.8.1
