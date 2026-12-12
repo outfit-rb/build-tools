@@ -10,9 +10,12 @@ require_relative "../lib/outfit/error"
 # A pin is a version, the URL of each file, and each file's SHA-256, and
 # its version is named again in a few files beside inputs/sources.yml:
 # inputs/licenses.yml's entries for what the pin builds, a file a tool
-# reads (mise.toml, the Gradle wrapper's properties), and CHANGELOG.md.
-# A move rewrites all of them as text, so every comment stays, and takes
-# each new SHA-256 from upstream's own record of it: GitHub's digest of a
+# reads (mise.toml, the Gradle wrapper's properties), and the changelog
+# of what the pins build, when the move is given one. This repository's
+# CHANGELOG.md is for the callers of its workflows, so the pin watch
+# (.github/scripts/pin-watch.sh) gives the move none. A move rewrites
+# all of them as text, so every comment stays, and takes each new
+# SHA-256 from upstream's own record of it: GitHub's digest of a
 # release asset, or the .sha256 file beside a download. Only where the
 # upstream records none does it download the file and compute it. A
 # container image, pinned as REPOSITORY:TAG@sha256:DIGEST, moves its tag
@@ -47,8 +50,8 @@ class PinMove
   # The move of the checkout at +root+, asking +fetch+ for upstreams'
   # records, with each upstream's entry given its hold, if it has one,
   # as reverted, and each move of an input that ships recorded in the
-  # checkout's file +changelog+.
-  def self.load(root, fetch, changelog: "CHANGELOG.md")
+  # checkout's file +changelog+, or in none when it is nil.
+  def self.load(root, fetch, changelog: nil)
     file = YAML.safe_load_file(File.join(root, UPSTREAMS))
     holds = file["reverted"] || {}
     entries = PinWatch.watched(file.fetch("watched"), YAML.safe_load_file(File.join(root, "inputs/sources.yml")))
@@ -57,8 +60,9 @@ class PinMove
 
   # The move of the checkout at +root+, of the upstreams +entries+ gives,
   # by name, asking +fetch+ for their records, recording each move of an
-  # input that ships in the checkout's file +changelog+.
-  def initialize(root, entries, fetch, changelog: "CHANGELOG.md")
+  # input that ships in the checkout's file +changelog+, or in none when
+  # it is nil.
+  def initialize(root, entries, fetch, changelog: nil)
     @root = root
     @entries = entries
     @fetch = fetch
@@ -432,9 +436,11 @@ class PinMove
   end
 
   # Records the move of the upstream +name+, with +entry+, from +from+ to
-  # +to+ in the changelog, when what it pins ships.
+  # +to+ in the changelog, when the move has one and what it pins ships.
   private def record(name, entry, from, to, changed)
-    write(@changelog, changelog(read(@changelog), title(name), from, to), changed) if entry.fetch("ships", true)
+    return unless @changelog && entry.fetch("ships", true)
+
+    write(@changelog, changelog(read(@changelog), title(name), from, to), changed)
   end
 
   # +text+, the changelog, with the move under the unreleased changes:
@@ -459,20 +465,23 @@ class PinMove
   end
 end
 
-# ruby tasks/pin_move.rb REPORT NAME [--message FILE]
+# ruby tasks/pin_move.rb REPORT NAME [--message FILE] [--changelog FILE]
 # moves the pin NAME that the watch's REPORT found behind, says so, and
 # writes the files it changed into the checkout; with --message, writes
-# the move's commit message into FILE. It exits 1, saying why, when the pin
-# could not be moved, and changes nothing then. A pin held for a person
-# or held back by a reverted move is not in the report as behind.
+# the move's commit message into FILE; with --changelog, records the move
+# of an input that ships in FILE, a path in the checkout. It exits 1,
+# saying why, when the pin could not be moved, and changes nothing then.
+# A pin held for a person or held back by a reverted move is not in the
+# report as behind.
 if $PROGRAM_NAME == __FILE__
   args = ARGV.dup
   message = (index = args.index("--message")) && args.slice!(index, 2).last
+  changelog = (index = args.index("--changelog")) && args.slice!(index, 2).last
   report, name = args
   finding = JSON.parse(File.read(report)).find { |each| each["name"] == name && each["status"] == "newer" } or
     abort "#{report} does not find #{name} behind"
   moving = "#{name} #{finding['current']} -> #{finding['newer']}"
-  move = PinMove.load(File.expand_path("..", __dir__), PinWatch::Fetch.new(token: ENV.fetch("GITHUB_TOKEN", nil)))
+  move = PinMove.load(File.expand_path("..", __dir__), PinWatch::Fetch.new(token: ENV.fetch("GITHUB_TOKEN", nil)), changelog:)
   begin
     changed = move.call(finding)
   rescue PinMove::Error, PinWatch::Error => e

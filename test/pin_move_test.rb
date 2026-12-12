@@ -129,7 +129,7 @@ class PinMoveTest < Minitest::Test
 
   def mover(root, answers, overrides = {})
     changes = SMALL.merge(overrides)
-    PinMove.new(root, entries.merge(changes) { |_, entry, change| entry.merge(change) }, answers)
+    PinMove.new(root, entries.merge(changes) { |_, entry, change| entry.merge(change) }, answers, changelog: "CHANGELOG.md")
   end
 
   def test_a_move_rewrites_each_pin_its_licenses_and_the_changelog_from_githubs_digest
@@ -150,6 +150,19 @@ class PinMoveTest < Minitest::Test
       assert_includes licenses, "as rv-ruby compiles it\n    version: 3.5.2\n    evidence: \"3.5.2\\0\""
       assert_includes licenses, "    version: 3.8.1\n    download: #{LIBFFI_381}\n    evidence: \"3.8.1\\0\""
       assert_includes File.read(File.join(root, "CHANGELOG.md")), "## [Unreleased]\n\n### Changed\n\n- libffi 3.8.1, from 3.5.2.\n\n### Fixed\n"
+    end
+  end
+
+  # outfit-rb/build-tools' changelog is its callers', and records no move
+  # of the pins in its inputs/.
+  def test_a_move_given_no_changelog_records_the_move_in_none
+    checkout do |root|
+      move = PinMove.new(root, entries.merge(SMALL) { |_, entry, change| entry.merge(change) }, Answers.new(LIBFFI => libffi_releases))
+      changed = move.call(finding("libffi", "3.5.2", "3.8.1"))
+      move.save
+
+      assert_equal %w[inputs/sources.yml inputs/licenses.yml], changed.keys
+      assert_equal CHANGELOG, File.read(File.join(root, "CHANGELOG.md"))
     end
   end
 
@@ -311,7 +324,7 @@ class PinMoveTest < Minitest::Test
   def test_an_alpine_package_moves_to_the_version_its_branch_serves_and_alone
     sources = "#{SOURCES}alpine-packages:\n  gcc: 15.2.0-r5\n  glib: 2.88.4-r0\n  glib-dev: 2.88.4-r0\n"
     checkout("inputs/sources.yml" => sources, "inputs/upstreams.yml" => File.read(File.join(ROOT, "inputs/upstreams.yml"))) do |root|
-      move = PinMove.load(root, Answers.new({}))
+      move = PinMove.load(root, Answers.new({}), changelog: "CHANGELOG.md")
       changed = move.call(finding("alpine-packages.glib", "2.88.4-r0", "2.88.5-r0"))
 
       assert_equal ["inputs/sources.yml"], changed.keys, "no Alpine package ships, so CHANGELOG.md stays"
@@ -343,7 +356,7 @@ class PinMoveTest < Minitest::Test
   # GCC's own version, and is a change an app's developer reads of.
   def test_an_alpine_package_that_ships_moves_its_licenses_and_the_changelog
     alpine_checkout do |root|
-      move = PinMove.load(root, Answers.new({}))
+      move = PinMove.load(root, Answers.new({}), changelog: "CHANGELOG.md")
       changed = move.call(finding("alpine-packages.gcc", "15.2.0-r5", "15.3.0-r0"))
 
       assert_equal %w[CHANGELOG.md inputs/licenses.yml inputs/sources.yml], changed.keys.sort
@@ -417,7 +430,7 @@ class PinMoveTest < Minitest::Test
       "#{dist}/rust-std-1.100.1-aarch64-apple-darwin.tar.xz.sha256" => "#{'a4' * 32}  rust-std-1.100.1-aarch64-apple-darwin.tar.xz\n"
     )
     checkout(RUST_FILES.merge("inputs/sources.yml" => RUST_SOURCES, "inputs/licenses.yml" => RUST_LICENSES)) do |root|
-      move = PinMove.new(root, entries, answers)
+      move = PinMove.new(root, entries, answers, changelog: "CHANGELOG.md")
       changed = move.call(finding("rust", "1.99.1", "1.100.1"))
 
       assert_equal RUST_SOURCES.gsub("1.99.1", "1.100.1").sub("a1" * 32, "a3" * 32).sub("a2" * 32, "a4" * 32), move.read("inputs/sources.yml")

@@ -46,7 +46,8 @@
 #   and a withheld release needs none.
 # ships: false for an input no ruby carries and that compiles
 #   nothing it carries, which CI alone uses; true by default. A move of
-#   one that ships adds a line to CHANGELOG.md.
+#   one that ships adds a line to the changelog tasks/pin_move.rb is
+#   given with --changelog, if any.
 #
 # Where tasks/vulnerability_watch.rb asks about an input that ships;
 # test/vulnerability_watch_test.rb fails when such an input has neither
