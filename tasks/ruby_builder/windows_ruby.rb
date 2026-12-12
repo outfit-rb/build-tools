@@ -136,6 +136,12 @@ class RubyBuilder
       CXX_RUNTIME.fetch(platform, []).each { |name| FileUtils.cp(File.join(msys2_bin, name), bin) }
     end
 
+    # Fails unless a C++ extension compiled against the ruby at +stage+
+    # loads there, as a computer without MSYS2 loads it (CxxExtension).
+    def check_cxx_extension(stage)
+      CxxExtension.new(builder: @builder, msys2: @msys2, folder: File.join(@build_dir, "cxx-extension"), platform:).check(stage)
+    end
+
     private def msys2_bin
       File.join(@msys2.root, @msys2.folder, "bin")
     end

@@ -115,6 +115,58 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
     refute(build_options("aarch64-mingw-ucrt").fetch(:options).any? { |option| option.start_with?("CXX=") })
   end
 
+  # Records each command it is asked to run with its environment, as
+  # Builder records the commands alone.
+  class EnvironmentBuilder < Builder
+    attr_reader :runs
+
+    def run(*command, **options)
+      (@runs ||= []) << { env: command.first.is_a?(Hash) ? command.first : {}, command: command.drop_while { |part| part.is_a?(Hash) } }
+      super
+    end
+  end
+
+  # The build of each Windows ruby compiles a C++ extension against it
+  # with mkmf, in the MSYS2 that built its Ruby, and loads it with
+  # nothing of MSYS2 on PATH, as a computer without MSYS2 loads it: on x64
+  # with GCC's C++ runtime linked in, since that ruby holds no C++ runtime
+  # DLL, and on ARM64 with LLVM's, which the ruby holds.
+  def test_each_windows_ruby_compiles_and_loads_a_cxx_extension_without_msys2
+    {
+      "x64-mingw-ucrt" => ["--with-ldflags=-static-libgcc -Wl,-Bstatic -lstdc++ -lwinpthread -Wl,-Bdynamic"],
+      "aarch64-mingw-ucrt" => [],
+    }.each do |platform, options|
+      Dir.mktmpdir do |dir|
+        builder = EnvironmentBuilder.new(platform:)
+        msys2 = RubyBuilder::Msys2.new(builder:, build_dir: dir)
+        folder = File.join(dir, "cxx-extension")
+        stage = File.join(dir, "stage")
+        ruby = File.join(stage, "bin", "ruby.exe")
+
+        RubyBuilder::CxxExtension.new(builder:, msys2:, folder:, platform:).check(stage)
+
+        extconf, make, use = builder.runs
+        assert_equal [msys2.path(ruby), "extconf.rb", *options], extconf.fetch(:command).drop(5), platform
+        assert_equal msys2.path(folder), extconf.fetch(:command)[4]
+        assert_equal ["make"], make.fetch(:command).drop(5)
+        assert_equal [ruby, "-I", ".", "-e", RubyBuilder::CxxExtension::USE], use.fetch(:command)
+        assert_equal RubyBuilder::CxxExtension.environment, use.fetch(:env)
+        assert_includes File.read(File.join(folder, "median.cpp")), "values.at("
+        assert_includes File.read(File.join(folder, "extconf.rb")), %(create_makefile("median"))
+      end
+    end
+  end
+
+  # The extension loads with PATH holding only Windows' own folders, and
+  # none of the variables that would point the ruby elsewhere.
+  def test_the_cxx_extension_loads_in_an_environment_without_msys2
+    environment = RubyBuilder::CxxExtension.environment("C:/Windows")
+
+    assert_equal ["C:/Windows/System32", "C:/Windows"].join(File::PATH_SEPARATOR), environment.fetch("PATH")
+    assert_nil environment.fetch("RUBYOPT")
+    assert_nil environment.fetch("RUBY_DLL_PATH")
+  end
+
   # OpenSSL 3.5's Configure has no target for MinGW on ARM64, so that
   # build is given a target of Outfit's, in a configuration file Configure
   # reads, and x64 uses OpenSSL's own mingw64.
@@ -182,6 +234,19 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
       assert_equal %w[libc++.dll libunwind.dll ruby_builtin_dlls], Dir.children(File.join(ruby, "bin")).sort
       assert_equal "MZ libc++.dll", File.read(File.join(ruby, "bin", "libc++.dll"))
       assert_equal %w[libffi-8.dll libz-1.dll], Dir.children(File.join(ruby, "bin", "ruby_builtin_dlls")).sort
+    end
+  end
+
+  # The build of a Windows ruby compiles and loads a C++ extension against
+  # the finished ruby, in a folder of the build's own.
+  def test_the_build_checks_a_cxx_extension_against_the_ruby
+    Dir.mktmpdir do |dir|
+      builder = Builder.new(platform: "aarch64-mingw-ucrt")
+
+      windows_ruby(dir, builder).check_cxx_extension(File.join(dir, "stage"))
+
+      assert_path_exists File.join(dir, "cxx-extension", "median.cpp")
+      assert_equal [File.join(dir, "stage", "bin", "ruby.exe"), "-I", ".", "-e", RubyBuilder::CxxExtension::USE], builder.ran.last
     end
   end
 
