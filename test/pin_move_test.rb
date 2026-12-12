@@ -793,7 +793,7 @@ class PinMoveTest < Minitest::Test
     sources = "mobile:\n  ndk:\n    version: r30\n    revision: 30.0.16248370\n    hosts:\n      x86_64-linux:\n        url: #{old}\n        sha256: #{OLD_SHA256}\n"
     files = {
 "inputs/sources.yml" => sources,
-"inputs/licenses.yml" => "components:\n  - id: compiler-rt-ndk\n    version: r30\n",
+"inputs/licenses.yml" => "components:\n  - id: compiler-rt-ndk\n    version: r30\n  - id: bionic-startup\n    version: r30\n",
 "ndk.rb" => "RECOMMENDED = \"30.0.16248370\"\n",
 }
     checkout(files) do |root|
@@ -808,7 +808,7 @@ class PinMoveTest < Minitest::Test
       assert_equal "mobile:\n  ndk:\n    version: r31\n    revision: 31.0.2\n    hosts:\n      x86_64-linux:\n        url: #{new}\n        sha256: #{'ab' * 32}\n",
         move.read("inputs/sources.yml")
       assert_equal "RECOMMENDED = \"31.0.2\"\n", move.read("ndk.rb")
-      assert_includes move.read("inputs/licenses.yml"), "version: r31\n"
+      assert_equal 2, move.read("inputs/licenses.yml").scan("version: r31\n").size
       assert_includes move.read("CHANGELOG.md"), "- NDK r31, from r30.\n"
     end
   end

@@ -22,6 +22,7 @@ a caller relies on.
 
 ### Added
 
+- The notices and SBOM of the Android ruby that `rubies.yml` builds list bionic's start files, `crtbegin` and `crtend`, which the NDK links into its libraries and extensions, under BSD-2-Clause. A caller's `pins` declares them, as this repository's do: the entry `bionic-startup` in `licenses.yml`, with their notice in `notices/bionic/`.
 - The notices and SBOM of each Linux ruby that `rubies.yml` builds list the C library's start files that the linker puts into its programs, shared libraries, and extensions: glibc's `crt1.o`, `crti.o`, `crtn.o`, and `libc_nonshared.a`, under LGPL-2.1-or-later WITH GCC-exception-2.0-note, in the glibc rubies (in aarch64-linux's opt-in ruby, all but the start code, which `glibc-start-aarch64` lists), and musl's `crt1.o`, `crti.o`, and `crtn.o`, under MIT, in the musl rubies. A caller's `pins` declares them, as this repository's do: the entries `glibc-startup-x86_64`, `glibc-startup-aarch64`, `glibc-startup-aarch64-opt-in`, and `musl-startup` in `licenses.yml`, with musl's `COPYRIGHT` in `notices/musl/` and the exception's text in `notices/licenses/`.
 
 ## [0.14.0] - 2026-12-12

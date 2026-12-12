@@ -544,6 +544,22 @@ components:
     embedded:
       - files: [OutfittedRuby.aar!jni/*/libruby.so, OutfittedRuby.aar!jni/*/librubyexe.so, "lib/ruby/**/*.so"]
 
+  # bionic's start files, which the NDK's clang links into each library
+  # (crtbegin_so.o and crtend_so.o) and program (crtbegin_dynamic.o and
+  # crtend_android.o) it links, from the NDK's sysroot: BSD-2-Clause, by
+  # each file's header in bionic's libc/arch-common/bionic/.
+  - id: bionic-startup
+    name: bionic's start files (crtbegin and crtend), linked into the Android ruby's libraries by the NDK
+    version: r30
+    license: BSD-2-Clause
+    kind: program
+    download: https://android.googlesource.com/platform/bionic/+/refs/heads/main/libc/arch-common/bionic/
+    notice: bionic
+    ships: compiled into libruby.so, the ruby program librubyexe.so, and each of Ruby's extensions
+    platforms: [android]
+    embedded:
+      - files: [OutfittedRuby.aar!jni/*/libruby.so, OutfittedRuby.aar!jni/*/librubyexe.so, "lib/ruby/**/*.so"]
+
   # The Android ruby's YJIT and ZJIT are compiled with mise.toml's
   # Rust, whose rustup adds each Android target's standard library, and
   # its commit names the release.

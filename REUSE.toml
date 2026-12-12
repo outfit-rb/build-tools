@@ -216,3 +216,9 @@ path = "inputs/notices/musl/**"
 precedence = "override"
 SPDX-FileCopyrightText = "2005-2020 Rich Felker, et al."
 SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "inputs/notices/bionic/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2008, 2012, 2013, 2015 The Android Open Source Project"
+SPDX-License-Identifier = "BSD-2-Clause"

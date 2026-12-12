@@ -193,7 +193,8 @@ watched:
   # older or newer.
   # The branch is the image's: 3.25 moves with images.alpine, by a person.
   # Most only build or check; the packages below ship. The musl rubies
-  # compile in GCC's libgcc and Rust's standard library.
+  # compile in GCC's libgcc, Rust's standard library, and musl's start
+  # files.
   # inputs/licenses.yml records each by its
   # upstream version, which the move rewrites, with the commit Rust's
   # paths name, from Rust's manifest of the release.
@@ -205,6 +206,7 @@ watched:
     ships: false
     packages:
       gcc: {ships: true, licenses: [gcc-runtime-musl]}
+      musl-dev: {ships: true, licenses: [musl-startup]}
       rust:
         ships: true
         licenses: [rust-std-musl]
@@ -336,7 +338,7 @@ watched:
     release:
       field: version
       pattern: 'path="ndk;{version}">(?:(?!</remotePackage>).)*?<url>android-ndk-(?<version>r\d+[a-z]?)-linux\.zip</url>'
-      licenses: [compiler-rt-ndk]
+      licenses: [compiler-rt-ndk, bionic-startup]
   # The Xcode whose compilers build the macOS and iOS rubies, which CI
   # selects by version on its macos-26 runners, since Apple publishes no
   # download to pin: the versions the readme of that image, in GitHub's

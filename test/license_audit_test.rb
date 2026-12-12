@@ -1383,7 +1383,7 @@ class LicenseAuditTest < Minitest::Test
       assert_equal "outfit", report.owners.fetch("OutfittedRuby.aar!AndroidManifest.xml").id
       assert_equal "ruby", report.owners.fetch("lib/ruby/4.1.0+5/x86_64-linux-android/openssl.so").id
       assert_equal :system, report.links.fetch("OutfittedRuby.aar!jni/x86_64/libruby.so").fetch("liblog.so")
-      %w[ruby openssl-mobile libyaml-mobile rust-std-android].each { |id| assert_includes report.present.map(&:id), id }
+      %w[ruby openssl-mobile libyaml-mobile rust-std-android bionic-startup].each { |id| assert_includes report.present.map(&:id), id }
       sbom = LicenseAudit::Spdx.new(report, origin: ORIGIN, created: Time.utc(2026, 10, 28)).to_h
       assert_includes sbom.fetch("files").map { |file| file.fetch("fileName") }, "./OutfittedRuby.aar!jni/x86_64/libruby.so"
 
