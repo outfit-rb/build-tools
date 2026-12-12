@@ -31,12 +31,12 @@ class LicenseAudit
     # What a ruby carries names no release of Outfit's, so that every
     # release whose ruby is built from the same files publishes it
     # unchanged: the bundle takes none until #write names its file. With
-    # +copyleft+, the bundle is the platform's copyleft ruby's (ADR
-    # 108), and named for it.
-    def initialize(platform:, map: MAP, sources: SOURCES, downloads: DownloadCache.folder, archive: false, copyleft: false)
+    # +opt_in+, the bundle is the platform's opt-in ruby's, and named for
+    # it.
+    def initialize(platform:, map: MAP, sources: SOURCES, downloads: DownloadCache.folder, archive: false, opt_in: false)
       @platform = platform
       @archive = archive
-      @copyleft = copyleft
+      @opt_in = opt_in
       @map = YAML.safe_load_file(map)
       @sources = YAML.safe_load_file(sources)
       @downloads = downloads
@@ -66,8 +66,8 @@ class LicenseAudit
     def write(directory, version:)
       return nil if components.empty?
 
-      name = ReleaseName.assets(version, @platform, copyleft: @copyleft).fetch(:sources)
-      top = "#{ReleaseName.folder(@platform, copyleft: @copyleft)}-lgpl-sources"
+      name = ReleaseName.assets(version, @platform, opt_in: @opt_in).fetch(:sources)
+      top = "#{ReleaseName.folder(@platform, opt_in: @opt_in)}-lgpl-sources"
       path = File.join(directory, name)
       FileUtils.mkdir_p(directory)
       Dir.mktmpdir("source-bundle") do |stage|
@@ -97,7 +97,7 @@ class LicenseAudit
     private def readme
       <<~README
         The complete corresponding source code of what Outfit's
-        #{@platform}#{' copyleft' if @copyleft} ruby ships under a license that asks for its source:
+        #{@platform}#{' opt-in' if @opt_in} ruby ships under a license that asks for its source:
         its libraries under the GNU Lesser General Public License, any
         program it ships that such a library is linked into, and any
         component under a license that asks that its source be available.

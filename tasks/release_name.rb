@@ -22,29 +22,29 @@ module ReleaseName
     "android" => "android",
   }.freeze
 
-  # What follows a platform's word in the names of its copyleft ruby
-  # (ADR 108 in setdef/Fledge), which mise's precompiled Rubies never
-  # take, since none asks for that word.
-  COPYLEFT = "_copyleft"
+  # What follows a platform's word in the names of its opt-in ruby
+  # (docs/contributors/licensing.md, "Two rubies"), which mise's
+  # precompiled Rubies never take, since none asks for that word.
+  OPT_IN = "_optin"
 
   # The word for +platform+ (a name, such as x86_64-linux, or anything
-  # whose to_s is one), or for its copyleft ruby with +copyleft+.
-  def self.platform(platform, copyleft: false)
-    "#{PLATFORMS.fetch(platform.to_s)}#{COPYLEFT if copyleft}"
+  # whose to_s is one), or for its opt-in ruby with +opt_in+.
+  def self.platform(platform, opt_in: false)
+    "#{PLATFORMS.fetch(platform.to_s)}#{OPT_IN if opt_in}"
   end
 
   # The folder that holds +platform+'s ruby, which is its archive's top
   # folder and its SBOM's name: ruby-PLATFORM. It names no version, so a
   # ruby built from the same files is the same archive in any release.
-  def self.folder(platform, copyleft: false)
-    "ruby-#{platform(platform, copyleft:)}"
+  def self.folder(platform, opt_in: false)
+    "ruby-#{platform(platform, opt_in:)}"
   end
 
   # The file names of what a release publishes for +platform+'s ruby of
   # Ruby +version+, by kind: the ruby's archive, its SPDX SBOM, its
   # NOTICES, and the source bundle of its LGPL libraries.
-  def self.assets(version, platform, copyleft: false)
-    base = "ruby-#{version}.#{platform(platform, copyleft:)}"
+  def self.assets(version, platform, opt_in: false)
+    base = "ruby-#{version}.#{platform(platform, opt_in:)}"
     {
       archive: "#{base}.tar.gz",
       sbom: "#{base}.spdx.json",

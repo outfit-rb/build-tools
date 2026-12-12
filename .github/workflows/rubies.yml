@@ -104,8 +104,8 @@ defaults:
 jobs:
   # Each ruby a release publishes, built on a runner of its platform:
   # RubyBuilder#call refuses any other host. A glibc Linux platform
-  # builds its copyleft ruby too (RubyBuilder.released, ADR 108 in
-  # setdef/Fledge), which unpacks the Ruby the first build kept.
+  # builds its opt-in ruby too (RubyBuilder.released), which unpacks the
+  # Ruby the first build kept.
   build:
     name: Build ${{ matrix.platform }}
     runs-on: ${{ matrix.os }}
@@ -248,7 +248,7 @@ jobs:
             case "$KIND" in
               glibc)
                 .github/scripts/glibc-ruby.sh "$PLATFORM"
-                .github/scripts/glibc-ruby.sh "$PLATFORM" copyleft
+                .github/scripts/glibc-ruby.sh "$PLATFORM" optin
                 ;;
               musl)
                 # In Alpine, with docker run rather than a job container,

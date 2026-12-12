@@ -45,37 +45,37 @@ require_relative "../lib/outfit/platform"
 # stay, since require "mkmf" reads them. Size matters less than that
 # rule.
 #
-# A Linux or Windows platform also has a copyleft ruby (ADR 108 in setdef/Fledge),
-# which a release publishes under names of its own, and which a
-# builder made with +copyleft+ builds and audits whole, in a work folder
-# of its own.
+# A Linux or Windows platform also has an opt-in ruby
+# (docs/contributors/licensing.md, "Two rubies"), which a release
+# publishes under names of its own, and which a builder made with
+# +opt_in+ builds and audits whole, in a work folder of its own.
 #
 # Run it as rake ruby (or rake "ruby[x64-mingw-ucrt]", and
-# rake "ruby[x64-mingw-ucrt,copyleft]" for its copyleft ruby), or
-# as ruby tasks/ruby_builder.rb [PLATFORM [copyleft]] in a container
+# rake "ruby[x64-mingw-ucrt,optin]" for its opt-in ruby), or
+# as ruby tasks/ruby_builder.rb [PLATFORM [optin]] in a container
 # that has a C toolchain and any Ruby. ruby tasks/ruby_builder.rb name PLATFORM
 # FOLDER renames PLATFORM's rubies in FOLDER for this version
 # (#name_assets, RubyBuilder.released).
 class RubyBuilder
   ROOT = File.expand_path("..", __dir__)
 
-  # The systems whose platforms have a copyleft ruby (ADR 108 in setdef/Fledge).
-  COPYLEFT_SYSTEMS = %w[linux windows].freeze
+  # The systems whose platforms have an opt-in ruby.
+  OPT_IN_SYSTEMS = %w[linux windows].freeze
 
   attr_reader :platform, :host, :sources, :downloads
 
-  # A builder of +platform+'s ruby, or with +copyleft+ of its copyleft
-  # ruby, which only the platforms of COPYLEFT_SYSTEMS have: any
+  # A builder of +platform+'s ruby, or with +opt_in+ of its opt-in
+  # ruby, which only the platforms of OPT_IN_SYSTEMS have: any
   # other's raises Outfit::UsageError.
   def initialize(platform: Outfit::Platform.local, host: Outfit::Platform.local, work: File.join(ROOT, "tmp", "ruby"),
-    downloads: DownloadCache.folder, sources: File.join(ROOT, "inputs", "sources.yml"), rubies: BuiltRuby.folder, copyleft: false
+    downloads: DownloadCache.folder, sources: File.join(ROOT, "inputs", "sources.yml"), rubies: BuiltRuby.folder, opt_in: false
   )
-    if copyleft && !(platform.is_a?(Outfit::Platform) && COPYLEFT_SYSTEMS.include?(platform.os))
-      raise Outfit::UsageError, "#{platform} has no copyleft ruby: only the platforms of #{COPYLEFT_SYSTEMS.join(' and ')} have one"
+    if opt_in && !(platform.is_a?(Outfit::Platform) && OPT_IN_SYSTEMS.include?(platform.os))
+      raise Outfit::UsageError, "#{platform} has no opt-in ruby: only the platforms of #{OPT_IN_SYSTEMS.join(' and ')} have one"
     end
 
     @platform = platform
-    @copyleft = copyleft
+    @opt_in = opt_in
     @host = host
     @work = work
     @downloads = downloads
@@ -84,18 +84,18 @@ class RubyBuilder
   end
 
   # Whether +word+, the word after a platform's name in the task's
-  # arguments, asks for the platform's copyleft ruby: +copyleft+ does,
+  # arguments, asks for the platform's opt-in ruby: +optin+ does,
   # and no word asks for its default ruby. Raises Outfit::UsageError
   # for any other word.
-  def self.copyleft?(word)
+  def self.opt_in?(word)
     return false if word.nil?
-    return true if word == "copyleft"
+    return true if word == "optin"
 
-    raise Outfit::UsageError, "#{word} is not a kind of ruby: write copyleft for the platform's copyleft ruby, or nothing for its default ruby"
+    raise Outfit::UsageError, "#{word} is not a kind of ruby: write optin for the platform's opt-in ruby, or nothing for its default ruby"
   end
 
   # A builder of each ruby a release publishes for the platform named
-  # +name+: its default ruby, and on glibc Linux its copyleft ruby
+  # +name+: its default ruby, and on glibc Linux its opt-in ruby
   # too, which travels in the same artifact of a CI run, since the two
   # have the same inputs. Only a glibc Linux build unpacks the Ruby an
   # earlier build kept (BuiltRuby); a musl Linux or Windows build compiles
@@ -103,13 +103,13 @@ class RubyBuilder
   # rubies whose Rubies are the same (#270).
   def self.released(name)
     platform = platform(name)
-    copyleft = platform.is_a?(Outfit::Platform) && platform.os == "linux" && !platform.musl?
-    [new(platform:), *(new(platform:, copyleft: true) if copyleft)]
+    opt_in = platform.is_a?(Outfit::Platform) && platform.os == "linux" && !platform.musl?
+    [new(platform:), *(new(platform:, opt_in: true) if opt_in)]
   end
 
-  # Whether this builder builds its platform's copyleft ruby.
-  def copyleft?
-    @copyleft
+  # Whether this builder builds its platform's opt-in ruby.
+  def opt_in?
+    @opt_in
   end
 
   # The Rubies this computer's builds of this platform's ruby compiled
@@ -159,7 +159,7 @@ class RubyBuilder
 
   # What this ruby is built from (Key).
   def key
-    Key.new(root: ROOT, describing: "#{@copyleft ? "#{platform.name}'s copyleft ruby" : platform.name} on #{host.name}", toolchain:)
+    Key.new(root: ROOT, describing: "#{@opt_in ? "#{platform.name}'s opt-in ruby" : platform.name} on #{host.name}", toolchain:)
   end
 
   # What the Ruby this ruby compiles from source is built from
@@ -214,7 +214,7 @@ class RubyBuilder
   # and, but for a phone's, the source bundle of its LGPL libraries, if
   # it ships any (ReleaseName.assets).
   def assets(version: ruby_version)
-    named = ReleaseName.assets(version, platform.name, copyleft: @copyleft)
+    named = ReleaseName.assets(version, platform.name, opt_in: @opt_in)
     mobile? ? named.except(:sources) : named
   end
 
@@ -252,7 +252,7 @@ class RubyBuilder
   # (RubyArchive), audited and described as that.
   def license(stage, readers: LicenseAudit.readers, archive: false)
     commit = LicenseAudit.commit
-    audit = LicenseAudit.new(platform: platform.name, tree: stage, outfit: commit, readers:, archive:, copyleft: @copyleft)
+    audit = LicenseAudit.new(platform: platform.name, tree: stage, outfit: commit, readers:, archive:, opt_in: @opt_in)
     report = audit.call
     notices = LicenseAudit::Notices.new(report, commit:, map: audit.map, version: audit.ruby_version, archive:)
     problems = LicenseAudit.problems(report, notices)
@@ -277,13 +277,13 @@ class RubyBuilder
   # The source of this ruby's components whose licenses ask for it
   # (LicenseAudit::SourceBundle).
   private def source_bundle
-    LicenseAudit::SourceBundle.new(platform: platform.name, downloads: @downloads, copyleft: @copyleft)
+    LicenseAudit::SourceBundle.new(platform: platform.name, downloads: @downloads, opt_in: @opt_in)
   end
 
   # What the build's output calls this ruby: its platform, or its
-  # platform's copyleft ruby.
+  # platform's opt-in ruby.
   private def label
-    @copyleft ? "#{platform}'s copyleft ruby" : platform.to_s
+    @opt_in ? "#{platform}'s opt-in ruby" : platform.to_s
   end
 
   # The folder that becomes the ruby archive's top folder.
@@ -296,13 +296,13 @@ class RubyBuilder
   # every release whose ruby is built from the same files publishes it
   # unchanged.
   def top
-    ReleaseName.folder(platform, copyleft: @copyleft)
+    ReleaseName.folder(platform, opt_in: @opt_in)
   end
 
   # The folder this ruby is built in, which a platform's default and
-  # copyleft rubies each have to themselves.
+  # opt-in rubies each have to themselves.
   def build_dir
-    File.join(@work, @copyleft ? "#{platform.name}-copyleft" : platform.name)
+    File.join(@work, @opt_in ? "#{platform.name}-optin" : platform.name)
   end
 
   # Downloads +url+ into the download cache, checked against +sha256+,
@@ -449,5 +449,5 @@ require_relative "ruby_builder/android"
 
 if $PROGRAM_NAME == __FILE__
   platform = ARGV.first ? RubyBuilder.platform(ARGV.first) : Outfit::Platform.local
-  puts RubyBuilder.new(platform:, copyleft: RubyBuilder.copyleft?(ARGV[1])).call
+  puts RubyBuilder.new(platform:, opt_in: RubyBuilder.opt_in?(ARGV[1])).call
 end

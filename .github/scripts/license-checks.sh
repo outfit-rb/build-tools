@@ -7,11 +7,10 @@
 # archive agrees with the build's; that the audit still fails when a
 # GPL library and a GPL gem are slipped in (.github/scripts/plant_gpl.rb);
 # and that the SPDX project's own tool accepts the SBOM. It checks the
-# platform's default ruby, and its copyleft ruby (ADR 108 in setdef/Fledge) too when
-# RUNTIMES holds one, as a glibc Linux platform's artifact does
-# (RubyBuilder.released).
-# It unpacks each ruby into RUNNER_TEMP/audit-PLATFORM, or
-# RUNNER_TEMP/audit-PLATFORM-copyleft, and reads compiled files with the
+# platform's default ruby, and its opt-in ruby too when RUNTIMES holds
+# one, as a glibc Linux platform's artifact does (RubyBuilder.released).
+# It unpacks each ruby into RUNNER_TEMP/audit-NAME, NAME being the
+# ruby's word below, and reads compiled files with the
 # LLVM tools OUTFIT_LLVM names.
 #
 #   license-checks.sh PLATFORM RUNTIMES
@@ -21,7 +20,7 @@ rubies=${2:?usage: license-checks.sh PLATFORM RUBIES}
 
 # check NAME: the checks of the ruby whose assets are named
 # ruby-VERSION.NAME, NAME being the platform's word (tasks/release_name.rb),
-# or with _copyleft after it, its copyleft ruby's.
+# or with _optin after it, its opt-in ruby's.
 check() {
   name=$1
   work="$RUNNER_TEMP/audit-$name"
@@ -63,6 +62,6 @@ check() {
 
 word=$(ruby -r ./tasks/release_name -e 'print ReleaseName.platform(ARGV[0])' "$platform")
 check "$word"
-for archive in "$rubies"/ruby-*."$word"_copyleft.tar.gz; do
-  if [ -e "$archive" ]; then check "${word}_copyleft"; fi
+for archive in "$rubies"/ruby-*."$word"_optin.tar.gz; do
+  if [ -e "$archive" ]; then check "${word}_optin"; fi
 done

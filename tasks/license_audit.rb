@@ -54,7 +54,7 @@ class LicenseAudit
   # The largest file whose words the audit reads.
   TEXT_LIMIT = 4_000_000
 
-  attr_reader :platform, :tree, :map, :sources, :archive, :copyleft
+  attr_reader :platform, :tree, :map, :sources, :archive, :opt_in
 
   # The version of Ruby the audited ruby is built from, as its pin names
   # it (ReleaseName.ruby_version).
@@ -65,18 +65,17 @@ class LicenseAudit
   # With +archive+, +tree+ is the Ruby prefix of a Ruby archive
   # (tasks/ruby_archive.rb), which the audit reads as that build of Ruby
   # whatever the platform's Ruby pin names, and without the files only a
-  # ruby holds (LicenseAudit.entries). With +copyleft+, +tree+ is the
-  # platform's copyleft ruby (ADR 108 in setdef/Fledge), which its notices
-  # and SBOM name
+  # ruby holds (LicenseAudit.entries). With +opt_in+, +tree+ is the
+  # platform's opt-in ruby, which its notices and SBOM name
   # (ReleaseName.folder).
   #
   # +outfit+ names the commit of Outfit's that built +tree+, for the entries of
   # inputs/licenses.yml whose version is {outfit}: by default the commit
   # that builds (LicenseAudit.commit).
-  def initialize(platform:, tree:, map: MAP, sources: SOURCES, outfit: nil, readers: LicenseAudit.readers, archive: false, copyleft: false)
+  def initialize(platform:, tree:, map: MAP, sources: SOURCES, outfit: nil, readers: LicenseAudit.readers, archive: false, opt_in: false)
     @platform = platform
     @archive = archive
-    @copyleft = copyleft
+    @opt_in = opt_in
     @readers = readers
     @tree = File.expand_path(tree)
     @map = YAML.safe_load_file(map)
@@ -125,7 +124,7 @@ class LicenseAudit
     texts = CopyleftText.new(self, method(:violate))
     texts.check_files(files, owners, binaries)
     texts.check_gem_archives(files, owners)
-    report = Report.new(platform:, copyleft:, tree:, components: ordered, owners:, binaries:, links:, embeds:, violations: @violations,
+    report = Report.new(platform:, opt_in:, tree:, components: ordered, owners:, binaries:, links:, embeds:, violations: @violations,
       archived: @archived)
     policy = Policy.new(@sources, method(:violate))
     report.present.each { |component| policy.check(component, report) }

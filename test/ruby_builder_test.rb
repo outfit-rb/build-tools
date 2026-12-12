@@ -144,43 +144,43 @@ class RubyBuilderTest < Minitest::Test
     assert_equal "ruby-#{windows.ruby_version}.x86_64_windows.tar.gz", windows.assets.fetch(:archive)
   end
 
-  # ADR 108 in setdef/Fledge: a Linux or Windows platform's copyleft ruby is built
+  # A Linux or Windows platform's opt-in ruby is built
   # whole, in a folder of its own, and published beside the default
   # ruby under names of its own.
-  def test_a_copyleft_runtime_is_built_apart_and_named_for_its_platform_and_marked_copyleft
+  def test_an_opt_in_ruby_is_built_apart_and_named_for_its_platform_and_marked_optin
     linux = Outfit::Platform.find("x86_64-linux")
-    copyleft = RubyBuilder.new(platform: linux, copyleft: true)
+    opt_in = RubyBuilder.new(platform: linux, opt_in: true)
     default = builder("x86_64-linux")
 
     assert_equal({
-      archive: "ruby-1.2.3.x86_64_linux_copyleft.tar.gz",
-      sbom: "ruby-1.2.3.x86_64_linux_copyleft.spdx.json",
-      notices: "ruby-1.2.3.x86_64_linux_copyleft.notices.txt",
-      sources: "ruby-1.2.3.x86_64_linux_copyleft.lgpl-sources.tar.gz",
-    }, copyleft.assets(version: "1.2.3"))
-    assert_equal copyleft.assets.fetch(:archive), File.basename(copyleft.archive_path)
-    assert_equal ["ruby-x86_64_linux_copyleft", "ruby-x86_64_linux"], [copyleft.top, default.top]
-    assert_equal "#{default.build_dir}-copyleft", copyleft.build_dir
-    refute_equal default.key_path, copyleft.key_path
-    windows = RubyBuilder.new(platform: Outfit::Platform.find("aarch64-mingw-ucrt"), copyleft: true)
-    assert_equal "ruby-1.2.3.arm64_windows_copyleft.tar.gz", windows.assets(version: "1.2.3").fetch(:archive)
+      archive: "ruby-1.2.3.x86_64_linux_optin.tar.gz",
+      sbom: "ruby-1.2.3.x86_64_linux_optin.spdx.json",
+      notices: "ruby-1.2.3.x86_64_linux_optin.notices.txt",
+      sources: "ruby-1.2.3.x86_64_linux_optin.lgpl-sources.tar.gz",
+    }, opt_in.assets(version: "1.2.3"))
+    assert_equal opt_in.assets.fetch(:archive), File.basename(opt_in.archive_path)
+    assert_equal ["ruby-x86_64_linux_optin", "ruby-x86_64_linux"], [opt_in.top, default.top]
+    assert_equal "#{default.build_dir}-optin", opt_in.build_dir
+    refute_equal default.key_path, opt_in.key_path
+    windows = RubyBuilder.new(platform: Outfit::Platform.find("aarch64-mingw-ucrt"), opt_in: true)
+    assert_equal "ruby-1.2.3.arm64_windows_optin.tar.gz", windows.assets(version: "1.2.3").fetch(:archive)
   end
 
-  # Only the platforms of Linux and Windows have a copyleft ruby.
-  def test_a_platform_with_no_copyleft_runtime_has_none_to_build
+  # Only the platforms of Linux and Windows have an opt-in ruby.
+  def test_a_platform_with_no_opt_in_ruby_has_none_to_build
     [Outfit::Platform.find("arm64-darwin"), RubyBuilder.platform("ios")].each do |platform|
-      error = assert_raises(Outfit::UsageError) { RubyBuilder.new(platform:, copyleft: true) }
-      assert_equal "#{platform} has no copyleft ruby: only the platforms of linux and windows have one", error.message
+      error = assert_raises(Outfit::UsageError) { RubyBuilder.new(platform:, opt_in: true) }
+      assert_equal "#{platform} has no opt-in ruby: only the platforms of linux and windows have one", error.message
     end
   end
 
-  # rake "ruby[PLATFORM,copyleft]" and ruby tasks/ruby_builder.rb
-  # PLATFORM copyleft build the copyleft ruby, and nothing after the
+  # rake "ruby[PLATFORM,optin]" and ruby tasks/ruby_builder.rb
+  # PLATFORM optin build the opt-in ruby, and nothing after the
   # platform its default one.
-  def test_the_word_after_the_platform_chooses_the_copyleft_runtime
-    assert_equal [true, false], [RubyBuilder.copyleft?("copyleft"), RubyBuilder.copyleft?(nil)]
-    error = assert_raises(Outfit::UsageError) { RubyBuilder.copyleft?("gpl") }
-    assert_equal "gpl is not a kind of ruby: write copyleft for the platform's copyleft ruby, or nothing for its default ruby", error.message
+  def test_the_word_after_the_platform_chooses_the_opt_in_ruby
+    assert_equal [true, false], [RubyBuilder.opt_in?("optin"), RubyBuilder.opt_in?(nil)]
+    error = assert_raises(Outfit::UsageError) { RubyBuilder.opt_in?("copyleft") }
+    assert_equal "copyleft is not a kind of ruby: write optin for the platform's opt-in ruby, or nothing for its default ruby", error.message
   end
 
   # The release's files job tells a platform's files apart, so that a
@@ -190,7 +190,7 @@ class RubyBuilderTest < Minitest::Test
     ruby = "ruby-#{builder('x86_64-linux').ruby_version}"
 
     assert_equal [*Outfit::Platform.names, "ios", "android"].sort, by_platform.keys.sort
-    assert_includes by_platform.fetch("x86_64-linux"), "#{ruby}.x86_64_linux_copyleft.tar.gz"
+    assert_includes by_platform.fetch("x86_64-linux"), "#{ruby}.x86_64_linux_optin.tar.gz"
     assert_equal ["#{ruby}.macos.notices.txt", "#{ruby}.macos.spdx.json", "#{ruby}.macos.tar.gz"], by_platform.fetch("arm64-darwin")
     assert_equal RubyBuilder.release_assets, by_platform.values.flatten.sort
   end
@@ -210,23 +210,23 @@ class RubyBuilderTest < Minitest::Test
     refute_includes assets, "#{ruby}.macos.lgpl-sources.tar.gz"
     assert_includes assets, "#{ruby}.macos.spdx.json"
     %w[x86_64_linux arm64_linux].each do |word|
-      assert_includes assets, "#{ruby}.#{word}_copyleft.tar.gz"
-      assert_includes assets, "#{ruby}.#{word}_copyleft.lgpl-sources.tar.gz"
+      assert_includes assets, "#{ruby}.#{word}_optin.tar.gz"
+      assert_includes assets, "#{ruby}.#{word}_optin.lgpl-sources.tar.gz"
     end
-    refute_includes assets, "#{ruby}.x86_64_linux_musl_copyleft.tar.gz"
-    refute_includes assets, "#{ruby}.x86_64_windows_copyleft.tar.gz"
+    refute_includes assets, "#{ruby}.x86_64_linux_musl_optin.tar.gz"
+    refute_includes assets, "#{ruby}.x86_64_windows_optin.tar.gz"
   end
 
-  # The copyleft ruby (ADR 108 in setdef/Fledge) of each glibc Linux platform is published
+  # The opt-in ruby of each glibc Linux platform is published
   # beside its default ruby. musl Linux's and Windows' are not: their
   # builds compile Ruby again, which CI may not do for a ruby whose
   # Ruby is the default's (#270).
-  def test_a_release_publishes_a_glibc_linux_platforms_copyleft_runtime_beside_its_default
+  def test_a_release_publishes_a_glibc_linux_platforms_opt_in_ruby_beside_its_default
     linux = RubyBuilder.released("aarch64-linux")
 
-    assert_equal [["aarch64-linux", false], ["aarch64-linux", true]], linux.map { |each| [each.platform.name, each.copyleft?] }
+    assert_equal [["aarch64-linux", false], ["aarch64-linux", true]], linux.map { |each| [each.platform.name, each.opt_in?] }
     %w[x86_64-linux-musl x64-mingw-ucrt arm64-darwin ios].each do |name|
-      assert_equal [[name, false]], RubyBuilder.released(name).map { |each| [each.platform.name, each.copyleft?] }
+      assert_equal [[name, false]], RubyBuilder.released(name).map { |each| [each.platform.name, each.opt_in?] }
     end
   end
 
@@ -275,17 +275,17 @@ class RubyBuilderTest < Minitest::Test
     end
   end
 
-  # A copyleft ruby's notices send its recipient to its own source
+  # An opt-in ruby's notices send its recipient to its own source
   # bundle, and its SBOM names it, not the default ruby beside it.
-  def test_license_names_the_copyleft_runtime_in_its_notices_and_sbom
+  def test_license_names_the_opt_in_ruby_in_its_notices_and_sbom
     Dir.mktmpdir do |stage|
-      copyleft = RubyBuilder.new(platform: Outfit::Platform.find("x86_64-linux"), copyleft: true)
-      capture_io { copyleft.license(linux_stage(stage)) }
+      opt_in = RubyBuilder.new(platform: Outfit::Platform.find("x86_64-linux"), opt_in: true)
+      capture_io { opt_in.license(linux_stage(stage)) }
 
       notices = File.read(File.join(stage, "notices/NOTICES.txt"))
-      assert_includes notices, ".x86_64_linux_copyleft.lgpl-sources.tar.gz"
+      assert_includes notices, ".x86_64_linux_optin.lgpl-sources.tar.gz"
       refute_includes notices, ".x86_64_linux.lgpl-sources.tar.gz"
-      assert_equal "ruby-x86_64_linux_copyleft", JSON.parse(File.read(File.join(stage, "notices/sbom.spdx.json"))).fetch("name")
+      assert_equal "ruby-x86_64_linux_optin", JSON.parse(File.read(File.join(stage, "notices/sbom.spdx.json"))).fetch("name")
     end
   end
 

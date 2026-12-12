@@ -453,7 +453,7 @@ class LicenseAuditTest < Minitest::Test
 
   # A gem's .gem in the cache ships too, and can hold files Ruby did not
   # install into the gem's folder.
-  def test_copyleft_text_inside_a_cached_gem_fails_unless_reviewed
+  def test_optin_text_inside_a_cached_gem_fails_unless_reviewed
     write_cached_gem("csv", "3.3.5", "lib/csv.rb" => "class CSV; end\n", "lib/borrowed.rb" => "# GNU General Public License\n")
 
     assert_includes rules(audit), ["copyleft-text", "lib/ruby/gems/4.1.0+5/cache/csv-3.3.5.gem!lib/borrowed.rb"]
@@ -490,7 +490,7 @@ class LicenseAuditTest < Minitest::Test
     assert(audit.violations.any? { |violation| violation.message.include?("gem-mystery-1.0.0 is NOASSERTION") })
   end
 
-  def test_text_that_names_a_copyleft_license_must_have_been_reviewed
+  def test_text_that_names_a_optin_license_must_have_been_reviewed
     write("lib/ruby/4.1.0+5/borrowed.rb", "# Licensed under the GNU General Public License, version 3.\n")
 
     assert_includes rules(audit), ["copyleft-text", "lib/ruby/4.1.0+5/borrowed.rb"]
@@ -688,21 +688,21 @@ class LicenseAuditTest < Minitest::Test
   # A sources.yml in +directory+ that pins libxcrypt to a small file
   # already in its download cache, and the
   # SourceBundle for x86_64-linux that reads it.
-  # A copyleft ruby's source bundle (ADR 108 in setdef/Fledge) is named for that
+  # An opt-in ruby's source bundle is named for that
   # ruby, beside the default ruby's.
-  def test_a_copyleft_runtimes_source_bundle_is_named_for_it
+  def test_an_opt_in_rubys_source_bundle_is_named_for_it
     Dir.mktmpdir do |directory|
-      path = linux_bundle(directory, copyleft: true).write(directory, version: "0.0.0")
+      path = linux_bundle(directory, opt_in: true).write(directory, version: "0.0.0")
 
-      assert_equal "ruby-0.0.0.x86_64_linux_copyleft.lgpl-sources.tar.gz", File.basename(path)
+      assert_equal "ruby-0.0.0.x86_64_linux_optin.lgpl-sources.tar.gz", File.basename(path)
       unpacked = Outfit::Archive.unpack(path, into: File.join(directory, "unpacked"))
-      assert_equal ["ruby-x86_64_linux_copyleft-lgpl-sources"], Dir.children(unpacked)
-      readme = File.read(File.join(unpacked, "ruby-x86_64_linux_copyleft-lgpl-sources", "README.txt"))
-      assert_includes readme, "Outfit's\nx86_64-linux copyleft ruby ships"
+      assert_equal ["ruby-x86_64_linux_optin-lgpl-sources"], Dir.children(unpacked)
+      readme = File.read(File.join(unpacked, "ruby-x86_64_linux_optin-lgpl-sources", "README.txt"))
+      assert_includes readme, "Outfit's\nx86_64-linux opt-in ruby ships"
     end
   end
 
-  def linux_bundle(directory, archive: false, copyleft: false)
+  def linux_bundle(directory, archive: false, opt_in: false)
     downloads = File.join(directory, "downloads")
     pin = lambda do |name|
       in_download_cache(downloads, name, "pretend #{name}")
@@ -712,7 +712,7 @@ class LicenseAuditTest < Minitest::Test
     File.write(sources, {
       "libxcrypt" => { "version" => "4.5.2", **pin.call("libxcrypt-4.5.2.tar.xz") },
     }.to_yaml)
-    LicenseAudit::SourceBundle.new(platform: "x86_64-linux", sources:, downloads:, archive:, copyleft:)
+    LicenseAudit::SourceBundle.new(platform: "x86_64-linux", sources:, downloads:, archive:, opt_in:)
   end
 
   # The app carries the source of each component whose license asks for

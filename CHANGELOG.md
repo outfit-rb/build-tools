@@ -18,6 +18,10 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** the second ruby of a glibc Linux platform, which `rubies.yml` puts in the artifact `release` beside the platform's default ruby, is its opt-in ruby, and its files are named with `_optin` after the platform's word in place of `_copyleft`, such as `ruby-VERSION.x86_64_linux_optin.tar.gz`, whose folder is `ruby-x86_64_linux_optin`.
+
 ## [0.5.1] - 2026-12-12
 
 ### Fixed

@@ -34,7 +34,7 @@ class LicenseAudit
     end
 
     def to_h
-      name = ReleaseName.folder(@report.platform, copyleft: @report.copyleft)
+      name = ReleaseName.folder(@report.platform, opt_in: @report.opt_in)
       present = @report.present
       {
         "spdxVersion" => "SPDX-2.3",

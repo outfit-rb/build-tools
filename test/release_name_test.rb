@@ -29,9 +29,9 @@ class ReleaseNameTest < Minitest::Test
     assert_equal "arm64_windows", ReleaseName.platform(Outfit::Platform.find("aarch64-mingw-ucrt"))
   end
 
-  def test_a_copyleft_ruby_is_named_apart_from_its_platforms_default
-    assert_equal "ruby-4.1.0.x86_64_linux_copyleft.tar.gz", ReleaseName.assets("4.1.0", "x86_64-linux", copyleft: true).fetch(:archive)
-    assert_equal "ruby-x86_64_linux_copyleft", ReleaseName.folder("x86_64-linux", copyleft: true)
+  def test_an_opt_in_ruby_is_named_apart_from_its_platforms_default
+    assert_equal "ruby-4.1.0.x86_64_linux_optin.tar.gz", ReleaseName.assets("4.1.0", "x86_64-linux", opt_in: true).fetch(:archive)
+    assert_equal "ruby-x86_64_linux_optin", ReleaseName.folder("x86_64-linux", opt_in: true)
   end
 
   def test_every_platform_has_a_word

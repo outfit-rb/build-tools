@@ -6,12 +6,12 @@
 # and Ruby itself, where the platform's Ruby pin names no archive)
 # needs no newer glibc than that.
 #
-#   .github/scripts/glibc-ruby.sh PLATFORM [copyleft]
+#   .github/scripts/glibc-ruby.sh PLATFORM [optin]
 #
 # runs the build in the image, on a computer of PLATFORM's architecture
 # (x86_64-linux or aarch64-linux), and leaves the ruby where rake
 # ruby leaves it, in tmp/ruby/: PLATFORM's default ruby, or with
-# copyleft its copyleft ruby (ADR 108 in setdef/Fledge), which unpacks the Ruby the
+# optin its opt-in ruby, which unpacks the Ruby the
 # default ruby's build kept (RubyBuilder::BuiltRuby). It runs the image with docker, as
 # CI's runners have it (podman's docker command serves too). On a
 # computer without docker, and with no root to install it, it unpacks
@@ -32,7 +32,7 @@
 # sees it, and each PACKAGE, inputs/sources.yml's almalinux-perl in its
 # order, by their SHA-256 again, installs the packages together, and
 # runs the builder with that Ruby, for the ruby KIND names, default
-# or copyleft. It is for this image only.
+# or optin. It is for this image only.
 #
 # The image is PyPA's, pinned by digest in inputs/sources.yml
 # (manylinux): manylinux_2_28 is AlmaLinux 8 with a newer GCC from its
@@ -49,8 +49,8 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: glibc-ruby.sh x86_64-linux|aarch64-linux [copyleft]" >&2
-  echo "       glibc-ruby.sh --in-image x86_64-linux|aarch64-linux default|copyleft ARCHIVE PACKAGE..." >&2
+  echo "usage: glibc-ruby.sh x86_64-linux|aarch64-linux [optin]" >&2
+  echo "       glibc-ruby.sh --in-image x86_64-linux|aarch64-linux default|optin ARCHIVE PACKAGE..." >&2
   exit 2
 }
 
@@ -64,12 +64,12 @@ architecture() {
 }
 
 # Sets ruby, the words after tasks/ruby_builder.rb that build the
-# ruby KIND names: the platform's default ruby, or its copyleft
+# ruby KIND names: the platform's default ruby, or its opt-in
 # ruby.
 runtime_kind() {
   case $1 in
     default) build=("$platform") ;;
-    copyleft) build=("$platform" copyleft) ;;
+    optin) build=("$platform" optin) ;;
     *) usage ;;
   esac
 }
@@ -213,7 +213,7 @@ else
   [ "$#" -le 2 ] || usage
   platform=${1:-}
   kind=${2:-default}
-  [ "$kind" = copyleft ] || [ "$#" -le 1 ] || usage
+  [ "$kind" = optin ] || [ "$#" -le 1 ] || usage
   architecture "$platform"
   runtime_kind "$kind"
   on_host

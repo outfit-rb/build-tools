@@ -164,7 +164,7 @@ class LicenseAudit
     # with TAG for the release's tag, which the header says how to read;
     # an archive has none.
     private def release_bundle
-      "#{RELEASES}/TAG/#{ReleaseName.assets(@version, @report.platform, copyleft: @report.copyleft).fetch(:sources)}" unless @archive
+      "#{RELEASES}/TAG/#{ReleaseName.assets(@version, @report.platform, opt_in: @report.opt_in).fetch(:sources)}" unless @archive
     end
 
     private def lgpl_entry(library, bundle)

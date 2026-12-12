@@ -5,8 +5,8 @@ class LicenseAudit
   # component owns, what each compiled file links and has compiled in,
   # every violation, and the bytes of each file the audit read from
   # inside an archive (LicenseAudit#bytes), by its ARCHIVE!ENTRY name;
-  # +copyleft+ says whether the tree is its platform's copyleft ruby.
-  class Report < Data.define(:platform, :copyleft, :tree, :components, :owners, :binaries, :links, :embeds, :violations, :archived)
+  # +opt_in+ says whether the tree is its platform's opt-in ruby.
+  class Report < Data.define(:platform, :opt_in, :tree, :components, :owners, :binaries, :links, :embeds, :violations, :archived)
     # The bytes of the file at +path+ in the tree, or of the archive
     # entry it names.
     def bytes(path)
