@@ -6,9 +6,9 @@ call its reusable workflows, are in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 for what a caller relies on: the reusable workflows `rubies.yml`,
-`snapshot.yml`, `pins.yml`, `ruby-issues.yml`, and `vulnerabilities.yml`,
-their inputs and secrets, the layout of what a caller declares through
-them, and the versions of the libraries, tools, and images that the
+`source.yml`, `snapshot.yml`, `pins.yml`, `ruby-issues.yml`, and
+`vulnerabilities.yml`, their inputs and secrets, the layout of what a
+caller declares through them, and the versions of the libraries, tools, and images that the
 build code can build a ruby with. A new optional input, or a new
 version that the build code can build with, is no breaking change. An
 input taken out, renamed, or made required, a change to the layout a
@@ -18,6 +18,10 @@ which a caller that declares no `pins` builds from, are not part of what
 a caller relies on.
 
 ## [Unreleased]
+
+### Added
+
+- `source.yml`, a reusable workflow that makes Ruby's source from the commit of Ruby's master that the calling repository's record names, with Ruby's `tool/make-snapshot`, as Ruby makes its snapshots, and uploads it as one gzip tarball, `ruby-source.tar.gz`, in an artifact of the caller's run. Its outputs are the artifact's name and the tarball's SHA-256, which `rubies.yml` takes as `source` and `source-sha256`. Its inputs are `ref`, the commit of outfit-rb/build-tools the caller calls it at; `record`, the path of the caller's record; and `artifact`, the artifact's name, `source` unless given. Its job asks the caller for `contents: read`. The record is YAML that gives the commit's whole hash as `revision`, the day of the commit as `date`, Ruby's version at it as `version`, the container image whose tools make the tarball, by digest, as `image`, the SHA-256 of the tar that `git archive --format=tar` in that image makes of the commit as `sha256`, and the SHA-256 of each bundled gem, by its file name, as `gems`. The job checks the commit's files and each gem against the record before anything reads them, and runs `tool/make-snapshot` without network, so a make fails rather than read anything the record doesn't pin. One record makes the same tarball each time.
 
 ## [0.9.0] - 2026-12-12
 

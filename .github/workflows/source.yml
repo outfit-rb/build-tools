@@ -1,0 +1,91 @@
+# Makes Ruby's source from the commit of Ruby's master that the calling
+# repository's record names (tasks/ruby_commit.rb), as Ruby makes its
+# snapshots, with Ruby's tool/make-snapshot (.github/scripts/ruby-source.sh),
+# and uploads the tarball as an artifact of the caller's run, with its
+# SHA-256, which rubies.yml takes as source and source-sha256. Each
+# download it makes Ruby's source from is checked against the SHA-256 the
+# record pins, and the tarball lasts only as long as the run's artifacts:
+# the record makes it again in any later run. Every action is pinned by
+# SHA.
+
+name: Source
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: >-
+          The commit of outfit-rb/build-tools the caller calls this workflow at,
+          whose code makes Ruby's source.
+        type: string
+        required: true
+      record:
+        description: >-
+          The path, in the calling repository, of its record of a commit of
+          Ruby's master, as tasks/ruby_commit.rb reads it.
+        type: string
+        required: true
+      artifact:
+        description: >-
+          The name of the artifact to upload the tarball as. rubies.yml
+          refuses one that begins with ruby- or unreleased-, which name its
+          own artifacts.
+        type: string
+        default: source
+    outputs:
+      artifact:
+        description: The name of the artifact that holds the tarball, ruby-source.tar.gz.
+        value: ${{ jobs.make.outputs.artifact }}
+      sha256:
+        description: The tarball's SHA-256, as the job computed it once it made the tarball.
+        value: ${{ jobs.make.outputs.sha256 }}
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  make:
+    name: Make Ruby's source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      artifact: ${{ inputs.artifact }}
+      sha256: ${{ steps.make.outputs.sha256 }}
+    steps:
+      # outfit-rb/build-tools at the commit the caller names, which may be
+      # another repository's than the run's.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: outfit-rb/build-tools
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      # The calling repository, for its record, in a folder of the
+      # checkout's: actions/checkout puts a repository only under the
+      # workspace.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .caller
+          persist-credentials: false
+
+      - name: Make Ruby's source from the record's commit
+        id: make
+        env:
+          RECORD: ${{ inputs.record }}
+        run: |
+          .github/scripts/ruby-source.sh make ".caller/$RECORD" "$RUNNER_TEMP/source"
+          echo "sha256=$(sha256sum "$RUNNER_TEMP/source/ruby-source.tar.gz" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.artifact }}
+          path: ${{ runner.temp }}/source/ruby-source.tar.gz
+          if-no-files-found: error
+          # The tarball is compressed already.
+          compression-level: 0
+          retention-days: 7
