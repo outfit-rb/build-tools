@@ -20,6 +20,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-12
+
 ### Fixed
 
 - Each ruby's SBOM lists, as a package's `licenseInfoFromFiles`, only license identifiers. It listed license exceptions such as `Bison-exception-2.2` and `LLVM-exception` on their own, which the SPDX project's validator, `pyspdxtools`, rejects; every license field of the SBOM is now a valid SPDX expression, and the exceptions stay in the expressions they qualify, after `WITH`.
@@ -319,7 +321,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.15.1...HEAD
+[0.15.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.15.1
 [0.15.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.15.0
 [0.14.2]: https://github.com/outfit-rb/build-tools/releases/tag/v0.14.2
 [0.14.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.14.0
