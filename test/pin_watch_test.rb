@@ -114,6 +114,46 @@ class PinWatchTest < Minitest::Test
     assert_equal [["ruby-build.rust"], "1.100.1"], [rust&.pins, rust&.newer || rust&.current]
   end
 
+  # A checkout of a calling repository, whose inputs/sources.yml is this
+  # repository's with each of +changes+ made to its text.
+  def calling(changes = {})
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, "inputs"))
+      text = changes.reduce(File.read(File.join(ROOT, "inputs/sources.yml"))) { |result, (from, to)| result.gsub(from, to) }
+      File.write(File.join(root, "inputs/sources.yml"), text)
+      yield root
+    end
+  end
+
+  # mise.toml's Rust builds the Android ruby, so a calling repository's
+  # pin of Rust follows build-tools' own pin of it, at the release the
+  # caller pins, and never passes it: the code builds no other.
+  def test_a_calling_repositorys_pin_that_build_tools_own_files_name_follows_build_tools_pin
+    calling("1.100.1" => "1.99.1") do |root|
+      answers = Answers.new
+      rust = PinWatch.load(root, tools: ROOT).run(answers).find { |finding| finding.name == "rust" }
+
+      assert_equal [:newer, "1.99.1", "1.100.1"], [rust.status, rust.current, rust.newer]
+      refute_includes answers.asked, entry("rust").fetch("page"), "the version is build-tools' pin, not the channel's"
+    end
+    calling do |root|
+      rust = PinWatch.load(root, tools: ROOT).run(Answers.new).find { |finding| finding.name == "rust" }
+
+      assert_equal [:current, nil], [rust.status, rust.newer]
+    end
+  end
+
+  # outfit-rb/builds-dev's Ruby comes from the day's snapshot of Ruby's
+  # master, which snapshot.yml records, so its watch leaves Ruby's pin.
+  def test_a_watch_leaves_the_upstreams_it_is_told_to_leave
+    calling do |root|
+      watch = PinWatch.load(root, tools: ROOT, leave: ["ruby"])
+
+      refute_includes watch.upstreams.map(&:name), "ruby"
+      assert_includes watch.upstreams.map(&:name), "openssl"
+    end
+  end
+
   # Xcode is chosen by version on GitHub's macos-26 runners, so the
   # watch reads the versions GitHub lists as installed on that image, and
   # takes only one for which the image build downloads an iOS Simulator

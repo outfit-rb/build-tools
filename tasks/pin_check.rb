@@ -95,9 +95,14 @@ end
 # move; it says what is wrong and exits 1 when anything is. Each file is
 # downloaded into a folder of its own, and never taken from a download
 # the move itself made.
+# With --caller DIR, the pins are those of the calling repository checked
+# out at DIR, and the upstreams those this checkout of
+# outfit-rb/build-tools lists.
 if $PROGRAM_NAME == __FILE__
-  root = File.expand_path("..", __dir__)
-  report, name = ARGV
+  args = ARGV.dup
+  tools = File.expand_path("..", __dir__)
+  root = (index = args.index("--caller")) ? File.expand_path(args.slice!(index, 2).last) : tools
+  report, name = args
   finding = JSON.parse(File.read(report)).find { |each| each["name"] == name } or abort "#{report} has no #{name}"
   paths = %w[inputs/sources.yml inputs/licenses.yml]
   before = paths.to_h do |path|
@@ -105,8 +110,9 @@ if $PROGRAM_NAME == __FILE__
     abort "git show HEAD:#{path} failed" unless status.success?
     [path, text]
   end
-  file = YAML.safe_load_file(File.join(root, "inputs/upstreams.yml"))
+  file = YAML.safe_load_file(File.join(tools, "inputs/upstreams.yml"))
   entry = PinWatch.watched(file.fetch("watched"), YAML.safe_load_file(File.join(root, "inputs/sources.yml"))).fetch(name)
+  entry = PinWatch.calling(entry) unless PinWatch.own?(root, tools)
   after = (paths + entry.fetch("verified", {}).keys).to_h { |path| [path, File.read(File.join(root, path))] }
   problems = Dir.mktmpdir("pin-check") do |folder|
     PinCheck.new(before:, after:, entry:, cache: DownloadCache.new(folder)).problems(finding.fetch("newer"))

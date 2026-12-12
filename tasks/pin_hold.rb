@@ -51,12 +51,14 @@ class PinHold
   end
 
   # The holds that the history of +ref+ in the git checkout at +root+
-  # calls for, by upstream, given the checkout's pins and the holds of
-  # the checkout of outfit-rb/build-tools at +tools+.
+  # calls for, by upstream, given the checkout's pins and its holds: in
+  # outfit-rb/build-tools' own checkout, those its list gives; in a
+  # calling repository's, whose upstreams the checkout of build-tools at
+  # +tools+ lists, none, since that list holds build-tools' own.
   def self.read(root, ref = "HEAD", tools: root)
     watch = PinWatch.load(root, tools:)
     current = watch.upstreams.to_h { |upstream| [upstream.name, watch.current(upstream)] }
-    held = watch.upstreams.select(&:reverted).to_h { |upstream| [upstream.name, upstream.reverted] }
+    held = PinWatch.own?(root, tools) ? watch.upstreams.select(&:reverted).to_h { |upstream| [upstream.name, upstream.reverted] } : {}
     holds(held, reverts(root, ref), current)
   end
 
@@ -117,15 +119,20 @@ class PinHold
   end
 end
 
-# ruby tasks/pin_hold.rb [list]
+# ruby tasks/pin_hold.rb [list] [--caller DIR]
 # rewrites inputs/upstreams.yml's reverted list from trunk's history at
 # HEAD, and prints each hold; with list, prints the holds the file gives
 # and changes nothing. Each line is NAME, VERSION, and the red run or the
-# revert, separated by tabs.
+# revert, separated by tabs. With --caller DIR, the history and the pins
+# are those of the calling repository checked out at DIR, and the list
+# this checkout of outfit-rb/build-tools holds for the run is that
+# repository's.
 if $PROGRAM_NAME == __FILE__
-  root = File.expand_path("..", __dir__)
-  path = File.join(root, "inputs/upstreams.yml")
-  holds = (ARGV.first == "list") ? PinHold.listed(File.read(path)) : PinHold.read(root)
-  File.write(path, PinHold.render(File.read(path), holds)) unless ARGV.first == "list"
+  args = ARGV.dup
+  tools = File.expand_path("..", __dir__)
+  root = (index = args.index("--caller")) ? File.expand_path(args.slice!(index, 2).last) : tools
+  path = File.join(tools, "inputs/upstreams.yml")
+  holds = (args.first == "list") ? PinHold.listed(File.read(path)) : PinHold.read(root, tools:)
+  File.write(path, PinHold.render(File.read(path), holds)) unless args.first == "list"
   holds.sort.each { |name, hold| puts [name, hold.fetch("version"), hold["run"] || hold["revert"]].join("\t") }
 end

@@ -442,6 +442,28 @@ class PinMoveTest < Minitest::Test
     end
   end
 
+  # A calling repository holds its pins, their license map, and its
+  # changelog, and none of outfit-rb/build-tools' own files that name a
+  # pin's version beside them, such as mise.toml's Rust, so its move
+  # leaves those to build-tools' own.
+  def test_a_move_of_a_calling_repositorys_pins_writes_none_of_build_tools_own_files
+    manifest = -> (version, commit) { "[pkg.rustc]\nversion = \"#{version} (#{commit[0, 9]} 2026-11-25)\"\ngit_commit_hash = \"#{commit}\"\n" }
+    dist = "https://static.rust-lang.org/dist"
+    answers = Answers.new(
+      "#{dist}/channel-rust-1.99.1.toml" => manifest.call("1.99.1", "58cf8f9c35b355199727627d07ae34a4e2846d67"),
+      "#{dist}/channel-rust-1.100.1.toml" => manifest.call("1.100.1", "20ddd01716a87c0fcf06ae4752d85a4abc15bcdf"),
+      "#{dist}/rustc-1.100.1-aarch64-apple-darwin.tar.xz.sha256" => "#{'a3' * 32}  rustc-1.100.1-aarch64-apple-darwin.tar.xz\n",
+      "#{dist}/rust-std-1.100.1-aarch64-apple-darwin.tar.xz.sha256" => "#{'a4' * 32}  rust-std-1.100.1-aarch64-apple-darwin.tar.xz\n"
+    )
+    checkout("inputs/sources.yml" => "#{RUST_SOURCES}alpine-packages: {}\n", "inputs/licenses.yml" => RUST_LICENSES) do |root|
+      move = PinMove.load(root, answers, changelog: "CHANGELOG.md", tools: ROOT)
+      changed = move.call(finding("rust", "1.99.1", "1.100.1"))
+
+      assert_equal %w[CHANGELOG.md inputs/licenses.yml inputs/sources.yml], changed.keys.sort
+      assert_includes move.read("inputs/sources.yml"), "rustc-1.100.1-aarch64-apple-darwin.tar.xz\n          sha256: #{'a3' * 32}"
+    end
+  end
+
   MSYS2_SOURCES = <<~YAML
     msys2:
       packages:

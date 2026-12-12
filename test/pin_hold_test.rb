@@ -64,6 +64,30 @@ class PinHoldTest < Minitest::Test
     assert_raises(PinWatch::Error) { PinHold.render("watched: {}\n", holds) }
   end
 
+  # A hold in build-tools' own list is for a move reverted on build-tools'
+  # trunk, so a calling repository's holds come from its own history
+  # alone.
+  def test_a_calling_repositorys_holds_come_from_its_history_alone
+    Dir.mktmpdir do |folder|
+      tools = File.join(folder, "tools")
+      root = File.join(folder, "caller")
+      [tools, root].each { |checkout| FileUtils.mkdir_p(File.join(checkout, "inputs")) }
+      FileUtils.cp(File.join(ROOT, "inputs/sources.yml"), File.join(tools, "inputs"))
+      FileUtils.cp(File.join(ROOT, "inputs/sources.yml"), File.join(root, "inputs"))
+      text = File.read(File.join(ROOT, "inputs/upstreams.yml"))
+      File.write(File.join(tools, "inputs/upstreams.yml"), PinHold.render(text, "libffi" => { "version" => "9.9.9", "run" => RUN }))
+      [tools, root].each do |checkout|
+        git = ["git", "-C", checkout, "-c", "user.name=Test", "-c", "user.email=test@example.com"]
+        system(*git, "init", "--quiet", exception: true)
+        system(*git, "add", ".", exception: true)
+        system(*git, "commit", "--quiet", "-m", "chore: pin", exception: true)
+      end
+
+      assert_empty PinHold.read(root, tools:)
+      assert_equal ["libffi"], PinHold.read(tools).keys, "build-tools' own list holds its own pins"
+    end
+  end
+
   def test_runtime_upstreams_yml_ends_with_its_reverted_list
     text = File.read(File.join(ROOT, "inputs/upstreams.yml"))
 

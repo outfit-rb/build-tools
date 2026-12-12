@@ -240,13 +240,15 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
 
   # Where one input is released, as inputs/upstreams.yml says.
   class Upstream < Data.define(:name, :pins, :field, :current, :url, :pattern, :line, :ships, :hold, :package, :modified,
-    :msys2, :reverted, :toolset)
+    :msys2, :reverted, :toolset, :follows)
     # How many releases GitHub lists on one page at most.
     PAGE = 100
 
     # The upstream inputs/upstreams.yml names +name+ with +entry+, and
-    # the hold +reverted+ that file's reverted gives it, if any.
-    def self.from(name, entry, reverted = nil)
+    # the hold +reverted+ that file's reverted gives it, if any; and, for
+    # a calling repository's pin that follows build-tools' own, the
+    # version +follows+ that build-tools' pin holds.
+    def self.from(name, entry, reverted = nil, follows: nil)
       if (repository = entry["github"])
         url = "https://api.github.com/repos/#{repository}/releases?per_page=#{PAGE}"
         pattern = entry.fetch("tag")
@@ -265,7 +267,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
         package: entry["package"] && AlpinePackage.new(name: entry["package"], indexes: AlpinePackage.indexes(url, entry)),
         modified: entry.fetch("modified", false),
         msys2: entry["databases"] && Msys2Set.from(entry), reverted:,
-        toolset: entry["toolset"] && ImageToolset.new(**entry["toolset"].transform_keys(&:to_sym)))
+        toolset: entry["toolset"] && ImageToolset.new(**entry["toolset"].transform_keys(&:to_sym)), follows:)
     end
 
     # The version inputs/licenses.yml names for the pin at +version+:
@@ -472,13 +474,48 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
   Asked = Data.define(:bodies, :days, :unpacked)
 
   # The watch of the pins of the checkout at +root+, of the upstreams
-  # that the checkout of outfit-rb/build-tools at +tools+ lists.
-  def self.load(root, tools: root)
+  # that the checkout of outfit-rb/build-tools at +tools+ lists, but
+  # those named in +leave+. In a calling repository's checkout, a pin
+  # whose version build-tools' own files name (PinWatch.coded?) follows
+  # build-tools' own pin.
+  def self.load(root, tools: root, leave: [])
     sources = YAML.safe_load_file(File.join(root, "inputs/sources.yml"))
     file = YAML.safe_load_file(File.join(tools, "inputs/upstreams.yml"))
     holds = file["reverted"] || {}
-    upstreams = watched(file.fetch("watched"), sources).map { |name, entry| Upstream.from(name, entry, holds[name]) }
+    own = load(tools) unless own?(root, tools)
+    upstreams = watched(file.fetch("watched"), sources).filter_map do |name, entry|
+      next if leave.include?(name)
+
+      follows = own.current(own.upstreams.find { |upstream| upstream.name == name }) if own && coded?(entry)
+      Upstream.from(name, entry, holds[name], follows:)
+    end
     new(sources:, upstreams:, unwatched: file.fetch("unwatched"))
+  end
+
+  # Whether +root+ is the checkout of outfit-rb/build-tools at +tools+,
+  # whose pins are its own, rather than a calling repository's.
+  def self.own?(root, tools)
+    File.expand_path(root) == File.expand_path(tools)
+  end
+
+  # The keys of an upstream's entry that list files of outfit-rb/build-tools'
+  # own beside the pins, which a calling repository holds none of.
+  OWN_FILES = %w[also fixtures verified].freeze
+
+  # Whether build-tools' own code names the version of the pins of
+  # +entry+, an upstream's entry, beside them (also, or release's also),
+  # as mise.toml's Rust builds the Android ruby: the code then builds
+  # that version, and a calling repository's pin follows build-tools'.
+  def self.coded?(entry)
+    entry.key?("also") || entry.fetch("release", {}).key?("also")
+  end
+
+  # +entry+, an upstream's entry, as it moves a calling repository's
+  # pins: without the files of build-tools' own that name the version
+  # (OWN_FILES, and release's also).
+  def self.calling(entry)
+    entry = entry.except(*OWN_FILES)
+    entry.key?("release") ? entry.merge("release" => entry.fetch("release").except("also")) : entry
   end
 
   # The watched upstreams of inputs/upstreams.yml's +entries+, by name,
@@ -554,6 +591,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
 
   private def find(upstream, asked, today)
     current = current(upstream)
+    return finding(upstream, current:, newer: (upstream.follows if newer?(upstream.follows, current))) if upstream.follows
     return finding(upstream, current:, newer: upstream.package.newer(current) { |url| asked.bodies[url] }) if upstream.package
     return finding(upstream, current:, newer: upstream.msys2.newer(pinned(upstream), today) { |url| asked.unpacked[url] }) if upstream.msys2
 
@@ -659,16 +697,24 @@ end
 
 require_relative "pin_watch/msys2_set"
 
-# ruby tasks/pin_watch.rb [REPORT]
-# asks every upstream, prints what it found, writes it to REPORT as
-# JSON, and exits as PinWatch.exit_status says: 0 when no pin is behind
-# but those held in time, 3 when an upstream has a newer release in the
-# line of a pin nobody holds, and 1 when one could not be read, a held
-# pin has been behind for longer than PinWatch::HELD_DAYS, or a pin's
-# line has ended (PinWatch::Quiet).
+# ruby tasks/pin_watch.rb [REPORT] [--caller DIR] [--leave NAME]...
+# asks every upstream but each NAME left, prints what it found, writes it
+# to REPORT as JSON, and exits as PinWatch.exit_status says: 0 when no
+# pin is behind but those held in time, 3 when an upstream has a newer
+# release in the line of a pin nobody holds, and 1 when one could not be
+# read, a held pin has been behind for longer than PinWatch::HELD_DAYS,
+# or a pin's line has ended (PinWatch::Quiet).
+# With --caller DIR, the pins are those of the calling repository checked
+# out at DIR, and the upstreams those this checkout of
+# outfit-rb/build-tools lists.
 if $PROGRAM_NAME == __FILE__
-  report = PinWatch.load(File.expand_path("..", __dir__)).run(PinWatch::Fetch.new(token: ENV.fetch("GITHUB_TOKEN", nil)))
-  File.write(ARGV[0], JSON.pretty_generate(report.map(&:to_h))) if ARGV[0]
+  args = ARGV.dup
+  tools = File.expand_path("..", __dir__)
+  root = (index = args.index("--caller")) ? File.expand_path(args.slice!(index, 2).last) : tools
+  leave = []
+  leave << args.slice!(index, 2).last while (index = args.index("--leave"))
+  report = PinWatch.load(root, tools:, leave:).run(PinWatch::Fetch.new(token: ENV.fetch("GITHUB_TOKEN", nil)))
+  File.write(args[0], JSON.pretty_generate(report.map(&:to_h))) if args[0]
   report.each do |finding|
     puts [
       finding.status.to_s.ljust(8),

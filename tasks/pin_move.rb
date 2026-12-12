@@ -53,11 +53,15 @@ class PinMove
   # +fetch+ for upstreams' records, with each upstream's entry given its
   # hold, if it has one, as reverted, and each move of an input that
   # ships recorded in the checkout's file +changelog+, or in none when it
-  # is nil.
+  # is nil. A calling repository's move writes its pins, license map, and
+  # changelog alone (PinWatch.calling), and gives no entry a hold: the
+  # list of holds is build-tools' file, which the caller doesn't hold.
   def self.load(root, fetch, changelog: nil, tools: root)
     file = YAML.safe_load_file(File.join(tools, UPSTREAMS))
     holds = file["reverted"] || {}
     entries = PinWatch.watched(file.fetch("watched"), YAML.safe_load_file(File.join(root, "inputs/sources.yml")))
+    return new(root, entries.transform_values { |entry| PinWatch.calling(entry) }, fetch, changelog:) unless PinWatch.own?(root, tools)
+
     new(root, entries.to_h { |name, entry| [name, entry.merge({ "reverted" => holds[name] }.compact)] }, fetch, changelog:)
   end
 
@@ -449,7 +453,7 @@ class PinMove
   end
 end
 
-# ruby tasks/pin_move.rb REPORT NAME [--message FILE] [--changelog FILE]
+# ruby tasks/pin_move.rb REPORT NAME [--message FILE] [--changelog FILE] [--caller DIR]
 # moves the pin NAME that the watch's REPORT found behind, says so, and
 # writes the files it changed into the checkout; with --message, writes
 # the move's commit message into FILE; with --changelog, records the move
@@ -457,15 +461,20 @@ end
 # saying why, when the pin could not be moved, and changes nothing then.
 # A pin held for a person or held back by a reverted move is not in the
 # report as behind.
+# With --caller DIR, the pins are those of the calling repository checked
+# out at DIR, and the upstreams those this checkout of
+# outfit-rb/build-tools lists.
 if $PROGRAM_NAME == __FILE__
   args = ARGV.dup
+  tools = File.expand_path("..", __dir__)
+  root = (index = args.index("--caller")) ? File.expand_path(args.slice!(index, 2).last) : tools
   message = (index = args.index("--message")) && args.slice!(index, 2).last
   changelog = (index = args.index("--changelog")) && args.slice!(index, 2).last
   report, name = args
   finding = JSON.parse(File.read(report)).find { |each| each["name"] == name && each["status"] == "newer" } or
     abort "#{report} does not find #{name} behind"
   moving = "#{name} #{finding['current']} -> #{finding['newer']}"
-  move = PinMove.load(File.expand_path("..", __dir__), PinWatch::Fetch.new(token: ENV.fetch("GITHUB_TOKEN", nil)), changelog:)
+  move = PinMove.load(root, PinWatch::Fetch.new(token: ENV.fetch("GITHUB_TOKEN", nil)), changelog:, tools:)
   begin
     changed = move.call(finding)
   rescue PinMove::Error, PinWatch::Error => e
