@@ -1,0 +1,7 @@
+// Tests cover every line and branch of this repository, with no exception: test
+// the code, or delete it, instead of hiding it from SimpleCov. This bans the
+// simplecov:disable comments, in a block or after a line of code, with any
+// spaces around the colon, as SimpleCov reads them, in every Ruby file
+// .simplecov counts.
+files "{**/*.{rb,rake},**/{Rakefile,.simplecov},bin/*}"
+pattern #"simplecov\s*:\s*disable"#

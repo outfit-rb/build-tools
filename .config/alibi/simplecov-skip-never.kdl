@@ -1,0 +1,6 @@
+// Tests cover every line and branch of this repository, with no exception: test
+// the code, or delete it, instead of leaving it out of what SimpleCov counts.
+// This bans, in .simplecov, the settings that drop a file, or a kind of branch,
+// from the count: skip, add_filter, and ignore.
+files "**/.simplecov"
+pattern #"\b(?:skip|add_filter|ignore)\b"#
