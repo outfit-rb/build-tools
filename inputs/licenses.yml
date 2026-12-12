@@ -481,19 +481,20 @@ components:
     binaries: ["{prefix}lib/libcrypt.a"]
 
   - id: ca-certificates
-    name: Mozilla's CA certificates, as curl publishes them
-    version: cacert-2026-12-03
-    license: MPL-2.0
+    name: The Common CA Database's root certificates that Mozilla trusts for TLS, as rustls publishes them in webpki-root-certs
+    version: 1.0.12
+    license: CDLA-Permissive-2.0
     kind: files
-    download: https://curl.se/ca/cacert-2026-12-03.pem
+    download: https://static.crates.io/crates/webpki-root-certs/webpki-root-certs-1.0.12.crate
     notice: ca-certificates
-    ships: libexec/cert.pem, unmodified
+    ships: libexec/cert.pem, each certificate of the crate's src/lib.rs as PEM
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, ios, android]
     files: ["{prefix}libexec/cert.pem"]
-    # The pin's own SHA-256 in inputs/sources.yml (musl-ruby and mobile
-    # pin one extract), which a move of the pin rewrites here too.
+    # The SHA-256 of the bundle RubyBuilder::CaBundle makes from the
+    # pinned crate (musl-ruby and mobile pin one), which a move of the
+    # pin rewrites here too (inputs/upstreams.yml, made).
     sha256:
-      "{prefix}libexec/cert.pem": e356a5219f234da64b8589947e3a6f1ed9fc0906358c8d354d804bf3c0ff2f12
+      "{prefix}libexec/cert.pem": 6c3c82a6b5321a02c2071c8c6faa1e1f33d53ca333d7598ac3baeeb994986e7a
 
   # jdx/ruby's lookup of CA certificates, which Outfit's build of Ruby
   # takes (RubyBuilder::SystemCertificates): its lines of
@@ -659,17 +660,17 @@ components:
         evidence: "3.8.3\0"
 
   - id: ca-certificates-windows
-    name: Mozilla's CA certificates, as curl publishes them
-    version: cacert-2026-12-03
-    license: MPL-2.0
+    name: The Common CA Database's root certificates that Mozilla trusts for TLS, as rustls publishes them in webpki-root-certs
+    version: 1.0.12
+    license: CDLA-Permissive-2.0
     kind: files
-    download: https://curl.se/ca/cacert-2026-12-03.pem
+    download: https://static.crates.io/crates/webpki-root-certs/webpki-root-certs-1.0.12.crate
     notice: ca-certificates
-    ships: lib/ruby/{abi}/etc/ssl/cert.pem, unmodified, where the ruby's Ruby looks for its bundle unless SSL_CERT_FILE names another
+    ships: lib/ruby/{abi}/etc/ssl/cert.pem, each certificate of the crate's src/lib.rs as PEM, where the ruby's Ruby looks for its bundle unless SSL_CERT_FILE names another
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     files: ["{prefix}lib/ruby/{abi}/etc/ssl/cert.pem"]
     sha256:
-      "{prefix}lib/ruby/{abi}/etc/ssl/cert.pem": e356a5219f234da64b8589947e3a6f1ed9fc0906358c8d354d804bf3c0ff2f12
+      "{prefix}lib/ruby/{abi}/etc/ssl/cert.pem": 6c3c82a6b5321a02c2071c8c6faa1e1f33d53ca333d7598ac3baeeb994986e7a
 
   # The DLLs of MSYS2's zlib and libffi, the environment's own that built
   # the Ruby, for gems compiled against MSYS2's libraries

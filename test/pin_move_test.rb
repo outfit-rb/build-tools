@@ -234,13 +234,31 @@ class PinMoveTest < Minitest::Test
     end
   end
 
+  # An upstream of no pin of Outfit's, curl's extracts of Mozilla's CA
+  # certificates, whose moves keep under test a version named in a
+  # pattern (current), a SHA-256 beside its file, and fixtures that hold
+  # the pin's own file.
+  CA_FIXTURE = "test/fixtures/cacert.pem"
+  CURL = {
+    "pins" => ["musl-ruby.ca-certificates"],
+    "current" => '\Acacert-(?<version>\d{4}-\d{2}-\d{2})\z',
+    "page" => "https://curl.se/docs/caextract.html",
+    "pattern" => 'cacert-(?<version>\d{4}-\d{2}-\d{2})\.pem',
+    "names" => ["Mozilla's CA certificates", "cacert"],
+    "checksum" => "beside",
+    "fixtures" => [CA_FIXTURE],
+    "licenses" => %w[ca-certificates ca-certificates-windows],
+  }.freeze
+
+  def curl_mover(root, answers) = PinMove.new(root, { "cacert" => CURL }, answers, changelog: "CHANGELOG.md")
+
   def test_a_pin_named_in_a_pattern_and_a_sha256_beside_its_file
     licenses = "components:\n  - id: ca-certificates\n    version: cacert-2026-03-19\n  - id: ca-certificates-windows\n    version: cacert-2026-03-19\n"
     checkout("inputs/licenses.yml" => licenses, CA_FIXTURE => "old\n") do |root|
       new_url = "https://curl.se/ca/cacert-2026-11-05.pem"
       sha256 = Digest::SHA256.hexdigest("new\n")
-      move = mover(root, Answers.new(new_url => "new\n", "#{new_url}.sha256" => "#{sha256}  cacert-2026-11-05.pem\n"))
-      move.call(finding("ca-certificates", "2026-03-19", "2026-11-05"))
+      move = curl_mover(root, Answers.new(new_url => "new\n", "#{new_url}.sha256" => "#{sha256}  cacert-2026-11-05.pem\n"))
+      move.call(finding("cacert", "2026-03-19", "2026-11-05"))
       sources = move.read("inputs/sources.yml")
 
       assert_includes sources, "    version: cacert-2026-11-05\n    url: #{new_url}\n    sha256: #{sha256}\n"
@@ -249,7 +267,6 @@ class PinMoveTest < Minitest::Test
     end
   end
 
-  CA_FIXTURE = "test/fixtures/cacert-curl.pem"
   CA_LICENSES = <<~YAML
     components:
       - id: ca-certificates
@@ -275,8 +292,8 @@ class PinMoveTest < Minitest::Test
     new_url = "https://curl.se/ca/cacert-2026-11-05.pem"
     checkout("inputs/licenses.yml" => CA_LICENSES, CA_FIXTURE => "old bundle\n") do |root|
       answers = Answers.new(new_url => bundle, "#{new_url}.sha256" => "#{sha256}  cacert-2026-11-05.pem\n")
-      move = mover(root, answers, "ca-certificates" => { "pins" => ["musl-ruby.ca-certificates"], "fixtures" => [CA_FIXTURE] })
-      changed = move.call(finding("ca-certificates", "2026-03-19", "2026-11-05"))
+      move = curl_mover(root, answers)
+      changed = move.call(finding("cacert", "2026-03-19", "2026-11-05"))
       move.save
       pinned = YAML.safe_load_file(File.join(root, "inputs/sources.yml")).dig("musl-ruby", "ca-certificates", "sha256")
       entry = YAML.safe_load_file(File.join(root, "inputs/licenses.yml")).fetch("components").first
@@ -290,19 +307,27 @@ class PinMoveTest < Minitest::Test
     new_url = "https://curl.se/ca/cacert-2026-11-05.pem"
     checkout("inputs/licenses.yml" => CA_LICENSES, CA_FIXTURE => "old bundle\n") do |root|
       answers = Answers.new(new_url => "other bytes\n", "#{new_url}.sha256" => "#{'cd' * 32}  cacert-2026-11-05.pem\n")
-      move = mover(root, answers, "ca-certificates" => { "pins" => ["musl-ruby.ca-certificates"], "fixtures" => [CA_FIXTURE] })
+      move = curl_mover(root, answers)
 
-      assert_raises(PinMove::Error) { move.call(finding("ca-certificates", "2026-03-19", "2026-11-05")) }
+      assert_raises(PinMove::Error) { move.call(finding("cacert", "2026-03-19", "2026-11-05")) }
       assert_empty move.texts
     end
   end
 
-  def test_the_ca_certificates_upstream_names_the_bundle_the_audit_tests_write_and_it_is_the_pins_file
-    fixtures = entries.fetch("ca-certificates").fetch("fixtures")
-    pinned = YAML.safe_load_file(File.join(ROOT, "inputs/sources.yml")).dig("musl-ruby", "ca-certificates", "sha256")
+  # The audit tests write the fixture where a ruby holds its bundle, so
+  # it has to be the bundle the license map records, made from the
+  # crate the pins name.
+  def test_the_ca_certificates_upstream_names_the_bundle_the_audit_tests_write_and_the_license_map_records_it
+    entry = entries.fetch("ca-certificates")
+    fixture = File.binread(File.join(ROOT, "test/fixtures/ca-bundle.pem"))
+    pinned = YAML.safe_load_file(File.join(ROOT, "inputs/sources.yml")).dig("musl-ruby", "ca-certificates", "version")
+    recorded = YAML.safe_load_file(File.join(ROOT, "inputs/licenses.yml")).fetch("components")
+      .select { |component| entry.fetch("licenses").include?(component.fetch("id")) }.flat_map { |component| component.fetch("sha256").values }
 
-    assert_equal [CA_FIXTURE], fixtures
-    assert_equal pinned, Digest::SHA256.file(File.join(ROOT, CA_FIXTURE)).hexdigest
+    assert_equal ["test/fixtures/ca-bundle.pem"], entry.fetch("fixtures")
+    assert_equal "ca-bundle", entry.fetch("made")
+    assert_equal [Digest::SHA256.hexdigest(fixture)], recorded.uniq
+    assert_includes fixture.lines.first(2).join, "from webpki-root-certs #{pinned},"
   end
 
   # crates.io's index of webpki-root-certs: a line of JSON for each
@@ -323,6 +348,7 @@ class PinMoveTest < Minitest::Test
     "pattern" => '"vers":"(?<version>\\d+\\.\\d+\\.\\d+)"[^\\n]*"yanked":false',
     "checksum" => "listed",
     "digest" => '"vers":"{version}"[^\\n]*"cksum":"(?<sha256>\\h{64})"',
+    "made" => nil,
     "fixtures" => [],
     "licenses" => nil,
   }.freeze
@@ -819,14 +845,14 @@ class PinMoveTest < Minitest::Test
   # hold a revert of the move calls for (tasks/pin_hold.rb).
   def test_the_commit_message_names_the_move_and_ends_with_its_trailers
     checkout do |root|
-      message = mover(root, Answers.new({})).message(finding("ca-certificates", "2026-03-19", "2026-11-05"))
+      message = curl_mover(root, Answers.new({})).message(finding("cacert", "2026-03-19", "2026-11-05"))
 
       assert_equal "chore: move Mozilla's CA certificates to 2026-11-05", message.lines.first.chomp
       assert_includes message.tr("\n", " "), "Mozilla's CA certificates behind upstream, at 2026-03-19,"
       # A caller has no build cop, and a person may revert a move too.
       assert_includes message.tr("\n", " "), "a revert of the move holds the pin back from 2026-11-05."
       assert(message.lines.all? { |line| line.chomp.size <= 72 }, message)
-      assert_match(/\n\nPin-moved: ca-certificates 2026-11-05\nProvenance: requested\n\z/, message)
+      assert_match(/\n\nPin-moved: cacert 2026-11-05\nProvenance: requested\n\z/, message)
     end
   end
 
@@ -953,8 +979,9 @@ class PinMoveTest < Minitest::Test
 
   # A line that names the version a pin holds today goes false when the
   # move moves the pin, unless the move rewrites it too: so outside the
-  # files above, only a file inputs/upstreams.yml gives the move (also),
-  # or says names the version as a fact about that version (named), may.
+  # files above, only a file inputs/upstreams.yml gives the move (also,
+  # fixtures), or says names the version as a fact about that version
+  # (named), may.
   def test_a_movable_pin_is_named_only_where_the_move_rewrites_it
     named = movable_parts.flat_map { |name, entry, version| named_where_a_move_leaves_it(name, entry, version) }
 
@@ -976,7 +1003,7 @@ class PinMoveTest < Minitest::Test
   # beside one of the names of the pin +name+, described by +entry+.
   def named_where_a_move_leaves_it(name, entry, version)
     words = Array(entry["names"] || name).map(&:downcase)
-    left = RECORDS + entry.fetch("also", {}).keys + entry.fetch("named", [])
+    left = RECORDS + entry.fetch("also", {}).keys + entry.fetch("fixtures", []) + entry.fetch("named", [])
     found = IO.popen(["git", "-C", ROOT, "grep", "-n", "-I", "-w", "-F", "-e", version, "--", ".", *left.map { |path| ":!#{path}" }], &:read)
     found.lines.select { |line| words.any? { |word| line.downcase.include?(word) } }.map { |line| "#{name} #{version}: #{line[0, 150]}" }
   end

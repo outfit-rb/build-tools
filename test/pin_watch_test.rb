@@ -59,6 +59,16 @@ class PinWatchTest < Minitest::Test
     "pattern" => '/NSIS%203/(?<version>3\.\d+(?:\.\d+)?)/',
   }.freeze
 
+  # An upstream of no pin of Outfit's, curl's extracts of Mozilla's CA
+  # certificates, whose recorded answer keeps the watch's reading of
+  # versions that are dates under test.
+  CURL = {
+    "pins" => ["mobile.ca-certificates"],
+    "current" => '\Acacert-(?<version>\d{4}-\d{2}-\d{2})\z',
+    "page" => "https://curl.se/docs/caextract.html",
+    "pattern" => 'cacert-(?<version>\d{4}-\d{2}-\d{2})\.pem',
+  }.freeze
+
   # An upstream of no pin of Outfit's, the Android Gradle plugin's, whose
   # recorded answers keep the watch's and the move's reading of a Maven
   # repository's metadata, and of a plain value pin, under test.
@@ -326,12 +336,23 @@ class PinWatchTest < Minitest::Test
   end
 
   def test_versions_are_compared_as_numbers_dates_included
-    found = finding({ "mobile" => { "ca-certificates" => { "version" => "cacert-2026-03-19" } } }, "ca-certificates",
-      entry("ca-certificates").merge("pins" => ["mobile.ca-certificates"]))
+    found = finding({ "mobile" => { "ca-certificates" => { "version" => "cacert-2026-03-19" } } }, "cacert", CURL)
     llvm = finding({ "llvm" => { "version" => "23.1.4" } }, "llvm", LLVM)
 
     assert_equal ["2026-03-19", "2026-11-05"], [found.current, found.newer]
     assert_equal "23.1.6", llvm.newer, "23.1.10 would be newer still, not older"
+  end
+
+  # crates.io's index lists every release of webpki-root-certs, a line
+  # of JSON each, and a release crates.io has yanked is no release to
+  # move to.
+  def test_the_ca_certificates_are_watched_by_crates_ios_index_without_a_yanked_release
+    sources = { "mobile" => { "ca-certificates" => { "version" => "1.0.10" } }, "musl-ruby" => { "ca-certificates" => { "version" => "1.0.10" } } }
+    yanked = "#{File.read(File.join(ANSWERS, 'index.crates.io_we_bp_webpki_root_certs'))}" \
+      "{\"name\":\"webpki-root-certs\",\"vers\":\"1.0.13\",\"cksum\":\"#{'ab' * 32}\",\"yanked\":true}\n"
+
+    assert_equal "1.0.12", finding(sources, "ca-certificates").newer
+    assert_equal "1.0.12", finding(sources, "ca-certificates", entry("ca-certificates"), Answers.new(entry("ca-certificates").fetch("page") => yanked)).newer
   end
 
   def test_a_listing_names_only_what_its_pattern_takes

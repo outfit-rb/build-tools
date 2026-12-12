@@ -32,7 +32,7 @@ class LicenseAuditTest < Minitest::Test
     write("lib/libcrypt.so.2", Binaries.elf(needed: %w[libc.so.6], payload: "XCRYPT_4.4\0yescrypt-ROMhash"))
     write("#{ARCH}/openssl.so", Binaries.elf(needed: %w[libc.so.6], payload: "OpenSSL #{OPENSSL} /etc/pki/tls/certs/ca-bundle.crt"))
     write("lib/ruby/4.1.0+5/set.rb", "class Set; end\n")
-    write("libexec/cert.pem", CaBundles.curl)
+    write("libexec/cert.pem", CaBundles.pinned)
     write_gem("csv", "3.3.5", ["Ruby", "BSD-2-Clause"])
   end
 
@@ -268,9 +268,9 @@ class LicenseAuditTest < Minitest::Test
     assert_includes rules(audit), ["unresolved", "bin/ruby"]
   end
 
-  # Mozilla's CA bundle is a file, not code, so no evidence string says
-  # which one a ruby carries: each entry pins the SHA-256 of the
-  # extract its version names, and the audit refuses any other bytes.
+  # A CA bundle is a file, not code, so no evidence string says which
+  # one a ruby carries: each entry records the SHA-256 of the bundle its
+  # version makes, and the audit refuses any other bytes.
   def test_a_ca_bundle_that_is_not_the_one_its_entry_names_fails
     write("libexec/cert.pem", "## Bundle of CA Root Certificates\n")
 
@@ -291,17 +291,17 @@ class LicenseAuditTest < Minitest::Test
     FileUtils.rm_rf(tree) if tree
   end
 
-  def test_each_ca_bundle_entry_pins_the_sha256_of_its_file
+  # Each ruby holds the bundle RubyBuilder::CaBundle makes from the one
+  # crate both pins name, which the audit tests write (CaBundles).
+  def test_each_ca_bundle_entry_pins_the_sha256_of_the_bundle_its_crate_makes
     entries = YAML.safe_load_file(LicenseAudit::MAP).fetch("components").select { |entry| entry.fetch("id").start_with?("ca-certificates") }
     sources = YAML.safe_load_file(LicenseAudit::SOURCES)
+    bundle = Digest::SHA256.hexdigest(CaBundles.pinned)
 
     assert_equal %w[ca-certificates ca-certificates-windows], entries.map { |entry| entry.fetch("id") }
     entries.each { |entry| assert_equal entry.fetch("files"), entry.fetch("sha256", {}).keys, entry.fetch("id") }
-    mobile = sources.dig("mobile", "ca-certificates", "sha256")
-
-    assert_equal mobile, sources.dig("musl-ruby", "ca-certificates", "sha256")
-    assert_equal [mobile], entries.first.fetch("sha256").values
-    assert_equal [mobile], entries.last.fetch("sha256").values
+    assert_equal sources.dig("mobile", "ca-certificates"), sources.dig("musl-ruby", "ca-certificates")
+    entries.each { |entry| assert_equal [bundle], entry.fetch("sha256").values, entry.fetch("id") }
   end
 
   def test_a_component_whose_version_changed_fails
@@ -322,7 +322,7 @@ class LicenseAuditTest < Minitest::Test
     write("bin/ruby", Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "ruby 4.1.0preview1 (revision #{REVISION}) #{OUTFIT_RUST} GCC: (Ubuntu 11.4.0)"))
     write("#{ARCH}/openssl.so", Binaries.elf(needed: %w[libc.so.6], payload: "OpenSSL #{openssl} /etc/pki/tls/certs/ca-bundle.crt"))
     write("#{ARCH}/psych.so", Binaries.elf(needed: %w[libc.so.6], payload: "#{libyaml}\0"))
-    write("libexec/cert.pem", CaBundles.curl)
+    write("libexec/cert.pem", CaBundles.pinned)
     FileUtils.ln_s("libcrypt.so.2", File.join(@tree, "lib/libcrypt.so"))
   end
 
@@ -829,7 +829,7 @@ class LicenseAuditTest < Minitest::Test
         put.call("#{root}/lib/ruby/4.1.0+5/arm64-darwin/openssl.bundle", mobile_evidence("openssl-mobile"))
         put.call("#{root}/lib/ruby/4.1.0+5/arm64-darwin/psych.bundle", mobile_evidence("libyaml-mobile"))
         put.call("#{root}/lib/ruby/4.1.0+5/set.rb", "class Set; end\n")
-        put.call("#{root}/libexec/cert.pem", CaBundles.curl)
+        put.call("#{root}/libexec/cert.pem", CaBundles.pinned)
         put.call("#{root}/lib/ruby/gems/4.1.0+5/specifications/csv-3.3.5.gemspec", File.read(File.join(@tree, "lib/ruby/gems/4.1.0+5/specifications/csv-3.3.5.gemspec")))
         put.call("#{root}/lib/ruby/gems/4.1.0+5/gems/csv-3.3.5/lib/csv.rb", "module Csv; end\n")
         put.call("#{root}/lib/ruby/gems/4.1.0+5/gems/csv-3.3.5/LICENSE.txt", "Ruby or BSD-2-Clause\n")

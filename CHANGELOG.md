@@ -18,6 +18,10 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** `pins.yml` watches a caller's CA certificates, `ca-certificates` under `mobile` and `musl-ruby` in `sources.yml`, as a crate of webpki-root-certs in crates.io's index, and fails on a pin of anything else, such as curl's extract of Mozilla's CA certificates. It moves the pins with the SHA-256 the index lists for the new crate, and moves the SHA-256 that the caller's license map records for each ruby's bundle, in its entries `ca-certificates` and `ca-certificates-windows`, to that of the bundle made from the new crate. This repository's `inputs/` pins webpki-root-certs 1.0.12, with those entries under CDLA-Permissive-2.0 and the crate's `LICENSE` as their notice in `notices/ca-certificates/`.
+
 ## [0.3.5] - 2026-12-12
 
 ### Added

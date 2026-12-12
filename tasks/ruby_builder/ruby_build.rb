@@ -10,8 +10,8 @@ class RubyBuilder
   # that finds its library from the program that holds it, YJIT, every
   # extension a shared object, and OpenSSL, libyaml, libffi, and zlib
   # built from their pins and linked statically into the extensions that
-  # use them, with Mozilla's CA certificates as libexec/cert.pem, found
-  # as rv-ruby finds them (Certificates) or as the computer's own
+  # use them, with the pinned CA bundle as libexec/cert.pem (CaBundle),
+  # found as rv-ruby finds them (Certificates) or as the computer's own
   # programs do (SystemCertificates). The musl recipe builds its Ruby
   # with it, and RubyArchive the Ruby of the macOS and glibc Linux
   # rubies. On Windows it

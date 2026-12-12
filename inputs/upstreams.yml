@@ -292,19 +292,24 @@ watched:
     line: 1
     licenses: [zlib-musl, zlib-macos-linux, zlib-windows]
     named: [mise.toml]
-  # curl's page of Mozilla's CA certificates, which links every dated
-  # extract it has published.
+  # crates.io's index of webpki-root-certs, the crate in which rustls
+  # publishes the Common CA Database's root certificates that Mozilla
+  # trusts for TLS: a line of JSON for each release, with the SHA-256 of
+  # its .crate (cksum) and whether crates.io has yanked it. A ruby holds
+  # the bundle RubyBuilder::CaBundle makes from the crate.
   ca-certificates:
     pins: [mobile.ca-certificates, musl-ruby.ca-certificates]
-    current: '\Acacert-(?<version>\d{4}-\d{2}-\d{2})\z'
-    page: https://curl.se/docs/caextract.html
-    pattern: 'cacert-(?<version>\d{4}-\d{2}-\d{2})\.pem'
-    names: [Mozilla's CA certificates, cacert, ca-certificates]
-    advisories:
-      none: A list of certificates, not code, for which OSV has no ecosystem.
-    checksum: beside
-    fixtures: [test/fixtures/cacert-curl.pem]
+    page: https://index.crates.io/we/bp/webpki-root-certs
+    pattern: '"vers":"(?<version>\d+\.\d+\.\d+)"[^\n]*"yanked":false'
+    names: [webpki-root-certs, the Common CA Database's CA certificates, ca-certificates]
+    checksum: listed
+    digest: '"vers":"{version}"[^\n]*"cksum":"(?<sha256>\h{64})"'
+    made: ca-bundle
+    fixtures: [test/fixtures/ca-bundle.pem]
     licenses: [ca-certificates, ca-certificates-windows]
+    advisories:
+      ecosystem: crates.io
+      package: webpki-root-certs
   # Google's repository of Android's SDK packages, the one Android
   # Studio's SDK manager reads; channel-0 is its stable channel, which
   # lists betas too, marked by a preview in their revision. Its revision

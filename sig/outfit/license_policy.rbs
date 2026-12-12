@@ -57,8 +57,8 @@ module Outfit
     # and nothing more.
     NOTICE_ONLY: Array[String]
     # Licenses whose copyleft reaches only the files they cover: allowed
-    # for ruby components that ship as unmodified files, such as the CA
-    # bundle, whose source form is the file itself.
+    # for ruby components that ship as unmodified files, whose source
+    # form is the file itself.
     FILE_LEVEL: Array[String]
     # Allowed only for a ruby component that ships as its own shared
     # library, with its source published, or that is linked into another

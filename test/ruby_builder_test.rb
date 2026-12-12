@@ -244,7 +244,7 @@ class RubyBuilderTest < Minitest::Test
       "bin/ruby" => Binaries.elf(needed: %w[libc.so.6], payload: "GCC: ("),
       "lib/libcrypt.so.2" => Binaries.elf(needed: %w[libc.so.6], payload: "XCRYPT_4.4\0yescrypt-ROMhash"),
       "lib/ruby/4.0.0/set.rb" => "class Set; end\n",
-      "libexec/cert.pem" => CaBundles.curl,
+      "libexec/cert.pem" => CaBundles.pinned,
     }.each do |path, bytes|
       FileUtils.mkdir_p(File.dirname(File.join(root, path)))
       File.binwrite(File.join(root, path), bytes)

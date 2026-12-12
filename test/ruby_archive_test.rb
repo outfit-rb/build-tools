@@ -152,7 +152,7 @@ class RubyArchiveTest < Minitest::Test
         "lib/libcrypt.so.2" => Binaries.elf(needed: %w[libc.so.6], payload: "XCRYPT_4.4\0yescrypt-ROMhash"),
         "lib/ruby/4.1.0+5/x86_64-linux/openssl.so" => Binaries.elf(needed: %w[libc.so.6], payload: "OpenSSL #{openssl} /etc/pki/tls/certs/ca-bundle.crt"),
         "lib/ruby/4.1.0+5/set.rb" => "class Set; end\n",
-        "libexec/cert.pem" => CaBundles.curl,
+        "libexec/cert.pem" => CaBundles.pinned,
       }
       files.each do |path, bytes|
         FileUtils.mkdir_p(File.dirname(File.join(prefix, path)))

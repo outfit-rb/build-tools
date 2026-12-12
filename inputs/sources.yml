@@ -323,9 +323,10 @@ ruby:
 # Linux with the NDK below. Their Ruby's source is ruby's (above);
 # OpenSSL 3.5, the long-term
 # support line, which OpenSSL supports until 2030-04-08; libyaml 0.2.5, as every desktop
-# ruby has; libffi 3.5.2, for fiddle; and Mozilla's CA
-# certificates as curl publishes them, the very file the desktop
-# rubies carry as libexec/cert.pem. The NDK is pinned for each computer that
+# ruby has; libffi 3.5.2, for fiddle; and the CA certificates of the
+# Common CA Database as rustls publishes them in webpki-root-certs, the
+# crate the desktop rubies' bundle is made from too
+# (RubyBuilder::CaBundle). The NDK is pinned for each computer that
 # runs it, and Gradle, which packs the Android ruby's AAR with the
 # Android Gradle plugin at agp, by its distribution's SHA-256. Xcode is
 # chosen by version on the computer that builds, since Apple publishes
@@ -344,9 +345,9 @@ mobile:
     url: https://github.com/libffi/libffi/releases/download/v3.8.3/libffi-3.8.3.tar.gz
     sha256: ec4eced49619165c5a18a66b00a0a501250e74eb1b0e7b6547c8beabf95a98e2
   ca-certificates:
-    version: cacert-2026-12-03
-    url: https://curl.se/ca/cacert-2026-12-03.pem
-    sha256: e356a5219f234da64b8589947e3a6f1ed9fc0906358c8d354d804bf3c0ff2f12
+    version: 1.0.12
+    url: https://static.crates.io/crates/webpki-root-certs/webpki-root-certs-1.0.12.crate
+    sha256: 293198dcebfb821155b5092ab94b5a82ff180eddd7241df3bd6e66a4ffd1a585
   xcode: "26.5"
   ndk:
     version: r30
@@ -369,8 +370,10 @@ mobile:
 # linked statically into the extensions that use them: the OpenSSL 3.5
 # the mobile rubies link (above), the libyaml and libffi every
 # other ruby has, the zlib the glibc and macOS rubies compile in, and
-# Mozilla's CA certificates as curl publishes them, the file those
-# rubies carry as libexec/cert.pem. CI builds them in images.alpine-ruby and
+# the CA certificates of the Common CA Database as rustls publishes them
+# in webpki-root-certs, from which those rubies' libexec/cert.pem is made
+# (RubyBuilder::CaBundle), with the SHA-256 crates.io's index records
+# for the crate. CI builds them in images.alpine-ruby and
 # delivers them on images.alpine, and installs the packages that build
 # them by version (alpine-packages, above).
 # Their Ruby's source is ruby's (above).
@@ -392,9 +395,9 @@ musl-ruby:
     url: https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz
     sha256: 02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584
   ca-certificates:
-    version: cacert-2026-12-03
-    url: https://curl.se/ca/cacert-2026-12-03.pem
-    sha256: e356a5219f234da64b8589947e3a6f1ed9fc0906358c8d354d804bf3c0ff2f12
+    version: 1.0.12
+    url: https://static.crates.io/crates/webpki-root-certs/webpki-root-certs-1.0.12.crate
+    sha256: 293198dcebfb821155b5092ab94b5a82ff180eddd7241df3bd6e66a4ffd1a585
 
 # The relocatable CRuby Outfit builds for glibc Linux and macOS
 # (tasks/ruby_archive.rb), which every glibc Linux and macOS ruby
