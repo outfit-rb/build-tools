@@ -20,6 +20,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-12
+
 ### Added
 
 - An entry of a caller's `licenses.yml` with `opt_in: false` describes only what the default rubies of its platforms hold, and the license audit leaves it out of their opt-in rubies, as it leaves an entry with `opt_in: true` out of their default rubies.
@@ -255,7 +257,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.10.1...HEAD
+[0.10.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.10.1
 [0.10.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.10.0
 [0.9.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.9.0
 [0.8.10]: https://github.com/outfit-rb/build-tools/releases/tag/v0.8.10
