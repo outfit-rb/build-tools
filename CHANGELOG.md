@@ -18,6 +18,8 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-12
+
 ### Added
 
 - The build of each macOS and Linux ruby in `rubies.yml` compiles and runs a program that embeds the ruby and names a CA certificate file with `ruby_embed_ssl_cert_file`, and fails unless the ruby's OpenSSL trusts that file and not the one in `SSL_CERT_FILE`. A caller's `patches` whose series for such a platform leaves out `ruby-embed-ssl-cert-file.patch` fails that platform's build.
@@ -172,7 +174,8 @@ part of what a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.8.2...HEAD
+[0.8.2]: https://github.com/outfit-rb/build-tools/releases/tag/v0.8.2
 [0.8.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.8.1
 [0.8.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.8.0
 [0.7.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.7.1
