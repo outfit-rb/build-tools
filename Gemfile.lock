@@ -244,6 +244,7 @@ DEPENDENCIES
   rubocop-minitest (~> 0.38)
   rubocop-rake (~> 0.7)
   rubycritic (~> 4.11)
+  simplecov (~> 1.3)
   steep
 
 CHECKSUMS

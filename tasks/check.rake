@@ -8,8 +8,9 @@
 # configuration or version changes), the shape of a Ruby file's header
 # (tasks/ruby_header.rb), shellcheck, and actionlint; then REUSE, Alibi,
 # Steep and the RBS checks when typed code changes, RDoc's coverage when
-# documented code changes, and the unit tests. It runs each and then
-# fails if any failed.
+# documented code changes, and the unit tests, with their coverage, whose
+# floors on this system it raises (rake coverage:floors). It runs each
+# and then fails if any failed.
 # RubyCritic, which fails nothing, and the integration tests are the
 # gate's (rake), on every system, which CI runs after the push.
 desc "The fast check before a push, of the commits since BASE (default: the upstream, or origin/trunk, and with neither it stops and asks for one); bin/check sets up and runs it"
@@ -60,7 +61,7 @@ task :check, [:base] do |_task, arguments|
     "lint:alibi",
     *(%w[steep rbs:validate rbs:parity] if check.typed?),
     *("lint:safe_rdoc_coverage" if check.documented?),
-    "test",
+    "coverage:floors",
   ]
   steps.each do |step|
     Rake::Task[step].invoke

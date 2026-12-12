@@ -35,6 +35,18 @@ module TestTiers
   # Minitest::TestTask reads N, X, TESTOPTS and A but not TEST
   # (minitest 6.0.6, lib/minitest/test_task.rb, lines 166-181).
   def self.globs(tier, root, named: nil)
-    (named.nil? || named.empty?) ? files(tier, root) : named.split(",")
+    whole?(named) ? files(tier, root) : named.split(",")
+  end
+
+  # Whether a run of +tier+'s files, unless +named+ lists others,
+  # measures their coverage (.simplecov): a whole run of the unit tier,
+  # alone or with the integration tier, since the unit tests are what
+  # every check runs and what covers the code.
+  def self.measured?(tier, named: nil)
+    tier != :integration && whole?(named)
+  end
+
+  private_class_method def self.whole?(named)
+    named.nil? || named.empty?
   end
 end

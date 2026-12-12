@@ -1,0 +1,535 @@
+# Per-file coverage floors. A file that drops below its floor fails the run,
+# and files with no entry fall through to the global per-file minimum.
+# Regenerate with `simplecov ratchet`. Floors only ever tighten.
+".github/scripts/built_rubies_key.rb":
+  lines:
+    percent: 0.0
+    missed: 9
+  branches:
+    percent: 0.0
+    missed: 6
+".github/scripts/download_cache_key.rb":
+  lines:
+    percent: 0.0
+    missed: 7
+  branches:
+    percent: 0.0
+    missed: 2
+".github/scripts/fetch_pin.rb":
+  lines:
+    percent: 0.0
+    missed: 6
+  branches:
+    percent: 100.0
+    missed: 0
+".github/scripts/plant_gpl.rb":
+  lines:
+    percent: 0.0
+    missed: 30
+  branches:
+    percent: 0.0
+    missed: 5
+Rakefile:
+  lines:
+    percent: 0.0
+    missed: 7
+  branches:
+    percent: 100.0
+    missed: 0
+bin/check:
+  lines:
+    percent: 0.0
+    missed: 5
+  branches:
+    percent: 0.0
+    missed: 2
+lib/outfit/archive.rb:
+  lines:
+    percent: 85.71
+    missed: 6
+  branches:
+    percent: 56.25
+    missed: 7
+lib/outfit/binary.rb:
+  lines:
+    percent: 84.09
+    missed: 7
+  branches:
+    percent: 75.0
+    missed: 4
+lib/outfit/binary/objdump.rb:
+  lines:
+    percent: 96.49
+    missed: 2
+  branches:
+    percent: 80.0
+    missed: 3
+lib/outfit/binary/readers.rb:
+  lines:
+    percent: 91.89
+    missed: 3
+  branches:
+    percent: 50.0
+    missed: 4
+lib/outfit/binary/readobj.rb:
+  lines:
+    percent: 95.0
+    missed: 1
+  branches:
+    percent: 83.33
+    missed: 1
+lib/outfit/command.rb:
+  lines:
+    percent: 68.42
+    missed: 6
+  branches:
+    percent: 70.0
+    missed: 3
+lib/outfit/download.rb:
+  lines:
+    percent: 81.55
+    missed: 19
+  branches:
+    percent: 45.94
+    missed: 20
+lib/outfit/download/meter.rb:
+  lines:
+    percent: 89.47
+    missed: 4
+  branches:
+    percent: 50.0
+    missed: 5
+lib/outfit/platform.rb:
+  lines:
+    percent: 89.74
+    missed: 4
+  branches:
+    percent: 60.0
+    missed: 8
+lib/outfit/ruby_contents.rb:
+  lines:
+    percent: 88.73
+    missed: 8
+  branches:
+    percent: 57.14
+    missed: 12
+tasks/check.rake:
+  lines:
+    percent: 0.0
+    missed: 33
+  branches:
+    percent: 0.0
+    missed: 18
+tasks/fast_check.rb:
+  lines:
+    percent: 60.0
+    missed: 14
+  branches:
+    percent: 0.0
+    missed: 6
+tasks/github_api.rb:
+  lines:
+    percent: 97.82
+    missed: 1
+  branches:
+    percent: 100.0
+    missed: 0
+tasks/license_audit.rb:
+  lines:
+    percent: 97.3
+    missed: 6
+  branches:
+    percent: 82.43
+    missed: 13
+tasks/license_audit/cli.rb:
+  lines:
+    percent: 100.0
+    missed: 0
+  branches:
+    percent: 75.0
+    missed: 5
+tasks/license_audit/component.rb:
+  lines:
+    percent: 100.0
+    missed: 0
+  branches:
+    percent: 50.0
+    missed: 1
+tasks/license_audit/copyleft_text.rb:
+  lines:
+    percent: 100.0
+    missed: 0
+  branches:
+    percent: 85.71
+    missed: 4
+tasks/license_audit/inventory.rb:
+  lines:
+    percent: 91.17
+    missed: 3
+  branches:
+    percent: 37.5
+    missed: 5
+tasks/license_audit/notices.rb:
+  lines:
+    percent: 94.25
+    missed: 5
+  branches:
+    percent: 78.94
+    missed: 8
+tasks/license_audit/origin.rb:
+  lines:
+    percent: 95.23
+    missed: 1
+  branches:
+    percent: 100.0
+    missed: 0
+tasks/license_audit/policy.rb:
+  lines:
+    percent: 89.79
+    missed: 5
+  branches:
+    percent: 74.28
+    missed: 9
+tasks/license_audit/source_bundle.rb:
+  lines:
+    percent: 98.36
+    missed: 1
+  branches:
+    percent: 50.0
+    missed: 4
+tasks/license_audit/spdx.rb:
+  lines:
+    percent: 98.07
+    missed: 1
+  branches:
+    percent: 83.33
+    missed: 1
+tasks/license_audit/violation.rb:
+  lines:
+    percent: 100.0
+    missed: 0
+  branches:
+    percent: 50.0
+    missed: 1
+tasks/lint.rake:
+  lines:
+    percent: 0.0
+    missed: 60
+  branches:
+    percent: 0.0
+    missed: 12
+tasks/lint_files.rb:
+  lines:
+    percent: 80.0
+    missed: 6
+  branches:
+    percent: 50.0
+    missed: 1
+tasks/llvm_tools.rb:
+  lines:
+    percent: 100.0
+    missed: 0
+  branches:
+    percent: 92.85
+    missed: 1
+tasks/patches_pin.rb:
+  lines:
+    percent: 73.25
+    missed: 23
+  branches:
+    percent: 60.52
+    missed: 15
+tasks/pin_check.rb:
+  lines:
+    percent: 68.96
+    missed: 18
+  branches:
+    percent: 59.09
+    missed: 9
+tasks/pin_hold.rb:
+  lines:
+    percent: 85.96
+    missed: 8
+  branches:
+    percent: 62.5
+    missed: 9
+tasks/pin_move.rb:
+  lines:
+    percent: 93.49
+    missed: 16
+  branches:
+    percent: 82.97
+    missed: 16
+tasks/pin_watch.rb:
+  lines:
+    percent: 88.92
+    missed: 33
+  branches:
+    percent: 84.72
+    missed: 22
+tasks/pin_watch/msys2_set.rb:
+  lines:
+    percent: 97.67
+    missed: 1
+  branches:
+    percent: 75.0
+    missed: 2
+tasks/rbs_parity.rb:
+  lines:
+    percent: 0.0
+    missed: 139
+  branches:
+    percent: 0.0
+    missed: 75
+tasks/release_archive.rb:
+  lines:
+    percent: 100.0
+    missed: 0
+  branches:
+    percent: 50.0
+    missed: 1
+tasks/release_files.rb:
+  lines:
+    percent: 100.0
+    missed: 0
+  branches:
+    percent: 87.5
+    missed: 2
+tasks/ruby.rake:
+  lines:
+    percent: 0.0
+    missed: 5
+  branches:
+    percent: 0.0
+    missed: 2
+tasks/ruby_archive.rb:
+  lines:
+    percent: 69.93
+    missed: 43
+  branches:
+    percent: 43.1
+    missed: 33
+tasks/ruby_builder.rb:
+  lines:
+    percent: 82.35
+    missed: 36
+  branches:
+    percent: 62.06
+    missed: 22
+tasks/ruby_builder/android.rb:
+  lines:
+    percent: 48.17
+    missed: 71
+  branches:
+    percent: 31.81
+    missed: 15
+tasks/ruby_builder/built_ruby.rb:
+  lines:
+    percent: 98.91
+    missed: 1
+  branches:
+    percent: 85.0
+    missed: 3
+tasks/ruby_builder/certificates.rb:
+  lines:
+    percent: 73.33
+    missed: 4
+  branches:
+    percent: 25.0
+    missed: 3
+tasks/ruby_builder/darwin.rb:
+  lines:
+    percent: 85.71
+    missed: 1
+  branches:
+    percent: 100.0
+    missed: 0
+tasks/ruby_builder/gem_repack.rb:
+  lines:
+    percent: 100.0
+    missed: 0
+  branches:
+    percent: 50.0
+    missed: 1
+tasks/ruby_builder/hardening.rb:
+  lines:
+    percent: 37.5
+    missed: 35
+  branches:
+    percent: 0.0
+    missed: 24
+tasks/ruby_builder/ios.rb:
+  lines:
+    percent: 47.1
+    missed: 64
+  branches:
+    percent: 31.81
+    missed: 15
+tasks/ruby_builder/ios_cross_build.rb:
+  lines:
+    percent: 76.19
+    missed: 10
+  branches:
+    percent: 50.0
+    missed: 2
+tasks/ruby_builder/key.rb:
+  lines:
+    percent: 98.21
+    missed: 1
+  branches:
+    percent: 85.71
+    missed: 2
+tasks/ruby_builder/linux.rb:
+  lines:
+    percent: 80.0
+    missed: 7
+  branches:
+    percent: 33.33
+    missed: 4
+tasks/ruby_builder/mobile.rb:
+  lines:
+    percent: 47.01
+    missed: 80
+  branches:
+    percent: 21.42
+    missed: 11
+tasks/ruby_builder/msys2.rb:
+  lines:
+    percent: 100.0
+    missed: 0
+  branches:
+    percent: 80.0
+    missed: 2
+tasks/ruby_builder/musl.rb:
+  lines:
+    percent: 93.1
+    missed: 2
+  branches:
+    percent: 50.0
+    missed: 1
+tasks/ruby_builder/patches.rb:
+  lines:
+    percent: 87.5
+    missed: 1
+  branches:
+    percent: 100.0
+    missed: 0
+tasks/ruby_builder/recipe.rb:
+  lines:
+    percent: 82.75
+    missed: 5
+  branches:
+    percent: 100.0
+    missed: 0
+tasks/ruby_builder/ruby_build.rb:
+  lines:
+    percent: 89.28
+    missed: 9
+  branches:
+    percent: 78.57
+    missed: 3
+tasks/ruby_builder/ruby_description.rb:
+  lines:
+    percent: 86.36
+    missed: 3
+  branches:
+    percent: 62.5
+    missed: 3
+tasks/ruby_builder/system_certificates.rb:
+  lines:
+    percent: 50.0
+    missed: 10
+  branches:
+    percent: 0.0
+    missed: 4
+tasks/ruby_builder/unix.rb:
+  lines:
+    percent: 96.0
+    missed: 2
+  branches:
+    percent: 100.0
+    missed: 0
+tasks/ruby_builder/windows.rb:
+  lines:
+    percent: 82.0
+    missed: 9
+  branches:
+    percent: 37.5
+    missed: 5
+tasks/ruby_builder/windows_ruby.rb:
+  lines:
+    percent: 95.37
+    missed: 5
+  branches:
+    percent: 60.0
+    missed: 8
+tasks/ruby_header.rb:
+  lines:
+    percent: 100.0
+    missed: 0
+  branches:
+    percent: 66.66
+    missed: 4
+tasks/ruby_issues.rb:
+  lines:
+    percent: 86.66
+    missed: 8
+  branches:
+    percent: 65.0
+    missed: 7
+tasks/ruby_snapshot.rb:
+  lines:
+    percent: 79.43
+    missed: 22
+  branches:
+    percent: 60.0
+    missed: 14
+tasks/ruby_spec.rb:
+  lines:
+    percent: 71.23
+    missed: 21
+  branches:
+    percent: 66.66
+    missed: 6
+tasks/setup.rb:
+  lines:
+    percent: 97.33
+    missed: 2
+  branches:
+    percent: 93.54
+    missed: 2
+tasks/steep.rake:
+  lines:
+    percent: 0.0
+    missed: 17
+  branches:
+    percent: 100.0
+    missed: 0
+tasks/test.rake:
+  lines:
+    percent: 0.0
+    missed: 20
+  branches:
+    percent: 0.0
+    missed: 6
+tasks/tools_pin.rb:
+  lines:
+    percent: 75.0
+    missed: 22
+  branches:
+    percent: 55.55
+    missed: 16
+tasks/vulnerability_watch.rb:
+  lines:
+    percent: 89.23
+    missed: 21
+  branches:
+    percent: 77.94
+    missed: 15
+tasks/vulnerability_watch/released.rb:
+  lines:
+    percent: 100.0
+    missed: 0
+  branches:
+    percent: 81.25
+    missed: 3

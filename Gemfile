@@ -8,6 +8,8 @@ group :development do
   gem "rake", "~> 13.0"
 
   gem "minitest", "~> 6.0"
+  # Measures the tests' coverage (.simplecov).
+  gem "simplecov", "~> 1.3"
 
   gem "rubocop", "~> 1.21"
   gem "rubocop-minitest", "~> 0.38"
