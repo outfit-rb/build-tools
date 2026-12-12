@@ -58,12 +58,11 @@
 #   needs nothing either: OSV's records of its Alpine branch. Otherwise
 #   git, the URL of the repository OSV knows the input by, with tag, the
 #   pinned release's tag, {version} for the version (the default) or
-#   {digits} for its digits alone, or with commit, for an input pinned
-#   at a commit, a pattern whose commit capture finds the commit in the
-#   pin's field; or ecosystem and package, the package OSV knows it by;
-#   or packages, for MSYS2's set, each package's base with the upstream
-#   whose release of the package's version the watch asks about; and
-#   none, why no source covers the input, or the rest of it.
+#   {digits} for its digits alone; or ecosystem and package, the
+#   package OSV knows it by; or packages, for MSYS2's set, each
+#   package's base with the upstream whose release of the package's
+#   version the watch asks about; and none, why no source covers the
+#   input, or the rest of it.
 #
 # What tasks/pin_move.rb needs to move the pin when the watch finds it
 # behind:
@@ -144,6 +143,10 @@ watched:
     evidence:
       url: https://api.github.com/repos/ruby/ruby/commits/v{version}
       pattern: '"sha": *"(?<evidence>\h{10})'
+    advisories:
+      git: https://github.com/ruby/ruby
+      tag: v{version}
+      none: "The default and bundled gems a ruby carries: each is a package of its own, at the version Ruby's source holds, which the watch doesn't read."
   # PyPA's manylinux_2_28 image, which the glibc Linux rubies build
   # in, from quay.io's listing of its tags, newest first (the first page
   # of 100 holds the newest). Each processor's image has its own
