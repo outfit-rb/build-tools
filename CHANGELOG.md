@@ -20,6 +20,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-12
+
 ### Changed
 
 - **Breaking:** each ruby's `NOTICES.txt` carries the text of every license and exception its SBOM names, and its SBOM gives, as each `LicenseRef-` license's `extractedText` in `hasExtractedLicensingInfos`, that license's full text. A caller's `licenses.yml` gives, as `texts`, the file of its `notices/` that holds the text of each license and exception its components, their `legal` parts, and the gems in a ruby are under, by identifier, or `ruby/LEGAL` for Ruby's `LEGAL`, as this repository's does, with the texts it adds in `notices/licenses/`; the license audit fails a ruby under a license whose text `texts` doesn't give. A component's entry in `NOTICES.txt` names the files of those texts where its folder of notices gave none: for GCC's runtime library, the texts of the GPL and its runtime library exception, where it said none was required.
@@ -300,7 +302,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.14.0
 [0.13.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.13.0
 [0.12.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.12.0
 [0.11.2]: https://github.com/outfit-rb/build-tools/releases/tag/v0.11.2
