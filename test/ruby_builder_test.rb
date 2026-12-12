@@ -355,7 +355,7 @@ class RubyBuilderTest < Minitest::Test
 
   # nkf's ext/java goes from the installed gem and from its .gem, which
   # RubyGems still verifies and installs.
-  def test_prune_jruby_removes_nkfs_java_sources_from_the_gem_and_its_cache
+  def test_prune_left_out_removes_nkfs_java_sources_from_the_gem_and_its_cache
     Dir.mktmpdir do |gems|
       files = { "lib/nkf.rb" => "module NKF; end\n", "ext/nkf/nkf.c" => "/* nkf */\n", "ext/java/org/jruby/ext/nkf/RubyNKF.java" => "/* EPL 2.0/LGPL 2.1 */\n" }
       files.each do |name, content|
@@ -373,7 +373,7 @@ class RubyBuilderTest < Minitest::Test
       cache = File.join(gems, "cache/nkf-0.2.0.gem")
       capture_io { Dir.chdir(File.join(gems, "gems/nkf-0.2.0")) { Gem::Package.build(spec, true, false, cache) } }
 
-      RubyBuilder::Pruning.prune_jruby(gems)
+      RubyBuilder::Pruning.prune_left_out(gems)
 
       refute_path_exists File.join(gems, "gems/nkf-0.2.0/ext/java")
       assert_path_exists File.join(gems, "gems/nkf-0.2.0/ext/nkf/nkf.c")

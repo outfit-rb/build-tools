@@ -56,7 +56,7 @@ class RubyBuilder
     # removed gems' executables.
     def self.prune_gems(gems, bundled)
       FileUtils.rm_rf(File.join(gems, "doc"))
-      prune_jruby(gems)
+      prune_left_out(gems)
       Dir.glob(File.join(gems, "specifications", "*.gemspec")).flat_map do |path|
         spec = Gem::Specification.load(path) or raise "#{path} is not a gem specification"
         next [] if bundled.include?(spec.name)
@@ -74,18 +74,20 @@ class RubyBuilder
       FileUtils.rm_rf(Dir.glob(File.join(gems, "extensions", "*", "*", full_name)))
     end
 
-    # Files of CRuby's gems that only JRuby reads, by gem: nkf's ext/java,
-    # the Java sources of JRuby's nkf, which CRuby never compiles or loads
-    # (nkf.gemspec builds them only for the java platform, and ext/nkf is
-    # CRuby's). They are EPL-2.0 OR LGPL-2.1-or-later, the only copyleft
-    # text in a ruby besides license data (inputs/licenses.yml).
-    JRUBY_ONLY = { "nkf" => "ext/java/" }.freeze
+    # Folders of CRuby's gems that no ruby holds, by gem:
+    #
+    # [nkf's ext/java/] The Java sources of JRuby's nkf, which CRuby never
+    #          compiles or loads (nkf.gemspec builds them only for the java
+    #          platform, and ext/nkf is CRuby's). They are EPL-2.0 OR
+    #          LGPL-2.1-or-later, the only copyleft text in a ruby besides
+    #          license data (inputs/licenses.yml).
+    LEFT_OUT = { "nkf" => "ext/java/" }.freeze
 
-    # Removes JRUBY_ONLY's files from the gem folder +gems+: from each
+    # Removes LEFT_OUT's folders from the gem folder +gems+: from each
     # gem's installed folder, and from its .gem in the cache, which holds
     # them too (GemRepack.repack).
-    def self.prune_jruby(gems)
-      JRUBY_ONLY.each do |name, folder|
+    def self.prune_left_out(gems)
+      LEFT_OUT.each do |name, folder|
         Dir.glob(File.join(gems, "gems", "#{name}-*", folder)).each { |path| FileUtils.rm_rf(path) }
         Dir.glob(File.join(gems, "cache", "#{name}-*.gem")).each { |path| GemRepack.repack(path, folder) }
       end
