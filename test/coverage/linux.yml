@@ -45,11 +45,11 @@ bin/check:
     missed: 2
 lib/outfit/archive.rb:
   lines:
-    percent: 90.62
-    missed: 3
+    percent: 100.0
+    missed: 0
   branches:
-    percent: 58.33
-    missed: 5
+    percent: 100.0
+    missed: 0
 lib/outfit/binary.rb:
   lines:
     percent: 100.0
