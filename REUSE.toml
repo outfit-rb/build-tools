@@ -45,6 +45,15 @@ precedence = "override"
 SPDX-FileCopyrightText = "The Linux Foundation"
 SPDX-License-Identifier = "CDLA-Permissive-2.0"
 
+# ICU's data repository's LICENSE, at the commit given as the download
+# of the big5-tables entry of inputs/licenses.yml, since no pin holds
+# those tables.
+[[annotations]]
+path = "inputs/notices/icu-data/**"
+precedence = "override"
+SPDX-FileCopyrightText = ["2016-2024 Unicode, Inc.", "1995-2016 International Business Machines Corporation and others"]
+SPDX-License-Identifier = "Unicode-3.0 AND ICU"
+
 [[annotations]]
 path = "inputs/notices/jdx-ruby/**"
 precedence = "override"

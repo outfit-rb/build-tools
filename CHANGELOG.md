@@ -23,6 +23,7 @@ a caller relies on.
 ### Added
 
 - The license audit takes ICU, the license of ICU 1.8.1 to ICU 57.1, as a license that asks only for its notice, as `docs/contributors/licensing.md` rules it, so a caller's license map can name a component under it.
+- The notices and SBOM of every ruby that `rubies.yml` builds list the three IBM mapping tables that Ruby compiles into its Big5 transcoder, `enc/trans/big5`, under Unicode-3.0 AND ICU, with the `LICENSE` of ICU's data repository, which publishes them, among the license texts. A caller's `pins` declares them, as this repository's do: the entry `big5-tables` in `licenses.yml`, with the license text in `notices/icu-data/`. Without them, a ruby's notices give the tables only as Ruby's `LEGAL` lists them, with IBM's copyright and no license.
 
 ## [0.11.1] - 2026-12-12
 

@@ -617,6 +617,32 @@ components:
     # bin/ruby's own object code, in relink/ below it, is Ruby's (ruby).
     files: ["notices/sources/glibc/*"]
 
+  # The three IBM mapping tables from which Ruby's build makes its Big5
+  # transcoder, as enc/trans/big5.trans imports them (import_ucm) from
+  # enc/trans/ucm/; the build leaves out the fourth file there,
+  # glibc-BIG5HKSCS-2.3.3.ucm. Ruby's LEGAL lists them with IBM's
+  # copyright and no grant (ruby/ruby 637a114518 calls their status
+  # unclear). Unicode publishes the files, under the same headers, in ICU's
+  # data repository, whose README says its contents are released under its
+  # LICENSE: Unicode-3.0, and the ICU License for ICU 1.8.1 to 57.1, whose
+  # notice is IBM's. Neither part says which files it covers, so the entry
+  # gives both; ICU 57.1 released windows-950-2000.ucm, IBM's notice and
+  # all, under the ICU License. Ruby's copies comment out <U0080> \x80 in
+  # each file, and <UF8F8> \xFF in the two windows ones. The version is
+  # the tables' names, which the pin watch never moves, and the download
+  # is the folder at the commit whose LICENSE notices/icu-data/ holds.
+  - id: big5-tables
+    name: IBM's Big5 mapping tables, as Ruby's source holds them, compiled into Ruby's Big5 transcoder
+    version: glibc-BIG5-2.3.3, windows-950-2000, windows-950_hkscs-2001
+    license: Unicode-3.0 AND ICU
+    kind: program
+    download: https://github.com/unicode-org/icu-data/tree/6eac2f4d349d9f4a0825103bb41845d8e5ab7add/charset/data/ucm
+    notice: icu-data
+    ships: "compiled into lib/ruby/{abi}/{arch}/enc/trans/big5.{so}"
+    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, aarch64-mingw-ucrt, ios, android]
+    embedded:
+      - files: ["{prefix}lib/ruby/{abi}/{arch}/enc/trans/big5.{so}"]
+
   # The release of Ruby that Outfit builds, everywhere
   # (inputs/sources.yml, musl-ruby), whose revision the pin watch writes
   # here when it moves the pins (inputs/upstreams.yml, ruby).

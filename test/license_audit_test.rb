@@ -972,6 +972,30 @@ class LicenseAuditTest < Minitest::Test
     end
   end
 
+  # Ruby's build makes its Big5 transcoder from three of IBM's mapping
+  # tables, which Unicode publishes in ICU's data repository under its
+  # LICENSE, Unicode's and ICU's terms together; Ruby's LEGAL lists them
+  # with no grant. So the notices of every ruby that holds the transcoder
+  # list them, under both, in either ruby, with that LICENSE among the
+  # license texts.
+  def test_every_ruby_lists_the_big5_tables_its_transcoder_is_built_from_with_their_license
+    write("#{ARCH}/enc/trans/big5.so", Binaries.elf(needed: %w[libc.so.6], payload: "Big5\0CP950\0CP951\0"))
+    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0", opt_in: true, readers: TestReaders.all)
+    report = audit_run.call
+    notices = LicenseAudit::Notices.new(report, origin: ORIGIN, map: audit_run.map, version: audit_run.ruby_version, legal: LEGAL)
+    tables = report.present.find { |component| component.id == "big5-tables" }
+    entries = audit_run.map.fetch("components").to_h { |entry| [entry.fetch("id"), entry] }
+
+    assert_empty report.violations.map(&:to_s)
+    assert_empty notices.missing
+    assert_equal ["Unicode-3.0 AND ICU", ["#{ARCH}/enc/trans/big5.so"]], [tables.license, report.embedded_in(tables)]
+    assert Outfit::LicensePolicy.allowed?(tables.license, opt_in: false)
+    assert_equal entries.fetch("ruby").fetch("platforms"), entries.fetch("big5-tables").fetch("platforms")
+    assert_includes notices.text, "License text: icu-data/, below"
+    assert_includes notices.text, "=== icu-data/LICENSE\n\nUNICODE LICENSE V3\n"
+    assert_includes notices.text, "1. ICU License - ICU 1.8.1 to ICU 57.1\n"
+  end
+
   # The notices folder is audited too, but for the two files the audit
   # itself writes there: anything else in it belongs to a component.
   def test_a_file_in_the_notices_folder_that_no_component_owns_fails
