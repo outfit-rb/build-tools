@@ -281,6 +281,8 @@ class PinWatchTest < Minitest::Test
     assert_equal "9.5.2", agp.newer, "9.6.0-alpha05 is a prerelease"
     assert_equal "4.1.0-preview2", ruby.("4.1.0-preview1", preview).newer
     assert_nil ruby.("4.0.0", "ruby-4.0.1\turl.tar.gz\tx\n#{preview}").beyond, "a prerelease does not count for a release"
+    assert_nil ruby.("4.1.0-preview2", "ruby-4.2.0-preview1\turl.tar.gz\tx\n#{preview}").newer, "a preview of a later version does not count for a preview"
+    assert_equal "4.2.0", ruby.("4.1.0-preview2", "ruby-4.2.0\turl.tar.gz\tx\nruby-4.2.0-preview1\turl.tar.gz\tx\n#{preview}").newer
   end
 
   def test_versions_are_compared_as_numbers_dates_included
@@ -530,9 +532,9 @@ class PinWatchTest < Minitest::Test
     assert_empty undated.map(&:name), "the end of a line nothing dates would pass unheard"
   end
 
-  # rubies.md, "The watch": releases GitHub marks as prereleases are
-  # left out unless the pin is a prerelease too.
-  def test_a_github_prerelease_counts_when_the_pin_is_a_prerelease_and_not_when_it_is_a_release
+  # Releases GitHub marks as prereleases are left out unless the pin is a
+  # prerelease of the same version.
+  def test_a_github_prerelease_counts_when_the_pin_is_a_prerelease_of_its_version_and_not_when_it_is_a_release
     tool = HELD.except("hold").merge("tag" => '\Av(?<version>\d+\.\d+\.\d+(?:-rc\d+)?)\z')
     url = PinWatch::Upstream.from("tool", tool).url
     body = JSON.generate([["v1.1.0-rc1", true], ["v1.0.0-rc2", true], ["v1.0.0-rc1", true], ["v1.0.0", false]].map do |tag, pre|
@@ -540,7 +542,7 @@ class PinWatchTest < Minitest::Test
     end)
     found = -> (pin) { watch({ "tool" => { "version" => pin } }, "tool" => tool).run(Answers.new(url => body)).first }
 
-    assert_equal [:newer, "1.1.0-rc1"], [found.("1.0.0-rc1").status, found.("1.0.0-rc1").newer], "a prerelease pin takes the newest prerelease"
+    assert_equal [:newer, "1.0.0"], [found.("1.0.0-rc1").status, found.("1.0.0-rc1").newer], "a prerelease pin takes its own release, not a later version's prerelease"
     assert_equal [:current, nil], [found.("1.0.0").status, found.("1.0.0").newer], "a release pin takes no prerelease"
   end
 

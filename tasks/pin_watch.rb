@@ -617,11 +617,14 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
     value.to_s[upstream.current, "version"] or raise Error, "#{pin}'s #{upstream.field} #{value} does not match #{upstream.current.source}"
   end
 
+  # A prerelease counts only toward the release it previews, so a pin of
+  # Ruby 4.1.0's preview never moves to a preview of 4.2.0.
   private def newer?(version, current)
     candidate = gem_version(version)
-    return false if candidate.prerelease? && !gem_version(current).prerelease?
+    pinned = gem_version(current)
+    return false if candidate.prerelease? && candidate.release != pinned.release
 
-    candidate > gem_version(current)
+    candidate > pinned
   end
 
   private def same_line?(upstream, version, current)
