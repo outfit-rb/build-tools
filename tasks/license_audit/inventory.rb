@@ -17,7 +17,7 @@ class LicenseAudit
     # and the build of Ruby its pin names (LicenseAudit.entries).
     def map_components
       LicenseAudit.entries(@audit.map, @audit.platform, archive: @audit.archive, opt_in: @audit.opt_in).map do |entry|
-        Component.from_map(entry, @audit.method(:expand))
+        Component.from_map(entry, @audit.method(:expand), legal: ->(parts) { parts.select { |part| Part.describes?(part, @audit.platform, opt_in: @audit.opt_in) } })
       end
     end
 
@@ -65,7 +65,7 @@ class LicenseAudit
         first_party: false, download: "https://rubygems.org/gems/#{spec.name}/versions/#{spec.version}", notice: nil, source: nil,
         ships: default ? "Ruby's default gem; its code is in lib/ruby/#{@audit.abi}" : "files under lib/ruby/gems/#{@audit.abi}/gems/#{full}",
         supplier: nil, files: gem_files(root, spec), binaries: gem_binaries(root, full), embedded: [], sha256: {},
-        fallback: false, gem_dir: "#{gems}/gems/#{full}")
+        fallback: false, gem_dir: "#{gems}/gems/#{full}", legal: [])
     end
 
     private def gem_files(root, spec)

@@ -130,7 +130,7 @@ class LicenseAudit
       <<~ENTRY
         #{component.name}
           Version: #{component.version}
-          License: #{component.license}
+          License: #{@report.license_declared(component)}
           Ships as: #{component.ships}
           Source: #{component.download}
           License text: #{text_at || 'MISSING'}

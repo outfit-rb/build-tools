@@ -6,7 +6,7 @@ class LicenseAudit
   # every violation, and the bytes of each file the audit read from
   # inside an archive (LicenseAudit#bytes), by its ARCHIVE!ENTRY name;
   # +opt_in+ says whether the tree is its platform's opt-in ruby.
-  class Report < Data.define(:platform, :opt_in, :tree, :components, :owners, :binaries, :links, :embeds, :violations, :archived)
+  class Report < Data.define(:platform, :opt_in, :tree, :components, :owners, :binaries, :links, :embeds, :violations, :archived, :wholes, :within)
     # The bytes of the file at +path+ in the tree, or of the archive
     # entry it names.
     def bytes(path)
@@ -29,11 +29,31 @@ class LicenseAudit
       components.select { |component| !owned(component).empty? || !embedded_in(component).empty? }
     end
 
-    # The SPDX expression the file at +path+ is distributed under: its
-    # owner's license and the license of each component compiled into it.
+    # The SPDX expression the file at +path+ is distributed under: the
+    # license of the part of its owner it is wholly the code of, or else
+    # its owner's, with the license of each part and component compiled
+    # into it.
     def license_of(path)
       ids = embeds.fetch(path, [])
-      Outfit::LicensePolicy.all_of([owners.fetch(path), *components.select { |component| ids.include?(component.id) }].map(&:license))
+      own = wholes.fetch(path) { owners.fetch(path) }
+      Outfit::LicensePolicy.all_of([own, *within.fetch(path, []), *components.select { |component| ids.include?(component.id) }].map(&:license))
+    end
+
+    # The parts of +component+ (LicenseAudit::Part) that reach a file of
+    # the tree.
+    def legal(component)
+      component.legal.select { |part| (wholes.values + within.values.flatten).any? { |found| found.equal?(part) } }
+    end
+
+    # The files +part+ reaches, wholly or compiled in.
+    def reached(part)
+      (wholes.select { |_path, found| found.equal?(part) }.keys + within.select { |_path, found| found.any? { |each| each.equal?(part) } }.keys).uniq.sort
+    end
+
+    # The SPDX expression +component+ is distributed under: its own
+    # license and that of each of its parts the tree holds.
+    def license_declared(component)
+      Outfit::LicensePolicy.all_of([component.license, *legal(component).map(&:license)])
     end
   end
 end

@@ -55,7 +55,7 @@ class LicenseAudit
     # of those starts SPDXRef-Package- (#package_id), and Ruby is one. Its
     # license is every component's, since it holds them all.
     private def ruby_package(name, present)
-      license = Outfit::LicensePolicy.all_of(present.map(&:license))
+      license = Outfit::LicensePolicy.all_of(present.map { |component| @report.license_declared(component) })
       {
         "SPDXID" => RUBY_ID,
         "name" => name,
@@ -83,8 +83,8 @@ class LicenseAudit
         "supplier" => component.supplier || "NOASSERTION",
         "downloadLocation" => component.download,
         "filesAnalyzed" => !owned.empty?,
-        "licenseConcluded" => component.license,
-        "licenseDeclared" => component.license,
+        "licenseConcluded" => @report.license_declared(component),
+        "licenseDeclared" => @report.license_declared(component),
         "copyrightText" => "NOASSERTION",
         "comment" => "Ships as: #{component.ships}",
       }

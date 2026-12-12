@@ -43,7 +43,7 @@ class LicenseAuditTest < Minitest::Test
   end
 
   def teardown
-    FileUtils.rm_rf(@tree) if @tree
+    FileUtils.rm_rf([@tree, "#{@tree}-licenses.yml"]) if @tree
   end
 
   def write(path, content)
@@ -704,6 +704,57 @@ class LicenseAuditTest < Minitest::Test
     assert_equal "(Ruby OR BSD-2-Clause) AND Apache-2.0 AND BSD-2-Clause", files.fetch("./#{ARCH}/openssl.so")
     assert_equal Outfit::LicensePolicy.all_of(report.present.map(&:license)), ruby.fetch("licenseDeclared")
     assert_equal ruby.fetch("licenseDeclared"), ruby.fetch("licenseConcluded")
+  end
+
+  # The license map with +legal+ as the code of others that Ruby's entry
+  # holds (inputs/licenses.yml, legal), in a file of the test's own.
+  def map_with_legal(legal)
+    map = YAML.safe_load_file(LicenseAudit::MAP)
+    map.fetch("components").find { |entry| entry.fetch("id") == "ruby" }["legal"] = legal
+    "#{@tree}-licenses.yml".tap { |path| File.write(path, YAML.dump(map)) }
+  end
+
+  def audit_with_legal(legal, opt_in: true)
+    LicenseAudit.new(platform: "x86_64-linux", tree: @tree, map: map_with_legal(legal), outfit: "0.0.0", opt_in:, readers: TestReaders.all).call
+  end
+
+  ONIGMO = { "paths" => ["regcomp.c", "regexec.c"], "license" => "BSD-2-Clause", "compiled_into" => ["library"] }.freeze
+  DID_YOU_MEAN = { "paths" => ["lib/did_you_mean"], "license" => "MIT", "files" => ["{prefix}lib/ruby/{abi}/did_you_mean{.rb,/**}"] }.freeze
+  WIN32 = { "paths" => ["win32/win32.c"], "license" => "GPL-1.0-or-later OR Artistic-1.0-Perl", "compiled_into" => ["library"],
+            "platforms" => ["x64-mingw-ucrt"] }.freeze
+  BENCHMARKS = { "paths" => ["benchmark/so_array.rb"], "why" => "Ruby's benchmarks, which Ruby doesn't install" }.freeze
+
+  # Code Ruby's LEGAL lists under terms of its own adds its license to
+  # each file it is compiled into, gives its license to each file that
+  # is wholly its own, and adds it to Ruby's package; code of another
+  # platform's ruby, or that no ruby holds, adds nothing.
+  def test_the_code_rubys_legal_lists_carries_its_own_license
+    write("lib/ruby/4.1.0+5/did_you_mean.rb", "module DidYouMean; end\n")
+    report = audit_with_legal([ONIGMO, DID_YOU_MEAN, WIN32, BENCHMARKS])
+    sbom = LicenseAudit::Spdx.new(report, origin: ORIGIN, created: Time.utc(2026, 12, 12)).to_h
+    ruby = sbom.fetch("packages").find { |package| package.fetch("SPDXID") == "SPDXRef-Package-ruby" }
+
+    assert_empty report.violations.map(&:to_s)
+    assert_includes report.license_of("lib/libruby.so.4.1.0").split(" AND "), "BSD-2-Clause"
+    assert_equal "MIT", report.license_of("lib/ruby/4.1.0+5/did_you_mean.rb")
+    assert_equal "Ruby OR BSD-2-Clause", report.license_of("lib/ruby/4.1.0+5/set.rb")
+    assert_equal "(Ruby OR BSD-2-Clause) AND BSD-2-Clause AND MIT", ruby.fetch("licenseDeclared")
+    refute_includes sbom.to_s, "Artistic"
+    notices = LicenseAudit::Notices.new(report, origin: ORIGIN, map: YAML.safe_load_file(map_with_legal([])), version: "4.1.0", legal: LEGAL).text
+    assert_includes notices, "License: (Ruby OR BSD-2-Clause) AND BSD-2-Clause AND MIT\n"
+  end
+
+  # Code that Ruby's LEGAL lists is judged by the policy as any
+  # component is.
+  def test_the_policy_judges_the_code_rubys_legal_lists
+    gpl = ONIGMO.merge("license" => "GPL-3.0-only")
+    mpl = DID_YOU_MEAN.merge("license" => "MPL-2.0")
+    write("lib/ruby/4.1.0+5/did_you_mean.rb", "module DidYouMean; end\n")
+
+    assert_equal ["policy: lib/libruby.so.4.1.0: ruby holds regcomp.c, regexec.c under GPL-3.0-only, which the policy does not allow in an app"],
+      audit_with_legal([gpl]).violations.map(&:to_s)
+    assert_equal ["policy: lib/ruby/4.1.0+5/did_you_mean.rb: ruby holds lib/did_you_mean under MPL-2.0, which the policy allows only in the opt-in ruby"],
+      audit_with_legal([mpl], opt_in: false).violations.map(&:to_s).grep(/did_you_mean/)
   end
 
   # SPDX requires each SPDXID once in a document, and the ruby's package

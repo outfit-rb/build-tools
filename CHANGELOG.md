@@ -20,6 +20,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Added
+
+- An entry of a caller's `licenses.yml` may list, as `legal`, the code inside its component that the component's `LEGAL` lists under terms of its own, as Ruby's does: for each, the paths `LEGAL` names it by as `paths`, its SPDX license expression as `license`, the files of a ruby that are wholly that code as `files`, and the files it is compiled into as `compiled_into`, where `library` stands for the files the entry's component is compiled into, with `platforms` and `opt_in` as an entry takes them, and `why` for code that no ruby holds. Each file the SBOM lists takes the license of the code it is wholly made of, with the license of each such code compiled into it; the component's package in the SBOM and its entry in `NOTICES.txt` give its license with those of such code in the ruby; and the license audit holds each such license to the policy as it holds a component's.
+
 ### Changed
 
 - Each ruby's SBOM gives every file it lists, as its `licenseConcluded`, the license of the component that owns the file and of each component compiled into it, joined by `AND`, where it gave `NOASSERTION`; each component's package lists those licenses as its `licenseInfoFromFiles`; and the ruby's own package declares, and concludes, the licenses of every component it holds.

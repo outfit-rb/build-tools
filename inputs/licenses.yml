@@ -121,6 +121,15 @@ signatures:
 #              rubies (docs/contributors/licensing.md, "Two rubies"), and
 #              false for one that describes only what their default
 #              rubies hold
+#   legal:     the code inside the component that its LEGAL lists under
+#              terms of its own, as Ruby's does: for each, the paths LEGAL
+#              names it by (paths), its license, the files that are
+#              wholly this code (files), which take its license in place
+#              of the component's, and the files it is compiled into with
+#              other code (compiled_into, where library stands for the
+#              files the component is compiled into), which take its
+#              license beside the others; platforms and opt_in as for an
+#              entry; and for code no ruby holds, why
 components:
 
 

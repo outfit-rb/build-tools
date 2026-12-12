@@ -117,6 +117,7 @@ class LicenseAudit
     binaries = read_binaries(files)
     links = check_links(binaries, files)
     embeds = check_embedded(components, files)
+    wholes, within = attribute_legal(components, owners, embeds)
     check_binary_ownership(binaries, owners)
     check_macos_floor(binaries)
     check_signatures(binaries, owners, embeds)
@@ -125,7 +126,7 @@ class LicenseAudit
     texts.check_files(files, owners, binaries)
     texts.check_gem_archives(files, owners)
     report = Report.new(platform:, opt_in:, tree:, components: ordered, owners:, binaries:, links:, embeds:, violations: @violations,
-      archived: @archived)
+      archived: @archived, wholes:, within:)
     policy = Policy.new(@sources, method(:violate))
     report.present.each { |component| policy.check(component, report) }
     report
@@ -403,6 +404,27 @@ class LicenseAudit
     embeds
   end
 
+  # The files each component's legal parts (LicenseAudit::Part) reach:
+  # by path, the part each file is wholly the code of, and the parts
+  # compiled into each file with other code. A part reaches only files
+  # its component owns or is compiled into, so that a pattern can't give
+  # another component's file its license.
+  private def attribute_legal(components, owners, embeds)
+    wholes = {}
+    within = Hash.new { |hash, key| hash[key] = [] }
+    components.each do |component|
+      library = component.embedded.flat_map { |entry| entry.fetch("files") }
+      reach = owners.select { |path, owner| owner.equal?(component) || embeds.fetch(path, []).include?(component.id) }.keys
+      component.legal.each do |part|
+        reach.each do |path|
+          wholes[path] ||= part if part.files.any? { |pattern| matches?(pattern, path) }
+          within[path] << part if part.compiled_into.flat_map { |pattern| (pattern == Part::LIBRARY) ? library : [pattern] }.any? { |pattern| matches?(pattern, path) }
+        end
+      end
+    end
+    [wholes, within]
+  end
+
   # A compiled file must be one its owner names as a binary, so that a
   # library nobody reviewed cannot ride in under a broad pattern.
   private def check_binary_ownership(binaries, owners)
@@ -473,6 +495,7 @@ require_relative "license_audit/copyleft_text"
 require_relative "license_audit/failure"
 require_relative "license_audit/inventory"
 require_relative "license_audit/origin"
+require_relative "license_audit/part"
 require_relative "license_audit/policy"
 require_relative "license_audit/report"
 require_relative "license_audit/violation"

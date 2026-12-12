@@ -31,6 +31,7 @@ class LicenseAudit
     # Reports each way +component+, which +report+ found in the tree,
     # breaks the policy.
     def check(component, report)
+      report.legal(component).each { |part| check_part(component, part, report) }
       where = (report.owned(component) + report.embedded_in(component)).first.to_s
       return check_source(component, report, where) if component.kind == "source"
 
@@ -54,6 +55,20 @@ class LicenseAudit
       else
         @violate.call("policy", where, "#{component.id} is #{component.license}, which the policy does not allow in an app")
       end
+    end
+
+    # A part of +component+ (LicenseAudit::Part), such as code Ruby's
+    # LEGAL lists, ships inside its component's files, so only a license
+    # that asks for no more than notices, or in an opt-in ruby a credit,
+    # may cover it: one that asks for a form to ship in, or for source,
+    # would ask it of the component's files too.
+    private def check_part(component, part, report)
+      category = LicenseAudit.category(part.license)
+      where = report.reached(part).first.to_s
+      return if category == :notice_only || (report.opt_in && category == :attribution)
+
+      allowed = report.opt_in || !opt_in_only?(category) ? "does not allow in an app" : "allows only in the opt-in ruby"
+      @violate.call("policy", where, "#{component.id} holds #{part.name} under #{part.license}, which the policy #{allowed}")
     end
 
     # Whether a license of +category+ may be in an opt-in ruby and not in a
