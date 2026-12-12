@@ -18,6 +18,8 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-12
+
 ### Changed
 
 - **Breaking:** the macOS, glibc Linux, and musl Linux rubies are built with their platform's series of Outfit's patches, as the iOS, Android, and Windows rubies are, so a caller's `patches` holds a series for each of `arm64-darwin`, `x86_64-linux`, `aarch64-linux`, `x86_64-linux-musl`, and `aarch64-linux-musl` in the line of the Ruby it builds; without one, that platform's build fails. The musl builds apply the series with git, so a caller's `sources.yml` pins `git` under `alpine-packages`, as this repository's pins `2.54.1-r0`. outfit-rb/patches has the series from 280ec02, where `ruby-embed-ssl-cert-file.patch` gives every ruby `ruby_embed_ssl_cert_file`, with which a program that embeds the ruby names the CA certificate file its OpenSSL trusts by default, with nothing in the environment.
@@ -147,7 +149,8 @@ part of what a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.7.0
 [0.6.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.6.1
 [0.6.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.6.0
 [0.5.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.5.1
