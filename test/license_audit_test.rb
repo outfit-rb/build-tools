@@ -7,6 +7,7 @@ require_relative "support/binaries"
 require_relative "support/ca_bundles"
 require_relative "support/ruby_source_pin"
 require_relative "support/ruby_source_tarball"
+require_relative "support/zip_archive"
 require_relative "../tasks/license_audit"
 require_relative "../tasks/ruby_builder"
 require "stringio"
@@ -1039,22 +1040,18 @@ class LicenseAuditTest < Minitest::Test
   # library, which it links from libdir, is read in the AAR.
   def test_an_aar_is_audited_by_what_it_holds
     Dir.mktmpdir do |tree|
-      aar = File.join(tree, "aar")
+      aar = File.join(tree, "OutfittedRuby.aar")
       library = Binaries.elf(needed: %w[liblog.so libz.so libdl.so libm.so libc.so], payload: "ruby 4.1.0preview1 (revision #{REVISION}) #{ANDROID_RUST}")
       extension = -> (payload) { Binaries.elf(needed: %w[libc.so], payload:) }
       openssl = "liboutfittedrubyext.4.1.0+5.x86_64-linux-android.openssl.so"
       psych = "liboutfittedrubyext.4.1.0+5.x86_64-linux-android.psych.so"
-      {
+      entries = {
         "AndroidManifest.xml" => "<manifest/>\n",
         "jni/x86_64/libruby.so" => library,
         "jni/x86_64/#{openssl}" => extension.call(mobile_evidence("openssl-mobile")),
         "jni/x86_64/#{psych}" => extension.call(mobile_evidence("libyaml-mobile")),
-      }.each do |path, bytes|
-        FileUtils.mkdir_p(File.dirname(File.join(aar, path)))
-        File.binwrite(File.join(aar, path), bytes)
-      end
-      system("zip", "-q", "-r", File.join(tree, "OutfittedRuby.aar"), ".", chdir: aar, exception: true)
-      FileUtils.rm_rf(aar)
+      }
+      File.binwrite(aar, ZipArchive.bytes(entries))
       File.write(File.join(tree, "outfit.links"), "x86_64\tlibruby.so\tlib/libruby.so\n" \
         "x86_64\t#{openssl}\tlib/ruby/4.1.0+5/x86_64-linux-android/openssl.so\n" \
         "x86_64\t#{psych}\tlib/ruby/4.1.0+5/x86_64-linux-android/psych.so\n")
@@ -1070,10 +1067,8 @@ class LicenseAuditTest < Minitest::Test
       sbom = LicenseAudit::Spdx.new(report, origin: ORIGIN, created: Time.utc(2026, 10, 28)).to_h
       assert_includes sbom.fetch("files").map { |file| file.fetch("fileName") }, "./OutfittedRuby.aar!jni/x86_64/libruby.so"
 
-      FileUtils.mkdir_p(File.join(aar, "jni", "x86_64"))
-      File.binwrite(File.join(aar, "jni", "x86_64", "libruby.so"), Binaries.elf(needed: %w[libc.so], payload: "#{MOBILE_LIBRARY} yescrypt-ROMhash"))
-      system("zip", "-q", "-r", File.join(tree, "OutfittedRuby.aar"), "jni", chdir: aar, exception: true)
-      FileUtils.rm_rf(aar)
+      entries["jni/x86_64/libruby.so"] = Binaries.elf(needed: %w[libc.so], payload: "#{MOBILE_LIBRARY} yescrypt-ROMhash")
+      File.binwrite(aar, ZipArchive.bytes(entries))
       tampered = LicenseAudit.new(platform: "android", tree:, outfit: "0.0.0").call
       assert_includes rules(tampered), ["static-copyleft", "OutfittedRuby.aar!jni/x86_64/libruby.so"]
     end
