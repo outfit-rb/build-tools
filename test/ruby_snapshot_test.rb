@@ -71,6 +71,57 @@ class RubySnapshotTest < Minitest::Test
     end
   end
 
+  # The revision.h tool/make-snapshot writes gives the day of the
+  # revision's commit too, in Japan's time.
+  MADE = HEADERS.merge(
+    "ruby-source/revision.h" => %(#define RUBY_REVISION "1e2f738477"\n#define RUBY_FULL_REVISION "1e2f738477fd8d5b3e51f55dd5c4122831db1ea4"\n) +
+      "#define RUBY_RELEASE_YEAR 2026\n#define RUBY_RELEASE_MONTH 12\n#define RUBY_RELEASE_DAY 9\n",
+  ).except("snapshot-master/revision.h")
+
+  # A tarball made in the calling run has no index and no URL that serves
+  # it, so the license map's download, Ruby's repository at the
+  # revision, is its URL too.
+  def test_a_tarball_made_in_the_run_is_the_snapshot_its_headers_give
+    in_tarball(MADE) do |tarball|
+      sha256 = Digest::SHA256.file(tarball).hexdigest
+      made = RubySnapshot.new(date: "2026-12-09", url: "https://github.com/ruby/ruby/tree/1e2f738477", sha256:, revision: "1e2f738477", version: "4.1.0-dev")
+
+      assert_equal made, RubySnapshot.made(tarball, sha256.upcase)
+    end
+  end
+
+  def test_a_tarball_made_in_the_run_needs_a_sha256
+    in_tarball(MADE) do |tarball|
+      ["", "abc", "#{'a' * 64}\n"].each do |sha256|
+        error = assert_raises(RubySnapshot::Error) { RubySnapshot.made(tarball, sha256) }
+        assert_equal "#{sha256.inspect} is not a SHA-256", error.message
+      end
+    end
+  end
+
+  def test_a_tarball_made_in_the_run_without_its_day_fails
+    in_tarball(HEADERS) do |tarball|
+      assert_raises(RubySnapshot::Error) { RubySnapshot.made(tarball, Digest::SHA256.file(tarball).hexdigest) }
+    end
+  end
+
+  # An artifact of the run, downloaded into a folder, holds the tarball
+  # under whatever name its job gave it.
+  def test_the_tarball_of_a_folder_is_its_one_gzip_tarball
+    Dir.mktmpdir do |folder|
+      error = assert_raises(RubySnapshot::Error) { RubySnapshot.tarball(folder) }
+      assert_equal "#{folder} holds no gzip tarball of Ruby's source", error.message
+
+      File.write(File.join(folder, "ruby-source.tar.gz"), "")
+      File.write(File.join(folder, "info.json"), "")
+      assert_equal File.join(folder, "ruby-source.tar.gz"), RubySnapshot.tarball(folder)
+
+      File.write(File.join(folder, "ruby-other.tar.gz"), "")
+      error = assert_raises(RubySnapshot::Error) { RubySnapshot.tarball(folder) }
+      assert_equal "#{folder} holds 2 gzip tarballs, ruby-other.tar.gz and ruby-source.tar.gz, where one of Ruby's source goes", error.message
+    end
+  end
+
   def test_the_record_reads_back_as_the_snapshot_it_was_written_from
     assert_equal snapshot, RubySnapshot.load(snapshot.dump)
     assert_includes snapshot.dump, %(date: '2026-11-20'\n)

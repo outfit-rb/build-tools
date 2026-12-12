@@ -19,10 +19,15 @@ require "zlib"
 # download. Ruby serves only the newest snapshot at that URL, so a pin of
 # it builds only until the next day's replaces it: the day's build of
 # Ruby's master runs the day Ruby publishes the snapshot, from a record
-# of it (#dump) that names its day, revision, and SHA-256.
+# of it (#dump) that names its day, revision, and SHA-256. For a
+# revision no snapshot holds, a repository that calls rubies.yml makes
+# the tarball with tool/make-snapshot in an earlier job of the same run,
+# and every job pins its rubies to that tarball (.made), which it keeps
+# in the download cache in place of a download.
 #
 #   ruby tasks/ruby_snapshot.rb fetch FILE [CHANGELOG]   # writes the record of the day's snapshot, and its entry
 #   ruby tasks/ruby_snapshot.rb apply FILE   # rewrites inputs/sources.yml and inputs/licenses.yml
+#   ruby tasks/ruby_snapshot.rb take FOLDER SHA256   # the same, for the tarball in FOLDER, which it adds to the download cache
 class RubySnapshot < Data.define(:date, :url, :sha256, :revision, :version)
   # The index, the tarball, or a record is not what this expects.
   class Error < StandardError; end
@@ -71,6 +76,32 @@ class RubySnapshot < Data.define(:date, :url, :sha256, :revision, :version)
   # as 4.1.0-dev for master, whose patch level is -1.
   def self.from(index, path)
     new(**index.to_h, **described(read_headers(path)))
+  end
+
+  # The snapshot in the tarball +path+, which tool/make-snapshot made from
+  # a revision of Ruby's source in an earlier job of the same run, and
+  # whose SHA-256 that job computed as +sha256+. No index names it and no
+  # URL serves it, so its day is the one its revision.h gives, and its
+  # URL is Ruby's repository at its revision, as the license map's
+  # download is. The build finds it in the download cache by that URL
+  # and +sha256+ (DownloadCache#add).
+  def self.made(path, sha256)
+    raise Error, "#{sha256.inspect} is not a SHA-256" unless sha256.match?(/\A\h{64}\z/)
+
+    headers = read_headers(path)
+    described = described(headers)
+    day = %w[YEAR MONTH DAY].map { |part| define(headers, "revision.h", "RUBY_RELEASE_#{part}", /(\d+)/).to_i }
+    new(date: format("%04d-%02d-%02d", *day), url: "#{SOURCE}#{described.fetch(:revision)}", sha256: sha256.downcase, **described)
+  end
+
+  # The one gzip tarball in +folder+, where a job downloads the artifact
+  # that holds Ruby's source.
+  def self.tarball(folder)
+    found = Dir.glob("*.tar.gz", base: folder).sort
+    raise Error, "#{folder} holds no gzip tarball of Ruby's source" if found.empty?
+    raise Error, "#{folder} holds #{found.size} gzip tarballs, #{found.join(' and ')}, where one of Ruby's source goes" unless found.one?
+
+    File.join(folder, found.first)
   end
 
   # The revision and version that +headers+, the text of each of HEADERS
@@ -193,20 +224,30 @@ class RubySnapshot < Data.define(:date, :url, :sha256, :revision, :version)
 end
 
 if $PROGRAM_NAME == __FILE__
-  command, record, changelog = ARGV
-  abort "usage: ruby tasks/ruby_snapshot.rb fetch FILE [CHANGELOG] | apply FILE" unless %w[fetch apply].include?(command) && record
+  command, *arguments = ARGV
+  counts = { "fetch" => 1..2, "apply" => 1..1, "take" => 2..2 }
+  abort "usage: ruby tasks/ruby_snapshot.rb fetch FILE [CHANGELOG] | apply FILE | take FOLDER SHA256" unless counts[command]&.cover?(arguments.size)
   root = File.expand_path("..", __dir__)
-  if command == "fetch"
-    # Only the day's download needs these, which take longer to load than
-    # the rest of the file runs.
+  # Only the commands that use the download cache need these, which take
+  # longer to load than the rest of the file runs.
+  unless command == "apply"
     require_relative "download_cache"
     require_relative "../lib/outfit/download"
+  end
+  snapshot = case command
+  when "fetch"
+    record, changelog = arguments
     index = RubySnapshot::Index.parse(Outfit::Download.read(RubySnapshot::INDEX))
-    snapshot = RubySnapshot.from(index, DownloadCache.new.fetch(index.url, index.sha256))
-    File.write(record, snapshot.dump)
-    File.write(changelog, snapshot.changelog(File.read(changelog))) if changelog
+    RubySnapshot.from(index, DownloadCache.new.fetch(index.url, index.sha256)).tap do |day|
+      File.write(record, day.dump)
+      File.write(changelog, day.changelog(File.read(changelog))) if changelog
+    end
+  when "apply" then RubySnapshot.load(File.read(arguments.first))
   else
-    snapshot = RubySnapshot.load(File.read(record))
+    tarball = RubySnapshot.tarball(arguments.first)
+    RubySnapshot.made(tarball, arguments.last).tap { |made| DownloadCache.new.add(tarball, made.url, made.sha256) }
+  end
+  unless command == "fetch"
     sources = File.join(root, "inputs", "sources.yml")
     licenses = File.join(root, "inputs", "licenses.yml")
     File.write(sources, snapshot.pin(File.read(sources)))

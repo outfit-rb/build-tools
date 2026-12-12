@@ -18,6 +18,10 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+### Added
+
+- The inputs `source` and `source-sha256` of `rubies.yml`: the name of an artifact of the calling run that holds Ruby's source as one gzip tarball shaped as a release's, such as one that Ruby's `tool/make-snapshot` makes of a revision no day's snapshot holds, and the SHA-256 the job that made it computed. Every ruby is built from that tarball, checked against that SHA-256, in place of the Ruby pin of the caller's `pins` or `snapshot`. The artifact's name can't begin with `ruby-`.
+
 ## [0.2.0] - 2026-12-12
 
 ### Changed

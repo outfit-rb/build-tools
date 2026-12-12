@@ -69,6 +69,35 @@ class DownloadCacheTest < Minitest::Test
     sha
   end
 
+  # A file no URL serves, such as Ruby's source made by an earlier job of
+  # the same run, goes where #fetch keeps its URL's download, and #fetch
+  # then downloads nothing: @dead answers no one.
+  def test_a_file_added_is_the_one_its_url_fetches
+    Dir.mktmpdir do |dir|
+      file = File.join(dir, "made.tar.gz")
+      File.write(file, BODY)
+      cache = File.join(dir, "cache")
+
+      added = cache(cache).add(file, @dead, SHA)
+
+      assert_equal File.join(cache, SHA, "musl-1.2.5.tar.gz"), added
+      assert_equal added, quietly { cache(cache).fetch(@dead, SHA) }
+      assert_equal BODY, File.read(added)
+    end
+  end
+
+  def test_a_file_whose_sha256_is_not_the_one_given_is_not_added
+    Dir.mktmpdir do |dir|
+      file = File.join(dir, "made.tar.gz")
+      File.write(file, "#{BODY}, changed")
+      cache = File.join(dir, "cache")
+
+      error = assert_raises(Outfit::Error) { cache(cache).add(file, @dead, SHA) }
+      assert_match(/made\.tar\.gz has the SHA-256 \h{64}, not #{SHA}/, error.message)
+      refute Dir.exist?(cache)
+    end
+  end
+
   # CI restores a set an earlier run saved; what no pin names any more
   # goes before the set is saved again, so it does not grow with every
   # pin that ever changed.

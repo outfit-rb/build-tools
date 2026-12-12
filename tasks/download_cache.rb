@@ -55,7 +55,7 @@ class DownloadCache
   # else; the file keeps +url+'s name whichever served it. Raises
   # Outfit::Error naming every URL and why it failed when none served it.
   def fetch(url, sha256, mirrors: [])
-    path = File.join(@folder, sha256.downcase, File.basename(url))
+    path = path(url, sha256)
     return path if File.file?(path) && Digest::SHA256.file(path).hexdigest == sha256
 
     errors = [url, *mirrors].map do |source|
@@ -68,6 +68,29 @@ class DownloadCache
 
     raise Outfit::Error, "could not download #{File.basename(url)} from any of its #{errors.size} URLs:\n  #{errors.join("\n  ")}"
   end
+
+  # Copies +file+ into the cache where #fetch keeps +url+'s download,
+  # once its SHA-256 is +sha256+, and returns its path there: #fetch of
+  # +url+ then finds it and downloads nothing. It is for a file no URL
+  # serves, such as Ruby's source that an earlier job of the same run
+  # made. Raises Outfit::Error, and copies nothing, when +file+'s
+  # SHA-256 is another.
+  def add(file, url, sha256)
+    actual = Digest::SHA256.file(file).hexdigest
+    raise Outfit::Error, "#{file} has the SHA-256 #{actual}, not #{sha256}" unless actual == sha256.downcase
+
+    path = path(url, sha256)
+    FileUtils.mkdir_p(File.dirname(path))
+    FileUtils.cp(file, path)
+    path
+  end
+
+  # Where the cache keeps +url+'s file: in a folder named for its
+  # +sha256+, so that two files of one name never take each other's place.
+  private def path(url, sha256)
+    File.join(@folder, sha256.downcase, File.basename(url))
+  end
+
   private def save_with_retries(source, path, sha256)
     tries = 1
     begin

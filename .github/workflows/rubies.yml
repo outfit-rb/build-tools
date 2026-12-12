@@ -10,7 +10,10 @@
 # which take the place of inputs/'s (pins); and its pin of
 # outfit-rb/patches, at whose commit they check the patches submodule out
 # (patches, both by .github/scripts/caller-inputs.sh). Whatever the
-# caller doesn't declare, the jobs take from this repository.
+# caller doesn't declare, the jobs take from this repository. In place of
+# the Ruby pin, the caller may give Ruby's source that an earlier job of
+# its run made, as an artifact, with the SHA-256 that job computed
+# (source and source-sha256, tasks/ruby_snapshot.rb take).
 #
 # Each job checks out this repository at the commit the caller names
 # (ref), which is the commit the caller calls this workflow at, so that
@@ -35,6 +38,22 @@ on:
           snapshot of Ruby's master to build every ruby from, as
           tasks/ruby_snapshot.rb fetch writes it; empty builds every ruby
           from the Ruby pin of sources.yml (see pins).
+        type: string
+        default: ""
+      source:
+        description: >-
+          The name of an artifact of the calling run that holds Ruby's
+          source as one gzip tarball shaped as a release's is
+          (tool/make-snapshot), to build every ruby from in place of the
+          Ruby pin that pins or snapshot gives; empty builds from that
+          pin. The name can't begin with ruby-, as each build's artifact's
+          does.
+        type: string
+        default: ""
+      source-sha256:
+        description: >-
+          The SHA-256 of source's tarball, as the job that made it
+          computed it; every build checks the tarball against it.
         type: string
         default: ""
       pins:
@@ -157,6 +176,22 @@ jobs:
         env:
           SNAPSHOT: ${{ inputs.snapshot }}
         run: ruby tasks/ruby_snapshot.rb apply ".caller/$SNAPSHOT"
+
+      # Ruby's source as an earlier job of the calling run made it, which
+      # no URL serves: the step below keeps it in the download cache under
+      # the caller's SHA-256, where each build that reads the Ruby pin
+      # finds it, and checks it again.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.source != ''
+        with:
+          name: ${{ inputs.source }}
+          path: ${{ runner.temp }}/ruby-source
+
+      - name: Pin every ruby to Ruby's source from the calling run
+        if: inputs.source != ''
+        env:
+          SOURCE_SHA256: ${{ inputs.source-sha256 }}
+        run: ruby tasks/ruby_snapshot.rb take "$RUNNER_TEMP/ruby-source" "$SOURCE_SHA256"
 
       - name: Set up the checkout
         run: ruby tasks/setup.rb
@@ -301,6 +336,18 @@ jobs:
         env:
           SNAPSHOT: ${{ inputs.snapshot }}
         run: ruby tasks/ruby_snapshot.rb apply ".caller/$SNAPSHOT"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.source != ''
+        with:
+          name: ${{ inputs.source }}
+          path: ${{ runner.temp }}/ruby-source
+
+      - name: Name the release's files for Ruby's source from the calling run
+        if: inputs.source != ''
+        env:
+          SOURCE_SHA256: ${{ inputs.source-sha256 }}
+        run: ruby tasks/ruby_snapshot.rb take "$RUNNER_TEMP/ruby-source" "$SOURCE_SHA256"
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
