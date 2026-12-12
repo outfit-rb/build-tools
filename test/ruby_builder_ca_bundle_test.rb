@@ -1,11 +1,8 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "support/webpki_crates"
 require_relative "../tasks/ruby_builder"
-require "openssl"
-require "rubygems/package"
-require "stringio"
-require "zlib"
 
 # The bundle a ruby holds, written from the pin's download: a PEM
 # bundle as it is, and a crate of webpki-root-certs as the PEM bundle
@@ -57,7 +54,7 @@ class RubyBuilderCaBundleTest < Minitest::Test
   end
 
   def test_a_crate_with_no_source_is_refused
-    error = assert_raises(RuntimeError) { RubyBuilder::CaBundle.pem(gzip(tar("webpki-root-certs-1.0.0/README.md" => "# webpki-root-certs\n"))) }
+    error = assert_raises(RuntimeError) { RubyBuilder::CaBundle.pem(WebpkiCrates.gzip(WebpkiCrates.tar("webpki-root-certs-1.0.0/README.md" => "# webpki-root-certs\n"))) }
 
     assert_match(%r{src/lib\.rs}, error.message)
   end
@@ -66,39 +63,6 @@ class RubyBuilderCaBundleTest < Minitest::Test
     File.join(@work, name).tap { |path| File.binwrite(path, bytes) }
   end
 
-  # A self-signed certificate whose subject's common name is +name+.
-  private def certificate(name)
-    key = OpenSSL::PKey::EC.generate("prime256v1")
-    cert = OpenSSL::X509::Certificate.new
-    cert.version = 2
-    cert.serial = 1
-    cert.subject = cert.issuer = OpenSSL::X509::Name.new([["CN", name]])
-    cert.public_key = key
-    cert.not_before = Time.at(0)
-    cert.not_after = Time.at(0) + (86_400 * 365)
-    cert.sign(key, OpenSSL::Digest.new("SHA256"))
-    cert
-  end
-
-  # webpki-root-certs' crate at +version+, whose src/lib.rs lists
-  # +roots+ (each name, as Rust's Debug writes it, with its certificate)
-  # as webpki-root-certs' codegen test writes them, or holds +roots+
-  # itself when it is a String.
-  private def crate(version, roots)
-    entries = roots.is_a?(String) ? roots : roots.map { |name, cert| "   // \"#{name}\"\n   CertificateDer::from_slice(#{escaped(cert.to_der)}),\n" }.join
-    source = "use pki_types::CertificateDer;\n\npub const TLS_SERVER_ROOT_CERTS: &[CertificateDer<'static>] = &[\n#{entries}];\n"
-    gzip(tar("webpki-root-certs-#{version}/Cargo.toml" => "[package]\n", "webpki-root-certs-#{version}/src/lib.rs" => source))
-  end
-
-  private def escaped(der) = "b\"#{der.bytes.map { |byte| format('\\x%02X', byte) }.join}\""
-
-  private def tar(files)
-    StringIO.new.tap do |io|
-      Gem::Package::TarWriter.new(io) { |writer| files.each { |path, text| writer.add_file_simple(path, 0o644, text.bytesize) { |file| file.write(text) } } }
-    end.string
-  end
-
-  private def gzip(bytes)
-    StringIO.new.tap { |io| Zlib::GzipWriter.wrap(io) { |gz| gz.write(bytes) } }.string
-  end
+  private def certificate(name) = WebpkiCrates.certificate(name)
+  private def crate(version, roots) = WebpkiCrates.crate(version, roots)
 end
