@@ -18,7 +18,7 @@ on:
     inputs:
       ref:
         description: >-
-          The commit of outfit-rb/builds the caller calls this workflow at,
+          The commit of outfit-rb/build-tools the caller calls this workflow at,
           whose code builds every ruby.
         type: string
         required: true
@@ -69,11 +69,11 @@ jobs:
       # The Android ruby's NDK, JDK, and SDK parts (mise.android.toml).
       MISE_ENV: ${{ matrix.platform == 'android' && 'android' || '' }}
     steps:
-      # outfit-rb/builds at the commit the caller names, which may be
+      # outfit-rb/build-tools at the commit the caller names, which may be
       # another repository's than the run's.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: outfit-rb/builds
+          repository: outfit-rb/build-tools
           ref: ${{ inputs.ref }}
           persist-credentials: false
           # outfit-rb/patches, whose series every ruby's build applies.
@@ -226,11 +226,11 @@ jobs:
     permissions:
       contents: read
     steps:
-      # outfit-rb/builds at the commit the caller names, which may be
+      # outfit-rb/build-tools at the commit the caller names, which may be
       # another repository's than the run's.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: outfit-rb/builds
+          repository: outfit-rb/build-tools
           ref: ${{ inputs.ref }}
           persist-credentials: false
           # outfit-rb/patches, whose series every ruby's build applies.

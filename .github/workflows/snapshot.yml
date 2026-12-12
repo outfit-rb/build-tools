@@ -17,7 +17,7 @@ on:
     inputs:
       ref:
         description: >-
-          The commit of outfit-rb/builds the caller calls this workflow at,
+          The commit of outfit-rb/build-tools the caller calls this workflow at,
           whose tasks/ruby_snapshot.rb fetches the snapshot.
         type: string
         required: true
@@ -55,7 +55,7 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: outfit-rb/builds
+          repository: outfit-rb/build-tools
           ref: ${{ inputs.ref }}
           # Under the workspace, as actions/checkout puts every
           # repository; the commit below adds only the record and the
