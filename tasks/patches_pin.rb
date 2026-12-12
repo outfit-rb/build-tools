@@ -80,6 +80,17 @@ class PatchesPin
     new(path, commit)
   end
 
+  # The hold that the reverts on the history of the calling repository
+  # checked out at +root+ keep on its submodule, as inputs/upstreams.yml's
+  # reverted list gives one: the newest reverted move whose revert left
+  # the submodule at the commit it pins now; nil when none did, or the
+  # caller declares no submodule. Commits of patches have no order to
+  # compare without patches' history, so a later move ends the hold.
+  def self.hold(root)
+    pin = load(root) or return nil
+    PinHold.reverts(root, "HEAD").find { |revert| revert.name == NAME && pinned(root, revert.revert, pin.path) == pin.commit }&.to_h
+  end
+
   # The paths of the submodules that the calls of rubies.yml in +texts+,
   # each workflow's text, give as their patches input: at most one, which
   # has to lie inside the caller.
@@ -139,6 +150,13 @@ class PatchesPin
       "#{PinHold::MOVED}: #{NAME} #{finding.to}\nProvenance: requested\n"
   end
 
+  # The commit the submodule at +path+ pins at the commit +ref+ of the
+  # checkout at +root+.
+  private_class_method def self.pinned(root, ref, path)
+    out, status = Open3.capture2("git", "-C", root, "rev-parse", "#{ref}:#{path}")
+    out.chomp if status.success?
+  end
+
   private def list(fetch, url, key = nil)
     answer = JSON.parse(fetch.call(url))
     key ? answer.fetch(key) : answer
@@ -157,6 +175,10 @@ end
 # when it moved the submodule, 0 when it stays or the caller declares
 # none, and 1 when a person is needed: the submodule could not be read,
 # or no commit of trunk's newest passed CI.
+#
+# ruby tasks/patches_pin.rb --caller DIR --held prints the submodule's
+# hold, if it has one, as tasks/pin_hold.rb list prints each hold, and
+# asks GitHub nothing.
 if $PROGRAM_NAME == __FILE__
   args = ARGV.dup
   option = -> (name) { (index = args.index(name)) && args.slice!(index, 2).last }
@@ -164,6 +186,10 @@ if $PROGRAM_NAME == __FILE__
   message = option.("--message")
   changelog = option.("--changelog")
   begin
+    if args.delete("--held")
+      hold = PatchesPin.hold(root) and puts PinHold.line(PatchesPin::NAME, hold)
+      exit 0
+    end
     pin = PatchesPin.load(root)
     unless pin
       puts "current  #{PatchesPin::NAME.ljust(18)} no call of rubies.yml gives a submodule of #{PatchesPin::REPOSITORY} to move"

@@ -80,8 +80,20 @@ class ToolsPin
     numbers.first.zero? ? numbers.first(2) : numbers.first(1)
   end
 
+  # The hold that the reverts on the history of the calling repository
+  # checked out at +root+ keep on its pin, as inputs/upstreams.yml's
+  # reverted list gives one: for the newest release a reverted move took
+  # the pin to that is still ahead of the pin; nil when none is.
+  def self.hold(root)
+    PinHold.holds({}, PinHold.reverts(root, "HEAD"), NAME => load(root).version)[NAME]
+  end
+
   # The commit every line that pins build-tools names.
   def commit = pin.first
+
+  # The release the comment of every line that pins build-tools names, or
+  # nil for a pin of no release.
+  def version = pin.last
 
   # What the pin moves to, asking +fetch+ for GitHub's answers, with the
   # releases +held+ that reverted moves hold it back from.
@@ -173,12 +185,20 @@ end
 # the checkout, with --changelog. It exits 3 when it moved the pin, 0
 # when the pin stays, and 1, after any move, when a person is needed: the
 # pin could not be read, or build-tools has released beyond its line.
+#
+# ruby tasks/tools_pin.rb --caller DIR --held prints the pin's hold, if
+# it has one, as tasks/pin_hold.rb list prints each hold, and asks
+# GitHub nothing.
 if $PROGRAM_NAME == __FILE__
   args = ARGV.dup
   option = -> (name) { (index = args.index(name)) && args.slice!(index, 2).last }
   root = File.expand_path(option.("--caller") || abort("ruby tasks/tools_pin.rb --caller DIR [--message FILE] [--changelog FILE]"))
   message = option.("--message")
   changelog = option.("--changelog")
+  if args.delete("--held")
+    hold = ToolsPin.hold(root) and puts PinHold.line(ToolsPin::NAME, hold)
+    exit 0
+  end
   pin = ToolsPin.load(root)
   held = PinHold.reverts(root, "HEAD").select { |revert| revert.name == ToolsPin::NAME }.map(&:version)
   begin

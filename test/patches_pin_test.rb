@@ -13,6 +13,7 @@ class PatchesPinTest < Minitest::Test
   OLD = "57ea2bb5902add4115bc96c8d2c6598f727ef104"
   GREEN = "6a0fd465907493e4fa5299ff8ebe1e7ca1cd889d"
   RED = "f" * 40
+  RUN = "https://github.com/outfit-rb/builds/actions/runs/1"
 
   # Serves each URL the body a test gives it.
   class Answers
@@ -143,12 +144,41 @@ class PatchesPinTest < Minitest::Test
     end
   end
 
+  # Commits of outfit-rb/patches have no order to compare without its
+  # history, so the hold stays while the submodule pins what the revert
+  # left it at, and goes once a later move changes it.
+  def test_a_reverted_move_holds_the_submodule_back_until_a_later_move
+    Dir.mktmpdir do |root|
+      git = ["git", "-C", root, "-c", "user.name=Test", "-c", "user.email=test@example.com"]
+      FileUtils.mkdir_p([File.join(root, ".github/workflows"), File.join(root, "patches")])
+      File.write(File.join(root, ".github/workflows/ci.yml"), ci)
+      commit = lambda do |pin, message|
+        system(*git, "update-index", "--add", "--cacheinfo", "160000,#{pin},patches", exception: true)
+        system(*git, "add", ".", exception: true)
+        system(*git, "commit", "--quiet", "-m", message, exception: true)
+        Open3.capture2(*git, "rev-parse", "HEAD").first.chomp
+      end
+      system(*git, "init", "--quiet", exception: true)
+      commit.(OLD, "chore: pin")
+      assert_nil PatchesPin.hold(root)
+
+      moved = commit.(RED, "chore: move outfit-rb/patches to fffffff\n\nPin-moved: patches #{RED}")
+      revert = commit.(OLD, "revert: chore: move outfit-rb/patches to fffffff\n\nThis reverts commit #{moved}.\n\n" \
+        "Failed jobs, in #{RUN}:\n\n- rubies / Build x86_64-linux\n")
+      assert_equal({ "version" => RED, "run" => RUN, "revert" => revert }, PatchesPin.hold(root))
+
+      commit.(GREEN, "chore: move outfit-rb/patches to 6a0fd46\n\nPin-moved: patches #{GREEN}")
+      assert_nil PatchesPin.hold(root)
+    end
+  end
+
   def test_load_finds_nothing_to_move_for_a_caller_that_declares_no_submodule
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p(File.join(root, ".github/workflows"))
       File.write(File.join(root, ".github/workflows/ci.yml"), ci(""))
 
       assert_nil PatchesPin.load(root)
+      assert_nil PatchesPin.hold(root)
     end
   end
 

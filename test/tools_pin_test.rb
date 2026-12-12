@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "json"
+require "open3"
 require_relative "test_helper"
 require_relative "../tasks/tools_pin"
 
@@ -11,6 +12,7 @@ class ToolsPinTest < Minitest::Test
   API = "https://api.github.com/repos/outfit-rb/build-tools"
   OLD = "c99059d4599758ca79126a5173825b9d34777576"
   V010 = "b12240017330ed7158d4294c1b016301ad03a62a"
+  RUN = "https://github.com/outfit-rb/builds/actions/runs/1"
 
   # Serves each URL the body a test gives it.
   class Answers
@@ -139,6 +141,35 @@ class ToolsPinTest < Minitest::Test
     assert message.start_with?("chore: move outfit-rb/build-tools to 0.1.0\n\n")
     assert_includes message, "\nPin-moved: build-tools 0.1.0\n"
     assert message.lines.all? { |line| line.chomp.size <= 72 }
+  end
+
+  # The hold, from a caller's history as the pin watch and Cutter's build
+  # cop write it: a move with its Pin-moved trailer, and git's revert of
+  # it with the red run's line. It stays while the reverted release is
+  # ahead of the pin, and goes once a later move passes it.
+  def test_a_reverted_move_holds_the_pin_back_until_a_later_move_passes_its_release
+    Dir.mktmpdir do |root|
+      git = ["git", "-C", root, "-c", "user.name=Test", "-c", "user.email=test@example.com"]
+      workflows = File.join(root, ".github/workflows")
+      FileUtils.mkdir_p(workflows)
+      commit = lambda do |pin, version, message|
+        pinned(pin, " # v#{version}").each { |name, text| File.write(File.join(workflows, name), text) }
+        system(*git, "add", ".", exception: true)
+        system(*git, "commit", "--quiet", "-m", message, exception: true)
+        Open3.capture2(*git, "rev-parse", "HEAD").first.chomp
+      end
+      system(*git, "init", "--quiet", exception: true)
+      commit.(OLD, "0.6.0", "chore: pin")
+      assert_nil ToolsPin.hold(root)
+
+      moved = commit.(V010, "0.7.0", "chore: move outfit-rb/build-tools to 0.7.0\n\nPin-moved: build-tools 0.7.0")
+      revert = commit.(OLD, "0.6.0", "revert: chore: move outfit-rb/build-tools to 0.7.0\n\nThis reverts commit #{moved}.\n\n" \
+        "Failed jobs, in #{RUN}:\n\n- rubies / The release's files\n")
+      assert_equal({ "version" => "0.7.0", "run" => RUN, "revert" => revert }, ToolsPin.hold(root))
+
+      commit.("e" * 40, "0.7.1", "chore: move outfit-rb/build-tools to 0.7.1\n\nPin-moved: build-tools 0.7.1")
+      assert_nil ToolsPin.hold(root)
+    end
   end
 
   def test_load_reads_every_workflow_of_the_checkout

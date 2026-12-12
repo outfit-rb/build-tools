@@ -18,6 +18,10 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+### Changed
+
+- `pins.yml` keeps an issue in the calling repository for a reverted move of the caller's pin of outfit-rb/build-tools, titled `Pin held back: build-tools VERSION`, or of its submodule of outfit-rb/patches, titled `Pin held back: patches COMMIT`, as it keeps one for each pin in `inputs/`, and closes it once a later move ends the hold. It held such a pin back with no issue.
+
 ## [0.6.0] - 2026-12-12
 
 ### Added

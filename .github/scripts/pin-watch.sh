@@ -28,7 +28,9 @@
 #
 # Last, it keeps one issue for each pin held back, titled "Pin held
 # back: NAME VERSION", with the red run's failed log, and closes the
-# issue of each hold that is gone.
+# issue of each hold that is gone: in a caller, the holds of its pin of
+# build-tools and its submodule of patches too, which no file of inputs/
+# lists.
 #
 # It exits 1, after doing all it can, when a person is needed: an
 # upstream could not be read, a pin held for a person is overdue, a
@@ -240,12 +242,16 @@ fi
 # One issue for each hold trunk has now, opened once; and every open
 # one whose hold is gone, closed.
 ruby tasks/pin_hold.rb list >tmp/pin-holds.txt
+if [ -n "$caller" ]; then
+  ruby tasks/tools_pin.rb "${calling[@]}" --held >>tmp/pin-holds.txt || status=1
+  ruby tasks/patches_pin.rb "${calling[@]}" --held >>tmp/pin-holds.txt || status=1
+fi
 gh issue list --repo "$GITHUB_REPOSITORY" --state all --limit 200 --search "in:title \"$title\"" --json number,title,state >tmp/pin-issues.json
 while IFS=$'\t' read -r name version source; do
   heading="$title $name $version"
   jq -e --arg t "$heading" 'any(.[]; .title == $t)' tmp/pin-issues.json >/dev/null && continue
   {
-    echo "The pin watch moved $name to $version, the move was reverted on trunk, and the watch holds the pin back from $version until $name releases a newer one ($holds)."
+    echo "The pin watch moved $name to $version, the move was reverted on trunk, and the watch holds the pin back from $version until $name has a newer one ($holds)."
     echo
     case "$source" in
     "$server"/*/actions/runs/*)
