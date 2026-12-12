@@ -18,6 +18,10 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+### Fixed
+
+- The Windows jobs of `rubies.yml` compile the extensions of ruby/spec's C API specs, and run those specs. The check ran without MSYS2's `make` on `PATH`, so a runner's MinGW `make` took its place, read none of the paths mkmf writes, and every C API spec failed while loading.
+
 ## [0.3.0] - 2026-12-12
 
 ### Changed
