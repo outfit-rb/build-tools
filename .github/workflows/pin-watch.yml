@@ -1,16 +1,16 @@
-# Keeps the pins of runtime/sources.yml current, each day, Ruby's master
-# among them, with nobody in the loop unless that fails
-# (.github/scripts/pin-watch.sh). It asks every upstream whether it has
-# released a newer version than the pin (tasks/pin_watch.rb reads where
-# from runtime/upstreams.yml), moves each pin that is behind in a commit
-# of its own, checks what needs no run of CI (each new download against
-# its SHA-256, and runtime/licenses.yml's entries for it), passes each
-# commit through the gate a person's push passes (bin/check, then
-# bundle exec rake), and pushes the commits to trunk. It waits on no
-# other run: trunk's next full run of ci.yml proves the moves, the build
-# cop reverts one that turned it red, and the next day's watch holds
-# that pin back from that release, with an issue that gives the red
-# run's log, until its upstream releases a newer one.
+# Keeps the pins of inputs/sources.yml current, each day, with nobody in
+# the loop unless that fails (.github/scripts/pin-watch.sh). It asks
+# every upstream whether it has released a newer version than the pin
+# (tasks/pin_watch.rb reads where from inputs/upstreams.yml), moves each
+# pin that is behind in a commit of its own, checks what needs no run of
+# CI (each new download against its SHA-256, and inputs/licenses.yml's
+# entries for it), passes each commit through the gate a person's push
+# passes (bin/check, then bundle exec rake), pushes the commits to trunk,
+# and starts ci.yml on trunk, which builds every ruby and releases them
+# when every job passes. It waits on no other run. A move whose revert
+# names the red run holds that pin back from that release in the next
+# day's watch, with an issue that gives the red run's log, until its
+# upstream releases a newer one.
 #
 # The run fails, and GitHub tells the account that owns its schedule,
 # only when a person is needed: an upstream could not be read or listed
@@ -28,7 +28,7 @@ on:
   workflow_dispatch:
     inputs:
       push:
-        description: Keep snapshots and push the moves to trunk (false moves and checks them only)
+        description: Push the moves to trunk and start CI on them (false moves and checks them only)
         type: boolean
         default: true
 
@@ -48,13 +48,13 @@ jobs:
     # this job with the gate has been timed yet.
     timeout-minutes: 120
     permissions:
-      # Pushing the moves, and keeping a snapshot of Ruby's master as a
-      # pre-release.
+      # Pushing the moves.
       contents: write
       # One issue for each pin held back.
       issues: write
-      # Reading the failed log of the run that a revert names.
-      actions: read
+      # Reading the failed log of the run that a revert names, and
+      # starting CI on the moves.
+      actions: write
     steps:
       # trunk with its whole history, which tasks/pin_hold.rb reads for
       # the reverted moves.
@@ -95,6 +95,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PIN_WATCH_PUSH: ${{ github.event_name != 'workflow_dispatch' || inputs.push }}
         run: .github/scripts/pin-watch.sh
+
+      # GitHub starts no workflow for a push made with the job's token,
+      # but it does for a workflow_dispatch the token asks for, as
+      # Cutter's release starts CI on its record commit. When trunk's
+      # tip is no longer the commit this run started from, it holds the
+      # moves, even when the script failed after pushing some of them, or
+      # someone else's push, on which CI then runs twice.
+      - name: Start CI on the moves
+        if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.push) }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --quiet origin trunk
+          if [ "$(git rev-parse FETCH_HEAD)" != "$GITHUB_SHA" ]; then
+            gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref trunk
+          fi
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
