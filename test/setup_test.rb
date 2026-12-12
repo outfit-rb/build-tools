@@ -40,11 +40,28 @@ class SetupTest < Minitest::Test
     end
   end
 
+  # Stands in for LlvmTools: runs one command through Setup's steps, as
+  # unpacking the tools does, answers what +answer+ says, or raises it.
+  class Tools
+    LIST = %w[tar -tJf llvm-mingw.tar.xz].freeze
+
+    def initialize(answer = true)
+      @answer = answer
+    end
+
+    def install(run)
+      raise @answer if @answer.is_a?(Exception)
+
+      run.call(LIST) { nil } && @answer
+    end
+  end
+
   MISSING = %w[mise ls --missing].freeze
   MISE_INSTALL = %w[mise install].freeze
   BUNDLE_CHECK = %w[mise x -- bundle check].freeze
   BUNDLE_INSTALL = %w[mise x -- bundle install].freeze
   RDOC = %w[mise x -- bundle exec rake rdoc].freeze
+  TOOLS = Tools::LIST
 
   def setup
     @cache = Dir.mktmpdir("setup-cache")
@@ -59,15 +76,15 @@ class SetupTest < Minitest::Test
 
   def lock_path = File.join(@cache, "mise", "outfit-setup.lock")
 
-  def run_setup(env: {}, runner: Recorder.new)
-    Setup.new(root: @root, env: { "XDG_CACHE_HOME" => @cache }.merge(env), runner:, out: @out, err: @err).run
+  def run_setup(env: {}, runner: Recorder.new, tools: Tools.new)
+    Setup.new(root: @root, env: { "XDG_CACHE_HOME" => @cache }.merge(env), runner:, out: @out, err: @err, tools:).run
   end
 
   def test_with_nothing_missing_it_installs_checks_the_bundle_builds_the_docs_and_says_nothing
     recorder = Recorder.new
 
     assert_equal 0, run_setup(runner: recorder)
-    assert_equal [MISSING, BUNDLE_CHECK, RDOC], recorder.commands
+    assert_equal [MISSING, BUNDLE_CHECK, TOOLS, RDOC], recorder.commands
     assert_equal "", @out.string
     assert_equal "", @err.string
   end
@@ -86,7 +103,7 @@ class SetupTest < Minitest::Test
     recorder = Recorder.new(fail_on: [BUNDLE_CHECK], output: { BUNDLE_INSTALL => ["Bundle complete!\n"] })
 
     assert_equal 0, run_setup(runner: recorder)
-    assert_equal [MISSING, BUNDLE_CHECK, BUNDLE_INSTALL, RDOC], recorder.commands
+    assert_equal [MISSING, BUNDLE_CHECK, BUNDLE_INSTALL, TOOLS, RDOC], recorder.commands
     assert_equal "+ mise x -- bundle install\nBundle complete!\n", @out.string
   end
 
@@ -103,7 +120,7 @@ class SetupTest < Minitest::Test
     recorder = Recorder.new(output: { MISSING => ["ruby 4.1.0-preview1 (missing)\n"], MISE_INSTALL => ["mise ruby@4.1.0-preview1 install\n"] })
 
     assert_equal 0, run_setup(runner: recorder)
-    assert_equal [MISSING, MISE_INSTALL, BUNDLE_CHECK, RDOC], recorder.commands
+    assert_equal [MISSING, MISE_INSTALL, BUNDLE_CHECK, TOOLS, RDOC], recorder.commands
     assert_equal "+ mise install\nmise ruby@4.1.0-preview1 install\n", @out.string
   end
 
@@ -120,7 +137,7 @@ class SetupTest < Minitest::Test
     path = File.join(@root, "vendor", "bundle")
 
     assert_equal 0, run_setup(env: { "CI" => "true" }, runner: recorder)
-    assert_equal [MISSING, ["mise", "x", "--", "bundle", "config", "set", "--local", "path", path], BUNDLE_CHECK], recorder.commands
+    assert_equal [MISSING, ["mise", "x", "--", "bundle", "config", "set", "--local", "path", path], BUNDLE_CHECK, TOOLS], recorder.commands
     assert(recorder.environments.all? { |env| env == { "BUNDLE_PATH" => path } })
     assert_equal "+ mise x -- bundle config set --local path #{path}\n", @out.string
   end
@@ -129,7 +146,7 @@ class SetupTest < Minitest::Test
     recorder = Recorder.new
     run_setup(env: { "CI" => "true", "BUNDLE_PATH" => File.join(@cache, "gems") }, runner: recorder)
 
-    assert_equal [MISSING, BUNDLE_CHECK], recorder.commands
+    assert_equal [MISSING, BUNDLE_CHECK, TOOLS], recorder.commands
     assert(recorder.environments.all?(&:empty?))
   end
 
@@ -157,6 +174,20 @@ class SetupTest < Minitest::Test
     assert_equal [MISSING, MISE_INSTALL], recorder.commands
   end
 
+  # The LLVM tools unpack once the tools mise installs are there, and a
+  # failure to unpack them stops setup before the docs.
+  def test_the_llvm_tools_unpack_after_the_gems_and_a_failure_stops_setup
+    recorder = Recorder.new
+
+    assert_equal 1, run_setup(runner: recorder, tools: Tools.new(false))
+    assert_equal [MISSING, BUNDLE_CHECK, TOOLS], recorder.commands
+  end
+
+  def test_an_archive_that_cannot_be_had_says_why
+    assert_equal 1, run_setup(tools: Tools.new(Outfit::Error.new("could not download llvm-mingw.tar.xz")))
+    assert_equal "could not download llvm-mingw.tar.xz\n", @err.string
+  end
+
   def test_a_missing_mise_says_so
     assert_equal 1, run_setup(runner: Recorder.new(raise_on: { MISSING => Errno::ENOENT.new("mise") }))
     assert_match(/mise isn't installed/, @err.string)
@@ -167,7 +198,7 @@ class SetupTest < Minitest::Test
     recorder = Recorder.new(lock_path:)
     run_setup(runner: recorder)
 
-    assert_equal [true, true, false], recorder.locked
+    assert_equal [true, true, true, false], recorder.locked
   end
 
   def test_a_second_setup_waits_for_the_first
@@ -252,10 +283,23 @@ class SetupTest < Minitest::Test
   # Setup runs before the bundle exists, so it may load only Ruby's core
   # and its default gems (on Ruby 4, logger, csv, and fiddle are bundled
   # gems, which are not safely there).
+  # What setup.rb requires is followed through each file it requires
+  # in turn (LlvmTools, and the download cache it fetches with).
   def test_it_requires_nothing_but_core_and_default_gems
-    source = File.read(File.expand_path("../tasks/setup.rb", __dir__))
-    required = source.scan(/^\s*require(?:_relative)?\s+["']([^"']+)["']/).flatten
+    required = []
+    pending = [File.expand_path("../tasks/setup.rb", __dir__)]
+    read = []
+    until pending.empty?
+      file = pending.shift
+      next if read.include?(file)
 
-    assert_empty required - DEFAULT_GEMS
+      read << file
+      source = File.read(file)
+      required.concat(source.scan(/^\s*require\s+["']([^"']+)["']/).flatten)
+      pending.concat(source.scan(/^\s*require_relative\s+["']([^"']+)["']/).flatten.map { |path| File.expand_path("#{path}.rb", File.dirname(file)) })
+    end
+
+    assert_includes read, File.expand_path("../tasks/llvm_tools.rb", __dir__)
+    assert_empty required.map { |name| name.tr("/", "-") }.uniq - DEFAULT_GEMS
   end
 end

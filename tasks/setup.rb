@@ -2,10 +2,13 @@
 
 require "fileutils"
 require "rbconfig"
+require_relative "llvm_tools"
 
 # Sets a checkout up for a contributor, on every system, in one file
 # (CONTRIBUTING.md): installs the tools mise.toml pins, installs the
-# gems Gemfile.lock locks, and builds the API documentation. A person
+# gems Gemfile.lock locks, unpacks the LLVM tools the tests read
+# compiled files with (LlvmTools), and builds the API documentation. A
+# person
 # types
 #
 #   mise trust -q mise.toml
@@ -41,10 +44,11 @@ class Setup
   attr_reader :root
 
   # +root+ is the checkout, +env+ the environment, +platform+ Ruby's
-  # name for the system (RbConfig's host_os), and +home+ the person's
-  # home folder.
+  # name for the system (RbConfig's host_os), +home+ the person's
+  # home folder, and +tools+ the LlvmTools to unpack (by default this
+  # computer's, from the pins under +root+).
   def initialize(root: File.expand_path("..", __dir__), env: ENV, runner: Runner.new, out: $stdout, err: $stderr,
-    platform: RbConfig::CONFIG.fetch("host_os"), home: Dir.home
+    platform: RbConfig::CONFIG.fetch("host_os"), home: Dir.home, tools: nil
   )
     @root = root
     @env = env
@@ -53,12 +57,13 @@ class Setup
     @err = err
     @platform = platform
     @home = home
+    @tools = tools
   end
 
   # Sets the checkout up and returns the exit status: 0, or 1 at the
   # first command that fails.
   def run
-    return 1 unless locked { install }
+    return 1 unless locked { install && unpack_tools }
 
     # The documentation is for a contributor, not for CI.
     return 1 unless filled?("CI") || step(%w[mise x -- bundle exec rake rdoc], show: :failure)
@@ -66,6 +71,9 @@ class Setup
     0
   rescue Errno::ENOENT
     @err.puts "mise isn't installed. Please install it to continue: https://mise.jdx.dev"
+    1
+  rescue Outfit::Error => e
+    @err.puts e.message
     1
   end
 
@@ -98,6 +106,13 @@ class Setup
     (missing.strip.empty? || step(%w[mise install])) &&
       (workspace_bundle.nil? || step(["mise", "x", "--", "bundle", "config", "set", "--local", "path", workspace_bundle], announce: true)) &&
       install_gems
+  end
+
+  # Unpacks the LLVM tools, after mise has installed the 7-Zip that
+  # unpacks them on Windows; each command shows only when it fails.
+  private def unpack_tools
+    tools = @tools || LlvmTools.for_this_computer(root: @root, env: @env)
+    tools.install(-> (argv, &each_line) { step(argv, show: :failure, &each_line) })
   end
 
   # Installs the gems when bundle check answers no, and stops when it

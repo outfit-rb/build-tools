@@ -288,7 +288,6 @@ class RubyBuilderTest < Minitest::Test
   # A small Linux ruby made of real (small) ELF files, shaped like
   # the one the Linux recipe stages, which a tool here must read.
   def linux_stage(root, libxcrypt: true)
-    TestReaders.need(self, :elf)
     rust = LicenseEvidence.of("rust-std-macos-linux")
     {
       "lib/libruby.so.4.1.0" => Binaries.elf(needed: [*("libcrypt.so.2" if libxcrypt), "libc.so.6"], payload: "#{RubySourcePin.revision} #{rust} GCC: ("),
@@ -315,7 +314,7 @@ class RubyBuilderTest < Minitest::Test
   def test_license_writes_the_notices_and_sbom_of_a_runtime_that_meets_the_policy
     Dir.mktmpdir do |stage|
       report = nil
-      out, = Dir.mktmpdir { |folder| capture_io { report = pinned_builder("x86_64-linux", folder).license(linux_stage(stage, libxcrypt: false)) } }
+      out, = Dir.mktmpdir { |folder| capture_io { report = pinned_builder("x86_64-linux", folder).license(linux_stage(stage, libxcrypt: false), readers: TestReaders.all) } }
 
       assert_equal "x86_64-linux: 5 files in 4 components meet the license policy\n", out
       assert_empty report.violations
@@ -337,7 +336,7 @@ class RubyBuilderTest < Minitest::Test
       opt_in = nil
       Dir.mktmpdir do |folder|
         opt_in = pinned_builder("x86_64-linux", folder, opt_in: true)
-        capture_io { opt_in.license(linux_stage(stage)) }
+        capture_io { opt_in.license(linux_stage(stage), readers: TestReaders.all) }
       end
 
       notices = File.read(File.join(stage, "notices/NOTICES.txt"))
@@ -354,7 +353,7 @@ class RubyBuilderTest < Minitest::Test
   # the opt-in ruby, so no entry of the default ruby's owns it.
   def test_license_refuses_libxcrypt_in_a_glibc_linux_default_ruby
     Dir.mktmpdir do |stage|
-      error = Dir.mktmpdir { |folder| assert_raises(LicenseAudit::Failure) { capture_io { pinned_builder("x86_64-linux", folder).license(linux_stage(stage)) } } }
+      error = Dir.mktmpdir { |folder| assert_raises(LicenseAudit::Failure) { capture_io { pinned_builder("x86_64-linux", folder).license(linux_stage(stage), readers: TestReaders.all) } } }
       assert_includes error.message, "unaccounted: lib/libcrypt.so.2"
     end
   end
@@ -363,7 +362,7 @@ class RubyBuilderTest < Minitest::Test
   # the tarball its Ruby pin names, whichever Ruby that is.
   def test_license_gives_the_notices_the_legal_of_the_ruby_source_its_pin_names
     Dir.mktmpdir do |stage|
-      Dir.mktmpdir { |folder| capture_io { pinned_builder("x86_64-linux", folder).license(linux_stage(stage, libxcrypt: false)) } }
+      Dir.mktmpdir { |folder| capture_io { pinned_builder("x86_64-linux", folder).license(linux_stage(stage, libxcrypt: false), readers: TestReaders.all) } }
 
       assert_includes File.read(File.join(stage, "notices/NOTICES.txt"), encoding: "UTF-8"), "=== ruby/LEGAL\n\n#{RubySourceTarball::LEGAL.strip}\n"
     end
@@ -379,7 +378,7 @@ class RubyBuilderTest < Minitest::Test
       FileUtils.mkdir_p(File.join(gems, "gems/copyleft-1.0.0"))
       File.write(File.join(gems, "gems/copyleft-1.0.0/copyleft.rb"), "")
 
-      error = Dir.mktmpdir { |folder| assert_raises(LicenseAudit::Failure) { pinned_builder("x86_64-linux", folder).license(stage) } }
+      error = Dir.mktmpdir { |folder| assert_raises(LicenseAudit::Failure) { pinned_builder("x86_64-linux", folder).license(stage, readers: TestReaders.all) } }
       assert_includes error.message, "static-copyleft: bin/ruby: holds libxcrypt's code"
       assert_includes error.message, "gem-copyleft-1.0.0 is GPL-3.0-only, which the policy does not allow"
       refute_path_exists File.join(stage, "notices")
@@ -1001,7 +1000,6 @@ class RubyBuilderTest < Minitest::Test
   # floor, the programs the builder compiles as much as the Ruby's own
   # extensions, so a build machine's newer glibc cannot raise it unseen.
   def test_a_glibc_runtime_names_each_file_that_needs_a_newer_glibc_than_its_floor
-    TestReaders.need(self, :elf)
     Dir.mktmpdir do |stage|
       {
         "lib/libruby.so.4.1.0" => Binaries.elf(needed: %w[libc.so.6], versions: %w[GLIBC_2.34]),

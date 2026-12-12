@@ -192,7 +192,6 @@ class RubyArchiveTest < Minitest::Test
   # the license audit, which refuses an archive holding a file nothing
   # accounts for.
   def test_the_archive_carries_notices_an_sbom_and_the_source_of_its_lgpl_library
-    TestReaders.need(self, :elf)
     Dir.mktmpdir do |dir|
       prefix = File.join(dir, "ruby", "4.1.0-preview1")
       work = File.join(dir, "work")
