@@ -18,6 +18,10 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+### Added
+
+- The build of each macOS and Linux ruby in `rubies.yml` compiles and runs a program that embeds the ruby and names a CA certificate file with `ruby_embed_ssl_cert_file`, and fails unless the ruby's OpenSSL trusts that file and not the one in `SSL_CERT_FILE`. A caller's `patches` whose series for such a platform leaves out `ruby-embed-ssl-cert-file.patch` fails that platform's build.
+
 ## [0.8.1] - 2026-12-12
 
 ### Changed

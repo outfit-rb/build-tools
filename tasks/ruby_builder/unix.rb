@@ -13,6 +13,19 @@ class RubyBuilder
       @prefix = unpack_ruby
       copy_ruby(stage)
       finish(stage)
+      check_embedder(stage)
+    end
+
+    # Fails unless a program that embeds the ruby at +stage+, compiled
+    # with the build's C compiler against the ruby's headers and its
+    # shared libruby, which it finds in the ruby's lib as an app's run
+    # path finds it, names the CA file the ruby's OpenSSL trusts
+    # (Embedder).
+    def check_embedder(stage)
+      embedder = Embedder.new(File.join(@build_dir, "embedder"))
+      lib = File.join(stage, "lib")
+      @builder.run(@builder.cc, *Embedder.include_options(stage), embedder.write, "-L#{lib}", "-lruby", "-Wl,-rpath,#{lib}", "-o", embedder.program)
+      embedder.run(@builder)
     end
 
     # Ruby's bin/ruby, with the libruby it loads, which Hardening reads
