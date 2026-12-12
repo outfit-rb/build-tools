@@ -20,6 +20,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-12
+
 ### Changed
 
 - **Breaking:** the default `aarch64-linux` ruby that `rubies.yml` builds needs glibc 2.39 or later. It is built in PyPA's manylinux_2_39 image for aarch64, against glibc 2.39, whose aarch64 start code, which every program holds, carries glibc's linking exception; glibc 2.28's carries none. The opt-in `aarch64-linux` ruby, and both `x86_64-linux` rubies, still need glibc 2.28. A caller's `pins` declares, in `sources.yml`, manylinux_2_39 for aarch64 by digest as the `aarch64-linux` image of `manylinux`; manylinux_2_28 for aarch64 by digest as the `image` of `glibc`, with the version of that image's glibc, as rpm names its `glibc-devel`, as `glibc`'s `version`; and, as `almalinux-10-perl`, the AlmaLinux 10 Perl packages that manylinux_2_39 lacks, as this repository's pins do. Without them, the `aarch64-linux` build fails. The build of each glibc Linux ruby fails unless it is linked against the glibc of its floor.
@@ -261,7 +263,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.10.1...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.11.0
 [0.10.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.10.1
 [0.10.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.10.0
 [0.9.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.9.0
