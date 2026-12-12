@@ -137,7 +137,7 @@ class LicenseAuditTest < Minitest::Test
   # program an LGPL library is linked into and for a license that asks
   # for its source (LicenseAudit::Policy) under test: a program whose
   # source is pinned, with an LGPL library compiled into it, and files
-  # under the Common Public License.
+  # under the GPL.
   LINKED = {
     "id" => "linked-program",
     "name" => "A program",
@@ -166,9 +166,9 @@ class LicenseAuditTest < Minitest::Test
   }.freeze
   OFFER = {
     "id" => "offer",
-    "name" => "Files under the Common Public License",
+    "name" => "Files under the GPL",
     "version" => "3.0",
-    "license" => "Zlib AND CPL-1.0",
+    "license" => "Zlib AND GPL-2.0-or-later",
     "kind" => "program",
     "download" => "https://example.com/offer",
     "source" => "offer",
@@ -182,13 +182,13 @@ class LicenseAuditTest < Minitest::Test
 
   # The audit of the tree with +components+ added to inputs/licenses.yml
   # and PINS to inputs/sources.yml.
-  def audit_with(components)
+  def audit_with(components, opt_in: true)
     Dir.mktmpdir do |directory|
       map = YAML.safe_load_file(LicenseAudit::MAP)
       map.fetch("components").concat(components)
       File.write(map_path = File.join(directory, "map.yml"), map.to_yaml)
       File.write(sources = File.join(directory, "sources.yml"), YAML.safe_load_file(LicenseAudit::SOURCES).merge(PINS).to_yaml)
-      LicenseAudit.new(platform: "x86_64-linux", tree: @tree, map: map_path, sources:, outfit: "0.0.0", opt_in: true).call
+      LicenseAudit.new(platform: "x86_64-linux", tree: @tree, map: map_path, sources:, outfit: "0.0.0", opt_in:).call
     end
   end
 
@@ -274,9 +274,8 @@ class LicenseAuditTest < Minitest::Test
     assert_includes report.violations.map { |violation| [violation.rule, violation.path] }, ["policy", "tools/linked-program"]
   end
 
-  # The Common Public License asks that a binary say where its source is:
-  # a component under it ships only with its source pinned, which Outfit
-  # publishes.
+  # The GPL asks whoever distributes a binary for its source: a component
+  # under it ships only with its source pinned, which Outfit publishes.
   def test_a_component_whose_license_asks_for_its_source_needs_its_source_published
     write("tools/offer/COPYING", "pretend license\n")
     published = audit_with([OFFER])
@@ -284,6 +283,24 @@ class LicenseAuditTest < Minitest::Test
 
     assert_empty published.violations.map(&:to_s)
     assert_includes unpublished.violations.map { |violation| [violation.rule, violation.path] }, ["policy", "tools/offer/COPYING"]
+  end
+
+  # docs/contributors/licensing.md allows GPL-2.0-or-later only in the
+  # opt-in ruby.
+  def test_a_default_ruby_holds_no_component_under_a_license_allowed_only_in_the_opt_in_ruby
+    write("tools/offer/COPYING", "pretend license\n")
+    default = audit_with([OFFER], opt_in: false)
+
+    assert_includes default.violations.map(&:to_s), "policy: tools/offer/COPYING: offer is Zlib AND GPL-2.0-or-later, which the policy allows only in the opt-in ruby"
+  end
+
+  # A gem is judged as a component is: one under CC-BY-2.5 may be in the
+  # opt-in ruby and not in the default ruby.
+  def test_a_default_ruby_holds_no_gem_under_a_license_allowed_only_in_the_opt_in_ruby
+    write_gem("credited", "1.0.0", ["CC-BY-2.5"])
+
+    assert_includes rules(LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0").call), ["policy", "lib/ruby/gems/4.1.0+5/gems/credited-1.0.0/LICENSE.txt"]
+    refute_includes rules(audit), ["policy", "lib/ruby/gems/4.1.0+5/gems/credited-1.0.0/LICENSE.txt"]
   end
 
   def test_a_library_neither_the_system_nor_the_runtime_provides_fails

@@ -2,7 +2,10 @@
 
 class LicenseAudit
   # Judges each component a tree ships by Outfit's license policy
-  # (Outfit::LicensePolicy): a notice-only license anywhere, a
+  # (Outfit::LicensePolicy), which docs/contributors/licensing.md rules:
+  # in a default ruby, only a license ruled for both rubies; in an
+  # opt-in ruby, one ruled opt-in only too, as follows. A notice-only or
+  # attribution license anywhere, a
   # file-level one only for unmodified files, and an LGPL one either as
   # its own shared library with a source pin, or linked into another
   # component that is not Outfit's own and whose source Outfit publishes
@@ -10,8 +13,8 @@ class LicenseAudit
   # that component with
   # another copy of the library (LGPL-2.1, section 6(a)). An LGPL library
   # is never allowed linked into the program an app's developer ships as
-  # their own, the launcher. A license that asks only that a binary say
-  # where its source is (CPL-1.0) is allowed when
+  # their own, the launcher. A license that asks whoever distributes a
+  # binary for its source (GPL-2.0-or-later, section 3) is allowed when
   # Outfit publishes the component's source. That source itself, which
   # the ruby carries in notices/sources/, is allowed under its own
   # license, since carrying source asks nothing of the app.
@@ -31,8 +34,12 @@ class LicenseAudit
       return check_source(component, report, where) if component.kind == "source"
 
       category = LicenseAudit.category(component.license)
+      if !report.opt_in && opt_in_only?(category)
+        return @violate.call("policy", where, "#{component.id} is #{component.license}, which the policy allows only in the opt-in ruby")
+      end
+
       case category
-      when :notice_only then nil
+      when :notice_only, :attribution then nil
       when :file_level
         return if component.kind == "files"
 
@@ -46,6 +53,12 @@ class LicenseAudit
       else
         @violate.call("policy", where, "#{component.id} is #{component.license}, which the policy does not allow in an app")
       end
+    end
+
+    # Whether a license of +category+ may be in an opt-in ruby and not in a
+    # default ruby.
+    private def opt_in_only?(category)
+      Outfit::LicensePolicy::OPT_IN.include?(category) && !Outfit::LicensePolicy::DEFAULT.include?(category)
     end
 
     private def check_shared_library(component, report, where)

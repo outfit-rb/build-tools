@@ -1,32 +1,36 @@
 # License audit
 
-Every program that carries a ruby Outfit publishes passes the ruby's licenses on to whoever receives it. Outfit's policy is that a ruby carries no obligation beyond keeping its notices: no GPL or AGPL code, and LGPL code only as a separate library a person can replace, with its source published beside the ruby. The license audit enforces that on each ruby as it is built, and writes the notices and the SBOM the release publishes. It never judges the gems installed into a ruby later, which whoever installs them chooses.
+Every program that carries a ruby Outfit publishes passes the ruby's licenses on to whoever receives it. [`licensing.md`](../licensing.md) rules which licenses each of a platform's two rubies may hold: the default ruby, only licenses ruled "both", and the opt-in ruby, those and licenses ruled "opt-in only". The license audit holds each ruby to those rulings as it is built, and writes the notices and the SBOM the release publishes. It never judges the gems installed into a ruby later, which whoever installs them chooses.
 
 ## The pieces
 
 | Piece | Role |
 | - | - |
 | `inputs/licenses.yml` | the license map: each component of every ruby, with its files, its SPDX license expression, its notice text, and how it is linked; plus each platform's system libraries and the byte signatures that find a component compiled into another file |
-| `LicenseAudit` | audits one ruby's folder for a platform: owns every file by its most specific component, reads compiled files' needs, and applies the policy |
+| `LicenseAudit` | audits one ruby's folder for a platform, its default ruby or its opt-in ruby: owns every file by its most specific component, reads compiled files' needs, and applies the policy |
 | `LicenseAudit::Inventory`, `::Component`, `::Binaries` | the files and their owners; one component; what each compiled file needs and what is compiled into it |
-| `LicenseAudit::Policy`, `Outfit::LicensePolicy` | categorizes an SPDX expression, taking the least restrictive alternative of an `OR` and the most restrictive part of an `AND`, and says what each category requires |
+| `LicenseAudit::Policy`, `Outfit::LicensePolicy` | categorizes an SPDX expression by `licensing.md`'s rulings, taking the least restrictive alternative of an `OR` and the most restrictive part of an `AND`, and says which rubies each category may be in and what it requires there |
 | `LicenseAudit::CopyleftText` | finds copyleft license text in files, such as inside a cached gem, which must have been reviewed |
 | `LicenseAudit::Notices`, `::Spdx`, `::SourceBundle` | write the ruby's `NOTICES`, its SPDX SBOM accounting for every file and link, and the bundle of LGPL components' sources and build instructions |
 | `LicenseAudit::Report`, `::Violation`, `::Failure`, `::CLI` | the result, each breach of the policy, and the command CI runs |
 
 ## The categories
 
-`LicensePolicy` puts every license in one of five categories, from least to most restrictive:
+`LicensePolicy` puts every license in one of six categories, from least to most restrictive. Each license in the first five is one `licensing.md` rules on, so the policy's lists change only when that file does.
 
-| Category | Licenses | What a ruby may do with it |
-| - | - | - |
-| notice only | MIT, BSD, Apache-2.0, ISC, Zlib, Ruby, PSF-2.0, the Unicode licenses, and the rest of `NOTICE_ONLY` | anything, keeping its notice |
-| file level | MPL-2.0, EPL-2.0 | ship its files unmodified, with its notice |
-| source offer | CPL-1.0 | ship it with its source published |
-| shared library | the LGPL versions | ship it only as a separate shared library, with its source and how to replace it |
-| forbidden | everything else, GPL and AGPL included, and any expression the policy can't read | nothing: the audit fails |
+| Category | Licenses | Rubies | What a ruby may do with it |
+| - | - | - | - |
+| notice only | the licenses ruled "both": MIT, BSD, Apache-2.0, ISC, Zlib, Ruby, PSF-2.0, Unicode-3.0, CDLA-Permissive-2.0, and the rest of `NOTICE_ONLY` | default and opt-in | anything, keeping its notice |
+| attribution | CC-BY-2.5 | opt-in | anything, keeping its notice |
+| file level | MPL-2.0 | opt-in | ship its files unmodified, with its notice |
+| shared library | the LGPL versions | opt-in | ship it only as a separate shared library, with its source and how to replace it |
+| source offer | GPL-1.0-or-later, GPL-2.0-or-later | opt-in | ship it with its source published |
+| forbidden | every license `licensing.md` doesn't rule on, the AGPL and GPL-3.0 among them, and any expression the policy can't read | neither | nothing: the audit fails |
 
-A license `WITH` an exception the policy lists (the GCC runtime exception, Bison's, LLVM's) is notice only.
+A license `WITH` an exception `licensing.md` rules "both" (the GCC runtime exceptions, Bison's, LLVM's) is notice only.
+
+- **What a ruby may hold is not what it holds.** The rulings say which rubies may hold a license's code. Which components each ruby holds is `inputs/licenses.yml`'s: an entry with `opt_in: true` describes only what the opt-in ruby holds, and the audit and the source bundle leave it out of the default ruby's (`LicenseAudit.entries`). An entry for the opt-in ruby records a person's judgment that the code improves the ruby enough to be worth its license's burden, which no audit can make.
+- **A license with no ruling fails in both rubies.** `licensing.md` asks for new licenses to be brought to the maintainer, so the audit refuses one rather than guess which ruby it belongs in. A gem whose license has no ruling fails the same way.
 
 ## What the audit refuses
 
@@ -34,6 +38,7 @@ A license `WITH` an exception the policy lists (the GCC runtime exception, Bison
 - A library a compiled file needs that neither the system nor the ruby provides.
 - LGPL code inside another file, found by its byte signatures (`libxcrypt` linked into libruby, say), or an LGPL library linked into any binary whose source isn't published.
 - A component whose license asks for its source, without the source published.
+- In a default ruby, a component or gem under a license `licensing.md` rules "opt-in only".
 - A gem in the ruby under a forbidden license, one that declares none, or a cached gem holding copyleft text nobody reviewed.
 - A CA bundle that isn't the one its entry pins, and a component whose version changed from the pin.
 - On macOS, a Mach-O file that needs a newer macOS than the floor, or declares none.

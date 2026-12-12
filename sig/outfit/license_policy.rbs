@@ -1,22 +1,24 @@
 module Outfit
-  # Which licenses may ship inside one of Outfit's rubies.
+  # Which licenses may ship inside each of Outfit's rubies.
   #
-  # Whoever takes a ruby into their software gives it to whoever receives
-  # that software. The rule is that they must be able to do so with no
-  # copyleft obligation beyond keeping notices: permissive licenses ship
-  # freely, Outfit's own files among them, which are MIT-0; the LGPL ships
-  # only as a separate shared library whose source Outfit publishes; and
-  # the GPL and the AGPL do not ship at all. The rule is for what Outfit
-  # puts in a ruby, not for the gems installed into it later, whose
-  # licenses are for whoever installs them.
+  # Every platform has a default ruby and an opt-in ruby
+  # (docs/contributors/licensing.md, "Two rubies"). The default ruby holds
+  # code only under a license that asks nothing of whoever ships the ruby
+  # unchanged beyond its notices; the opt-in ruby may also hold code under
+  # a license that asks more. licensing.md rules each license "both" or
+  # "opt-in only", and this module holds those rulings: a license it has
+  # no ruling for may be in neither ruby, until the maintainer rules on
+  # it. The rule is for what Outfit puts in a ruby, not for the gems
+  # installed into it later, whose licenses are for whoever installs them.
   #
-  # This module holds that policy and judges an SPDX license expression
-  # against it, as SPDX 2.3, annex D, reads one: +OR+ takes the least
-  # restrictive alternative, +AND+ the most restrictive part, and +WITH+
-  # an allowed exception makes the license it follows notice-only. The
-  # license audit judges every ruby with it.
+  # The module judges an SPDX license expression as SPDX 2.3, annex D,
+  # reads one: +OR+ takes the least restrictive alternative, +AND+ the
+  # most restrictive part, and +WITH+ an allowed exception makes the
+  # license it follows notice-only. Its verdict, a category, says which
+  # rubies may hold the code and how it must ship there. The license
+  # audit judges every ruby with it.
   #
-  # Use it to ask whether a license may ship.
+  # Use it to ask whether a license may ship in a ruby.
   #
   # === Examples
   #
@@ -25,62 +27,63 @@ module Outfit
   # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
   # SPDX-License-Identifier: MIT-0
   #++
-  #   Outfit::LicensePolicy.category("MIT")                      # => :notice_only
-  #   Outfit::LicensePolicy.category("Ruby OR BSD-2-Clause")     # => :notice_only
-  #   Outfit::LicensePolicy.category("LGPL-2.1-or-later")        # => :shared_library
-  #   Outfit::LicensePolicy.category("GPL-3.0-only")             # => :forbidden
-  #   Outfit::LicensePolicy.gem_license(["MIT", "GPL-2.0-only"]) # => "MIT OR GPL-2.0-only"
+  #   Outfit::LicensePolicy.category("MIT")                        # => :notice_only
+  #   Outfit::LicensePolicy.category("Ruby OR BSD-2-Clause")       # => :notice_only
+  #   Outfit::LicensePolicy.category("LGPL-2.1-or-later")          # => :shared_library
+  #   Outfit::LicensePolicy.category("GPL-3.0-only")               # => :forbidden
+  #   Outfit::LicensePolicy.allowed?("MPL-2.0", opt_in: false)     # => false
+  #   Outfit::LicensePolicy.allowed?("MPL-2.0", opt_in: true)      # => true
+  #   Outfit::LicensePolicy.gem_license(["MIT", "GPL-2.0-only"])   # => "MIT OR GPL-2.0-only"
   #--
   # SPDX-SnippetEnd
   #++
   module LicensePolicy
-    type category = :notice_only | :file_level | :source_offer | :shared_library | :forbidden
+    type category = :notice_only | :attribution | :file_level | :shared_library | :source_offer | :forbidden
 
-    # Licenses whose only obligation, for an unmodified copy shipped in a
-    # proprietary program, is to keep their notices. Artistic-1.0-Perl is the
-    # license Ruby's LEGAL offers for win32/win32.c and win32ole.c beside
-    # the GPL; unmodified, it asks for its notice and directions to the
-    # standard version (section 4a). OFL-1.1 lets fonts ship inside any
-    # software; only the fonts stay OFL. blessing is SQLite's dedication
-    # to the public domain, which asks nothing at all. LicenseRef-krb5 is
-    # MIT Kerberos's NOTICE, whose parts are all BSD, MIT, ISC, and
-    # OpenLDAP terms that ask for their notices (krb5's NOTICE at
-    # krb5-1.22.2-final), and which no single SPDX identifier names.
-    # Unicode-3.0 and Unicode-DFS-2016, the Unicode data licenses that
-    # ICU4X's Rust crates and unicode-ident carry, ask that the copyright
-    # and permission notice go with every copy, and nothing more. WTFPL,
-    # the terminfo crate's, asks nothing at all. bzip2-1.0.6, the license
-    # of the bzip2 module in NSIS's makensis, asks that a binary
-    # reproduce its notice, and nothing more. CDLA-Permissive-2.0, under
-    # which rustls/webpki-roots publishes the Common CA Database's
-    # certificates, asks that its text go with the data (section 2.1),
-    # and nothing more.
+    # Licenses licensing.md rules "both", allowed in every ruby with
+    # their notices kept: each asks nothing more of whoever ships the ruby
+    # unchanged, and forbids no terms or technical measures a store adds.
+    # Ruby's own license counts as BSD-2-Clause, which it offers instead
+    # (its COPYING), and LicenseRef-MinGW-w64-runtime is the notice of
+    # MinGW-w64's runtime, which no single SPDX identifier names.
     NOTICE_ONLY: Array[String]
-    # Licenses whose copyleft reaches only the files they cover: allowed
-    # for ruby components that ship as unmodified files, whose source
-    # form is the file itself.
+    # Licenses licensing.md rules "opt-in only" that ask for a credit
+    # only the developer can place, where the program shows comparable
+    # credits (CC-BY-2.5, section 4(b)): allowed in an opt-in ruby however
+    # the code ships.
+    ATTRIBUTION: Array[String]
+    # Licenses licensing.md rules "opt-in only" whose copyleft reaches
+    # only the files they cover (MPL-2.0): allowed in an opt-in ruby for a
+    # component that ships as unmodified files, whose source form is the
+    # files themselves.
     FILE_LEVEL: Array[String]
-    # Allowed only for a ruby component that ships as its own shared
-    # library, with its source published, or that is linked into another
-    # component whose source Outfit publishes too.
+    # Licenses licensing.md rules "opt-in only" that let a program use
+    # the library if its user can replace it (the LGPL): allowed in an
+    # opt-in ruby for a component that ships as its own shared library,
+    # with its source published, or that is linked into another component
+    # whose source Outfit publishes too.
     SHARED_LIBRARY: Array[String]
-    # Licenses that ask whoever distributes a binary to say where its
-    # source is: allowed for a ruby component whose source Outfit
-    # publishes beside the ruby and names in its notices, as the Common
-    # Public License asks (CPL-1.0, section 3).
+    # Licenses licensing.md rules "opt-in only" that ask whoever
+    # distributes a binary for its source (GPL-2.0-or-later, section 3):
+    # allowed in an opt-in ruby for a component whose source Outfit
+    # publishes beside the ruby and names in its notices.
     SOURCE_OFFER: Array[String]
-    # Exceptions that make a GPL ruby library's code notice-only, or
-    # less, inside a program compiled with it.
+    # Exceptions licensing.md rules "both" that make the license they
+    # follow notice-only, or less, inside a program compiled with it.
     EXCEPTIONS: Array[String]
     # Names gemspecs use that are not SPDX identifiers, and the SPDX
     # identifiers they mean.
     ALIASES: Hash[String, String]
     # The verdicts, from least restrictive to most.
     CATEGORIES: Array[category]
+    # The categories a default ruby may hold.
+    DEFAULT: Array[category]
+    # The categories an opt-in ruby may hold.
+    OPT_IN: Array[category]
 
     # The verdict on the SPDX expression +expression+: one of CATEGORIES.
-    # A copyleft license not listed above is forbidden, and so are an
-    # empty or malformed expression, an unknown license, and NOASSERTION.
+    # A license with no ruling here is forbidden, and so are an empty or
+    # malformed expression, an unknown license, and NOASSERTION.
     #
     # === Example
     #
@@ -95,6 +98,25 @@ module Outfit
     # SPDX-SnippetEnd
     #++
     def self.category: (String expression) -> category
+
+    # Whether a ruby may hold code under +expression+: a default ruby, or
+    # with +opt_in+ an opt-in ruby. How the code must ship there is the
+    # category's (category).
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Outfit::LicensePolicy.allowed?("CC-BY-2.5", opt_in: false)  # => false
+    #   Outfit::LicensePolicy.allowed?("CC-BY-2.5", opt_in: true)   # => true
+    #   Outfit::LicensePolicy.allowed?("GPL-3.0-only", opt_in: true) # => false
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def self.allowed?: (String expression, opt_in: bool) -> bool
 
     # Whether +expression+ asks nothing beyond keeping notices.
     #

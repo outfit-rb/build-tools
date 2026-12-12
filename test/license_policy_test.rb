@@ -12,13 +12,22 @@ class LicensePolicyTest < Minitest::Test
       "GPL-1.0-or-later OR Artistic-1.0-Perl" => :notice_only,
       "GPL-3.0-or-later WITH GCC-exception-3.1" => :notice_only,
       "MIT AND MPL-2.0" => :file_level,
+      "CC-BY-2.5" => :attribution,
+      "Ruby AND BSD-3-Clause AND MIT AND OFL-1.1 AND CC-BY-2.5" => :attribution,
+      "GPL-2.0-or-later" => :source_offer,
+      "GPL-1.0-or-later" => :source_offer,
+      "GPL-2.0-or-later WITH GCC-exception-2.0" => :notice_only,
+      "Apache-2.0 WITH LLVM-exception" => :notice_only,
       "(MIT OR Apache-2.0) AND Unicode-3.0" => :notice_only,
-      "Unicode-DFS-2016" => :notice_only,
-      "WTFPL" => :notice_only,
+      "Unicode-DFS-2016" => :forbidden,
+      "WTFPL" => :forbidden,
+      "0BSD" => :forbidden,
+      "EPL-2.0" => :forbidden,
       "CDLA-Permissive-2.0" => :notice_only,
       "LGPL-3.0-or-later OR GPL-2.0-or-later" => :shared_library,
-      "Zlib AND bzip2-1.0.6 AND CPL-1.0" => :source_offer,
-      "CPL-1.0 AND LGPL-2.1-only" => :shared_library,
+      "Zlib AND bzip2-1.0.6 AND CPL-1.0" => :forbidden,
+      "CPL-1.0 OR LGPL-2.1-only" => :shared_library,
+      "LGPL-2.1-only AND GPL-2.0-or-later" => :source_offer,
       "(MIT OR LGPL-2.1-or-later) AND Apache-2.0" => :notice_only,
       "GPL-2.0-only" => :forbidden,
       "AGPL-3.0-or-later" => :forbidden,
@@ -31,6 +40,14 @@ class LicensePolicyTest < Minitest::Test
     }
 
     expected.each { |expression, category| assert_equal category, Outfit::LicensePolicy.category(expression), expression }
+  end
+
+  # docs/contributors/licensing.md rules each license both, for the
+  # default ruby and the opt-in ruby, or opt-in only; a license with no
+  # ruling is in neither.
+  def test_only_a_license_ruled_for_both_rubies_may_be_in_the_default_ruby
+    assert_equal [true, false, false], %w[MIT MPL-2.0 AGPL-3.0-only].map { |license| Outfit::LicensePolicy.allowed?(license, opt_in: false) }
+    assert_equal [true, true, true, true, true, false, false], ["MIT", "CC-BY-2.5", "MPL-2.0", "LGPL-2.1-or-later", "GPL-2.0-or-later", "GPL-3.0-only", "Unlicense"].map { |license| Outfit::LicensePolicy.allowed?(license, opt_in: true) }
   end
 
   def test_an_apps_gems_must_be_notice_only

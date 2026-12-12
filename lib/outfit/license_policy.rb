@@ -3,46 +3,47 @@
 module Outfit
   module LicensePolicy
     NOTICE_ONLY = %w[
-      0BSD
       Apache-2.0
       Artistic-1.0-Perl
       BSD-2-Clause
       BSD-3-Clause
       BSL-1.0
-      bzip2-1.0.6
-      CC-BY-2.5
       CC0-1.0
       CDLA-Permissive-2.0
       ISC
       LicenseRef-MinGW-w64-runtime
-      LicenseRef-krb5
       MIT
       MIT-0
       OFL-1.1
       PSF-2.0
-      PostgreSQL
       Ruby
       Unicode-3.0
-      Unicode-DFS-2016
-      Unlicense
-      WTFPL
       Zlib
-      blessing
     ].freeze
 
-    FILE_LEVEL = %w[EPL-2.0 MPL-2.0].freeze
+    ATTRIBUTION = %w[CC-BY-2.5].freeze
+
+    FILE_LEVEL = %w[MPL-2.0].freeze
 
     SHARED_LIBRARY = %w[LGPL-2.1-only LGPL-2.1-or-later LGPL-3.0-only LGPL-3.0-or-later].freeze
-    SOURCE_OFFER = %w[CPL-1.0].freeze
+    SOURCE_OFFER = %w[GPL-1.0-or-later GPL-2.0-or-later].freeze
 
-    EXCEPTIONS = %w[Bison-exception-2.2 GCC-exception-3.1 LLVM-exception].freeze
+    EXCEPTIONS = %w[Bison-exception-2.2 GCC-exception-2.0 GCC-exception-3.1 LLVM-exception].freeze
 
     ALIASES = { "BSDL" => "BSD-2-Clause", "PSFL" => "PSF-2.0" }.freeze
 
-    CATEGORIES = %i[notice_only file_level source_offer shared_library forbidden].freeze
+    CATEGORIES = %i[notice_only attribution file_level shared_library source_offer forbidden].freeze
+
+    DEFAULT = %i[notice_only].freeze
+
+    OPT_IN = %i[notice_only attribution file_level shared_library source_offer].freeze
 
     def self.category(expression)
       Expression.new(expression).category
+    end
+
+    def self.allowed?(expression, opt_in:)
+      (opt_in ? OPT_IN : DEFAULT).include?(category(expression))
     end
 
     def self.notice_only?(expression)
@@ -104,6 +105,7 @@ module Outfit
       private def classify(id)
         id = ALIASES.fetch(id, id)
         return :notice_only if NOTICE_ONLY.include?(id)
+        return :attribution if ATTRIBUTION.include?(id)
         return :file_level if FILE_LEVEL.include?(id)
         return :source_offer if SOURCE_OFFER.include?(id)
         return :shared_library if SHARED_LIBRARY.include?(id)

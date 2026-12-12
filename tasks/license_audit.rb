@@ -139,8 +139,7 @@ class LicenseAudit
   end
 
   # The license policy's verdict on an SPDX license expression
-  # (Outfit::LicensePolicy): one of :notice_only, :file_level,
-  # :source_offer, :shared_library, or :forbidden.
+  # (Outfit::LicensePolicy): one of Outfit::LicensePolicy::CATEGORIES.
   def self.category(expression)
     Outfit::LicensePolicy.category(expression)
   end
