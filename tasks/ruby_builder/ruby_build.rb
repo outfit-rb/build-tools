@@ -126,9 +126,7 @@ class RubyBuilder
       logged("ruby-make", "make", "-j#{Etc.nprocessors}", *@make_options, chdir: source, env:)
       logged("ruby-install", "make", "install-nodoc", *@make_options, chdir: source, env:)
       ca = @pins.fetch("ca-certificates")
-      bundle = bundle(prefix)
-      FileUtils.mkdir_p(File.dirname(bundle))
-      FileUtils.cp(@builder.fetch(ca.fetch("url"), ca.fetch("sha256")), bundle)
+      CaBundle.write(@builder.fetch(ca.fetch("url"), ca.fetch("sha256")), bundle(prefix))
       @certificates.edit_ruby(File.join(prefix, "lib", "ruby"))
       prefix
     end

@@ -421,13 +421,12 @@ class RubyBuilder
       prefix
     end
 
-    # Copies the pinned CA certificates into the folder +libexec+ as
-    # cert.pem, where a desktop ruby keeps rv-ruby's copy of the same
-    # file and openssl.rb points OpenSSL (Certificates).
+    # Writes the pinned CA bundle into the folder +libexec+ as cert.pem
+    # (CaBundle), where a desktop ruby keeps the same bundle and
+    # openssl.rb points OpenSSL (Certificates).
     private def copy_certificates(libexec)
       certificates = pin("ca-certificates")
-      FileUtils.mkdir_p(libexec)
-      FileUtils.cp(@builder.fetch(certificates.fetch("url"), certificates.fetch("sha256")), File.join(libexec, "cert.pem"))
+      CaBundle.write(@builder.fetch(certificates.fetch("url"), certificates.fetch("sha256")), File.join(libexec, "cert.pem"))
     end
 
     # A file in the build folder that a command's output goes to.

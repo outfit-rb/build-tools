@@ -38,6 +38,7 @@ class RubyBuilder
         tasks/ruby_archive.rb
         tasks/ruby_builder.rb
         tasks/ruby_builder/built_ruby.rb
+        tasks/ruby_builder/ca_bundle.rb
         tasks/ruby_builder/certificates.rb
         tasks/ruby_builder/linux.rb
         tasks/ruby_builder/mobile.rb
