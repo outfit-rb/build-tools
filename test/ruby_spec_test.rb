@@ -150,6 +150,22 @@ class RubySpecTest < Minitest::Test
     end
   end
 
+  # A Windows ruby's program is bin/ruby.exe, on whichever computer the
+  # check unpacks it.
+  def test_the_program_of_a_windows_ruby_is_ruby_exe
+    Dir.mktmpdir do |root|
+      sources = { "ruby" => { "version" => "4.1.0" } }
+      FileUtils.mkdir_p(File.join(root, "pack", "ruby-x86_64_windows", "bin"))
+      File.write(File.join(root, "pack", "ruby-x86_64_windows", "bin", "ruby.exe"), "x86_64_windows")
+      FileUtils.mkdir_p(File.join(root, "tmp", "ruby"))
+      Outfit::Archive.pack(File.join(root, "pack", "ruby-x86_64_windows"), to: File.join(root, "tmp", "ruby", "ruby-4.1.0.x86_64_windows.tar.gz"))
+
+      program = RubySpec.program("x64-mingw-ucrt", sources, root:, work: File.join(root, "work"))
+
+      assert_equal "x86_64_windows", File.read(program)
+    end
+  end
+
   def test_every_directory_of_ruby_spec_runs
     assert_equal %w[command_line core language library optional security], RubySpec::DIRECTORIES.sort
   end

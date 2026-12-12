@@ -158,11 +158,12 @@ module RubySpec
   # The program of +platform+'s ruby, or with +opt_in+ its opt-in ruby's,
   # unpacked from its archive in +root+'s tmp/ruby, where the build left
   # it, into +work+. +sources+ holds the pins, which name the version of
-  # Ruby its archive is named for.
+  # Ruby its archive is named for. A Windows ruby's program is ruby.exe,
+  # whichever computer unpacks it.
   def self.program(platform, sources, root:, work:, opt_in: false)
     archive = File.join(root, "tmp", "ruby", ReleaseName.assets(ReleaseName.ruby_version(sources), platform, opt_in:).fetch(:archive))
     Outfit::Archive.unpack(archive, into: File.join(work, "ruby"))
-    program = Gem.win_platform? ? "ruby.exe" : "ruby"
+    program = Outfit::Platform.find(platform).windows? ? "ruby.exe" : "ruby"
     File.join(work, "ruby", ReleaseName.folder(platform, opt_in:), "bin", program)
   end
 
