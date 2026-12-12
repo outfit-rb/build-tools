@@ -4,6 +4,7 @@ require "tmpdir"
 require_relative "test_helper"
 require_relative "support/loopback_server"
 require_relative "support/msys2_databases"
+require_relative "support/webpki_crates"
 require_relative "../tasks/pin_move"
 
 # The move of a pin the watch found behind, on small checkouts written
@@ -350,6 +351,69 @@ class PinMoveTest < Minitest::Test
       error = assert_raises(PinMove::Error) { move.call(finding("ca-certificates", "1.0.0", "1.0.1")) }
 
       assert_equal "#{CRATES} lists no SHA-256 for 1.0.1", error.message
+    end
+  end
+
+  CRATE_LICENSES = <<~YAML
+    components:
+      - id: ca-certificates
+        version: 1.0.0
+        download: https://static.crates.io/crates/webpki-root-certs/webpki-root-certs-1.0.0.crate
+        files: ["{prefix}libexec/cert.pem"]
+        sha256:
+          "{prefix}libexec/cert.pem": #{'b0' * 32}
+      - id: ca-certificates-windows
+        version: 1.0.0
+        download: https://static.crates.io/crates/webpki-root-certs/webpki-root-certs-1.0.0.crate
+        files: ["{prefix}lib/ruby/{abi}/etc/ssl/cert.pem"]
+        sha256:
+          "{prefix}lib/ruby/{abi}/etc/ssl/cert.pem": #{'b0' * 32}
+  YAML
+  CRATE_FIXTURE = "test/fixtures/ca-bundle.pem"
+
+  # A ruby holds the bundle made from the crate (RubyBuilder::CaBundle),
+  # not the crate, so the SHA-256 the license map records for each
+  # ruby's file, and the fixture the audit tests write there, are the
+  # bundle's.
+  def test_a_move_of_a_pin_whose_file_a_ruby_makes_leaves_each_sha256_and_fixture_those_of_what_it_makes
+    crate = WebpkiCrates.crate("1.0.1", { "Example Root CA" => WebpkiCrates.certificate("Example Root CA") })
+    url = "https://static.crates.io/crates/webpki-root-certs/webpki-root-certs-1.0.1.crate"
+    answers = Answers.new(CRATES => crates_index("1.0.0" => "c0" * 32, "1.0.1" => Digest::SHA256.hexdigest(crate)), url => crate)
+    checkout("inputs/sources.yml" => CRATE_SOURCES, "inputs/licenses.yml" => CRATE_LICENSES, CRATE_FIXTURE => "old bundle\n") do |root|
+      entry = CRATE.merge("made" => "ca-bundle", "fixtures" => [CRATE_FIXTURE], "licenses" => %w[ca-certificates ca-certificates-windows])
+      move = mover(root, answers, "ca-certificates" => entry)
+      move.call(finding("ca-certificates", "1.0.0", "1.0.1"))
+      bundle = RubyBuilder::CaBundle.pem(crate)
+
+      assert_equal CRATE_LICENSES.gsub("1.0.0", "1.0.1").gsub("b0" * 32, Digest::SHA256.hexdigest(bundle)), move.read("inputs/licenses.yml")
+      assert_equal bundle, move.read(CRATE_FIXTURE)
+    end
+  end
+
+  # A caller holds none of build-tools' fixtures (PinWatch.calling), and
+  # its license map still records what each ruby holds.
+  def test_a_callers_move_of_a_pin_whose_file_a_ruby_makes_needs_no_fixture
+    crate = WebpkiCrates.crate("1.0.1", { "Example Root CA" => WebpkiCrates.certificate("Example Root CA") })
+    url = "https://static.crates.io/crates/webpki-root-certs/webpki-root-certs-1.0.1.crate"
+    answers = Answers.new(CRATES => crates_index("1.0.1" => Digest::SHA256.hexdigest(crate)), url => crate)
+    checkout("inputs/sources.yml" => CRATE_SOURCES, "inputs/licenses.yml" => CRATE_LICENSES) do |root|
+      entry = PinWatch.calling(CRATE.merge("made" => "ca-bundle", "fixtures" => [CRATE_FIXTURE], "licenses" => ["ca-certificates"]))
+      move = PinMove.new(root, { "ca-certificates" => entry }, answers)
+      changed = move.call(finding("ca-certificates", "1.0.0", "1.0.1"))
+
+      assert_equal %w[inputs/licenses.yml inputs/sources.yml], changed.keys.sort
+      assert_includes move.read("inputs/licenses.yml"), "\"{prefix}libexec/cert.pem\": #{Digest::SHA256.hexdigest(RubyBuilder::CaBundle.pem(crate))}\n"
+    end
+  end
+
+  def test_a_move_refuses_a_file_to_make_from_whose_bytes_are_not_the_sha256_upstream_records
+    url = "https://static.crates.io/crates/webpki-root-certs/webpki-root-certs-1.0.1.crate"
+    answers = Answers.new(CRATES => crates_index("1.0.1" => "c1" * 32), url => "other bytes")
+    checkout("inputs/sources.yml" => CRATE_SOURCES, "inputs/licenses.yml" => CRATE_LICENSES) do |root|
+      move = mover(root, answers, "ca-certificates" => CRATE.merge("made" => "ca-bundle", "licenses" => ["ca-certificates"]))
+
+      assert_raises(PinMove::Error) { move.call(finding("ca-certificates", "1.0.0", "1.0.1")) }
+      assert_empty move.texts
     end
   end
 

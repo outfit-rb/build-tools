@@ -85,11 +85,17 @@
 #   Docker Hub's).
 # keep: keys beside a moved URL that do not depend on the version, which
 #   the move leaves as they are. Any other key stops the move.
-# fixtures: the files of the checkout that hold the bytes of the pin's
-#   file, which tests write where a ruby holds it and the license
-#   audit holds to the SHA-256 its entry pins. The move replaces each
-#   with the file the pin's new URL serves, once its SHA-256 is the one
-#   the pin records.
+# made: for a pin whose file no ruby holds as it is, how a ruby makes
+#   the file it holds from it: ca-bundle, the PEM bundle that
+#   RubyBuilder::CaBundle makes of a crate of webpki-root-certs. The
+#   move rewrites each SHA-256 that the entries of licenses record as
+#   the SHA-256 of what it makes from the pin's new file.
+# fixtures: the files of the checkout that hold the bytes of the file a
+#   ruby holds from the pin's file (that file, or what made makes of
+#   it), which tests write where a ruby holds it and the license audit
+#   holds to the SHA-256 its entry records. The move replaces each with
+#   the file the pin's new URL serves, or what made makes of it, once
+#   its SHA-256 is the one the pin records.
 # verified: for a pin whose release Gradle checks against verification
 #   metadata kept in the checkout, each metadata file's path with the
 #   components ("group:name") that file must hold at the new version.

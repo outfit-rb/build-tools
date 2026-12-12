@@ -4,6 +4,7 @@ require "fileutils"
 require_relative "changelog"
 require_relative "pin_hold"
 require_relative "pin_watch"
+require_relative "ruby_builder/ca_bundle"
 require_relative "../lib/outfit/error"
 
 # Moves the pins the watch found behind to upstream's newer release.
@@ -47,6 +48,10 @@ class PinMove
 
   # The file that lists each upstream and its hold.
   UPSTREAMS = "inputs/upstreams.yml"
+
+  # How a ruby makes the file it holds from the bytes of a pin's file, by
+  # the name an upstream's made gives it.
+  MAKERS = { "ca-bundle" => RubyBuilder::CaBundle.method(:pem) }.freeze
 
   # What a move wrote: each file's text, by its path.
   attr_reader :texts
@@ -120,7 +125,7 @@ class PinMove
   private def versions(name, entry, upstream, from, to, changed)
     parts(entry, upstream, from, to).each do |part, named, old, new|
       swaps = move_sources(named, part, old, new, changed)
-      fixtures(part, changed)
+      swaps = swaps.merge(made(part, held(part, changed)))
       licenses(part, named, old, new, swaps, changed)
       part.fetch("also", {}).each { |path, patterns| write(path, also(read(path), path, patterns, swaps, old, new), changed) }
       from, to = old, new
@@ -245,20 +250,36 @@ class PinMove
     swaps
   end
 
-  # Replaces each file of the entry's fixtures with the file its pin now
-  # names, which a test writes where a ruby holds that file, and the
-  # license audit holds to the SHA-256 the pin records. The bytes must be
-  # those the pin's SHA-256 records, which the move has just taken from
-  # upstream.
-  private def fixtures(entry, changed)
+  # The file a ruby holds from the file the entry's pin now names: that
+  # file, or what the entry's made makes of it. Each of the entry's
+  # fixtures, which a test writes where a ruby holds the file, and the
+  # license audit holds to the SHA-256 the license map records, becomes
+  # it. The pin's file must be the one whose SHA-256 the move has just
+  # taken from upstream. Nil when the entry has neither fixtures nor
+  # made.
+  private def held(entry, changed)
     paths = entry.fetch("fixtures", [])
-    return if paths.empty?
+    return if paths.empty? && !entry["made"]
 
     pin = YAML.safe_load(read("inputs/sources.yml")).dig(*entry.fetch("pins").first.split("."))
     bytes = @fetch.call(pin.fetch("url")).b
     raise Error, "#{pin.fetch('url')} is not the file whose SHA-256 upstream records as #{pin.fetch('sha256')}" unless Digest::SHA256.hexdigest(bytes) == pin.fetch("sha256")
 
+    bytes = MAKERS.fetch(entry["made"]).call(bytes).b if entry["made"]
     paths.each { |path| changed[path] = @texts[path] = bytes }
+    bytes
+  end
+
+  # For an entry whose made makes the file a ruby holds, each SHA-256 the
+  # license map records for a file of the entries of its licenses, with
+  # that of +bytes+, the file made from the new pin: the move of the
+  # pin's own SHA-256 leaves those, which are of what the old pin made.
+  private def made(entry, bytes)
+    return {} unless entry["made"]
+
+    ids = entry.fetch("licenses", [])
+    recorded = YAML.safe_load(read("inputs/licenses.yml")).fetch("components").select { |component| ids.include?(component.fetch("id")) }
+    recorded.flat_map { |component| component.fetch("sha256", {}).values }.to_h { |sha256| [sha256, Digest::SHA256.hexdigest(bytes)] }
   end
 
   # Every mapping under +node+ with a URL.
