@@ -784,6 +784,37 @@ class LicenseAuditTest < Minitest::Test
     assert_empty audit_with_legal([ONIGMO, WIN32, BENCHMARKS]).violations.map(&:to_s)
   end
 
+  # NOTICES.txt carries the text of every license and exception the SBOM
+  # names, from the file inputs/licenses.yml's texts gives it; a license
+  # with none keeps the ruby from shipping.
+  def test_notices_carry_the_text_of_every_license_the_ruby_holds
+    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0", opt_in: true, readers: TestReaders.all)
+    report = audit_run.call
+    notices = LicenseAudit::Notices.new(report, origin: ORIGIN, map: audit_run.map, version: audit_run.ruby_version, legal: LEGAL)
+    gpl = File.read(File.join(LicenseAudit::Notices::NOTICES, "licenses", "GPL-3.0-or-later.txt"))
+
+    assert_includes notices.text, "=== licenses/GPL-3.0-or-later.txt\n\n#{gpl.strip}\n"
+    assert_includes notices.text, "=== licenses/LicenseRef-public-domain.txt\n"
+    assert_empty notices.missing_texts
+    assert_includes notices.text, "License text: licenses/GCC-exception-3.1.txt, licenses/GPL-3.0-or-later.txt, below"
+
+    map = audit_run.map.merge("texts" => audit_run.map.fetch("texts").except("GCC-exception-3.1"))
+    unmapped = LicenseAudit::Notices.new(report, origin: ORIGIN, map:, version: audit_run.ruby_version, legal: LEGAL)
+    assert_includes LicenseAudit.problems(report, unmapped), "missing-text: GCC-exception-3.1 has no text in inputs/licenses.yml's texts"
+    gone = audit_run.map.merge("texts" => audit_run.map.fetch("texts").merge("GCC-exception-3.1" => "licenses/gone.txt"))
+    assert_equal ["GCC-exception-3.1"], LicenseAudit::Notices.new(report, origin: ORIGIN, map: gone, version: audit_run.ruby_version, legal: LEGAL).missing_texts
+  end
+
+  # A license SPDX's list doesn't name is a LicenseRef, whose full text
+  # the SBOM carries (SPDX 2.3, section 10).
+  def test_the_sbom_carries_the_text_of_each_license_spdx_does_not_list
+    sbom = LicenseAudit::Spdx.new(audit, origin: ORIGIN, created: Time.utc(2026, 12, 12)).to_h
+    extracted = sbom.fetch("hasExtractedLicensingInfos").to_h { |info| [info.fetch("licenseId"), info.fetch("extractedText")] }
+
+    assert_equal File.read(File.join(LicenseAudit::Notices::NOTICES, "licenses", "LicenseRef-public-domain.txt")), extracted.fetch("LicenseRef-public-domain")
+    assert_includes sbom.fetch("files").map { |file| file.fetch("licenseConcluded") }.join(" "), "LicenseRef-public-domain"
+  end
+
   # Code that Ruby's LEGAL lists is judged by the policy as any
   # component is.
   def test_the_policy_judges_the_code_rubys_legal_lists

@@ -137,10 +137,12 @@ class LicenseAudit
   end
 
   # Everything that keeps the audited tree from shipping, as lines: each
-  # of +report+'s violations, and each component whose license text
-  # +notices+ cannot find, which NOTICES.txt could not carry.
+  # of +report+'s violations, each component whose license text +notices+
+  # cannot find, and each license the ruby holds whose text inputs/licenses.yml's
+  # texts doesn't give, which NOTICES.txt could not carry.
   def self.problems(report, notices)
-    report.violations.map(&:to_s) + notices.missing.map { |id| "missing-notice: #{id} has no license text in inputs/notices/ or its gem" }
+    report.violations.map(&:to_s) + notices.missing.map { |id| "missing-notice: #{id} has no license text in inputs/notices/ or its gem" } +
+      notices.missing_texts.map { |id| "missing-text: #{id} has no text in inputs/licenses.yml's texts" }
   end
 
   # The license policy's verdict on an SPDX license expression
@@ -517,6 +519,7 @@ require_relative "license_audit/report"
 require_relative "license_audit/violation"
 require_relative "license_audit/spdx"
 require_relative "license_audit/notices"
+require_relative "license_audit/texts"
 require_relative "license_audit/source_bundle"
 require_relative "license_audit/cli"
 

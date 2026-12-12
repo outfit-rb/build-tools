@@ -20,6 +20,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** each ruby's `NOTICES.txt` carries the text of every license and exception its SBOM names, and its SBOM gives, as each `LicenseRef-` license's `extractedText` in `hasExtractedLicensingInfos`, that license's full text. A caller's `licenses.yml` gives, as `texts`, the file of its `notices/` that holds the text of each license and exception its components, their `legal` parts, and the gems in a ruby are under, by identifier, or `ruby/LEGAL` for Ruby's `LEGAL`, as this repository's does, with the texts it adds in `notices/licenses/`; the license audit fails a ruby under a license whose text `texts` doesn't give. A component's entry in `NOTICES.txt` names the files of those texts where its folder of notices gave none: for GCC's runtime library, the texts of the GPL and its runtime library exception, where it said none was required.
+
 ## [0.13.0] - 2026-12-12
 
 ### Changed

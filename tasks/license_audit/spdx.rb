@@ -26,8 +26,13 @@ class LicenseAudit
     # The SPDXID of the ruby's own package (#ruby_package).
     RUBY_ID = "SPDXRef-Outfit-ruby"
 
-    def initialize(report, origin:, created: Time.at(Integer(ENV.fetch("SOURCE_DATE_EPOCH", Time.now.to_i.to_s))).utc)
+    # +texts+ (Texts) gives the full text of each license SPDX's list
+    # doesn't name, a LicenseRef.
+    def initialize(report, origin:, texts: Texts.new(YAML.safe_load_file(MAP), legal: ""),
+      created: Time.at(Integer(ENV.fetch("SOURCE_DATE_EPOCH", Time.now.to_i.to_s))).utc
+    )
       @report = report
+      @texts = texts
       @origin = origin
       @commit = origin.commit
       @created = created
@@ -108,12 +113,8 @@ class LicenseAudit
     end
 
     private def extracted(present)
-      present.flat_map { |component| component.license.scan(/LicenseRef-[A-Za-z0-9.-]+/) }.uniq.sort.map do |id|
-        {
-          "licenseId" => id,
-          "name" => id.delete_prefix("LicenseRef-"),
-          "extractedText" => "See notices/ in the ruby, which holds this license's text.",
-        }
+      present.flat_map { |component| Outfit::LicensePolicy.ids(@report.license_declared(component)) }.uniq.sort.grep(/\ALicenseRef-/).map do |id|
+        { "licenseId" => id, "name" => id.delete_prefix("LicenseRef-"), "extractedText" => @texts.text(id).to_s }
       end
     end
 

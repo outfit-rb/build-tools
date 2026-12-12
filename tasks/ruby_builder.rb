@@ -273,7 +273,7 @@ class RubyBuilder
 
     FileUtils.mkdir_p(File.join(stage, "notices"))
     File.write(File.join(stage, "notices", "NOTICES.txt"), notices.text)
-    File.write(File.join(stage, "notices", "sbom.spdx.json"), "#{JSON.pretty_generate(LicenseAudit::Spdx.new(report, origin:).to_h)}\n")
+    File.write(File.join(stage, "notices", "sbom.spdx.json"), "#{JSON.pretty_generate(LicenseAudit::Spdx.new(report, origin:, texts: LicenseAudit::Texts.new(audit.map, legal:)).to_h)}\n")
     puts "#{platform}: #{report.owners.size} files in #{report.present.size} components meet the license policy"
     report
   end

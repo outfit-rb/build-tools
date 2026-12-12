@@ -1049,6 +1049,48 @@ components:
       - files: ["{prefix}bin/{libc++,libunwind}.dll"]
         evidence: llvm-project-23.1.7.src/
 
+# The text of each license and exception the components above, their
+# legal parts, and the gems a ruby holds are under, by identifier: the
+# file of inputs/notices/ that holds it, FOLDER/FILE, or ruby/LEGAL, the
+# LEGAL of the Ruby source a ruby is built from, which quotes the text of
+# many licenses of the code it lists. A ruby's NOTICES.txt carries each
+# text, its SBOM each LicenseRef's, and the license audit refuses a ruby
+# under a license this list gives no text for. licenses/ holds the texts
+# of SPDX's license list 3.29.0 for the licenses no other file holds,
+# and the text of each LicenseRef: Ruby's LEGAL's statement and the JIS X
+# 0213 tables' grant, as LEGAL gives them, and the notice of Unicode's
+# GB2312.TXT, from which the GB tables were made.
+texts:
+  Apache-2.0: openssl/LICENSE.txt
+  Artistic-1.0-Perl: licenses/Artistic-1.0-Perl.txt
+  BSD-2-Clause: ruby/BSDL
+  BSD-3-Clause: ruby/LEGAL
+  BSL-1.0: ruby/LEGAL
+  Bison-exception-2.2: ruby/LEGAL
+  CC0-1.0: blake3/LICENSE_CC0
+  CDLA-Permissive-2.0: ca-certificates/CDLA-Permissive-2.0.txt
+  dtoa: ruby/LEGAL
+  GCC-exception-3.1: licenses/GCC-exception-3.1.txt
+  GPL-1.0-or-later: licenses/GPL-1.0-or-later.txt
+  GPL-3.0-or-later: licenses/GPL-3.0-or-later.txt
+  HPND-Markus-Kuhn: ruby/LEGAL
+  ICU: icu-data/LICENSE
+  ISC: ruby/LEGAL
+  LGPL-2.1-or-later: glibc/COPYING.LIB
+  LLVM-exception: blake3/LICENSE_A2LLVM
+  LicenseRef-MinGW-w64-runtime: mingw-w64/COPYING.MinGW-w64-runtime.txt
+  LicenseRef-public-domain: licenses/LicenseRef-public-domain.txt
+  LicenseRef-Unicode-mapping-files: licenses/LicenseRef-Unicode-mapping-files.txt
+  LicenseRef-X0213-tables: licenses/LicenseRef-X0213-tables.txt
+  MIT: ruby/LEGAL
+  MIT-0: outfit/LICENSE
+  OFL-1.1: licenses/OFL-1.1.txt
+  PSF-2.0: licenses/PSF-2.0.txt
+  Ruby: ruby/COPYING
+  Ruby-pty: ruby/LEGAL
+  Unicode-3.0: icu-data/LICENSE
+  Zlib: zlib/LICENSE
+
 # Gems whose files hold more than their specification says: another
 # license, or a license text the gem's own files do not carry (a
 # default gem's code is in lib/ruby/{abi}, and its license file is not).

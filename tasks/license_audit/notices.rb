@@ -49,6 +49,19 @@ class LicenseAudit
       @map = map
       @legal = legal
       @notices = notices
+      @texts = Texts.new(map, legal:, notices:)
+    end
+
+    # The licenses and exceptions the ruby holds, whose text inputs/licenses.yml's
+    # texts doesn't give.
+    def missing_texts
+      held.reject { |id| @texts.path(id) }
+    end
+
+    # Each license and exception identifier the ruby's components and
+    # their parts are under.
+    private def held
+      @report.present.flat_map { |component| Outfit::LicensePolicy.ids(@report.license_declared(component)) }.uniq.sort
     end
 
     # The ids of the components present whose license text is nowhere.
@@ -140,9 +153,9 @@ class LicenseAudit
     private def license_text(component)
       return "#{Array(component.notice).join('/, ')}/, below" if component.notice
       return gem_text(component) if component.gem_dir
-      return "none required (#{component.license})" if component.license.include?(" WITH ")
 
-      nil
+      paths = Outfit::LicensePolicy.ids(component.license).map { |id| @texts.path(id) }
+      "#{paths.join(', ')}, below" if paths.all?
     end
 
     private def gem_text(component)
@@ -309,12 +322,16 @@ class LicenseAudit
       PUBLISHED
     end
 
+    # The texts of each folder of notices a component names, and then the
+    # text of each license the ruby holds that those don't include
+    # (Texts).
     private def texts(present)
       folders = present.flat_map { |component| Array(component.notice) }.uniq.sort
       gem_folders = present.filter_map { |component| component.gem_dir && @map.fetch("gems", {}).dig(component.name[/\A\S+/], "notice") }
-      (folders + gem_folders).uniq.flat_map do |folder|
-        notice_texts(folder).map { |name, text| "=== #{folder}/#{name}\n\n#{text.strip}\n" }
-      end
+      given = (folders + gem_folders).uniq.flat_map { |folder| notice_texts(folder).map { |name, text| ["#{folder}/#{name}", text] } }
+      shown = given.map(&:first)
+      licenses = held.filter_map { |id| (path = @texts.path(id)) && !shown.include?(path) && [path, @texts.text(id).to_s] }.uniq(&:first)
+      (given + licenses).map { |path, text| "=== #{path}\n\n#{text.strip}\n" }
     end
 
     # The license texts in +folder+ of the notices, by file name, and in
