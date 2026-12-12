@@ -61,7 +61,8 @@ module Outfit
     # the library if its user can replace it (the LGPL): allowed in an
     # opt-in ruby for a component that ships as its own shared library,
     # with its source published, or that is linked into another component
-    # whose source Outfit publishes too.
+    # whose source Outfit publishes too, or whose object code the ruby
+    # carries beside the library's source.
     SHARED_LIBRARY: Array[String]
     # Licenses licensing.md rules "opt-in only" that ask whoever
     # distributes a binary for its source (GPL-2.0-or-later, section 3):

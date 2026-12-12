@@ -190,6 +190,16 @@ class RubyBuilderTest < Minitest::Test
     assert_equal "ruby-ios_optin", RubyBuilder.new(platform: RubyBuilder.platform("ios"), opt_in: true).top
   end
 
+  # Only a glibc Linux ruby gives a program's object code for relinking
+  # (RubyBuilder::Linux#relink): no other recipe links LGPL code into a
+  # program, and an opt-in ruby made of its default ruby's files holds none.
+  def test_no_ruby_but_a_glibc_linux_one_gives_object_code_to_link_again
+    darwin = Outfit::Platform.find("arm64-darwin")
+
+    assert_empty RubyBuilder.new(platform: darwin).recipe.relink("stage")
+    assert_empty RubyBuilder.new(platform: darwin, opt_in: true).recipe.relink("stage")
+  end
+
   # An opt-in ruby that holds what its platform's default ruby holds is
   # that ruby's files, from the default ruby's archive: its recipe
   # builds the default ruby, or reuses it, and Ruby is compiled once.
@@ -1087,6 +1097,74 @@ class RubyBuilderTest < Minitest::Test
       end
       assert_equal "these need a glibc newer than 2.28, the floor of aarch64-linux apps: bin/ruby (2.34)", error.message
     end
+  end
+
+  # Answers what a glibc ruby's build asks of its computer while it links
+  # bin/ruby again (RubyBuilder::Linux#relink): the ruby's RbConfig, the
+  # description each bin/ruby prints, rpm's version of glibc-devel; and
+  # records each command it runs.
+  class RelinkComputer
+    attr_reader :platform, :ran, :sources
+    attr_accessor :relinked
+
+    def initialize(platform, opt_in: false, glibc: "2.28-1")
+      @platform = Outfit::Platform.find(platform)
+      @opt_in = opt_in
+      @glibc = glibc
+      @sources = { "glibc" => { "version" => "2.28-1" } }
+      @ran = []
+      @relinked = "ruby 4.1.0"
+    end
+
+    def opt_in? = @opt_in
+    def cc = "gcc"
+
+    def run(*command, chdir: nil)
+      @ran << [*command, { chdir: }]
+    end
+
+    def capture(*command)
+      case command
+      in [%r{bin/ruby\z}, "-e", /RbConfig/] then "-L. -L/build/stage/lib -static-libgcc -Wl,-z,now -Wl,--no-as-needed\n-lrt -lrt -ldl -lm\n"
+      in [%r{bin/ruby\z}, "-e", "print RUBY_DESCRIPTION"] then "ruby 4.1.0"
+      in [/ruby-relinked\z/, "-e", "print RUBY_DESCRIPTION"] then relinked
+      in ["rpm", "-q", "--queryformat", "%{VERSION}-%{RELEASE}", "glibc-devel"] then "#{@glibc}\n"
+      end
+    end
+  end
+
+  # A glibc ruby gives the rest of bin/ruby's object code, main.o, and the
+  # link that makes bin/ruby of it with the ruby's libruby, which the build
+  # proves by linking it so and running what it made.
+  def test_a_glibc_ruby_links_bin_ruby_again_from_its_object_code
+    Dir.mktmpdir do |dir|
+      computer = RelinkComputer.new("x86_64-linux")
+      recipe = RubyBuilder::Linux.new(builder: computer, build_dir: dir)
+      recipe.instance_variable_set(:@built, Built.new(File.join(dir, "built")))
+      stage = File.join(dir, "stage")
+
+      relink = recipe.relink(stage).fetch("bin/ruby")
+
+      assert_equal [File.join(dir, "built", "sources", "ruby", "main.o")], relink.objects
+      assert_equal %w[-pie -static-libgcc -Wl,-z,now -Wl,--no-as-needed], relink.flags
+      assert_equal %w[-Llib -lruby -lrt -ldl -lm -Wl,--disable-new-dtags,-rpath,$ORIGIN/../lib], relink.libraries
+      assert_equal [["gcc", *relink.flags, *relink.objects, *relink.libraries, "-o", "bin/ruby-relinked", { chdir: stage }]], computer.ran
+      computer.relinked = "ruby 4.0.0"
+      error = assert_raises(RuntimeError) { recipe.relink(stage) }
+      assert_includes error.message, "printed \"ruby 4.0.0\", not \"ruby 4.1.0\""
+    end
+  end
+
+  # A ruby that carries glibc's source holds the start code of the glibc
+  # it is linked against, so its build fails unless the two are the same
+  # build of glibc; a ruby that carries none asks nothing.
+  def test_a_ruby_that_carries_glibcs_source_is_built_against_that_glibc
+    map = { "components" => [{ "id" => "glibc", "platforms" => ["aarch64-linux"], "opt_in" => true, "source" => "glibc" }] }
+
+    assert_nil RubyBuilder::Linux.check_glibc_source(RelinkComputer.new("aarch64-linux", opt_in: true), map:)
+    assert_nil RubyBuilder::Linux.check_glibc_source(RelinkComputer.new("aarch64-linux", glibc: "2.39-1"), map:)
+    error = assert_raises(RuntimeError) { RubyBuilder::Linux.check_glibc_source(RelinkComputer.new("aarch64-linux", opt_in: true, glibc: "2.28-2"), map:) }
+    assert_equal "aarch64-linux opt-in ruby is built against glibc 2.28-2, and would carry the source of glibc 2.28-1", error.message
   end
 
   # The frameworks the link command among +commands+, the one with

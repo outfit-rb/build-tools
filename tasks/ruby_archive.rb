@@ -64,9 +64,11 @@ class RubyArchive
 
   # What #ruby leaves in the build folder that a ruby copies from, as
   # paths relative to it: Ruby's prefix, #deps, #xcrypt where it links
-  # libxcrypt, and the source's list of bundled gems (#bundled_gems).
+  # libxcrypt, the source's list of bundled gems (#bundled_gems), and
+  # bin/ruby's own object code, which a ruby carries where the start
+  # code linked into bin/ruby is under the LGPL (RubyBuilder::Linux#relink).
   def outputs
-    ["ruby", "deps", *("libxcrypt-prefix" if xcrypt?), File.join("sources", "ruby", "gems", "bundled_gems")]
+    ["ruby", "deps", *("libxcrypt-prefix" if xcrypt?), File.join("sources", "ruby", "gems", "bundled_gems"), File.join("sources", "ruby", "main.o")]
   end
 
   # The folder #ruby builds in, which it empties first.

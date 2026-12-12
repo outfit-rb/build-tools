@@ -268,6 +268,79 @@ class LicenseAuditTest < Minitest::Test
     FileUtils.rm_rf(tree) if tree
   end
 
+  # An LGPL library may be linked into a program whose source Outfit does
+  # not publish when the ruby carries, beside the library's source, the
+  # rest of the program's object code, owned by the program's own
+  # component, so whoever receives it can link the program again with
+  # another copy of the library (LGPL-2.1, section 6(a)).
+  def test_an_lgpl_library_linked_into_a_program_whose_object_code_the_ruby_carries_passes
+    write("tools/linked-program", Binaries.elf(payload: "linked-program 1.0 linked-lgpl 2.0"))
+    objects = "notices/sources/linked-lgpl/relink/tools/linked-program"
+    program = LINKED.except("source").merge("files" => ["tools/linked-program", "#{objects}/*"], "binaries" => ["tools/linked-program", "#{objects}/*"])
+    without = audit_with([program, LINKED_LGPL])
+    write("#{objects}/main.o", Binaries.elf(payload: "main"))
+    report = audit_with([program, LINKED_LGPL])
+
+    assert_empty report.violations.map(&:to_s)
+    assert_includes without.violations.map { |violation| [violation.rule, violation.path] }, ["policy", "tools/linked-program"]
+  end
+
+  # The notices name each file LGPL code was linked into, where the rest
+  # of its object code is, and that the recipient may link it again with
+  # another build of that code, as they say a shared library may be
+  # replaced.
+  def test_notices_tell_the_recipient_how_to_link_a_program_again_with_the_lgpl_code_in_it
+    write("tools/linked-program", Binaries.elf(payload: "linked-program 1.0 linked-lgpl 2.0"))
+    objects = "notices/sources/linked-lgpl/relink/tools/linked-program"
+    write("#{objects}/main.o", Binaries.elf(payload: "main"))
+    write("notices/sources/linked-lgpl/linked-lgpl-2.0.tar.gz", "pretend source")
+    program = LINKED.except("source").merge("files" => ["tools/linked-program", "#{objects}/*"], "binaries" => ["tools/linked-program", "#{objects}/*"])
+    source = LINKED_LGPL.merge("id" => "linked-lgpl-source", "name" => "The LGPL library's source", "kind" => "source",
+      "files" => ["notices/sources/linked-lgpl/*"], "platforms" => ["x86_64-linux"]).except("embedded")
+    report = audit_with([program, LINKED_LGPL, source])
+    text = LicenseAudit::Notices.new(report, origin: ORIGIN, map: YAML.safe_load_file(LicenseAudit::MAP), version: "4.1.0", legal: LEGAL).text
+    lgpl = text[/^LIBRARIES UNDER THE GNU LESSER.*?(?=^LICENSE TEXTS)/m].to_s
+
+    assert_includes lgpl, "An LGPL library, version 2.0, is licensed under\nLGPL-2.1-only.\n"
+    assert_includes lgpl, "\n  tools/linked-program\n"
+    assert_includes lgpl, "\n  notices/sources/linked-lgpl/relink/\n"
+    assert_includes lgpl, "are in this ruby, in\n\n  notices/sources/linked-lgpl/\n"
+    refute_includes lgpl, "The LGPL library's source"
+    refute_includes text, "SOURCE THAT OUTFIT PUBLISHES"
+  end
+
+  # aarch64-linux's opt-in ruby, built against glibc 2.28, holds glibc's
+  # start code in bin/ruby, under the LGPL alone, so the map has it carry
+  # glibc's source and bin/ruby's object code, which is Ruby's; its default
+  # ruby holds neither.
+  def test_aarch64_linuxs_opt_in_ruby_holds_glibcs_start_code_only_beside_bin_rubys_object_code
+    Dir.mktmpdir do |tree|
+      files = {
+        "bin/ruby" => Binaries.elf(needed: %w[libc.so.6], payload: "#{RUST} ruby"),
+        "lib/ruby/4.1.0+5/set.rb" => "class Set; end\n",
+        "notices/sources/glibc/glibc-2.28-251.el8_10.53.src.rpm" => "pretend glibc",
+        "notices/sources/glibc/BUILD.txt" => "how\n",
+      }
+      files.each do |path, bytes|
+        FileUtils.mkdir_p(File.dirname(File.join(tree, path)))
+        File.binwrite(File.join(tree, path), bytes)
+      end
+      audit = -> (opt_in) { LicenseAudit.new(platform: "aarch64-linux", tree:, outfit: "0.0.0", opt_in:, readers: TestReaders.all).call }
+      without = audit.call(true)
+      FileUtils.mkdir_p(File.join(tree, "notices/sources/glibc/relink/bin/ruby"))
+      File.binwrite(File.join(tree, "notices/sources/glibc/relink/bin/ruby/main.o"), Binaries.elf(payload: "main"))
+      report = audit.call(true)
+      owners = report.owners.transform_values(&:id)
+
+      assert_includes rules(without), ["policy", "bin/ruby"]
+      refute_includes rules(report), ["policy", "bin/ruby"]
+      assert_equal "ruby", owners.fetch("notices/sources/glibc/relink/bin/ruby/main.o")
+      assert_equal "glibc-source", owners.fetch("notices/sources/glibc/glibc-2.28-251.el8_10.53.src.rpm")
+      assert_includes report.embedded_in(report.present.find { |component| component.id == "glibc-start-aarch64" }), "bin/ruby"
+      refute_includes audit.call(false).present.map(&:id), "glibc-start-aarch64"
+    end
+  end
+
   # An LGPL library linked into a component whose source Outfit does not
   # publish fails the policy.
   def test_an_lgpl_library_linked_into_a_component_whose_source_is_unpublished_fails
@@ -930,6 +1003,57 @@ class LicenseAuditTest < Minitest::Test
       assert_includes readme, "  libxcrypt/"
       assert_includes readme, "Built at: #{ORIGIN.url}"
       assert_includes File.read(File.join(top, "libxcrypt/BUILD.txt")), "in the build at\n#{ORIGIN.url},"
+    end
+  end
+
+  # glibc's start code, as aarch64-linux's opt-in ruby's map entry has
+  # it, linked into bin/ruby.
+  GLIBC_START = {
+    "id" => "glibc-start",
+    "name" => "glibc's start code",
+    "version" => "2.28-1",
+    "license" => "LGPL-2.1-or-later",
+    "kind" => "program",
+    "download" => "https://example.com/glibc-2.28-1.src.rpm",
+    "notice" => "glibc",
+    "source" => "glibc",
+    "ships" => "compiled into bin/ruby",
+    "platforms" => ["aarch64-linux"],
+    "opt_in" => true,
+    "embedded" => [{ "files" => ["bin/ruby"] }],
+  }.freeze
+
+  # A ruby that holds LGPL code linked into bin/ruby carries, beside that
+  # code's source, the rest of bin/ruby's object code and how to link
+  # bin/ruby again from it; the bundle a release publishes holds the
+  # ruby's own folder, whose object code no pin gives.
+  def test_the_source_bundle_carries_the_object_code_of_a_program_lgpl_code_is_linked_into
+    Dir.mktmpdir do |directory|
+      downloads = File.join(directory, "downloads")
+      in_download_cache(downloads, "glibc-2.28-1.src.rpm", "pretend glibc")
+      source = { "url" => "https://example.com/glibc-2.28-1.src.rpm", "sha256" => Digest::SHA256.hexdigest("pretend glibc") }
+      File.write(sources = File.join(directory, "sources.yml"), { "glibc" => { "version" => "2.28-1", "image" => "manylinux", "source" => source } }.to_yaml)
+      File.write(map = File.join(directory, "map.yml"), { "components" => [GLIBC_START] }.to_yaml)
+      File.write(object = File.join(directory, "main.o"), "object code")
+      relink = {
+"bin/ruby" => LicenseAudit::SourceBundle::Relink.new(objects: [object], flags: %w[-pie -static-libgcc],
+  libraries: %w[-Llib -lruby -Wl,--disable-new-dtags,-rpath,$ORIGIN/../lib]),
+}
+      bundle = LicenseAudit::SourceBundle.new(platform: "aarch64-linux", map:, sources:, downloads:, opt_in: true, origin: ORIGIN)
+      ruby = File.join(directory, "ruby")
+      bundle.copy_into(ruby, relink:)
+      folder = File.join(ruby, "notices/sources/glibc")
+      path = bundle.write(directory, version: "0.0.0", ruby:)
+      top = File.join(Outfit::Archive.unpack(path, into: File.join(directory, "unpacked")), "ruby-arm64_linux_optin-lgpl-sources")
+
+      assert_equal "object code", File.read(File.join(folder, "relink/bin/ruby/main.o"))
+      assert_equal "pretend glibc", File.read(File.join(folder, "glibc-2.28-1.src.rpm"))
+      assert_path_exists File.join(folder, "COPYING.LIB")
+      assert_includes File.read(File.join(folder, "BUILD.txt")), "sysdeps/aarch64/start.S of glibc 2.28"
+      assert_includes File.read(File.join(folder, "BUILD.txt")),
+        "gcc -pie -static-libgcc notices/sources/glibc/relink/bin/ruby/main.o -Llib -lruby -Wl,--disable-new-dtags,-rpath,\\$ORIGIN/../lib -o bin/ruby"
+      assert_equal Dir.glob("**/*", base: File.join(ruby, "notices/sources")).sort, Dir.glob("**/*", base: top).sort - ["README.txt"]
+      assert_raises(LicenseAudit::SourceBundle::Error) { bundle.write(File.join(directory, "elsewhere"), version: "0.0.0") }
     end
   end
 

@@ -20,6 +20,12 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Added
+
+- The opt-in `aarch64-linux` ruby that `rubies.yml` builds carries, in `notices/sources/glibc/`, the source RPM of the AlmaLinux build of glibc 2.28 whose start code its `bin/ruby` holds, under LGPL-2.1-or-later with no linking exception; the rest of `bin/ruby`'s object code, as `relink/bin/ruby/main.o`; and a `BUILD.txt` with the command that links `bin/ruby` again from that object code. Its `lgpl-sources.tar.gz` holds the same, and its notices name the start code, `bin/ruby`, and where the object code is. A caller's `pins` declares them, as this repository's do: the entries `glibc-start-aarch64` and `glibc-source` in `licenses.yml`, with the license text in `notices/glibc/`, and the source RPM as the `source` of `glibc` in `sources.yml`. Without them, the ruby holds the start code with neither. The build of a ruby whose license map has it carry glibc's source fails unless the glibc of its image is `glibc`'s `version`.
+- The build of each glibc Linux ruby links `bin/ruby` again from its object code, as such a `BUILD.txt` says, and fails unless the program it links runs.
+- The license audit admits LGPL code linked into a program when the ruby carries the rest of the program's object code beside that code's source, in `notices/sources/SOURCE/relink/PATH/`, and the component that owns the program owns that object code.
+
 ## [0.11.0] - 2026-12-12
 
 ### Changed

@@ -13,13 +13,16 @@ class LicenseAudit
   # The command line:
   #
   #   ruby tasks/license_audit.rb --platform PLATFORM [--opt-in] --tree DIR [--out DIR] [--write] [--expect FILE]
-  #   ruby tasks/license_audit.rb --platform PLATFORM [--opt-in] --sources DIR [--version VERSION]
+  #   ruby tasks/license_audit.rb --platform PLATFORM [--opt-in] --sources DIR [--tree DIR] [--version VERSION]
   #
   # The first audits the tree, prints what it found, writes the SBOM and
   # NOTICES into --out (and with --write into the tree's notices/), and
   # exits 1 on any violation, or, with --expect, on any difference from
   # the violations that file lists. The second writes the platform's LGPL
-  # source bundle into DIR. With --opt-in, the tree is the platform's
+  # source bundle into DIR: with --tree, the tree's notices/sources/, and
+  # without, the sources the pins name, which a ruby that holds LGPL code
+  # linked into a program can't do without (SourceBundle#write). With
+  # --opt-in, the tree is the platform's
   # opt-in ruby, and the bundle that ruby's. The bundle's file name has
   # the Ruby version that --version gives, or else the one the pins name.
   #
@@ -64,7 +67,7 @@ class LicenseAudit
 
     private def sources
       bundle = SourceBundle.new(platform: @options.fetch(:platform), sources: @pins, downloads: @downloads, opt_in: opt_in?)
-      path = bundle.write(@options.fetch(:sources), version:)
+      path = bundle.write(@options.fetch(:sources), version:, ruby: @options[:tree])
       @out.puts(path ? "Wrote #{path}" : "#{@options.fetch(:platform)} ships no LGPL library")
       0
     end

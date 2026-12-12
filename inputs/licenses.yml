@@ -521,6 +521,34 @@ components:
     files: ["{prefix}lib/libcrypt.a"]
     binaries: ["{prefix}lib/libcrypt.a"]
 
+  # glibc's start code for aarch64 (sysdeps/aarch64/start.S, in Scrt1.o),
+  # which GCC links into every program it links against glibc. glibc
+  # 2.28 offers it under LGPL-2.1-or-later and no linking exception,
+  # which glibc gave it in 2.37, so only aarch64-linux's opt-in ruby, built
+  # against glibc 2.28 (inputs/sources.yml, glibc), holds it; the default
+  # ruby is built against glibc 2.39. What else glibc 2.28 links into a
+  # program of a ruby, crti.o, crtn.o, and libc_nonshared.a's code, carries
+  # the exception, and csu/init.c's constant is no work the LGPL governs
+  # (outfit-rb/build-tools#62). The ruby carries glibc's source, and the
+  # rest of bin/ruby's object code, from which whoever receives it links
+  # bin/ruby again with modified start code (LGPL-2.1, section 6(a);
+  # LicenseAudit::SourceBundle). A Ruby archive (tasks/ruby_archive.rb)
+  # is built for a default ruby alone.
+  - id: glibc-start-aarch64
+    name: glibc's start code for aarch64 (sysdeps/aarch64/start.S), linked into bin/ruby
+    version: 2.28-251.el8_10.53
+    license: LGPL-2.1-or-later
+    kind: program
+    download: https://vault.almalinux.org/8.10/BaseOS/Source/Packages/glibc-2.28-251.el8_10.53.src.rpm
+    notice: glibc
+    source: glibc
+    ships: compiled into bin/ruby
+    platforms: [aarch64-linux]
+    opt_in: true
+    archive: false
+    embedded:
+      - files: [bin/ruby]
+
   - id: ca-certificates
     name: The Common CA Database's root certificates that Mozilla trusts for TLS, as rustls publishes them in webpki-root-certs
     version: 1.0.12
@@ -574,6 +602,21 @@ components:
     opt_in: true
     files: ["notices/sources/libxcrypt/**"]
 
+  - id: glibc-source
+    name: glibc's source code, as AlmaLinux built the glibc whose start code bin/ruby holds, and how bin/ruby was linked
+    version: 2.28-251.el8_10.53
+    license: LGPL-2.1-or-later
+    kind: source
+    download: https://vault.almalinux.org/8.10/BaseOS/Source/Packages/glibc-2.28-251.el8_10.53.src.rpm
+    notice: glibc
+    source: glibc
+    ships: notices/sources/glibc/, in every app
+    platforms: [aarch64-linux]
+    opt_in: true
+    archive: false
+    # bin/ruby's own object code, in relink/ below it, is Ruby's (ruby).
+    files: ["notices/sources/glibc/*"]
+
   # The release of Ruby that Outfit builds, everywhere
   # (inputs/sources.yml, musl-ruby), whose revision the pin watch writes
   # here when it moves the pins (inputs/upstreams.yml, ruby).
@@ -609,6 +652,10 @@ components:
       # or library (tasks/ruby_builder/ruby_description.rb), for whoever
       # takes the ruby to read without running it.
       - RUBY_DESCRIPTION
+      # bin/ruby's own object code, Ruby's main.c compiled, which a ruby
+      # carries beside the source of LGPL code linked into bin/ruby
+      # (LicenseAudit::SourceBundle.relink_folder).
+      - "notices/sources/*/relink/**"
     binaries:
       - "{prefix}bin/ruby"
       - "{prefix}bin/{ruby,rubyw}.exe"
@@ -617,6 +664,7 @@ components:
       - "{prefix}lib/lib*-ruby*.dll.a"
       - OutfittedRuby.xcframework/*/OutfittedRuby.framework/OutfittedRuby
       - OutfittedRuby.aar!jni/*/{libruby,librubyexe}.so
+      - "notices/sources/*/relink/**"
       # Ruby's own extensions, by name, so that a file nobody listed fails.
       # digest/crc32 is Ruby's own code: "a clean implementation derived
       # from the Wikipedia article" by its author, Jean Boussier, in the

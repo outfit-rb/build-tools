@@ -52,6 +52,7 @@ class RubyBuilderBuiltRubyTest < Minitest::Test
       File.join(archive.deps, "lib", "libffi.la") => "libdir='#{archive.deps}/lib'\n",
       File.join(archive.xcrypt, "lib", "libcrypt.so.2") => "crypt",
       File.join(archive.build_dir, "sources", "ruby", "gems", "bundled_gems") => "minitest 5.0\n",
+      File.join(archive.build_dir, "sources", "ruby", "main.o") => "main",
     }
     files.each do |path, text|
       FileUtils.mkdir_p(File.dirname(path))

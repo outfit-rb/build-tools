@@ -115,6 +115,14 @@ class RubyArchiveTest < Minitest::Test
     refute_includes archive("arm64-darwin", "work", Commands.new(opt_in: true)).outputs, "libxcrypt-prefix"
   end
 
+  # A Ruby kept for later builds (RubyBuilder::BuiltRuby) keeps bin/ruby's
+  # own object code, which a glibc ruby whose start code is under the LGPL
+  # carries (RubyBuilder::Linux#relink), wherever the Ruby was compiled.
+  def test_a_rubys_build_keeps_the_object_code_of_bin_ruby
+    assert_includes archive("aarch64-linux", "work", Commands.new(opt_in: true)).outputs, "sources/ruby/main.o"
+    assert_includes archive("x86_64-linux", "work").outputs, "sources/ruby/main.o"
+  end
+
   # Lota and Tokra compile extensions against the archive wherever it is
   # unpacked, so what Ruby's install recorded of the build folder in
   # rbconfig.rb and ruby.pc is rewritten, and the check refuses an

@@ -168,14 +168,51 @@ class LicenseAudit
 
     private def lgpl(present)
       libraries = present.select { |component| component.kind == "shared_library" && component.license.include?("LGPL") }
-      return [] if libraries.empty?
+      linked = present.select { |component| relinked?(component) }
+      return [] if libraries.empty? && linked.empty?
 
       bundle = release_bundle
       [
         "LIBRARIES UNDER THE GNU LESSER GENERAL PUBLIC LICENSE",
         "",
         *libraries.map { |library| lgpl_entry(library, bundle) },
+        *linked.map { |library| linked_entry(library, bundle) },
       ]
+    end
+
+    # Whether +component+ is LGPL code linked into other files of the
+    # ruby, whose object code the ruby carries for relinking
+    # (SourceBundle.relink_folder).
+    private def relinked?(component)
+      !%w[shared_library source].include?(component.kind) && component.license.include?("LGPL") && !relinkable(component).empty?
+    end
+
+    # The files of the ruby that hold the object code from which the
+    # files +component+ is linked into are linked again.
+    private def relinkable(component)
+      folder = "#{File.join(SourceBundle::FOLDER, component.source.to_s, 'relink')}/"
+      @report.owners.keys.select { |path| path.start_with?(folder) }
+    end
+
+    private def linked_entry(library, bundle)
+      files = @report.embedded_in(library).map { |path| "  #{path}" }.join("\n")
+      <<~LGPL
+        #{library.name}, version #{library.version}, is licensed under
+        #{library.license}.
+        It is not part of Ruby's own code: it was linked into these files
+        when they were built:
+
+        #{files}
+
+        The rest of each file's object code is in this ruby, in
+
+          #{File.join(SourceBundle::FOLDER, library.source.to_s, 'relink')}/
+
+        so that you may link each file again with another build of that code,
+        including one you modified. #{where_source(library, bundle)}
+        and its authors publish it at #{library.download}.
+
+      LGPL
     end
 
     # Where each release that publishes the ruby keeps its source bundle,
@@ -251,7 +288,7 @@ class LicenseAudit
     # into another component, that component, and a component under a
     # license that asks for its source, such as the Common Public License.
     private def published(present)
-      components = present.select { |component| component.source && !%w[shared_library source].include?(component.kind) }
+      components = present.select { |component| component.source && !%w[shared_library source].include?(component.kind) && !relinked?(component) }
       return [] if components.empty?
 
       bundle = release_bundle

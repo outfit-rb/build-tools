@@ -9,8 +9,9 @@ class LicenseAudit
   # file-level one only for unmodified files, and an LGPL one either as
   # its own shared library with a source pin, or linked into another
   # component that is not Outfit's own and whose source Outfit publishes
-  # beside the LGPL library's, so whoever receives an app can rebuild
-  # that component with
+  # beside the LGPL library's, or whose object code the ruby carries
+  # there (SourceBundle.relink_folder), so whoever receives an app can
+  # rebuild or link that component again with
   # another copy of the library (LGPL-2.1, section 6(a)). An LGPL library
   # is never allowed linked into the program an app's developer ships as
   # their own, the launcher. A license that asks whoever distributes a
@@ -91,16 +92,28 @@ class LicenseAudit
     end
 
     # An LGPL library linked into other files: each must be owned by a
-    # component whose own source Outfit publishes and which is not
-    # Outfit's, and the library's source must be published too.
+    # component which is not Outfit's, and whose own source Outfit
+    # publishes or whose object code the ruby carries beside the
+    # library's source (#relinkable?), and the library's source must be
+    # published too.
     private def check_linked(component, report, where)
       @violate.call("policy", where, "#{component.id} is #{component.license} and needs a source pin in inputs/sources.yml") unless published?(component)
       report.embedded_in(component).each do |path|
         owner = report.owners[path]
-        next if owner && !owner.first_party && published?(owner)
+        next if owner && !owner.first_party && (published?(owner) || relinkable?(component, path, report))
 
         @violate.call("policy", path, "#{component.id} is #{component.license}, linked into a file whose own source Outfit does not publish")
       end
+    end
+
+    # Whether the ruby carries the rest of the object code of +path+, a
+    # file +component+ is linked into, in the folder beside that
+    # component's source (SourceBundle.relink_folder), owned by the
+    # file's own component, from which whoever receives the ruby can link
+    # the file again with a modified copy of the library.
+    private def relinkable?(component, path, report)
+      folder = "#{SourceBundle.relink_folder(component.source.to_s, path)}/"
+      report.owners.any? { |file, owner| file.start_with?(folder) && owner.equal?(report.owners[path]) }
     end
 
     # A component's source, carried so that the app passes it on with the

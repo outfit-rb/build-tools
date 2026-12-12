@@ -70,6 +70,14 @@ class RubyBuilder
       []
     end
 
+    # The rest of the object code of each program of the ruby in +stage+
+    # that LGPL code may be linked into, and how the build linked it, as a
+    # LicenseAudit::SourceBundle::Relink by the program's path in the ruby:
+    # none, where the recipe links nothing such into a program.
+    def relink(_stage)
+      {}
+    end
+
     # Raises, naming what each program lacks, when one lacks a protection
     # Hardening asks for (+stage+ is the ruby's folder).
     def verify_hardening(stage)

@@ -28,6 +28,10 @@ class RubyBuilder
     def readers = @recipe.readers
     def verify_hardening(stage) = @recipe.verify_hardening(stage)
 
+    # The default ruby, whose files these are, holds no LGPL code linked
+    # into a program (Recipe#relink).
+    def relink(_stage) = {}
+
     # Fills the folder +stage+ with the default ruby's files but its
     # notices.
     def build(stage)

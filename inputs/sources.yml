@@ -164,13 +164,19 @@ manylinux:
 # The glibc aarch64-linux's opt-in ruby is built against, in
 # manylinux_2_28 for aarch64, so that the ruby runs on glibc 2.28: AlmaLinux
 # 8.10's build of glibc 2.28 (version, as rpm names the image's
-# glibc-devel). Its aarch64 start code carries no linking exception, and
-# the ruby's bin/ruby holds it, which docs/contributors/licensing.md
-# allows only in the opt-in ruby. The image and the glibc move together,
-# by a person (inputs/upstreams.yml).
+# glibc-devel, which the build checks), and its source RPM, as AlmaLinux's
+# vault keeps every build. Its aarch64 start code carries no linking
+# exception, and the ruby's bin/ruby holds it, which
+# docs/contributors/licensing.md allows only in the opt-in ruby, so the
+# ruby carries that source (inputs/licenses.yml, glibc-start-aarch64).
+# The image, the version, and the source move together, by a person
+# (inputs/upstreams.yml).
 glibc:
   version: 2.28-251.el8_10.53
   image: quay.io/pypa/manylinux_2_28_aarch64:2026.12.08-1@sha256:ad6bdfde3385d3777b359fa9a6e54a952336271dd0a96f428b62e09c9aaf853b
+  source:
+    url: https://vault.almalinux.org/8.10/BaseOS/Source/Packages/glibc-2.28-251.el8_10.53.src.rpm
+    sha256: 854b6d7b63e0f96bc2d3f90e8bb018c2f19d2f7b73a2300330ef8ef65a51990f
 
 # The Ruby that runs the builder in the manylinux image, which has none
 # (.github/scripts/glibc-ruby.sh): jdx/ruby's relocatable build of Ruby

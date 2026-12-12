@@ -23,20 +23,21 @@ Every program that carries a ruby Outfit publishes passes the ruby's licenses on
 | notice only | the licenses ruled "both": MIT, BSD, Apache-2.0, ISC, Zlib, Ruby, PSF-2.0, Unicode-3.0, CDLA-Permissive-2.0, and the rest of `NOTICE_ONLY` | default and opt-in | anything, keeping its notice |
 | attribution | CC-BY-2.5 | opt-in | anything, keeping its notice |
 | file level | MPL-2.0 | opt-in | ship its files unmodified, with its notice |
-| shared library | the LGPL versions | opt-in | ship it only as a separate shared library, with its source and how to replace it |
+| shared library | the LGPL versions | opt-in | ship it as a separate shared library, with its source and how to replace it, or linked into a program whose source, or whose object code, the ruby carries beside the library's source, with how to link the program again |
 | source offer | GPL-1.0-or-later, GPL-2.0-or-later | opt-in | ship it with its source published |
 | forbidden | every license `licensing.md` doesn't rule on, the AGPL and GPL-3.0 among them, and any expression the policy can't read | neither | nothing: the audit fails |
 
 A license `WITH` an exception `licensing.md` rules "both" (the GCC runtime exceptions, Bison's, LLVM's) is notice only.
 
 - **What a ruby may hold is not what it holds.** The rulings say which rubies may hold a license's code. Which components each ruby holds is `inputs/licenses.yml`'s: an entry with `opt_in: true` describes only what the opt-in ruby holds, and the audit and the source bundle leave it out of the default ruby's (`LicenseAudit.entries`); one with `opt_in: false` describes only what the default ruby holds, such as the GCC runtime of a default ruby built in another image than its opt-in ruby. An entry for the opt-in ruby records a person's judgment that the code improves the ruby enough to be worth its license's burden, which no audit can make.
+- **LGPL code linked into a program ships with the rest of that program's object code.** glibc 2.28's aarch64 start code, which GCC links into every program, is LGPL-2.1-or-later with no linking exception, and aarch64-linux's opt-in ruby is built against that glibc, so its `bin/ruby` holds it. LGPL-2.1's section 6(a) asks for the library's source and, for an executable, the rest of it as object code or source, so that its user can link it again with a modified library. The ruby carries glibc's source RPM, `main.o`, which with the ruby's libruby is all of `bin/ruby` that isn't the compiler's or the C library's, in `notices/sources/glibc/relink/bin/ruby/`, and a `BUILD.txt` with the command that links it, which the build runs and checks before it archives the ruby (`RubyBuilder::Linux#relink`). Ruby's source would serve too, but a user would then need Outfit's patches and a whole build of Ruby to make a program of one object file. The audit gives `main.o` to `ruby`, the component that owns `bin/ruby`, whose license is Ruby's, and the policy admits the start code because that component owns the folder (`Policy#relinkable?`). No pin gives `main.o`, so the source bundle a release publishes is a copy of the ruby's `notices/sources/` (`SourceBundle#write`).
 - **A license with no ruling fails in both rubies.** `licensing.md` asks for new licenses to be brought to the maintainer, so the audit refuses one rather than guess which ruby it belongs in. A gem whose license has no ruling fails the same way.
 
 ## What the audit refuses
 
 - A file no component owns, or a compiled file its component doesn't list.
 - A library a compiled file needs that neither the system nor the ruby provides.
-- LGPL code inside another file, found by its byte signatures (`libxcrypt` linked into libruby, say), or an LGPL library linked into any binary whose source isn't published.
+- LGPL code inside another file, found by its byte signatures (`libxcrypt` linked into libruby, say), or an LGPL library linked into any binary whose source isn't published and whose object code the ruby doesn't carry beside the library's source.
 - A component whose license asks for its source, without the source published.
 - In a default ruby, a component or gem under a license `licensing.md` rules "opt-in only".
 - A gem in the ruby under a forbidden license, one that declares none, or a cached gem holding copyleft text nobody reviewed.

@@ -148,7 +148,7 @@ class RubyBuilder
     recipe.build(stage)
     recipe.verify_hardening(stage)
     RubyDescription.write(stage)
-    source_bundle.copy_into(stage)
+    source_bundle.copy_into(stage, relink: recipe.relink(stage))
     license(stage, readers: recipe.readers)
     path = archive
     publish(stage)
@@ -283,7 +283,7 @@ class RubyBuilder
   private def publish(stage)
     FileUtils.cp(File.join(stage, "notices", "sbom.spdx.json"), File.join(@work, assets.fetch(:sbom)))
     FileUtils.cp(File.join(stage, "notices", "NOTICES.txt"), File.join(@work, assets.fetch(:notices)))
-    bundle = source_bundle.write(@work, version: ruby_version)
+    bundle = source_bundle.write(@work, version: ruby_version, ruby: stage)
     puts "Wrote #{bundle}" if bundle
   end
 

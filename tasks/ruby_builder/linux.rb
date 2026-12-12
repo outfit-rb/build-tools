@@ -94,6 +94,53 @@ class RubyBuilder
       prefix
     end
 
+    # bin/ruby's own object code, Ruby's main.c as Ruby's build compiled
+    # it, which with the ruby's libruby is all of bin/ruby but what GCC and
+    # glibc link into every program, and how to link it again: with the
+    # flags and libraries the ruby's Ruby records (RbConfig), but the
+    # folders of the build they name, and the -pie Ruby's build adds as it
+    # links (RubyBuild::Relocatable::PIE), so that bin/ruby finds libruby
+    # by an RPATH, as RubyArchive#set_rpaths leaves it. The build links bin/ruby again so, beside the ruby's own, and
+    # fails unless that program runs, so that the command the ruby's
+    # notices give works (LicenseAudit::SourceBundle). Fails first unless
+    # the ruby is built against the glibc whose source it carries, if it
+    # carries one (Linux.check_glibc_source).
+    def relink(stage)
+      Linux.check_glibc_source(@builder)
+      ldflags, mainlibs = @builder.capture(File.join(stage, "bin", "ruby"), "-e", 'puts RbConfig::CONFIG.values_at("LDFLAGS", "MAINLIBS")').lines.map(&:split)
+      relink = LicenseAudit::SourceBundle::Relink.new(objects: [File.join(@built.build_dir, "sources", "ruby", "main.o")],
+        flags: ["-pie", *ldflags.grep_v(/\A-L/)], libraries: ["-Llib", "-lruby", *mainlibs.uniq, "-Wl,--disable-new-dtags,-rpath,$ORIGIN/../lib"])
+      check_relink(stage, relink)
+      { "bin/ruby" => relink }
+    end
+
+    # Fails unless +relink+ links, in the ruby at +stage+, a bin/ruby that
+    # runs Ruby as the ruby's own does.
+    private def check_relink(stage, relink)
+      relinked = File.join("bin", "ruby-relinked")
+      @builder.run(@builder.cc, *relink.flags, *relink.objects, *relink.libraries, "-o", relinked, chdir: stage)
+      ran = @builder.capture(File.join(stage, relinked), "-e", "print RUBY_DESCRIPTION")
+      FileUtils.rm_f(File.join(stage, relinked))
+      expected = @builder.capture(File.join(stage, "bin", "ruby"), "-e", "print RUBY_DESCRIPTION")
+      raise "bin/ruby linked again from #{relink.objects.join(', ')} printed #{ran.inspect}, not #{expected.inspect}" unless ran == expected
+    end
+
+    # Fails unless the glibc +builder+'s computer links against, as rpm
+    # names its glibc-devel, is the build whose source the ruby carries
+    # (inputs/sources.yml, glibc), where the license map has the ruby
+    # carry glibc's source (LicenseAudit.entries, +map+): the ruby holds
+    # the start code of the glibc it is linked against.
+    def self.check_glibc_source(builder, map: YAML.safe_load_file(LicenseAudit::MAP))
+      entries = LicenseAudit.entries(map, builder.platform.name, opt_in: builder.opt_in?)
+      return unless entries.any? { |entry| entry["source"] == "glibc" }
+
+      linked = builder.capture("rpm", "-q", "--queryformat", "%{VERSION}-%{RELEASE}", "glibc-devel").strip
+      carried = builder.sources.fetch("glibc").fetch("version")
+      return if linked == carried
+
+      raise "#{builder.platform}#{' opt-in' if builder.opt_in?} ruby is built against glibc #{linked}, and would carry the source of glibc #{carried}"
+    end
+
     # The opt-in ruby holds libxcrypt, which the default ruby doesn't
     # (RubyArchive).
     def opt_in_holds_more?

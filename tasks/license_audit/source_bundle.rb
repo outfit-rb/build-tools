@@ -3,6 +3,7 @@
 # SPDX-FileComment: Adapted from tasks/license_audit/source_bundle.rb on Fledge's
 #   spike/permissive branch (58edf27d27912d062ccfa5c4960533a220c9eb24).
 require "fileutils"
+require "shellwords"
 require "tmpdir"
 require_relative "../../lib/outfit/archive"
 require_relative "../../lib/outfit/download"
@@ -28,6 +29,25 @@ class LicenseAudit
     # Where in a ruby the sources are.
     FOLDER = "notices/sources"
 
+    # A bundle that cannot be written.
+    class Error < StandardError; end
+
+    # The rest of the object code of a program of a ruby that LGPL code is
+    # linked into, +objects+, by their paths where the build left them,
+    # and what the build linked them with: +flags+ before them, and
+    # +libraries+ after them, each a word as GCC takes it, from the ruby's
+    # folder (RubyBuilder::Recipe#relink).
+    Relink = Data.define(:objects, :flags, :libraries)
+
+    # The folder of a ruby that holds the rest of the object code of the
+    # file +path+ of the ruby, such as bin/ruby, beside the source of
+    # +source+, the source pin of LGPL code linked into it, from which
+    # whoever receives the ruby links the file again with a modified copy
+    # of that code (LGPL-2.1, section 6(a)).
+    def self.relink_folder(source, path)
+      File.join(FOLDER, source, "relink", path)
+    end
+
     # What a ruby carries names no release of Outfit's, so that every
     # release whose ruby is built from the same files publishes it
     # unchanged: the bundle takes none until #write names its file. With
@@ -51,21 +71,29 @@ class LicenseAudit
 
     # Writes each component's folder into the ruby folder +ruby+,
     # under FOLDER, and returns FOLDER's path there, or nil when the
-    # platform ships nothing whose source Outfit publishes.
-    def copy_into(ruby)
+    # platform ships nothing whose source Outfit publishes. +relink+ gives,
+    # by its path in the ruby, the Relink of each program a component is
+    # linked into, whose objects go in that component's folder
+    # (SourceBundle.relink_folder), and whose link its BUILD.txt gives.
+    def copy_into(ruby, relink: {})
       return nil if components.empty?
 
       folder = File.join(ruby, FOLDER)
       FileUtils.mkdir_p(folder)
-      components.each { |entry| add_component(folder, entry) }
+      components.each { |entry| add_component(folder, entry, relink) }
       folder
     end
 
     # Writes the bundle into +directory+, in the file a release publishes
     # it as for a ruby of Ruby +version+, and returns its path, or nil
     # when the platform ships nothing whose source Outfit publishes.
-    # +version+ names the file, a release asset, and nothing in it.
-    def write(directory, version:)
+    # +version+ names the file, a release asset, and nothing in it. With
+    # +ruby+, a ruby folder that #copy_into wrote into, the bundle holds
+    # that ruby's folders, object code for relinking included; without,
+    # it holds each component's folder made from the pins, and raises
+    # Error for a component that is linked into a program, whose object
+    # code no pin gives.
+    def write(directory, version:, ruby: nil)
       return nil if components.empty?
 
       name = ReleaseName.assets(version, @platform, opt_in: @opt_in).fetch(:sources)
@@ -76,20 +104,31 @@ class LicenseAudit
         folder = File.join(stage, top)
         FileUtils.mkdir_p(folder)
         File.write(File.join(folder, "README.txt"), readme)
-        components.each { |entry| add_component(folder, entry) }
+        components.each { |entry| ruby ? FileUtils.cp_r(File.join(ruby, FOLDER, entry.fetch("source")), folder) : add_component(folder, entry, {}) }
         Outfit::Archive.pack(folder, to: path)
       end
       path
     end
 
-    private def add_component(top, entry)
+    private def add_component(top, entry, relink)
       folder = File.join(top, entry.fetch("source"))
       pin = @sources.fetch(entry.fetch("source"))
       source = pin.fetch("source", pin)
       FileUtils.mkdir_p(folder)
       FileUtils.cp(fetch(source.fetch("url"), source.fetch("sha256")), folder)
       FileUtils.cp(Dir.glob(File.join(Notices::NOTICES, entry.fetch("notice"), "*")), folder)
-      File.write(File.join(folder, "BUILD.txt"), build_text(entry, pin))
+      linked = linked(entry, relink)
+      linked.each do |path, objects|
+        FileUtils.mkdir_p(target = File.join(folder, "relink", path))
+        FileUtils.cp(objects.objects, target)
+      end
+      File.write(File.join(folder, "BUILD.txt"), build_text(entry, pin, linked))
+    end
+
+    # The Relink of each program of +relink+ that +entry+ is linked into,
+    # by its path.
+    private def linked(entry, relink)
+      relink.select { |path, _| Array(entry["embedded"]).any? { |embedded| embedded.fetch("files").any? { |pattern| File.fnmatch(pattern, path) } } }
     end
 
     private def fetch(url, sha256)
@@ -116,11 +155,49 @@ class LicenseAudit
     end
 
     # The folder and BUILD.txt are the source pin's.
-    private def build_text(entry, pin)
+    private def build_text(entry, pin, linked)
       case entry.fetch("source")
       when "libxcrypt" then libxcrypt_text(pin)
+      when "glibc" then glibc_text(pin, linked)
       else raise "no build instructions for #{entry.fetch('source')}"
       end
+    end
+
+    # glibc is the C library of the computer that runs the ruby, so the
+    # ruby holds only the start code GCC links into each program, which
+    # glibc 2.28's aarch64 start code offers under the LGPL alone.
+    private def glibc_text(pin, linked)
+      relink = linked["bin/ruby"] or raise Error, "the source of glibc goes with the object code of bin/ruby, which the build gives"
+      rpm = File.basename(pin.fetch("source").fetch("url"))
+      objects = relink.objects.map { |object| File.join(SourceBundle.relink_folder("glibc", "bin/ruby"), File.basename(object)) }
+      link = Shellwords.join(["gcc", *relink.flags, *objects, *relink.libraries, "-o", "bin/ruby"])
+      cpu = Outfit::Platform.find(@platform).cpu
+      <<~BUILD
+        bin/ruby in Outfit's #{@platform}#{' opt-in' if @opt_in} ruby holds glibc's start code,
+        sysdeps/#{cpu}/start.S of glibc 2.28, which the linker took from
+        Scrt1.o of AlmaLinux 8.10's glibc-devel #{pin.fetch('version')}. AlmaLinux built
+        that glibc from #{rpm} (SHA-256 #{pin.fetch('source').fetch('sha256')},
+        from #{pin.fetch('source').fetch('url')}), in this folder: glibc
+        2.28's source, AlmaLinux's patches to it, and glibc.spec, which says
+        how to build it. The rest of glibc that bin/ruby runs is the
+        computer's own, which bin/ruby loads when it starts.
+
+        bin/ruby was linked by outfit-rb/build-tools' tasks/ruby_builder.rb,
+        in the build at
+        #{origin.url},
+        in PyPA's manylinux_2_28 image for #{cpu} (AlmaLinux 8) with the GCC
+        of its gcc-toolset, from the rest of its object code, in relink/bin/ruby/
+        in this folder, and the ruby's lib/libruby.so, as this command, run in
+        the ruby's folder, links it:
+
+          #{link}
+
+        To link bin/ruby with modified start code, build glibc from the
+        source RPM, modified or not (rpmbuild --rebuild #{rpm}
+        builds glibc-devel, which holds Scrt1.o), and run that command with
+        -B FOLDER after gcc, FOLDER being the folder that holds your Scrt1.o,
+        crti.o, and crtn.o.
+      BUILD
     end
 
     private def libxcrypt_text(pin)
