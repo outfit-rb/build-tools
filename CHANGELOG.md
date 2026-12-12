@@ -19,6 +19,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.8.10] - 2026-12-12
+
 ### Fixed
 
 - `vulnerabilities.yml` gives the run's token to the task that keeps the issues on standard input and leaves it out of the task's environment, as `ruby-issues.yml` does. It had set the token in the task's environment, which every process the task starts inherits.
@@ -222,7 +224,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.8.9...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.8.10...HEAD
+[0.8.10]: https://github.com/outfit-rb/build-tools/releases/tag/v0.8.10
 [0.8.9]: https://github.com/outfit-rb/build-tools/releases/tag/v0.8.9
 [0.8.8]: https://github.com/outfit-rb/build-tools/releases/tag/v0.8.8
 [0.8.7]: https://github.com/outfit-rb/build-tools/releases/tag/v0.8.7
