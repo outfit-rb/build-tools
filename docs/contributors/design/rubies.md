@@ -14,6 +14,7 @@ A ruby is what a release of rubies, such as one of outfit-rb/builds', publishes 
 | Checking the ruby with all of ruby/spec | `RubySpec` (`tasks/ruby_spec.rb`) |
 | Building every platform in the CI of a repository that releases rubies, and gathering the release's files | `.github/workflows/rubies.yml`, `tasks/release_files.rb` |
 | Releasing the rubies | setdef/Cutter's workflows, from that repository's CI |
+| Keeping an issue for each ruby a caller's release leaves out | `.github/workflows/ruby-issues.yml`, `tasks/ruby_issues.rb` ([A release of each ruby that built](#a-release-of-each-ruby-that-built)) |
 
 ## What a caller declares
 
@@ -70,6 +71,23 @@ This repository's CI builds no ruby. It runs the gate on each push, and setdef/C
 - Move a caller's submodule of outfit-rb/patches.
 - Move a caller's pins past what the release it pins can build, or a caller that pins this repository by anything but a commit in its `uses:` lines.
 
+## A release of each ruby that built
+
+outfit-rb/builds releases nothing until every ruby builds and passes ruby/spec, since a release that left a platform out would take that platform from its users. outfit-rb/builds-dev releases a ruby of Ruby's master each day, and one ruby that Ruby's master broke would keep every other out of the day's release. So `rubies.yml` takes `report-failures`, and a caller chooses: without it, a ruby that fails fails its job; with it, that job succeeds with a record of what failed, the release holds each other platform's ruby, and `ruby-issues.yml` keeps the failure in an issue.
+
+- **setdef/Cutter releases nothing unless every job of the run succeeded.** Its release step reads every job of the run, not only the jobs its `needs:` lists, and counts a job whose conclusion is anything but `success` as one that didn't pass. So a ruby that fails can't fail its job, or any other job, in a run whose release holds the rest. The build and the check run under `continue-on-error`, which leaves the job's conclusion `success`, and every later step tests their outcomes, since `success()` still holds after such a step fails.
+- **Only the build and the check are a ruby's failures.** Every other step, from the checkout to the upload of the ruby or of its record, still fails the job, and the job's failure holds the whole release, as it did before. A step there that fails is a fault of this repository's code or of the runner, not of one platform's ruby, and a ruby whose upload failed was built and still isn't released. The build includes applying Outfit's patches and the license audit, so a patch that no longer applies to Ruby's master is a ruby's failure too.
+- **The record travels as an artifact, and a second workflow files the issue.** A job of a called workflow can't ask for a permission that its caller's job doesn't grant, and GitHub refuses the whole run when one does, so a build job that filed its own issue would make every caller of `rubies.yml` grant `issues: write`, outfit-rb/builds included, which files none. The build jobs also run Ruby's master and every gem it bundles, and no token that writes issues should be within their reach. `ruby-issues.yml` runs none of that code, and only the caller that calls it grants the permission.
+- **`ruby-issues.yml` runs after the release, so it closes an issue only for a ruby a release holds.** A run can build a ruby and still release nothing: its changelog lists nothing new, or another job failed. The task reads the published release's files from GitHub by the tag that Cutter's job gives, rather than the run's artifact, which holds every ruby and weighs gigabytes. A job that needs Cutter's release job is not one that Cutter checks, so the issues job turns the run red when it can't keep the issues, after the release has gone out.
+- **The release's files are checked by the platform's job, not by each ruby.** A glibc platform's job builds its default and copyleft rubies together, and uploads both or neither. A platform with some of its files and not all, such as an archive without its notices, still stops the release, since publishing it would publish a ruby without its license texts.
+- **An issue is found by its title among the open issues,** as the vulnerability watch finds its issues, so no label or hidden key has to survive a person's edit. A failure while the issue is open becomes a comment, which keeps each run's failure in order; once a person closes the issue while the ruby still fails, the next failure opens another, since nobody watches a closed issue.
+- **The record holds the end of the step's output,** which the step writes to a file through `tee` as well as to the log. The failure that stopped a build is usually in its last lines, as a compiler's error or a patch that doesn't apply is, and the run's log, which the issue links, has the rest. A job's log can't be read from the API until the job ends.
+
+### Traps
+
+- **A caller that sets `report-failures` and doesn't call `ruby-issues.yml` leaves a ruby out of its release,** and only the run's artifact and the step's log show it. The two go together, and `rubies.yml` can't see whether its caller calls the other.
+- **If no ruby builds,** the release's files job fails: a release of no ruby is no release, and the check finds no platform's files.
+
 ## Why a build is shaped this way
 
 - **Each ruby builds on a computer of its platform.** `RubyBuilder#call` refuses any other host, but for Android's ruby, which the NDK builds on x86_64 Linux or on a Mac (`RubyBuilder::Mobile::PLATFORMS`). A cross-built ruby would be checked nowhere it runs.
@@ -85,7 +103,7 @@ A glibc Linux platform has a copyleft ruby beside its default one, built whole i
 ## Traps
 
 - **A pin of Ruby's source from the caller's run holds a URL that serves no tarball.** The URL is Ruby's repository at the revision, the license map's download for Ruby and where the source came from; a build that doesn't find the tarball in the download cache downloads that page, and fails on its SHA-256.
-- **The name of the caller's artifact of Ruby's source can't begin with `ruby-`.** The release's files job gathers every artifact whose name begins so as a build's, and the check of the release's files would fail on the tarball.
+- **The name of the caller's artifact of Ruby's source can't begin with `ruby-` or `unreleased-`.** The release's files job gathers every artifact whose name begins with `ruby-` as a build's, and the check of the release's files would fail on the tarball; `ruby-issues.yml` reads every artifact whose name begins with `unreleased-` as a build job's record, and `tasks/ruby_issues.rb` refuses a file that is none.
 - **Floors.** A glibc Linux ruby builds in the manylinux_2_28 image (`.github/scripts/glibc-ruby.sh`), so nothing it holds needs a glibc newer than 2.28 (`Outfit::Platform::GLIBC_MINIMUM`), and the Linux recipe fails a build whose files do. A macOS ruby's files declare macOS 26.0 (`Outfit::Platform::MACOS_MINIMUM`).
 - **A program that loads libruby by its path.** On musl, the dynamic linker finds the libruby an extension needs only along the extension's RUNPATH, so each extension's RUNPATH is the ruby's `lib` from the extension's folder (`RubyBuilder::Musl`); glibc's finds a library already loaded by its name.
 - **Windows' C++ compiler.** Ruby's configure takes the x64 MSYS2's `cc.exe` for `CXX` as well, by the name `CC`, on a file system that ignores case, so the x64 Windows ruby is configured with `CXX=g++` (`RubyBuilder::WindowsRuby::CXX_OPTIONS`).

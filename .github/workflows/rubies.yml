@@ -15,6 +15,13 @@
 # its run made, as an artifact, with the SHA-256 that job computed
 # (source and source-sha256, tasks/ruby_snapshot.rb take).
 #
+# A ruby that can't build, or that fails ruby/spec, fails its job, so
+# that setdef/Cutter releases no ruby from the run, unless the caller
+# sets report-failures: the job then succeeds with none of that ruby's
+# files and a record of what failed, which ruby-issues.yml, called after
+# the caller's release, keeps in an issue, and the release holds each
+# other platform's ruby.
+#
 # Each job checks out this repository at the commit the caller names
 # (ref), which is the commit the caller calls this workflow at, so that
 # the code a run builds with is the code its workflow was written for.
@@ -47,7 +54,7 @@ on:
           (tool/make-snapshot), to build every ruby from in place of the
           Ruby pin that pins or snapshot gives; empty builds from that
           pin. The name can't begin with ruby-, as each build's artifact's
-          does.
+          does, or with unreleased-, as each record of a failure's does.
         type: string
         default: ""
       source-sha256:
@@ -75,6 +82,18 @@ on:
           this repository's.
         type: string
         default: ""
+      report-failures:
+        description: >-
+          true lets the job of a platform whose ruby can't build, or
+          fails ruby/spec, succeed with none of that ruby's files, and
+          upload what failed as the artifact unreleased-PLATFORM, which
+          ruby-issues.yml keeps in an issue once the caller calls it
+          after its release; the release's files then hold each
+          platform's ruby that built and passed. false, the default,
+          fails that job, so that the release holds every platform's
+          ruby or none.
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -215,32 +234,38 @@ jobs:
           path: ~/.cache/outfit/downloads
           key: downloads-${{ matrix.platform }}-files-
 
+      # What the build and the check write goes to a file as well, whose
+      # end the record of a failure keeps.
       - name: Build the ${{ matrix.platform }} rubies
+        id: build
+        continue-on-error: ${{ inputs.report-failures }}
         env:
           KIND: ${{ matrix.kind }}
         run: |
-          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
-          export SOURCE_DATE_EPOCH
-          case "$KIND" in
-            glibc)
-              .github/scripts/glibc-ruby.sh "$PLATFORM"
-              .github/scripts/glibc-ruby.sh "$PLATFORM" copyleft
-              ;;
-            musl)
-              # In Alpine, with docker run rather than a job container,
-              # since GitHub's JavaScript actions cannot run in an Alpine
-              # container on an ARM runner. The ruby's notices name the
-              # commit, which git in the container may not read from a
-              # checkout another user owns.
-              image=$(ruby -ryaml -e 'print YAML.safe_load_file("inputs/sources.yml").dig("images", "alpine-ruby", "image")')
-              mkdir -p "$HOME/.cache/outfit/downloads"
-              docker run --rm -v "$GITHUB_WORKSPACE:/outfit" -v "$HOME/.cache/outfit/downloads:/cache/outfit/downloads" -w /outfit \
-                -e SOURCE_DATE_EPOCH -e OUTFIT_COMMIT="$GITHUB_SHA" -e PLATFORM -e XDG_CACHE_HOME=/cache -e OUTFIT_OWNER="$(id -u):$(id -g)" \
-                "docker.io/library/$image" \
-                sh -c 'trap ".github/scripts/hand-back.sh /outfit /cache/outfit" EXIT; .github/scripts/alpine-packages.sh build && ruby tasks/ruby_builder.rb "$PLATFORM"'
-              ;;
-            *) mise x -- ruby tasks/ruby_builder.rb "$PLATFORM" ;;
-          esac
+          {
+            SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+            export SOURCE_DATE_EPOCH
+            case "$KIND" in
+              glibc)
+                .github/scripts/glibc-ruby.sh "$PLATFORM"
+                .github/scripts/glibc-ruby.sh "$PLATFORM" copyleft
+                ;;
+              musl)
+                # In Alpine, with docker run rather than a job container,
+                # since GitHub's JavaScript actions cannot run in an Alpine
+                # container on an ARM runner. The ruby's notices name the
+                # commit, which git in the container may not read from a
+                # checkout another user owns.
+                image=$(ruby -ryaml -e 'print YAML.safe_load_file("inputs/sources.yml").dig("images", "alpine-ruby", "image")')
+                mkdir -p "$HOME/.cache/outfit/downloads"
+                docker run --rm -v "$GITHUB_WORKSPACE:/outfit" -v "$HOME/.cache/outfit/downloads:/cache/outfit/downloads" -w /outfit \
+                  -e SOURCE_DATE_EPOCH -e OUTFIT_COMMIT="$GITHUB_SHA" -e PLATFORM -e XDG_CACHE_HOME=/cache -e OUTFIT_OWNER="$(id -u):$(id -g)" \
+                  "docker.io/library/$image" \
+                  sh -c 'trap ".github/scripts/hand-back.sh /outfit /cache/outfit" EXIT; .github/scripts/alpine-packages.sh build && ruby tasks/ruby_builder.rb "$PLATFORM"'
+                ;;
+              *) mise x -- ruby tasks/ruby_builder.rb "$PLATFORM" ;;
+            esac
+          } 2>&1 | tee "$RUNNER_TEMP/build.log"
 
       # All of ruby/spec, from the tarball of the Ruby the ruby is built
       # from, on the ruby as a person who takes it runs it
@@ -254,22 +279,29 @@ jobs:
       # MinGW's own in C:\mingw64\bin, which reads none of the /D/...
       # paths mkmf writes for MSYS2's make.
       - name: Check the ${{ matrix.platform }} ruby with all of ruby/spec
-        if: matrix.platform != 'ios' && matrix.platform != 'android'
+        id: check
+        if: matrix.platform != 'ios' && matrix.platform != 'android' && steps.build.outcome == 'success'
+        continue-on-error: ${{ inputs.report-failures }}
         env:
           KIND: ${{ matrix.kind }}
         run: |
-          if [ "$KIND" = musl ]; then
-            image=$(ruby -ryaml -e 'print YAML.safe_load_file("inputs/sources.yml").dig("images", "alpine-ruby", "image")')
-            docker run --rm -v "$GITHUB_WORKSPACE:/outfit" -v "$HOME/.cache/outfit/downloads:/cache/outfit/downloads" -w /outfit \
-              -e PLATFORM -e XDG_CACHE_HOME=/cache -e OUTFIT_OWNER="$(id -u):$(id -g)" "docker.io/library/$image" \
-              sh -c 'trap ".github/scripts/hand-back.sh /outfit /cache/outfit" EXIT; .github/scripts/alpine-packages.sh spec >/dev/null && ruby tasks/ruby_spec.rb "$PLATFORM"'
-          elif [ "$RUNNER_OS" = Windows ]; then
-            ruby tasks/ruby_spec.rb "$PLATFORM"
-          else
-            mise x -- ruby tasks/ruby_spec.rb "$PLATFORM"
-          fi
+          {
+            if [ "$KIND" = musl ]; then
+              image=$(ruby -ryaml -e 'print YAML.safe_load_file("inputs/sources.yml").dig("images", "alpine-ruby", "image")')
+              docker run --rm -v "$GITHUB_WORKSPACE:/outfit" -v "$HOME/.cache/outfit/downloads:/cache/outfit/downloads" -w /outfit \
+                -e PLATFORM -e XDG_CACHE_HOME=/cache -e OUTFIT_OWNER="$(id -u):$(id -g)" "docker.io/library/$image" \
+                sh -c 'trap ".github/scripts/hand-back.sh /outfit /cache/outfit" EXIT; .github/scripts/alpine-packages.sh spec >/dev/null && ruby tasks/ruby_spec.rb "$PLATFORM"'
+            elif [ "$RUNNER_OS" = Windows ]; then
+              ruby tasks/ruby_spec.rb "$PLATFORM"
+            else
+              mise x -- ruby tasks/ruby_spec.rb "$PLATFORM"
+            fi
+          } 2>&1 | tee "$RUNNER_TEMP/check.log"
 
+      # success() still holds after a step fails under continue-on-error,
+      # so these steps test the outcomes of the build and the check.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.build.outcome == 'success' && steps.check.outcome != 'failure'
         with:
           name: ruby-${{ matrix.platform }}
           path: |
@@ -279,6 +311,27 @@ jobs:
           if-no-files-found: error
           # The archives are compressed already.
           compression-level: 0
+          retention-days: 7
+
+      # The record ruby-issues.yml reads (RubyIssues::Failure): the step
+      # that failed, and the end of what it wrote.
+      - name: Record why the ${{ matrix.platform }} ruby isn't released
+        if: steps.build.outcome == 'failure' || steps.check.outcome == 'failure'
+        env:
+          BUILT: ${{ steps.build.outcome }}
+        run: |
+          record="$RUNNER_TEMP/unreleased/$PLATFORM"
+          mkdir -p "$record"
+          if [ "$BUILT" = failure ]; then step=build; else step=check; fi
+          echo "$step" >"$record/step"
+          tail -n 60 "$RUNNER_TEMP/$step.log" >"$record/output.txt"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.build.outcome == 'failure' || steps.check.outcome == 'failure'
+        with:
+          name: unreleased-${{ matrix.platform }}
+          path: ${{ runner.temp }}/unreleased
+          if-no-files-found: error
           retention-days: 7
 
       - name: Key the pinned downloads by the files they are
@@ -363,8 +416,11 @@ jobs:
           merge-multiple: true
           path: ${{ runner.temp }}/release
 
+      # With report-failures, all of each platform's files or none.
       - name: Check that they are every ruby's files, and nothing else
-        run: ruby tasks/release_files.rb "$RUNNER_TEMP/release"
+        env:
+          EACH: ${{ inputs.report-failures && '--each' || '' }}
+        run: ruby tasks/release_files.rb ${EACH:+"$EACH"} "$RUNNER_TEMP/release"
 
       # The license audit's own checks of each ruby
       # (.github/scripts/license-checks.sh): that the files beside its
@@ -388,7 +444,7 @@ jobs:
 
       - name: Check each ruby's license audit, notices, and SBOM
         run: |
-          platforms=$(ruby -r ./tasks/ruby_builder -e 'puts Outfit::Platform.names, RubyBuilder::Mobile::PLATFORMS.keys')
+          platforms=$(ruby -r ./tasks/release_files -e 'puts ReleaseFiles.held(ARGV.fetch(0))' "$RUNNER_TEMP/release")
           for platform in $platforms; do
             echo "::group::$platform"
             mise x uv -- .github/scripts/license-checks.sh "$platform" "$RUNNER_TEMP/release"

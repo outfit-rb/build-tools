@@ -1,0 +1,80 @@
+# Keeps one open issue in the calling repository for each platform whose
+# ruby the run's rubies.yml, called with report-failures, couldn't
+# release (tasks/ruby_issues.rb): it opens the issue with what failed
+# and a link to the run, writes each later failure into it while it is
+# open, and closes it once a release that the caller published holds
+# that platform's ruby. The caller calls it after setdef/Cutter's release
+# job, with the tag that job published, since only then is a ruby
+# released.
+#
+# Its job checks out this repository at the commit the caller names
+# (ref), as rubies.yml's jobs do.
+
+name: Ruby issues
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: >-
+          The commit of outfit-rb/build-tools the caller calls this workflow
+          at, whose code keeps the issues.
+        type: string
+        required: true
+      released:
+        description: >-
+          The tag of the release the calling run published, such as
+          setdef/Cutter's release workflow gives as its tag output when its
+          published output is true; empty when the run published none,
+          which closes no issue.
+        type: string
+        default: ""
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  issues:
+    name: Keep an issue for each ruby the run couldn't release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # One issue for each platform whose ruby the run couldn't release.
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: outfit-rb/build-tools
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Read the Ruby pin
+        id: pin
+        run: echo "ruby=$(.github/scripts/ruby-pin.sh)" >> "$GITHUB_OUTPUT"
+
+      - uses: ruby/setup-ruby@7f797815d8adceb1c412e7abefdd1ab4abc47a5f # v1.335.0
+        with:
+          ruby-version: ${{ steps.pin.outputs.ruby }}
+          bundler: none
+
+      # What each build job of rubies.yml recorded of the ruby it couldn't
+      # release; a run with no failure has none, and the folder stays
+      # absent.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: unreleased-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/unreleased
+
+      # The token goes in on standard input, so that the task's environment
+      # holds none.
+      - name: Keep the issues
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASED: ${{ inputs.released }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: printf '%s' "$GITHUB_TOKEN" | env -u GITHUB_TOKEN ruby tasks/ruby_issues.rb "$RUNNER_TEMP/unreleased" "$RUN" "$RELEASED"

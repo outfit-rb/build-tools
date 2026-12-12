@@ -18,6 +18,11 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+### Added
+
+- The input `report-failures` of `rubies.yml`. With `true`, the job of a platform whose ruby can't build, or fails ruby/spec, succeeds with none of that ruby's files, and uploads what failed, the step and the end of what it wrote, as the artifact `unreleased-PLATFORM`; the artifact `release` then holds the ruby of each platform that built and passed, and setdef/Cutter's release workflow releases those. With `false`, the default, such a job fails, and Cutter releases no ruby from the run.
+- `ruby-issues.yml`, a reusable workflow that a caller of `rubies.yml` with `report-failures` calls after Cutter's release job, with the inputs `ref` and `released`, the tag that Cutter's job published, or empty when it published none. It keeps one open issue in the calling repository for each platform whose ruby the run couldn't release, titled `Can't release the ruby for PLATFORM`, with what failed and a link to the run; writes each later failure into that issue while it is open; and closes it once the release whose tag is `released` holds that platform's ruby. It reads every artifact of the run whose name begins with `unreleased-` as a build job's record. Its job asks the caller for `contents: read` and `issues: write`.
+
 ## [0.3.1] - 2026-12-12
 
 ### Fixed
