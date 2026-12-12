@@ -1,15 +1,15 @@
 # The build cop: setdef/Cutter's reusable workflow, at the commit ci.yml
 # pins Cutter at (Cutter's docs/reference/build-cop.md). Its revert is
-# off until issue 96's proof, so each run only writes in its summary what
-# it would run again, bisect, or revert, and changes nothing. Turning it
-# on means raising contents and actions to write, granting issues:
-# write, and giving it the App's ID, key, and environment, in the same
-# change (Cutter's "Permissions" and "GitHub App"), since GitHub fixes a
-# called workflow's permissions in its caller.
+# off, so each run only writes in its summary what it would run again,
+# bisect, or revert, and changes nothing. Turning it on means raising
+# contents and actions to write, granting issues: write, and giving it
+# the App's ID, key, and environment, in the same change (Cutter's
+# "Permissions" and "GitHub App"), since GitHub fixes a called
+# workflow's permissions in its caller.
 #
-# It runs when a run of CI on trunk ends, and every half hour, since
-# GitHub sends no workflow_run when a run this workflow's token started
-# ends.
+# It runs when a run of CI on trunk or a release branch ends, and every
+# half hour, since GitHub sends no workflow_run when a run this
+# workflow's token started ends.
 
 name: Build cop
 
@@ -17,7 +17,7 @@ on:
   workflow_run:
     workflows: [CI]
     types: [completed]
-    branches: [trunk]
+    branches: [trunk, "release/**"]
   schedule:
     - cron: "11,41 * * * *"
   workflow_dispatch:
@@ -28,7 +28,7 @@ jobs:
   build-cop:
     name: Build cop
     if: github.event_name != 'workflow_run' || github.event.workflow_run.event != 'pull_request'
-    uses: setdef/Cutter/.github/workflows/build-cop.yml@d18468e4de9540fa0c3c67c99206486e75879760 # v0.10.4
+    uses: setdef/Cutter/.github/workflows/build-cop.yml@2d8c0b21393b2ef0c90fd01941f195eb7bf44e68 # v0.10.5
     # Reading runs, jobs, commits, and a clone: all that a build cop whose
     # revert is off asks of GitHub.
     permissions:
@@ -36,5 +36,5 @@ jobs:
       actions: read
     with:
       revert: false
-      # ci.yml runs on pushes to trunk alone.
-      branches: trunk
+      # The branches ci.yml runs on for each push.
+      branches: trunk release/*
