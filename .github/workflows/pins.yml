@@ -4,13 +4,16 @@
 # repository it pins. It moves the caller's pin of outfit-rb/build-tools
 # first, in every workflow that calls one of this repository's, to the
 # commit of the newest release in the pin's line (tasks/tools_pin.rb);
-# then each pin of the caller's inputs/sources.yml whose upstream has
-# released a newer version, with its entries in inputs/licenses.yml, in
-# the same way and against the same upstreams as this repository's own
-# pin watch (pin-watch.yml). Each move is a commit of its own, with an
-# entry in the caller's changelog when a ruby holds what it moves. It
-# pushes the commits to the caller's trunk, and GitHub starts the
-# caller's CI on that push, which builds them; it waits on no other run.
+# then the caller's submodule of outfit-rb/patches, the one its calls of
+# rubies.yml give as patches, to the newest commit of patches' trunk
+# whose CI passed (tasks/patches_pin.rb); then each pin of the caller's
+# inputs/sources.yml whose upstream has released a newer version, with
+# its entries in inputs/licenses.yml, in the same way and against the
+# same upstreams as this repository's own pin watch (pin-watch.yml).
+# Each move is a commit of its own, with an entry in the caller's
+# changelog when a ruby holds what it moves. It pushes the commits to the
+# caller's trunk, and GitHub starts the caller's CI on that push, which
+# builds them; it waits on no other run.
 #
 # GitHub refuses a run's own token any push that changes a workflow,
 # so the job mints a token of the caller's GitHub App and pushes every
@@ -23,7 +26,8 @@
 # The run fails, and GitHub tells the account that owns the caller's
 # schedule, only when a person is needed, as pin-watch.yml's does, or
 # when the pin of build-tools could not be read, has a release beyond
-# its line, or could not be moved. The other pins move all the same.
+# its line, or could not be moved, or the submodule of patches could not
+# be read or moved. The other pins move all the same.
 
 name: Pins
 

@@ -7,8 +7,10 @@
 #
 # In a calling repository's checkout, it first moves the caller's pin of
 # outfit-rb/build-tools to the newest release of its line
-# (tasks/tools_pin.rb), in a commit of its own, so that CI builds each
-# move after it with that release.
+# (tasks/tools_pin.rb), and then the caller's submodule of
+# outfit-rb/patches to the newest commit of patches' trunk whose CI
+# passed (tasks/patches_pin.rb), each in a commit of its own, so that CI
+# builds each move after them with that release and those patches.
 #
 # It holds back each pin whose move was reverted on trunk
 # (tasks/pin_hold.rb), in a commit of its own here, and for the run in a
@@ -32,7 +34,9 @@
 # upstream could not be read, a pin held for a person is overdue, a
 # pin's line has ended, a pin could not be moved or failed its checks, a
 # commit failed the gate, the pin of build-tools could not be read or
-# has a release beyond its line, or trunk moved under every try to push.
+# has a release beyond its line, the submodule of patches could not be
+# read or no newest commit of patches' trunk passed its CI, or trunk
+# moved under every try to push.
 #
 # PIN_WATCH_CALLER is the path of a calling repository's checkout, whose
 # pins move, with PIN_WATCH_CHANGELOG the path of its changelog there
@@ -169,7 +173,10 @@ move() {
 
 # Holds, watches, and moves, on the checkout as it is.
 watch() {
-  [ -z "$caller" ] || moved_by tasks/tools_pin.rb build-tools
+  if [ -n "$caller" ]; then
+    moved_by tasks/tools_pin.rb build-tools
+    moved_by tasks/patches_pin.rb patches
+  fi
   ruby tasks/pin_hold.rb "${calling[@]}" >tmp/pin-holds.txt
   if [ -z "$caller" ] && [ -n "$(git status --porcelain inputs/upstreams.yml)" ]; then
     git add inputs/upstreams.yml
