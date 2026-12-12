@@ -20,6 +20,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-12
+
 ### Added
 
 - An entry of a caller's `licenses.yml` may list, as `legal`, the code inside its component that the component's `LEGAL` lists under terms of its own, as Ruby's does: for each, the paths `LEGAL` names it by as `paths`, its SPDX license expression as `license`, the files of a ruby that are wholly that code as `files`, and the files it is compiled into as `compiled_into`, where `library` stands for the files the entry's component is compiled into, with `platforms` and `opt_in` as an entry takes them, and `why` for code that no ruby holds. Each file the SBOM lists takes the license of the code it is wholly made of, with the license of each such code compiled into it; the component's package in the SBOM and its entry in `NOTICES.txt` give its license with those of such code in the ruby; and the license audit holds each such license to the policy as it holds a component's.
@@ -288,7 +290,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.11.2...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.12.0
 [0.11.2]: https://github.com/outfit-rb/build-tools/releases/tag/v0.11.2
 [0.11.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.11.1
 [0.11.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.11.0
