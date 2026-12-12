@@ -379,7 +379,7 @@ class LicenseAuditTest < Minitest::Test
     [run, run.call]
   end
 
-  def test_the_audit_of_fledges_ruby_archive_holds_its_build_and_none_of_a_runtimes_own_files
+  def test_the_audit_of_a_ruby_archive_holds_its_build_and_none_of_a_runtimes_own_files
     write_archive_tree
     _run, report = archive_audit
 
@@ -533,7 +533,7 @@ class LicenseAuditTest < Minitest::Test
 
   # The audit judges every component of a ruby by
   # Outfit::LicensePolicy (test/license_policy_test.rb).
-  def test_the_audit_judges_licenses_by_fledges_policy
+  def test_the_audit_judges_licenses_by_outfits_policy
     assert_equal :notice_only, LicenseAudit.category("Ruby OR BSD-2-Clause")
     assert_equal :notice_only, LicenseAudit.category("MIT")
     assert_equal :forbidden, LicenseAudit.category("AGPL-3.0-or-later")

@@ -215,7 +215,8 @@ class RubyBuilder
     Mobile::PLATFORMS.fetch(name) { Outfit::Platform.find(name) }
   end
 
-  # Whether this is a mobile ruby (ADR 099 in setdef/Fledge).
+  # Whether this is a phone's ruby (iOS or Android), which a release
+  # publishes without a source bundle (#assets).
   def mobile?
     platform.is_a?(Mobile::Platform)
   end

@@ -3,7 +3,7 @@
 require_relative "test_helper"
 require_relative "../tasks/ruby_builder"
 
-# The parts of the mobile rubies (ADR 099 in setdef/Fledge) that need no Xcode or NDK:
+# The parts of the mobile rubies that need no Xcode or NDK:
 # their names and targets, their pins, their release assets, the edits
 # they make to Ruby's source, and how Ruby's bundled gems with C
 # extensions stay gems. These tests build no ruby and start no simulator

@@ -1,8 +1,8 @@
-// RuboCop's checks hold on every file Fledge tracks, with no exception: fix
-// the code instead of excluding it. This bans Exclude in .rubocop.yml, in
-// .rubocop_todo.yml, and in any other file whose name starts with .rubocop
-// and ends with .yml, so that every excluded path is on the record with the
-// reason it is not Fledge's code to check.
+// RuboCop's checks hold on every file this repository tracks, with no
+// exception: fix the code instead of excluding it. This bans Exclude in
+// .rubocop.yml, in .rubocop_todo.yml, and in any other file whose name starts
+// with .rubocop and ends with .yml, so that every excluded path is on the
+// record with the reason it is not this repository's code to check.
 files "**/.rubocop*.yml"
 pattern #"^[ \t]*Exclude[ \t]*:"#
 
@@ -13,7 +13,7 @@ alibi ".rubocop.yml" {
       - "tmp/**/*"
       # The gems tasks/setup.rb installs here on CI
       - "vendor/bundle/**/*"
-      # What fledge build writes
+      # Build output, which .gitignore also lists
       - "dist/**/*"
       # The recipes the package-manager proof installs, as each manager reads
       # them: a Homebrew formula is not written in this repository's style.

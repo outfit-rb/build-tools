@@ -625,7 +625,7 @@ class PinWatchTest < Minitest::Test
   # may hold the fix.
   def test_a_pin_is_held_back_from_the_release_a_reverted_move_took_it_to_and_from_no_newer_one
     sources = { "mobile" => { "openssl" => { "version" => "3.6.4" } }, "musl-ruby" => { "openssl" => { "version" => "3.6.4" } } }
-    hold = -> (version) { { "version" => version, "run" => "https://github.com/setdef/Fledge/actions/runs/1" } }
+    hold = -> (version) { { "version" => version, "run" => "https://github.com/outfit-rb/build-tools/actions/runs/1" } }
     watched = -> (reverted) { PinWatch.new(sources:, upstreams: [PinWatch::Upstream.from("openssl", entry("openssl"), reverted)], unwatched: {}).run(Answers.new).first }
 
     held = watched.(hold.("3.6.5"))

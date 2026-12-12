@@ -319,9 +319,9 @@ ruby:
   url: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview2.tar.gz
   sha256: 1a7e6b5f74dd41f4ead4b7a5834a7bd824dbb9dccc44c209a94d890872eece4c
 
-# The mobile rubies (ADR 099 in setdef/Fledge): CRuby built from its own source for
-# iOS and iPadOS and for Android, interpreter only, as a shared library
-# with its extensions as files, which no prebuilt Ruby offers. Each builds on its
+# The mobile rubies: CRuby built from source for iOS and iPadOS and for
+# Android, interpreter only, as a shared library with its extensions as
+# files, which no prebuilt Ruby offers. Each builds on its
 # own system: iOS on a Mac with the Xcode below, Android on
 # Linux with the NDK below. Their Ruby's source is ruby's (above);
 # OpenSSL 3.5, the long-term

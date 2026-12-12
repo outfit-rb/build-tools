@@ -1,7 +1,7 @@
-// shellcheck's checks hold in every script Fledge tracks, with no exception:
-// quote the expansion, or write the code another way, instead of telling
-// shellcheck to look away. This bans its disable directive, in the scripts
-// under bin/ and .github/scripts/ and in the workflows, whose run steps
+// shellcheck's checks hold in every script this repository tracks, with no
+// exception: quote the expansion, or write the code another way, instead of
+// telling shellcheck to look away. This bans its disable directive, in the
+// scripts under bin/ and .github/scripts/ and in the workflows, whose run steps
 // actionlint passes to shellcheck.
 files "{bin/*,.github/scripts/*,.github/workflows/*.yml}"
 pattern #"#\s*shellcheck\s+disable\s*="#

@@ -14,7 +14,7 @@ AllCops:
     - "tmp/**/*"
     # The gems tasks/setup.rb installs here on CI
     - "vendor/bundle/**/*"
-    # What fledge build writes
+    # Build output, which .gitignore also lists
     - "dist/**/*"
     # The recipes the package-manager proof installs, as each manager reads
     # them: a Homebrew formula is not written in this repository's style.

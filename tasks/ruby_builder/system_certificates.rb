@@ -20,9 +20,8 @@ class RubyBuilder
   # How the Ruby Outfit builds for macOS and glibc Linux finds CA
   # certificates: the computer's own first, as a native program does,
   # and the bundle it carries only on a computer with none, as jdx/ruby's
-  # Ruby finds them, which Fledge's rubies took until Fledge built their
-  # Ruby. OpenSSL's default file is the first of the computer's bundle
-  # files it can read, and its default folder the first of its
+  # Ruby finds them. OpenSSL's default file is the first of the
+  # computer's bundle files it can read, and its default folder the first of its
   # certificate folders, each at the moment a program asks; and
   # openssl.rb points SSL_CERT_FILE at libexec/cert.pem beside the Ruby
   # only where none of those files exists and neither SSL_CERT_FILE nor

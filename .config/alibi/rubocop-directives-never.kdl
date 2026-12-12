@@ -1,8 +1,8 @@
-// RuboCop's checks hold everywhere in Fledge, with no exception: fix the
-// code instead of switching a cop off. This bans the comments that switch a
-// cop off (disable, todo, push, next, and the -next forms of disable and
-// todo), with any spaces around the colon, as RuboCop allows. A comment that
-// only switches a cop back on (enable, pop) is left alone, and so is a
-// string that opens with the marker, such as "# rubocop:disable".
+// RuboCop's checks hold everywhere in this repository, with no exception: fix
+// the code instead of switching a cop off. This bans the comments that switch a
+// cop off (disable, todo, push, next, and the -next forms of disable and todo),
+// with any spaces around the colon, as RuboCop allows. A comment that only
+// switches a cop back on (enable, pop) is left alone, and so is a string that
+// opens with the marker, such as "# rubocop:disable".
 files "{**/*.{rb,rbs,rake,gemspec,ru},**/{Gemfile,Rakefile,Steepfile},exe/*}"
 pattern #"(?<!["'])#\s*rubocop\s*:\s*(?:disable|todo|push|next)\b"#

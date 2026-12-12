@@ -9,7 +9,7 @@ require_relative "../tasks/github_api"
 # that says the request itself is wrong. A loopback server stands in
 # for GitHub, at its paths.
 class GitHubAPITest < Minitest::Test
-  RUN = "/repos/setdef/Fledge/actions/runs/1"
+  RUN = "/repos/outfit-rb/build-tools/actions/runs/1"
 
   def test_asks_again_while_github_fails_on_its_side
     answers = [[502, {}, "Bad Gateway"], [503, {}, "Unavailable"], [200, {}, '{"id":1}']]
@@ -37,7 +37,7 @@ class GitHubAPITest < Minitest::Test
   end
 
   def test_a_list_follows_its_pages_until_one_is_short
-    issues = "/repos/setdef/Fledge/issues?state=all&per_page=#{GitHubAPI::PER_PAGE}"
+    issues = "/repos/outfit-rb/build-tools/issues?state=all&per_page=#{GitHubAPI::PER_PAGE}"
     full = JSON.generate(Array.new(GitHubAPI::PER_PAGE) { |index| { "number" => index } })
     with_server("#{issues}&page=1" => [200, {}, full], "#{issues}&page=2" => [200, {}, '[{"number":50}]']) do |server, github|
       assert_equal (0..50).to_a, github.list("issues", state: "all").map { |issue| issue.fetch("number") }
@@ -46,11 +46,11 @@ class GitHubAPITest < Minitest::Test
   end
 
   def test_a_post_or_a_patch_sends_its_fields_as_json
-    with_server("/repos/setdef/Fledge/issues" => [201, {}, "{}"], "/repos/setdef/Fledge/issues/7" => [200, {}, "{}"]) do |server, github|
+    with_server("/repos/outfit-rb/build-tools/issues" => [201, {}, "{}"], "/repos/outfit-rb/build-tools/issues/7" => [200, {}, "{}"]) do |server, github|
       assert_nil github.post("issues", title: "A", body: "B")
       assert_nil github.patch("issues/7", state: "closed")
       assert_nil github.post("issues")
-      assert_equal ["POST /repos/setdef/Fledge/issues", "PATCH /repos/setdef/Fledge/issues/7", "POST /repos/setdef/Fledge/issues"], server.calls
+      assert_equal ["POST /repos/outfit-rb/build-tools/issues", "PATCH /repos/outfit-rb/build-tools/issues/7", "POST /repos/outfit-rb/build-tools/issues"], server.calls
       assert_equal ['{"title":"A","body":"B"}', '{"state":"closed"}', ""], server.bodies
     end
   end
@@ -78,7 +78,7 @@ class GitHubAPITest < Minitest::Test
 
   private def with_server(routes, options = {})
     server = LoopbackServer.new(routes)
-    yield server, GitHubAPI.new(repository: "setdef/Fledge", token: "secret", api: server.url(""), pause: 0, **options)
+    yield server, GitHubAPI.new(repository: "outfit-rb/build-tools", token: "secret", api: server.url(""), pause: 0, **options)
   ensure
     server&.stop
   end

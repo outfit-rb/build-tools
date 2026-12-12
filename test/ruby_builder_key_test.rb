@@ -31,7 +31,7 @@ class RubyBuilderKeyTest < Minitest::Test
     File.write(path, text)
   end
 
-  def key(describing: "x86_64-linux on x86_64-linux, Fledge 1", toolchain: { "cc --version" => "cc 14" })
+  def key(describing: "x86_64-linux on x86_64-linux, Outfit 1", toolchain: { "cc --version" => "cc 14" })
     RubyBuilder::Key.new(root: @root, describing:, toolchain:)
   end
 
@@ -100,7 +100,7 @@ class RubyBuilderKeyTest < Minitest::Test
     recorded = key.to_json
 
     assert_equal("its toolchain changed since it was built", key(toolchain: { "cc --version" => "cc 15" }).mismatch(recorded))
-    assert_equal("its build changed since it was built", key(describing: "x86_64-linux on aarch64-linux, Fledge 1").mismatch(recorded))
+    assert_equal("its build changed since it was built", key(describing: "x86_64-linux on aarch64-linux, Outfit 1").mismatch(recorded))
   end
 
   def test_several_changes_are_all_named
@@ -188,9 +188,9 @@ class RubyBuilderKeyTest < Minitest::Test
   end
 
   def test_the_toolchain_probes_name_a_tool_that_is_missing
-    found = RubyBuilder::Key.toolchain([["no-such-tool-fledge", "--version"]])
+    found = RubyBuilder::Key.toolchain([["no-such-tool", "--version"]])
 
-    assert_equal({ "no-such-tool-fledge --version" => "not found" }, found)
+    assert_equal({ "no-such-tool --version" => "not found" }, found)
   end
 
   def test_each_platform_probes_its_own_toolchain

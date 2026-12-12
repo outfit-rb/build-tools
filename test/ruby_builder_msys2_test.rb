@@ -131,7 +131,7 @@ class RubyBuilderMsys2Test < Minitest::Test
       paths = msys2(dir, Builder.new(SOURCES))
 
       assert_equal "/c/Users/runner/work", paths.path("C:/Users/runner/work")
-      assert_equal "/d/a/Fledge", paths.path("D:\\a\\Fledge")
+      assert_equal "/d/a/build-tools", paths.path("D:\\a\\build-tools")
       assert_equal "/usr/bin", paths.path("/usr/bin")
     end
   end

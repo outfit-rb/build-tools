@@ -854,8 +854,8 @@ class PinMoveTest < Minitest::Test
     watched: {}
 
     reverted:
-      libffi: {version: "3.8.0", run: "https://github.com/setdef/Fledge/actions/runs/1"}
-      zlib: {version: "1.3.3", run: "https://github.com/setdef/Fledge/actions/runs/2"}
+      libffi: {version: "3.8.0", run: "https://github.com/outfit-rb/build-tools/actions/runs/1"}
+      zlib: {version: "1.3.3", run: "https://github.com/outfit-rb/build-tools/actions/runs/2"}
   YAML
 
   # A newer release than the one a reverted move took the pin to may

@@ -42,8 +42,10 @@
 # IPC::Cmd and Time::Piece, which OpenSSL's Configure loads; those
 # packages and the ones they need that the image lacks are pinned beside
 # the image (almalinux-perl). manylinux2014, whose
-# glibc is 2.17, would lower the floor further; Fledge, which chose
-# this image, kept manylinux_2_28 for its own compiled code.
+# glibc is 2.17, would lower the floor further, but its base, CentOS 7,
+# reached end of life on 2024-06-30 (pypa/manylinux's README), and the
+# floor stays as low as a maintained image gives
+# (Outfit::Platform::GLIBC_MINIMUM).
 # Move the pins on purpose, and rebuild both platforms.
 
 set -euo pipefail

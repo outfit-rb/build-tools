@@ -832,11 +832,11 @@ class RubyBuilderTest < Minitest::Test
 
   def test_dearmor_decodes_ascii_armor_and_checks_its_crc
     armored = "-----BEGIN PGP ARMORED FILE-----\nComment: Use \"gpg --dearmor\" for unpacking\n\n" \
-      "RmxlZGdl\n=jMjj\n-----END PGP ARMORED FILE-----\n"
+      "T3V0Zml0\n=3xhw\n-----END PGP ARMORED FILE-----\n"
 
-    assert_equal "Fledge", RubyBuilder::Armor.dearmor(armored)
-    assert_equal "Fledge", RubyBuilder::Armor.dearmor(armored.gsub("\n", "\r\n"))
-    error = assert_raises(RuntimeError) { RubyBuilder::Armor.dearmor(armored.sub("RmxlZGdl", "RmxlZGdm")) }
+    assert_equal "Outfit", RubyBuilder::Armor.dearmor(armored)
+    assert_equal "Outfit", RubyBuilder::Armor.dearmor(armored.gsub("\n", "\r\n"))
+    error = assert_raises(RuntimeError) { RubyBuilder::Armor.dearmor(armored.sub("T3V0Zml0", "T3V0Zmlm")) }
     assert_equal "the armor's CRC-24 does not match its data", error.message
     assert_raises(RuntimeError) { RubyBuilder::Armor.dearmor("not armor") }
   end

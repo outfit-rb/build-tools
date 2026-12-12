@@ -1,4 +1,4 @@
-// Steep checks every file Fledge lists in its Steepfile, with no exception:
+// Steep checks every file this repository's Steepfile lists, with no exception:
 // fix the code or its signature instead of telling Steep to look away. This
 // bans two settings of the Steepfile. ignore leaves a file out of the check,
 // and configure_code_diagnostics changes how Steep reports a kind of error,

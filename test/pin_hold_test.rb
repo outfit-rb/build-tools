@@ -7,7 +7,7 @@ require_relative "../tasks/pin_hold"
 # reverted on trunk, and how inputs/upstreams.yml lists them.
 class PinHoldTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
-  RUN = "https://github.com/setdef/Fledge/actions/runs/1"
+  RUN = "https://github.com/outfit-rb/build-tools/actions/runs/1"
 
   def revert(name, version, run: RUN, sha: "a" * 40)
     PinHold::Revert.new(name:, version:, run:, revert: sha)
