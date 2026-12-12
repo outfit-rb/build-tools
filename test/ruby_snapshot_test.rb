@@ -114,16 +114,13 @@ class RubySnapshotTest < Minitest::Test
 
   # The real file: the version, the download (Ruby's own repository at
   # the revision), and the evidence of the revision move, in the entry
-  # of Ruby and in that of its win32/win32.c, which the Windows ruby
-  # compiles into its DLL from the same source.
+  # of Ruby.
   def test_moves_the_license_maps_entries_of_ruby_to_the_snapshot
     before = File.read(File.join(ROOT, "inputs", "licenses.yml"))
     after = snapshot.licenses(before)
     components = YAML.safe_load(after).fetch("components").to_h { |component| [component.fetch("id"), component] }
 
-    %w[ruby ruby-win32].each do |id|
-      assert_equal ["4.1.0-dev (21ee43fb1e)", "https://github.com/ruby/ruby/tree/21ee43fb1e"], components.fetch(id).values_at("version", "download"), id
-    end
+    assert_equal ["4.1.0-dev (21ee43fb1e)", "https://github.com/ruby/ruby/tree/21ee43fb1e"], components.fetch("ruby").values_at("version", "download")
     assert_equal ["21ee43fb1e"], components.fetch("ruby").fetch("embedded").map { |embedded| embedded.fetch("evidence") }
     assert_equal before.lines.size, after.lines.size
   end
@@ -134,7 +131,6 @@ class RubySnapshotTest < Minitest::Test
 
     assert_raises(RubySnapshot::Error) { snapshot.licenses(before.sub("  - id: ruby\n", "  - id: ruby-elsewhere\n")) }
     assert_raises(RubySnapshot::Error) { snapshot.licenses(before.sub("  - id: ruby\n", "  - id: ruby\n    # evidence: \"#{revision}\"\n")) }
-    assert_raises(RubySnapshot::Error) { snapshot.licenses(before.sub("  - id: ruby-win32\n", "  - id: ruby-elsewhere\n")) }
   end
 
   private def in_tarball(files)

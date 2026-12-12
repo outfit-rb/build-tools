@@ -150,7 +150,7 @@ watched:
     pattern: '^ruby-(?<version>\d+\.\d+\.\d+(?:-(?:preview|rc)\d+)?)\t(?<url>\S+\.tar\.gz)\t'
     modified: true
     names: [Ruby]
-    licenses: [ruby, ruby-win32]
+    licenses: [ruby]
     evidence:
       url: https://api.github.com/repos/ruby/ruby/commits/v{version}
       pattern: '"sha": *"(?<evidence>\h{10})'

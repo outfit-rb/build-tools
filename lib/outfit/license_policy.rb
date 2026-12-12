@@ -10,14 +10,20 @@ module Outfit
       BSL-1.0
       CC0-1.0
       CDLA-Permissive-2.0
+      dtoa
+      HPND-Markus-Kuhn
       ICU
       ISC
       LicenseRef-MinGW-w64-runtime
+      LicenseRef-public-domain
+      LicenseRef-Unicode-mapping-files
+      LicenseRef-X0213-tables
       MIT
       MIT-0
       OFL-1.1
       PSF-2.0
       Ruby
+      Ruby-pty
       Unicode-3.0
       Zlib
     ].freeze
@@ -29,7 +35,7 @@ module Outfit
     SHARED_LIBRARY = %w[LGPL-2.1-only LGPL-2.1-or-later LGPL-3.0-only LGPL-3.0-or-later].freeze
     SOURCE_OFFER = %w[GPL-1.0-or-later GPL-2.0-or-later].freeze
 
-    EXCEPTIONS = %w[Bison-exception-2.2 GCC-exception-2.0 GCC-exception-3.1 LLVM-exception].freeze
+    EXCEPTIONS = %w[Bison-exception-2.2 GCC-exception-2.0 GCC-exception-2.0-note GCC-exception-3.1 LLVM-exception].freeze
 
     ALIASES = { "BSDL" => "BSD-2-Clause", "PSFL" => "PSF-2.0" }.freeze
 
@@ -54,12 +60,22 @@ module Outfit
     def self.all_of(expressions)
       return expressions.first.to_s if expressions.uniq.size == 1
 
-      terms = expressions.flat_map { |expression| expression.include?(" OR ") ? ["(#{expression})"] : expression.split(" AND ") }
+      terms = expressions.flat_map { |expression| top_level(expression, "AND") }.map { |term| (top_level(term, "OR").size > 1) ? "(#{term})" : term }
       terms.empty? ? "NOASSERTION" : terms.uniq.join(" AND ")
     end
 
+    def self.top_level(expression, operator)
+      depth = 0
+      operands = [[]] # : Array[Array[String]]
+      expression.scan(/\(|\)|[^\s()]+/).map(&:to_s).each do |token|
+        depth += { "(" => 1, ")" => -1 }.fetch(token, 0)
+        (depth.zero? && token == operator) ? operands << [] : operands.fetch(-1) << token
+      end
+      operands.map { |tokens| tokens.join(" ").gsub("( ", "(").gsub(" )", ")") }
+    end
+
     def self.ids(expression)
-      expression.scan(/[A-Za-z0-9.+:-]+/).reject { |token| %w[AND OR WITH NOASSERTION NONE].include?(token) }.uniq.sort
+      expression.scan(/[A-Za-z0-9.+:-]+/).map(&:to_s).reject { |token| %w[AND OR WITH NOASSERTION NONE].include?(token) }.uniq.sort
     end
 
     def self.gem_license(licenses)

@@ -24,12 +24,9 @@ class RubySnapshot < Data.define(:date, :url, :sha256, :revision, :version)
   # built from, as paths.
   FROM_SOURCE = [%w[ruby]].freeze
 
-  # The components of inputs/licenses.yml that describe Ruby's source:
-  # Ruby, which a ruby's files hold evidence of its revision for, and
-  # Ruby's win32/win32.c, which the Windows ruby compiles into its DLL
-  # from the same source.
+  # The component of inputs/licenses.yml that describes Ruby's source,
+  # whose revision a ruby's files hold evidence of.
   COMPONENT = "ruby"
-  SAME_SOURCE = %w[ruby-win32].freeze
 
   # Where Ruby's source is at a revision, which the license map gives as
   # each such component's download, so that a ruby's notices cite Ruby's
@@ -109,13 +106,11 @@ class RubySnapshot < Data.define(:date, :url, :sha256, :revision, :version)
   end
 
   # The text of inputs/licenses.yml +text+ with the version and the
-  # download (SOURCE at the revision) of COMPONENT and of each
-  # SAME_SOURCE component this snapshot's, and the evidence of Ruby's
-  # revision in COMPONENT this snapshot's revision.
+  # download (SOURCE at the revision) of COMPONENT this snapshot's, and
+  # the evidence of Ruby's revision in it this snapshot's revision.
   def licenses(text)
     was = component(text, COMPONENT).fetch("embedded").first.fetch("evidence")
-    moved = move(text, COMPONENT, [[%(evidence: "#{was}"), %(evidence: "#{revision}")]])
-    SAME_SOURCE.reduce(moved) { |result, id| move(result, id, []) }
+    move(text, COMPONENT, [[%(evidence: "#{was}"), %(evidence: "#{revision}")]])
   end
 
   private def component(text, id)

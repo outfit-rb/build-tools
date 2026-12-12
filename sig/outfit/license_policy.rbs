@@ -44,8 +44,13 @@ module Outfit
     # their notices kept: each asks nothing more of whoever ships the ruby
     # unchanged, and forbids no terms or technical measures a store adds.
     # Ruby's own license counts as BSD-2-Clause, which it offers instead
-    # (its COPYING), and LicenseRef-MinGW-w64-runtime is the notice of
-    # MinGW-w64's runtime, which no single SPDX identifier names.
+    # (its COPYING). Some name terms no SPDX identifier names:
+    # LicenseRef-MinGW-w64-runtime, the notice of MinGW-w64's runtime;
+    # LicenseRef-public-domain, the statement of Ruby's LEGAL that files
+    # are in the public domain; LicenseRef-X0213-tables, the grant of the
+    # JIS X 0213 tables Ruby's LEGAL lists; and
+    # LicenseRef-Unicode-mapping-files, Unicode's grant in the mapping
+    # files Ruby's GB tables were made from.
     NOTICE_ONLY: Array[String]
     # Licenses licensing.md rules "opt-in only" that ask for a credit
     # only the developer can place, where the program shows comparable
@@ -154,6 +159,24 @@ module Outfit
     # SPDX-SnippetEnd
     #++
     def self.all_of: (Array[String] expressions) -> String
+
+    # The operands that +operator+, AND or OR, joins in +expression+
+    # outside parentheses, each as SPDX writes it: one, +expression+
+    # itself, when +operator+ joins nothing there.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Outfit::LicensePolicy.top_level("(Ruby OR BSD-2-Clause) AND MIT", "AND") # => ["(Ruby OR BSD-2-Clause)", "MIT"]
+    #   Outfit::LicensePolicy.top_level("(Ruby OR BSD-2-Clause) AND MIT", "OR")  # => ["(Ruby OR BSD-2-Clause) AND MIT"]
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def self.top_level: (String expression, String operator) -> Array[String]
 
     # The license and exception identifiers +expression+ names, each once,
     # sorted: every license whose text goes with the code it covers. Empty

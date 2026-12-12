@@ -702,7 +702,7 @@ class LicenseAuditTest < Minitest::Test
     assert_equal "Ruby OR BSD-2-Clause", files.fetch("./lib/ruby/4.1.0+5/set.rb")
     assert_equal "LGPL-2.1-or-later", files.fetch("./lib/libcrypt.so.2")
     assert_equal "(Ruby OR BSD-2-Clause) AND Apache-2.0 AND BSD-2-Clause", files.fetch("./#{ARCH}/openssl.so")
-    assert_equal Outfit::LicensePolicy.all_of(report.present.map(&:license)), ruby.fetch("licenseDeclared")
+    assert_equal Outfit::LicensePolicy.all_of(report.present.map { |component| report.license_declared(component) }), ruby.fetch("licenseDeclared")
     assert_equal ruby.fetch("licenseDeclared"), ruby.fetch("licenseConcluded")
   end
 
@@ -719,9 +719,13 @@ class LicenseAuditTest < Minitest::Test
   end
 
   ONIGMO = { "paths" => ["regcomp.c", "regexec.c"], "license" => "BSD-2-Clause", "compiled_into" => ["library"] }.freeze
-  DID_YOU_MEAN = { "paths" => ["lib/did_you_mean"], "license" => "MIT", "files" => ["{prefix}lib/ruby/{abi}/did_you_mean{.rb,/**}"] }.freeze
-  WIN32 = { "paths" => ["win32/win32.c"], "license" => "GPL-1.0-or-later OR Artistic-1.0-Perl", "compiled_into" => ["library"],
-            "platforms" => ["x64-mingw-ucrt"] }.freeze
+  DID_YOU_MEAN = { "paths" => ["lib/did_you_mean"], "license" => "MIT", "files" => ["{prefix}lib/ruby/{abi}/did_you_mean{.rb,/**/*}"] }.freeze
+  WIN32 = {
+    "paths" => ["win32/win32.c"],
+    "license" => "GPL-1.0-or-later OR Artistic-1.0-Perl",
+    "compiled_into" => ["library"],
+    "platforms" => ["x64-mingw-ucrt"],
+  }.freeze
   BENCHMARKS = { "paths" => ["benchmark/so_array.rb"], "why" => "Ruby's benchmarks, which Ruby doesn't install" }.freeze
 
   # Code Ruby's LEGAL lists under terms of its own adds its license to
@@ -742,6 +746,25 @@ class LicenseAuditTest < Minitest::Test
     refute_includes sbom.to_s, "Artistic"
     notices = LicenseAudit::Notices.new(report, origin: ORIGIN, map: YAML.safe_load_file(map_with_legal([])), version: "4.1.0", legal: LEGAL).text
     assert_includes notices, "License: (Ruby OR BSD-2-Clause) AND BSD-2-Clause AND MIT\n"
+  end
+
+  # inputs/licenses.yml gives the code Ruby's LEGAL lists to the files of
+  # a ruby it reaches: Ruby's library holds Onigmo, Bison's skeleton,
+  # dtoa, and the rest; each extension the code compiled into it; and the
+  # files of the standard library that are wholly another's, theirs.
+  def test_the_license_map_gives_rubys_files_the_licenses_of_the_code_its_legal_lists
+    write("lib/ruby/4.1.0+5/x86_64-linux/enc/trans/japanese_euc.so", Binaries.elf(needed: %w[libc.so.6]))
+    write("lib/ruby/4.1.0+5/x86_64-linux/digest/md5.so", Binaries.elf(needed: %w[libc.so.6]))
+    write("lib/ruby/4.1.0+5/bundler/vendor/thor/lib/thor.rb", "class Thor; end\n")
+    write("include/ruby-4.1.0+5/ruby/st.h", "/* st.h */\n")
+    report = audit
+
+    assert_empty report.violations.map(&:to_s)
+    assert_empty %w[BSD-3-Clause Bison-exception-2.2 CC0-1.0 ISC LicenseRef-public-domain dtoa] - Outfit::LicensePolicy.ids(report.license_of("lib/libruby.so.4.1.0"))
+    assert_equal %w[BSD-2-Clause LicenseRef-X0213-tables Ruby Unicode-3.0], Outfit::LicensePolicy.ids(report.license_of("lib/ruby/4.1.0+5/x86_64-linux/enc/trans/japanese_euc.so"))
+    assert_equal "(Ruby OR BSD-2-Clause) AND Zlib", report.license_of("lib/ruby/4.1.0+5/x86_64-linux/digest/md5.so")
+    assert_equal "MIT", report.license_of("lib/ruby/4.1.0+5/bundler/vendor/thor/lib/thor.rb")
+    assert_equal "LicenseRef-public-domain", report.license_of("include/ruby-4.1.0+5/ruby/st.h")
   end
 
   # Code that Ruby's LEGAL lists is judged by the policy as any

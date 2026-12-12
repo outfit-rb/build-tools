@@ -67,7 +67,7 @@ class LicenseAudit
       where = report.reached(part).first.to_s
       return if category == :notice_only || (report.opt_in && category == :attribution)
 
-      allowed = report.opt_in || !opt_in_only?(category) ? "does not allow in an app" : "allows only in the opt-in ruby"
+      allowed = (report.opt_in || !opt_in_only?(category)) ? "does not allow in an app" : "allows only in the opt-in ruby"
       @violate.call("policy", where, "#{component.id} holds #{part.name} under #{part.license}, which the policy #{allowed}")
     end
 

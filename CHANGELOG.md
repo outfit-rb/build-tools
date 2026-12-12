@@ -26,6 +26,8 @@ a caller relies on.
 
 ### Changed
 
+- **Breaking:** this repository's `licenses.yml` lists, as the `legal` of its entry `ruby`, every piece of code that Ruby's `LEGAL` lists, with its license and the files of each ruby it reaches, and has no entry `ruby-win32`, whose `win32/win32.c` is one of them. Each ruby's SBOM gives Ruby's package, and each file that code reaches, the licenses of that code: Onigmo's BSD-2-Clause, Bison's exception to the GPL, `dtoa`, `Ruby-pty`, `HPND-Markus-Kuhn`, Unicode-3.0, BSL-1.0, ISC, CC0-1.0, and the rest. A caller's `licenses.yml` that keeps `ruby-win32` lists `win32/win32.c` twice, and the pin watch no longer moves that entry's version.
+- The license audit takes `dtoa`, `HPND-Markus-Kuhn`, `Ruby-pty`, `LicenseRef-public-domain`, `LicenseRef-X0213-tables`, and `LicenseRef-Unicode-mapping-files` as licenses that ask only for their notices, and `GCC-exception-2.0-note` as an exception that makes the license it follows ask only for its notice, as `docs/contributors/licensing.md` rules them.
 - Each ruby's SBOM gives every file it lists, as its `licenseConcluded`, the license of the component that owns the file and of each component compiled into it, joined by `AND`, where it gave `NOASSERTION`; each component's package lists those licenses as its `licenseInfoFromFiles`; and the ruby's own package declares, and concludes, the licenses of every component it holds.
 
 ## [0.11.2] - 2026-12-12

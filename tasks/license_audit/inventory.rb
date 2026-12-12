@@ -17,7 +17,7 @@ class LicenseAudit
     # and the build of Ruby its pin names (LicenseAudit.entries).
     def map_components
       LicenseAudit.entries(@audit.map, @audit.platform, archive: @audit.archive, opt_in: @audit.opt_in).map do |entry|
-        Component.from_map(entry, @audit.method(:expand), legal: ->(parts) { parts.select { |part| Part.describes?(part, @audit.platform, opt_in: @audit.opt_in) } })
+        Component.from_map(entry, @audit.method(:expand), legal: -> (parts) { parts.select { |part| Part.describes?(part, @audit.platform, opt_in: @audit.opt_in) } })
       end
     end
 

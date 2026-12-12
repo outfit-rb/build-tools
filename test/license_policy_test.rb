@@ -26,6 +26,14 @@ class LicensePolicyTest < Minitest::Test
       "ICU" => :notice_only,
       "Unicode-3.0 AND ICU" => :notice_only,
       "CDLA-Permissive-2.0" => :notice_only,
+      "dtoa AND BSD-2-Clause" => :notice_only,
+      "HPND-Markus-Kuhn" => :notice_only,
+      "Ruby-pty" => :notice_only,
+      "LicenseRef-public-domain" => :notice_only,
+      "LicenseRef-X0213-tables" => :notice_only,
+      "LicenseRef-Unicode-mapping-files" => :notice_only,
+      "LGPL-2.1-or-later WITH GCC-exception-2.0-note" => :notice_only,
+      "GPL-3.0-or-later WITH Bison-exception-2.2" => :notice_only,
       "LGPL-3.0-or-later OR GPL-2.0-or-later" => :shared_library,
       "Zlib AND bzip2-1.0.6 AND CPL-1.0" => :forbidden,
       "CPL-1.0 OR LGPL-2.1-only" => :shared_library,
@@ -69,6 +77,7 @@ class LicensePolicyTest < Minitest::Test
     assert_equal "MIT", Outfit::LicensePolicy.all_of(["MIT"])
     assert_equal "Apache-2.0 WITH LLVM-exception AND MIT", Outfit::LicensePolicy.all_of(["Apache-2.0 WITH LLVM-exception", "MIT"])
     assert_equal "NOASSERTION", Outfit::LicensePolicy.all_of([])
+    assert_equal "(Ruby OR BSD-2-Clause) AND MIT AND BSD-3-Clause", Outfit::LicensePolicy.all_of(["Ruby OR BSD-2-Clause", "(Ruby OR BSD-2-Clause) AND MIT", "BSD-3-Clause AND MIT"])
   end
 
   def test_the_licenses_and_exceptions_an_expression_names

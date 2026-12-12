@@ -6,7 +6,7 @@ class LicenseAudit
     :supplier, :files, :binaries, :embedded, :sha256, :fallback, :gem_dir, :legal)
     # +legal+ chooses which of the entry's legal parts (LicenseAudit::Part)
     # describe the audited ruby, as LicenseAudit.entries chooses entries.
-    def self.from_map(entry, expand, legal: ->(_parts) { [] })
+    def self.from_map(entry, expand, legal: -> (_parts) { [] })
       patterns = -> (key) { Array(entry[key]).map { |pattern| pattern.is_a?(Hash) ? pattern.transform_keys(&:to_s) : pattern } }
       new(id: entry.fetch("id"), name: entry.fetch("name"), version: expand.call(entry.fetch("version").to_s),
         license: entry.fetch("license"), kind: entry.fetch("kind"), first_party: entry.fetch("first_party", false),

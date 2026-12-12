@@ -709,26 +709,209 @@ components:
       - "{prefix}lib/ruby/{abi}/{arch}/{digest/{blake3,bubblebabble,crc32,md5,rmd160,sha1,sha2},erb/escape,io/{console,nonblock,wait},json/ext/{generator,parser},rbconfig/sizeof,win32/{dll_directory,resolv}}.{so}"
       - "{prefix}lib/ruby/{abi}/{arch}/enc/{big5,cesu_8,cp949,emacs_mule,encdb,euc_jp,euc_kr,euc_tw,gb18030,gb2312,gbk,iso_8859_1,iso_8859_10,iso_8859_11,iso_8859_13,iso_8859_14,iso_8859_15,iso_8859_16,iso_8859_2,iso_8859_3,iso_8859_4,iso_8859_5,iso_8859_6,iso_8859_7,iso_8859_8,iso_8859_9,koi8_r,koi8_u,shift_jis,utf_16be,utf_16le,utf_32be,utf_32le,windows_1250,windows_1251,windows_1252,windows_1253,windows_1254,windows_1257,windows_31j}.{so}"
       - "{prefix}lib/ruby/{abi}/{arch}/enc/trans/{big5,cesu_8,chinese,ebcdic,emoji,emoji_iso2022_kddi,emoji_sjis_docomo,emoji_sjis_kddi,emoji_sjis_softbank,escape,gb18030,gbk,iso2022,japanese,japanese_euc,japanese_sjis,korean,single_byte,transdb,utf8_mac,utf_16_32}.{so}"
+    # The code of others that Ruby's LEGAL lists, in the source of the
+    # release above, under each license LEGAL gives it, with the files of
+    # a ruby it reaches (license_audit.md, "Ruby's LEGAL"). Where LEGAL
+    # names a license in words, the text it quotes, or the file it names,
+    # decides the identifier: the "old-style BSD license" of vsnprintf.c,
+    # crypt.c, and setproctitle.c is BSD-3-Clause, whose three clauses
+    # each file holds, and Aladdin's terms of md5.c are Zlib's text. A
+    # file only some platforms compile is listed for the platforms whose
+    # build compiles it: configure replaces a function the C library
+    # lacks with missing/'s (AC_REPLACE_FUNCS), and digest takes MD5,
+    # SHA-1, and SHA-2 from CommonDigest wherever Apple's SDK has it
+    # (ext/digest/digest_conf.rb).
+    legal:
+      - paths: [addr2line.c]
+        license: BSD-3-Clause
+        compiled_into: [library]
+      - paths: [ccan/build_assert/build_assert.h, ccan/check_type/check_type.h, ccan/container_of/container_of.h, ccan/str/str.h]
+        license: CC0-1.0
+        compiled_into: [library]
+      - paths: [ccan/list/list.h, coroutine]
+        license: MIT
+        compiled_into: [library]
+      # Onigmo's regular expressions and the encodings it brings, compiled
+      # into Ruby's library (enc/ascii.c, unicode.c, us_ascii.c, and
+      # utf_8.c) or each into the encoding's extension, with its headers.
+      - paths: [include/ruby/onigmo.h, include/ruby/oniguruma.h, regcomp.c, regenc.c, regenc.h, regerror.c, regexec.c, regint.h, regparse.c,
+          regparse.h, enc/ascii.c, enc/big5.c, enc/cp949.c, enc/emacs_mule.c, enc/encdb.c, enc/euc_jp.c, enc/euc_kr.c, enc/euc_tw.c,
+          enc/gb18030.c, enc/gb2312.c, enc/gbk.c, enc/iso_8859_1.c, enc/iso_8859_10.c, enc/iso_8859_11.c, enc/iso_8859_13.c,
+          enc/iso_8859_14.c, enc/iso_8859_15.c, enc/iso_8859_16.c, enc/iso_8859_2.c, enc/iso_8859_3.c, enc/iso_8859_4.c, enc/iso_8859_5.c,
+          enc/iso_8859_6.c, enc/iso_8859_7.c, enc/iso_8859_8.c, enc/iso_8859_9.c, enc/koi8_r.c, enc/koi8_u.c, enc/shift_jis.c,
+          enc/unicode.c, enc/us_ascii.c, enc/utf_16be.c, enc/utf_16le.c, enc/utf_32be.c, enc/utf_32le.c, enc/utf_8.c, enc/windows_1251.c,
+          enc/windows_31j.c]
+        license: BSD-2-Clause
+        files: ["{prefix}**/ruby/{onigmo,oniguruma}.h"]
+        compiled_into:
+          - library
+          - "{prefix}lib/ruby/{abi}/{arch}/enc/{big5,cp949,emacs_mule,encdb,euc_jp,euc_kr,euc_tw,gb18030,gb2312,gbk,iso_8859_1,iso_8859_10,iso_8859_11,iso_8859_13,iso_8859_14,iso_8859_15,iso_8859_16,iso_8859_2,iso_8859_3,iso_8859_4,iso_8859_5,iso_8859_6,iso_8859_7,iso_8859_8,iso_8859_9,koi8_r,koi8_u,shift_jis,utf_16be,utf_16le,utf_32be,utf_32le,windows_1251,windows_31j}.{so}"
+      - paths: [enc/windows_1250.c, enc/windows_1252.c]
+        license: BSD-2-Clause
+        compiled_into: ["{prefix}lib/ruby/{abi}/{arch}/enc/{windows_1250,windows_1252}.{so}"]
+      - paths: [enc/cesu_8.c, enc/windows_1253.c, enc/windows_1254.c, enc/windows_1257.c]
+        license: BSD-2-Clause
+        compiled_into: ["{prefix}lib/ruby/{abi}/{arch}/enc/{cesu_8,windows_1253,windows_1254,windows_1257}.{so}"]
+      # The GB tables, which enc/trans/chinese.trans imports, made from
+      # Unicode's mapping files (GB2312.TXT's grant: licensing.md,
+      # "Unicode's mapping-file grant").
+      - paths: ["enc/trans/GB/GB12345%UCS.src", "enc/trans/GB/UCS%GB12345.src", "enc/trans/GB/GB2312%UCS.src", "enc/trans/GB/UCS%GB2312.src"]
+        license: LicenseRef-Unicode-mapping-files
+        compiled_into: ["{prefix}lib/ruby/{abi}/{arch}/enc/trans/chinese.{so}"]
+      # Unicode's JIS X 0201, 0208, and 0212 tables, whose terms of use
+      # put them under the Unicode License v3 (licensing.md, Unicode-3.0),
+      # which japanese_euc.trans, japanese_sjis.trans, and the three
+      # emoji_sjis_*.trans import.
+      - paths: ["enc/trans/JIS/JISX0201-KANA%UCS.src", "enc/trans/JIS/JISX0208\\@1990%UCS.src", "enc/trans/JIS/JISX0212%UCS.src",
+          "enc/trans/JIS/UCS%JISX0201-KANA.src", "enc/trans/JIS/UCS%JISX0208@1990.src", "enc/trans/JIS/UCS%JISX0212.src"]
+        license: Unicode-3.0
+        compiled_into: ["{prefix}lib/ruby/{abi}/{arch}/enc/trans/{japanese_euc,japanese_sjis,emoji_sjis_docomo,emoji_sjis_kddi,emoji_sjis_softbank}.{so}"]
+      # The JIS X 0213 tables, which only japanese_euc.trans imports.
+      - paths: ["enc/trans/JIS/JISX0213-1%UCS@BMP.src", "enc/trans/JIS/JISX0213-1%UCS@SIP.src", "enc/trans/JIS/JISX0213-2%UCS@BMP.src",
+          "enc/trans/JIS/JISX0213-2%UCS@SIP.src", "enc/trans/JIS/UCS@BMP%JISX0213-1.src", "enc/trans/JIS/UCS@BMP%JISX0213-2.src",
+          "enc/trans/JIS/UCS@SIP%JISX0213-1.src", "enc/trans/JIS/UCS@SIP%JISX0213-2.src"]
+        license: LicenseRef-X0213-tables
+        compiled_into: ["{prefix}lib/ruby/{abi}/{arch}/enc/trans/japanese_euc.{so}"]
+      # Lrama's parser for parse.y carries Bison's skeleton and its
+      # exception, and so does ext/ripper/ripper.c, which Lrama makes
+      # from the same skeleton for ripper.
+      - paths: [parse.c, parse.h]
+        license: GPL-3.0-or-later WITH Bison-exception-2.2
+        compiled_into: [library, "{prefix}lib/ruby/{abi}/{arch}/ripper.{so}"]
+      - paths: [missing/dtoa.c]
+        license: dtoa AND BSD-2-Clause
+        compiled_into: [library]
+      - paths: [win32/win32.c, include/ruby/win32.h]
+        license: GPL-1.0-or-later OR Artistic-1.0-Perl
+        files: ["{prefix}**/ruby/win32.h"]
+        compiled_into: [library]
+        platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
+      - paths: [missing/mt19937.c, vsnprintf.c, missing/setproctitle.c]
+        license: BSD-3-Clause
+        compiled_into: [library]
+      # String#crypt's DES, where the C library has no crypt: the default
+      # glibc Linux rubies (RubyArchive::OWN_CRYPT), Windows, and Android.
+      - paths: [missing/crypt.c]
+        license: BSD-3-Clause
+        compiled_into: [library]
+        platforms: [x86_64-linux, aarch64-linux]
+        opt_in: false
+      - paths: [missing/crypt.c]
+        license: BSD-3-Clause
+        compiled_into: [library]
+        platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt, android]
+      # strlcat and strlcpy, which glibc has from 2.38, and neither
+      # MSVCRT nor UCRT has: the rubies built against glibc 2.28, and
+      # Windows.
+      - paths: [missing/strlcat.c, missing/strlcpy.c]
+        license: ISC
+        compiled_into: [library]
+        platforms: [x86_64-linux, x64-mingw-ucrt, aarch64-mingw-ucrt]
+      - paths: [missing/strlcat.c, missing/strlcpy.c]
+        license: ISC
+        compiled_into: [library]
+        platforms: [aarch64-linux]
+        opt_in: true
+      # configure compiles langinfo.c on mingw (configure.ac).
+      - paths: [missing/langinfo.c]
+        license: HPND-Markus-Kuhn
+        compiled_into: [library]
+        platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
+      - paths: [st.c, strftime.c, include/ruby/st.h, missing/acosh.c, missing/alloca.c, missing/erf.c, missing/hypot.c, missing/lgamma_r.c,
+          missing/memcmp.c, missing/memmove.c, missing/strchr.c, missing/strerror.c, missing/strstr.c, missing/tgamma.c]
+        license: LicenseRef-public-domain
+        files: ["{prefix}**/ruby/st.h"]
+        compiled_into: [library]
+      - paths: [ext/date/date_strftime.c]
+        license: LicenseRef-public-domain
+        compiled_into: ["{prefix}lib/ruby/{abi}/{arch}/date_core.{so}"]
+      - paths: [ext/digest/sha1/sha1.c, ext/digest/sha1/sha1.h]
+        license: LicenseRef-public-domain
+        compiled_into: ["{prefix}lib/ruby/{abi}/{arch}/digest/sha1.{so}"]
+        platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, aarch64-mingw-ucrt, android]
+      - paths: [ext/digest/md5/md5.c, ext/digest/md5/md5.h]
+        license: Zlib
+        compiled_into: ["{prefix}lib/ruby/{abi}/{arch}/digest/md5.{so}"]
+        platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, aarch64-mingw-ucrt, android]
+      - paths: [ext/digest/rmd160/rmd160.c, ext/digest/rmd160/rmd160.h]
+        license: BSD-3-Clause
+        compiled_into: ["{prefix}lib/ruby/{abi}/{arch}/digest/rmd160.{so}"]
+      - paths: [ext/digest/sha2/sha2.c, ext/digest/sha2/sha2.h]
+        license: BSD-3-Clause
+        compiled_into: ["{prefix}lib/ruby/{abi}/{arch}/digest/sha2.{so}"]
+        platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, aarch64-mingw-ucrt, android]
+      # generator.c includes fpconv.c, and jeaiii-ltoa.h through
+      # fbuffer.h; parser.c includes fast_float_parser.h.
+      - paths: [ext/json/vendor/fpconv.c]
+        license: BSL-1.0
+        compiled_into: ["{prefix}lib/ruby/{abi}/{arch}/json/ext/generator.{so}"]
+      - paths: [ext/json/vendor/jeaiii-ltoa.h]
+        license: MIT
+        compiled_into: ["{prefix}lib/ruby/{abi}/{arch}/json/ext/generator.{so}"]
+      - paths: [ext/json/vendor/fast_float_parser.h]
+        license: MIT
+        compiled_into: ["{prefix}lib/ruby/{abi}/{arch}/json/ext/parser.{so}"]
+      - paths: [ext/psych, test/psych]
+        license: MIT
+        files: ["{prefix}lib/ruby/{abi}/{arch}/psych.{so}", "{prefix}lib/ruby/{abi}/psych{.rb,/**/*}"]
+      - paths: [ext/pty/pty.c]
+        license: Ruby-pty
+        compiled_into: ["{prefix}lib/ruby/{abi}/{arch}/pty.{so}"]
+      # Bundler's vendored pub_grub moved into RubyGems, as
+      # lib/rubygems/vendor/pub_grub, under the same license; the entry
+      # LEGAL keeps names its old folder.
+      - paths: [lib/bundler/vendor/pub_grub]
+        license: MIT
+        files: ["{prefix}lib/ruby/{abi}/rubygems/vendor/pub_grub/**/*"]
+      # RubyGems, its vendored libraries among it, may be taken under the
+      # MIT license or under conditions that are those of Ruby's license
+      # (COPYING).
+      - paths: [lib/rubygems.rb, lib/rubygems, test/rubygems]
+        license: MIT OR Ruby
+        files: ["{prefix}lib/ruby/{abi}/rubygems{.rb,/**/*}"]
+      - paths: [lib/bundler, lib/bundler.rb, spec/bundler, lib/bundler/vendor/thor]
+        license: MIT
+        files: ["{prefix}lib/ruby/{abi}/bundler{.rb,/**/*}"]
+      - paths: [lib/did_you_mean, lib/did_you_mean.rb, test/did_you_mean]
+        license: MIT
+        files: ["{prefix}lib/ruby/{abi}/did_you_mean{.rb,/**/*}"]
+      - paths: [lib/error_highlight, lib/error_highlight.rb, test/error_highlight]
+        license: MIT
+        files: ["{prefix}lib/ruby/{abi}/error_highlight{.rb,/**/*}"]
+      # The code no ruby holds.
+      - paths: [configure, tool/config.guess, tool/config.sub, tool/lib/test/*, tool/lib/core_assertions.rb]
+        why: Ruby's build tools, which build a ruby and never install into one.
+      - paths: [win32/vcpkg-ports/mimalloc]
+        why: vcpkg's port of mimalloc, for building Ruby with Visual C++, which Outfit's builds don't use.
+      - paths: [missing/procstat_vm.c]
+        why: Compiled only on FreeBSD.
+      - paths: [ext/socket/addrinfo.h, ext/socket/getaddrinfo.c, ext/socket/getnameinfo.c]
+        why: >-
+          Compiled only where the C library has no working getaddrinfo
+          (ext/socket/extconf.rb, wide-getaddrinfo): every platform of
+          Outfit's has one, and its configure takes it for a cross build or
+          on mingw.
+      - paths: [ext/win32ole/win32ole.c, lib/rdoc/generator/template/darkfish/css/fonts.css]
+        why: >-
+          In bundled gems, win32ole and rdoc, whose files are theirs, not
+          Ruby's, and whose own specifications and gems entries give their
+          licenses; the release's source holds no such paths.
+      - paths: [lib/rubygems/vendor/molinillo, lib/bundler/vendor/connection_pool, lib/bundler/vendor/net-http-persistent]
+        why: Not in the release's source, which vendors none of them.
+      - paths: [spec/mspec, spec/ruby]
+        why: ruby/spec, which checks a ruby and never installs into one.
+      - paths: [benchmark/so_ackermann.rb, benchmark/so_array.rb, benchmark/so_binary_trees.rb, benchmark/so_concatenate.rb,
+          benchmark/so_count_words.yml, benchmark/so_exception.rb, benchmark/so_fannkuch.rb, benchmark/so_fasta.rb,
+          benchmark/so_k_nucleotide.yml, benchmark/so_lists.rb, benchmark/so_mandelbrot.rb, benchmark/so_matrix.rb,
+          benchmark/so_meteor_contest.rb, benchmark/so_nbody.rb, benchmark/so_nested_loop.rb, benchmark/so_nsieve.rb,
+          benchmark/so_nsieve_bits.rb, benchmark/so_object.rb, benchmark/so_partial_sums.rb, benchmark/so_pidigits.rb,
+          benchmark/so_random.rb, benchmark/so_reverse_complement.yml, benchmark/so_sieve.rb, benchmark/so_spectralnorm.rb]
+        why: Ruby's benchmarks, which never install into a ruby.
 
   # What a Windows ruby holds besides Ruby (the ruby entry): ruby-build's
   # Ruby, compiled in a pinned MSYS2 (RubyBuilder::WindowsRuby), with the
   # libraries Ruby's extensions link statically, and the DLLs it copies
   # from that MSYS2 for gems' extensions compiled there.
-  # ruby-win32's version and download are those of the Ruby it is compiled
-  # from, the release of Ruby that inputs/sources.yml pins (ruby), which
-  # the pin watch moves with ruby's.
-  - id: ruby-win32
-    name: Ruby's win32/win32.c, compiled into Ruby's DLL (Ruby's LEGAL)
-    version: 4.1.0-preview2 (30054fe83a)
-    license: GPL-1.0-or-later OR Artistic-1.0-Perl
-    kind: program
-    download: https://github.com/ruby/ruby/tree/30054fe83a
-    notice: ruby
-    ships: compiled into Ruby's DLL in bin/
-    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    embedded:
-      - files: ["{prefix}bin/{x64,aarch64}-ucrt-ruby*.dll"]
-
   - id: openssl-windows
     name: OpenSSL, compiled into Ruby's openssl extension, with its headers and static libraries for compiling gems
     version: 3.5.10
