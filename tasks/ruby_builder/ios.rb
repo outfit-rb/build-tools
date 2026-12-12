@@ -245,7 +245,7 @@ class RubyBuilder
     end
 
     private def ruby_headers(root)
-      Mobile.ruby_headers(root)
+      RubyBuilder.ruby_headers(root)
     end
 
     # The Headers folder of +framework+: Ruby's headers, with its

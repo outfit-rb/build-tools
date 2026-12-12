@@ -270,13 +270,6 @@ class RubyBuilder
       (rbconfig[/^\s*CONFIG\["ENABLE_SHARED"\] = "([^"]+)"/, 1] == "yes") ? version : "#{version}-static"
     end
 
-    # The folder of Ruby's headers in the Ruby installed at +root+,
-    # include/ruby-ABI, named as its library's folders are
-    # (RubyBuilder.ruby_abi).
-    def self.ruby_headers(root)
-      File.join(root, "include", "ruby-#{RubyBuilder.ruby_abi(File.join(root, 'lib', 'ruby'))}")
-    end
-
     # What make is told for every target. common.mk (lines 350 to 359 at
     # 4.1.0-preview1) hands configure-ext.mk --without-ext=-test- when
     # cross-compiling, which takes the place of the list configure was

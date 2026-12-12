@@ -802,6 +802,16 @@ class RubyBuilderTest < Minitest::Test
     end
   end
 
+  # Ruby's install names the folder of its headers for the folder of its
+  # library, ruby-4.1.0+5 beside lib/ruby/4.1.0+5.
+  def test_ruby_headers_are_named_for_rubys_library
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, "lib/ruby/4.1.0+5"))
+
+      assert_equal File.join(root, "include", "ruby-4.1.0+5"), RubyBuilder.ruby_headers(root)
+    end
+  end
+
   def test_the_extension_api_of_a_static_ruby_is_its_rbconfigs_ruby_version
     Dir.mktmpdir do |build|
       File.write(File.join(build, "rbconfig.rb"), %(  CONFIG["MAJOR"] = "4"\n  CONFIG["ruby_version"] = "4.1.0+5"\n))

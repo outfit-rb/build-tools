@@ -417,6 +417,12 @@ class RubyBuilder
   # The glob of a Ruby library's folder named for its version, in lib/ruby.
   ABI_FOLDER = "[0-9]*.*/"
 
+  # The folder of Ruby's headers in the Ruby installed at +root+,
+  # include/ruby-ABI, named as its library's folders are (ruby_abi).
+  def self.ruby_headers(root)
+    File.join(root, "include", "ruby-#{ruby_abi(File.join(root, 'lib', 'ruby'))}")
+  end
+
   private def recipe_class
     if mobile?
       (platform.name == "ios") ? IOS : Android
