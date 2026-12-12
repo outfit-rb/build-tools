@@ -19,6 +19,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Fixed
+
+- `vulnerabilities.yml` gives the run's token to the task that keeps the issues on standard input and leaves it out of the task's environment, as `ruby-issues.yml` does. It had set the token in the task's environment, which every process the task starts inherits.
+
 ## [0.8.9] - 2026-12-12
 
 ### Added
