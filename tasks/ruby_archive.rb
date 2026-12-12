@@ -16,7 +16,7 @@ require_relative "ruby_builder"
 # of an opt-in ruby links libxcrypt, built from its pin as a ruby
 # builds it, from lib/libcrypt.so.2 beside it, and a default ruby's
 # takes Ruby's own crypt(3) (#ruby_build); every compiled file must run
-# on the platform's floor (Outfit::Platform::GLIBC_MINIMUM and MACOS_MINIMUM).
+# on the platform's floor (Outfit::Platform#glibc_minimum and MACOS_MINIMUM).
 class RubyArchive
   # The answers to Ruby's configure that leave it to compile its own
   # crypt(3) (#ruby_build).
@@ -331,7 +331,7 @@ class RubyArchive
   end
 
   private def floor
-    linux? ? Outfit::Platform::GLIBC_MINIMUM : Outfit::Platform::MACOS_MINIMUM
+    linux? ? @platform.glibc_minimum : Outfit::Platform::MACOS_MINIMUM
   end
 
   private def linux?
