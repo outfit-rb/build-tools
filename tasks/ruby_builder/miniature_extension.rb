@@ -11,7 +11,8 @@ class RubyBuilder
   # code that uses it succeeds. This is where an ARM64 Windows ruby's
   # extensions are proven: in its build, on CI's ARM64 runner. Each
   # subclass gives the extension's #files, what its extconf.rb is given
-  # (#options), and the code the ruby runs to load and use it (#use).
+  # (#options), and the code the ruby runs to load and use it (#use), and
+  # may check what was compiled before it is loaded (#compiled).
   class MiniatureExtension
     # +msys2+ is the Msys2 that built the Ruby, whose compilers and make
     # compile the extension in the folder +folder+, for the platform
@@ -33,8 +34,13 @@ class RubyBuilder
       ruby = File.join(stage, "bin", "ruby.exe")
       @msys2.run(@msys2.path(ruby), "extconf.rb", *options, chdir: @folder)
       @msys2.run("make", chdir: @folder)
+      compiled
       @builder.run(MiniatureExtension.environment, ruby, "-I", ".", "-e", use, chdir: @folder)
     end
+
+    # Raises when what make compiled can't prove what the extension is
+    # for. Nothing to check here.
+    def compiled = nil
 
     # The environment of a computer without MSYS2: PATH holds only
     # Windows' own folders under +system_root+, and no variable a compiler

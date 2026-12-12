@@ -20,7 +20,7 @@ class RubyBuilder
       Pruning.prune_windows(stage, @built.bundled_gems)
       @built.add_dlls(stage)
       @built.add_gem_libraries(stage)
-      @built.check_cxx_extension(stage)
+      @built.check_extensions(stage)
     end
 
     def hardening_kind

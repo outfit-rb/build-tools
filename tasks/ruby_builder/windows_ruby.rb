@@ -136,9 +136,11 @@ class RubyBuilder
     end
 
     # Fails unless a C++ extension compiled against the ruby at +stage+
-    # loads there, as a computer without MSYS2 loads it (CxxExtension).
-    def check_cxx_extension(stage)
+    # loads there, as a computer without MSYS2 loads it (CxxExtension),
+    # and one that imports GEM_DLLS does too (GemDllExtension).
+    def check_extensions(stage)
       CxxExtension.new(builder: @builder, msys2: @msys2, folder: File.join(@build_dir, "cxx-extension"), platform:).check(stage)
+      GemDllExtension.new(builder: @builder, msys2: @msys2, folder: File.join(@build_dir, "gem-dll-extension"), platform:, readers: @readers).check(stage)
     end
 
     private def msys2_bin

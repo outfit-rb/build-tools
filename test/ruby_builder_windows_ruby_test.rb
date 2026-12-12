@@ -150,17 +150,18 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
         assert_equal msys2.path(folder), extconf.fetch(:command)[4]
         assert_equal ["make"], make.fetch(:command).drop(5)
         assert_equal [ruby, "-I", ".", "-e", RubyBuilder::CxxExtension::USE], use.fetch(:command)
-        assert_equal RubyBuilder::CxxExtension.environment, use.fetch(:env)
+        assert_equal RubyBuilder::MiniatureExtension.environment, use.fetch(:env)
         assert_includes File.read(File.join(folder, "median.cpp")), "values.at("
         assert_includes File.read(File.join(folder, "extconf.rb")), %(create_makefile("median"))
       end
     end
   end
 
-  # The extension loads with PATH holding only Windows' own folders, and
-  # none of the variables that would point the ruby elsewhere.
-  def test_the_cxx_extension_loads_in_an_environment_without_msys2
-    environment = RubyBuilder::CxxExtension.environment("C:/Windows")
+  # A miniature extension loads with PATH holding only Windows' own
+  # folders, and none of the variables that would point the ruby
+  # elsewhere.
+  def test_a_miniature_extension_loads_in_an_environment_without_msys2
+    environment = RubyBuilder::MiniatureExtension.environment("C:/Windows")
 
     assert_equal ["C:/Windows/System32", "C:/Windows"].join(File::PATH_SEPARATOR), environment.fetch("PATH")
     assert_nil environment.fetch("RUBYOPT")
@@ -236,16 +237,80 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
     end
   end
 
-  # The build of a Windows ruby compiles and loads a C++ extension against
-  # the finished ruby, in a folder of the build's own.
-  def test_the_build_checks_a_cxx_extension_against_the_ruby
+  # The build of a Windows ruby compiles and loads a C++ extension, and
+  # one that imports the DLLs the ruby holds for gems, against the
+  # finished ruby, each in a folder of the build's own.
+  def test_the_build_checks_its_extensions_against_the_ruby
     Dir.mktmpdir do |dir|
-      builder = Builder.new(platform: "aarch64-mingw-ucrt")
+      builder = MakingBuilder.new(platform: "aarch64-mingw-ucrt")
+      ruby = File.join(dir, "stage", "bin", "ruby.exe")
 
-      windows_ruby(dir, builder).check_cxx_extension(File.join(dir, "stage"))
+      RubyBuilder::WindowsRuby.new(builder:, build_dir: dir, readers: Readers.new(RubyBuilder::WindowsRuby::GEM_DLLS)).check_extensions(File.join(dir, "stage"))
 
       assert_path_exists File.join(dir, "cxx-extension", "median.cpp")
-      assert_equal [File.join(dir, "stage", "bin", "ruby.exe"), "-I", ".", "-e", RubyBuilder::CxxExtension::USE], builder.ran.last
+      assert_path_exists File.join(dir, "gem-dll-extension", "gem_dlls.c")
+      assert_equal [[ruby, "-I", ".", "-e", RubyBuilder::CxxExtension::USE], [ruby, "-I", ".", "-e", RubyBuilder::GemDllExtension::USE]],
+        builder.ran.select { |command| command.first == ruby }
+    end
+  end
+
+  # Writes, for each make it is asked to run, the extension it would
+  # build: gem_dlls.so, as a PE file.
+  class MakingBuilder < Builder
+    def run(*command, **options)
+      chdir = options[:chdir]
+      File.binwrite(File.join(chdir, "gem_dlls.so"), "MZ") if chdir && command.last == "make"
+      super
+    end
+  end
+
+  # Answers that every PE file it reads imports +needed+.
+  Readers = Struct.new(:needed) do
+    def read(_format, paths)
+      binary = Outfit::Binary.new(format: :pe, needed:, rpaths: [], assemblies: [], macos_minimum: nil, macos_sdk: nil, glibc_minimum: nil,
+        subsystem: 3, soname: nil, architectures: [])
+      paths.to_h { |path| [path, binary] }
+    end
+  end
+
+  # An extension compiled against MSYS2's zlib and libffi imports
+  # libz-1.dll and libffi-8.dll, and the build loads it with nothing of
+  # MSYS2 on PATH, so it finds them only where the ruby holds them.
+  def test_each_windows_ruby_loads_an_extension_that_imports_its_dlls_for_gems_without_msys2
+    %w[x64-mingw-ucrt aarch64-mingw-ucrt].each do |platform|
+      Dir.mktmpdir do |dir|
+        builder = MakingBuilder.new(platform:)
+        msys2 = RubyBuilder::Msys2.new(builder:, build_dir: dir)
+        folder = File.join(dir, "gem-dll-extension")
+        stage = File.join(dir, "stage")
+        ruby = File.join(stage, "bin", "ruby.exe")
+
+        RubyBuilder::GemDllExtension.new(builder:, msys2:, folder:, platform:, readers: Readers.new(%w[x64-ucrt-ruby410.dll LIBZ-1.DLL libffi-8.dll])).check(stage)
+
+        extconf, make, use = builder.ran
+        assert_equal [msys2.path(ruby), "extconf.rb"], extconf.drop(5), platform
+        assert_equal ["make"], make.drop(5)
+        assert_equal [ruby, "-I", ".", "-e", RubyBuilder::GemDllExtension::USE], use
+        assert_includes File.read(File.join(folder, "gem_dlls.c")), "zlibVersion()"
+        assert_includes File.read(File.join(folder, "extconf.rb")), %(have_library("ffi", "ffi_get_version", "ffi.h"))
+      end
+    end
+  end
+
+  # An extension that doesn't import one of the DLLs, such as one that
+  # linked libffi statically, would load whatever the ruby holds, so the
+  # build fails before it loads it.
+  def test_the_build_fails_when_the_extension_doesnt_import_a_dll_for_gems
+    Dir.mktmpdir do |dir|
+      builder = MakingBuilder.new
+      msys2 = RubyBuilder::Msys2.new(builder:, build_dir: dir)
+      extension = RubyBuilder::GemDllExtension.new(builder:, msys2:, folder: File.join(dir, "gem-dll-extension"), platform: "x64-mingw-ucrt",
+        readers: Readers.new(%w[x64-ucrt-ruby410.dll libz-1.dll]))
+
+      error = assert_raises(RuntimeError) { extension.check(File.join(dir, "stage")) }
+
+      assert_equal "#{File.join(dir, 'gem-dll-extension', 'gem_dlls.so')} imports no libffi-8.dll, so loading it would prove nothing of it", error.message
+      assert_equal 2, builder.ran.size
     end
   end
 
