@@ -13,14 +13,15 @@ class LicenseAudit
   # The command line:
   #
   #   ruby tasks/license_audit.rb --platform PLATFORM [--opt-in] --tree DIR [--out DIR] [--write] [--expect FILE]
-  #   ruby tasks/license_audit.rb --platform PLATFORM [--opt-in] --sources DIR
+  #   ruby tasks/license_audit.rb --platform PLATFORM [--opt-in] --sources DIR [--version VERSION]
   #
   # The first audits the tree, prints what it found, writes the SBOM and
   # NOTICES into --out (and with --write into the tree's notices/), and
   # exits 1 on any violation, or, with --expect, on any difference from
   # the violations that file lists. The second writes the platform's LGPL
   # source bundle into DIR. With --opt-in, the tree is the platform's
-  # opt-in ruby, and the bundle that ruby's.
+  # opt-in ruby, and the bundle that ruby's. The bundle's file name has
+  # the Ruby version that --version gives, or else the one the pins name.
   #
   # The audit reads the pins +pins+ (inputs/sources.yml), and its notices
   # take Ruby's LEGAL from the source of Ruby they pin, which it finds in
@@ -56,7 +57,7 @@ class LicenseAudit
     end
 
     private def version
-      @options[:version] || ReleaseName.ruby_version(LicenseAudit::SOURCES, @options.fetch(:platform))
+      @options[:version] || ReleaseName.ruby_version(YAML.safe_load_file(@pins))
     end
 
     private def sources

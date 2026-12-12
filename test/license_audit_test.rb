@@ -771,6 +771,20 @@ class LicenseAuditTest < Minitest::Test
     end
   end
 
+  # Without --version, the bundle is named for the Ruby the pins name, as
+  # the notices are.
+  def test_the_command_names_the_source_bundle_for_the_ruby_the_pins_name_when_given_no_version
+    Dir.mktmpdir do |directory|
+      linux_bundle(directory)
+      pins = File.join(directory, "sources.yml")
+      File.write(pins, YAML.safe_load_file(pins).merge("ruby" => { "version" => "4.1.0-test" }).to_yaml)
+      arguments = ["--platform", "x86_64-linux", "--opt-in", "--sources", File.join(directory, "bundles")]
+
+      assert_equal 0, LicenseAudit::CLI.new(arguments, out: StringIO.new, pins:, downloads: File.join(directory, "downloads")).call
+      assert_equal ["ruby-4.1.0-test.x86_64_linux_optin.lgpl-sources.tar.gz"], Dir.children(File.join(directory, "bundles"))
+    end
+  end
+
   def linux_bundle(directory, archive: false)
     downloads = File.join(directory, "downloads")
     pin = lambda do |name|
