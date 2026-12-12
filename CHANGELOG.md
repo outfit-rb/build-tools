@@ -18,6 +18,8 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-12
+
 ### Added
 
 - When a ruby fails an example of ruby/spec that no reason explains, the log of its `rubies.yml` job gives what MSpec said of the example, its message and where it failed, below the error line with the example's description.
@@ -45,7 +47,8 @@ part of what a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/outfit-rb/build-tools/releases/tag/v0.1.3
 [0.1.2]: https://github.com/outfit-rb/build-tools/releases/tag/v0.1.2
 [0.1.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.1.1
 [0.1.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.1.0
