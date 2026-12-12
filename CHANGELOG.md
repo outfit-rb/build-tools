@@ -18,6 +18,8 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+## [0.8.3] - 2026-12-12
+
 ### Changed
 
 - The Android job of `rubies.yml` installs no NDK but the one that `sources.yml` pins under `mobile`, the caller's when it declares `pins`, which the Android ruby is built with. It installed a second NDK as well, the one this repository pinned apart from `sources.yml`, with a JDK, packages of Android's SDK, an emulator, and two system images, some 5 GB that no step of the job used.
@@ -179,7 +181,8 @@ part of what a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.8.2...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.8.3...HEAD
+[0.8.3]: https://github.com/outfit-rb/build-tools/releases/tag/v0.8.3
 [0.8.2]: https://github.com/outfit-rb/build-tools/releases/tag/v0.8.2
 [0.8.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.8.1
 [0.8.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.8.0
