@@ -84,7 +84,8 @@ jobs:
       # With the token, the task reads the caller's releases and files,
       # and keeps the issues; GitHub then allows it the token's limit for
       # reading public releases and advisories, not the 60 requests an
-      # hour that runners share.
+      # hour that runners share. The token goes in on standard input, so
+      # that the task's environment holds none.
       - name: Watch, and keep the issues
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -95,7 +96,7 @@ jobs:
             options+=(--snapshot "$SNAPSHOT")
           fi
           mkdir -p tmp
-          ruby tasks/vulnerability_watch.rb tmp/vulnerability-watch.json "${options[@]}"
+          printf '%s' "$GITHUB_TOKEN" | env -u GITHUB_TOKEN ruby tasks/vulnerability_watch.rb tmp/vulnerability-watch.json "${options[@]}"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
