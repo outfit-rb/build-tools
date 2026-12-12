@@ -18,11 +18,14 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+### Added
+
+- A caller's `pins` can give the CA certificates, `ca-certificates` under `mobile` and `musl-ruby` in `sources.yml`, as a crate of webpki-root-certs from crates.io, in which rustls publishes the Common CA Database's root certificates that Mozilla trusts for TLS, under CDLA-Permissive-2.0. Each ruby then holds those certificates as a PEM bundle where it holds its CA bundle: `libexec/cert.pem`, or `lib/ruby/ABI/etc/ssl/cert.pem` on Windows. The bundle gives each certificate under the name the crate gives it, after a header that names the crate and its license. A PEM bundle, such as curl's extract of Mozilla's CA certificates, is still held as it was downloaded.
+
 ## [0.3.4] - 2026-12-12
 
 ### Added
 
-- A caller's `pins` can give the CA certificates, `ca-certificates` under `mobile` and `musl-ruby` in `sources.yml`, as a crate of webpki-root-certs from crates.io, in which rustls publishes the Common CA Database's root certificates that Mozilla trusts for TLS, under CDLA-Permissive-2.0. Each ruby then holds those certificates as a PEM bundle where it holds its CA bundle: `libexec/cert.pem`, or `lib/ruby/ABI/etc/ssl/cert.pem` on Windows. The bundle gives each certificate under the name the crate gives it, after a header that names the crate and its license. A PEM bundle, such as curl's extract of Mozilla's CA certificates, is still held as it was downloaded.
 - The license audit takes CDLA-Permissive-2.0 as a license that asks only that its text go with what it covers, as `docs/contributors/licensing.md` rules it, so a caller's license map can name a component under it.
 
 ## [0.3.3] - 2026-12-12
