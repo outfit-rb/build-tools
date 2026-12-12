@@ -586,8 +586,8 @@ components:
 
   # What a Windows ruby holds besides Ruby (the ruby entry): ruby-build's
   # Ruby, compiled in a pinned MSYS2 (RubyBuilder::WindowsRuby), with the
-  # libraries Ruby's extensions link statically, and the two DLLs it
-  # copies from that MSYS2 for gems compiled against MSYS2's libraries.
+  # libraries Ruby's extensions link statically, and the DLLs it copies
+  # from that MSYS2 for gems' extensions compiled there.
   # ruby-win32's version and download are those of the Ruby it is compiled
   # from, the release of Ruby that inputs/sources.yml pins (ruby), which
   # the pin watch moves with ruby's.
@@ -707,6 +707,31 @@ components:
     embedded:
       - files: ["{prefix}bin/ruby_builtin_dlls/libffi-8.dll"]
         evidence: "3.8.3\0"
+
+  # LLVM's C++ runtime, which a gem's C++ extension that the CLANGARM64
+  # MSYS2's clang++ compiled imports, from the packages of that MSYS2 that
+  # built the ARM64 Ruby (RubyBuilder::WindowsRuby::CXX_RUNTIME): libc++,
+  # with libc++abi and libunwind linked into it, and libunwind on its own.
+  # Each DLL ships whole, so LLVM's exception, which covers only portions
+  # embedded into an Object form of other code, lifts none of Apache-2.0's
+  # conditions, and the license's text is among the notices. Each license
+  # text also offers the code that predates LLVM's relicensing under
+  # NCSA or MIT. The evidence is the folder of LLVM's source that MSYS2
+  # built them in.
+  - id: llvm-cxx-runtime-msys2-dll
+    name: LLVM's C++ runtime (libc++.dll and libunwind.dll), from MSYS2's libc++ 23.1.7-1
+    version: 23.1.7
+    license: Apache-2.0 WITH LLVM-exception
+    kind: shared_library
+    download: https://repo.msys2.org/mingw/sources/mingw-w64-libc++-23.1.7-1.src.tar.zst
+    notice: [llvm, msys2]
+    ships: shared libraries in bin/, for gems' C++ extensions compiled with clang++
+    platforms: [aarch64-mingw-ucrt]
+    files: ["{prefix}bin/{libc++,libunwind}.dll"]
+    binaries: ["{prefix}bin/{libc++,libunwind}.dll"]
+    embedded:
+      - files: ["{prefix}bin/{libc++,libunwind}.dll"]
+        evidence: llvm-project-23.1.7.src/
 
 # Gems whose files hold more than their specification says: another
 # license, or a license text the gem's own files do not carry (a

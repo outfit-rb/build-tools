@@ -241,6 +241,30 @@ class LicenseAuditTest < Minitest::Test
     FileUtils.rm_rf(tree) if tree
   end
 
+  # The ARM64 ruby holds LLVM's C++ runtime beside ruby.exe, as the
+  # libraries MSYS2 built from LLVM's source, with LLVM's license texts and
+  # MSYS2's notice; the x64 ruby holds none of it.
+  def test_the_arm64_ruby_holds_llvms_cxx_runtime_with_its_license_texts
+    TestReaders.need(self, :pe)
+    tree = Dir.mktmpdir("license-audit-windows")
+    FileUtils.mkdir_p(File.join(tree, "lib/ruby/4.1.0+6"))
+    FileUtils.mkdir_p(File.join(tree, "bin"))
+    dlls = %w[bin/libc++.dll bin/libunwind.dll]
+    dlls.each { |dll| File.binwrite(File.join(tree, dll), Binaries.pe(needed: %w[KERNEL32.dll], payload: LicenseEvidence.of("llvm-cxx-runtime-msys2-dll"))) }
+    arm = LicenseAudit.new(platform: "aarch64-mingw-ucrt", tree:, outfit: "0.0.0", readers: TestReaders.all)
+    report = arm.call
+    text = LicenseAudit::Notices.new(report, commit: "5d14416a", map: arm.map, version: arm.ruby_version).text
+
+    assert_equal ["llvm-cxx-runtime-msys2-dll"], dlls.map { |dll| report.owners.fetch(dll).id }.uniq
+    assert_empty report.violations.select { |violation| dlls.include?(violation.path) }.map(&:to_s)
+    assert_includes text, "License text: llvm/, msys2/, below"
+    assert_includes text, "=== llvm/libcxx-LICENSE.TXT\n\n"
+    x64 = LicenseAudit.new(platform: "x64-mingw-ucrt", tree:, outfit: "0.0.0", readers: TestReaders.all).call
+    assert_equal dlls, dlls.select { |dll| x64.violations.any? { |violation| violation.path == dll } }
+  ensure
+    FileUtils.rm_rf(tree) if tree
+  end
+
   # An LGPL library linked into a component whose source Outfit does not
   # publish fails the policy.
   def test_an_lgpl_library_linked_into_a_component_whose_source_is_unpublished_fails

@@ -28,6 +28,17 @@ class RubyBuilder
     # extension's DLLs (windows.c, add_builtin_dlls).
     GEM_DLLS = %w[libz-1.dll libffi-8.dll].freeze
 
+    # LLVM's C++ runtime, which no Windows computer has, and which a gem's
+    # C++ extension that the CLANGARM64 MSYS2's clang++ compiled imports:
+    # libc++.dll, which holds libc++abi and libunwind too, and libunwind.dll,
+    # for an extension that imports libunwind's functions from it. The ARM64
+    # ruby takes them from the MSYS2 that built it into ruby\bin, beside
+    # ruby.exe, the folder where Windows looks first for the DLLs of an
+    # extension ruby.exe loads. The x64 ruby holds none of GCC's C++
+    # runtime: an extension has it linked in, or its program supplies the
+    # DLLs.
+    CXX_RUNTIME = { "aarch64-mingw-ucrt" => %w[libc++.dll libunwind.dll] }.freeze
+
     # Ruby's configure takes cc for CC on MinGW, then, for a bare cc,
     # looks for CXX among cl.exe, CC, and c++ (configure.ac), and the x64
     # MSYS2's cc.exe answers to CC on Windows' file system, which ignores
@@ -115,12 +126,18 @@ class RubyBuilder
       File.foreach(File.join(ruby_build_dir, "sources", "ruby", "gems", "bundled_gems")).filter_map { |line| line[/\A[^#\s]+/] }
     end
 
-    # Copies GEM_DLLS from the MSYS2 into the Ruby tree +ruby+.
+    # Copies GEM_DLLS from the MSYS2 into the Ruby tree +ruby+, and the
+    # platform's CXX_RUNTIME.
     def add_dlls(ruby)
-      builtin = File.join(ruby, "bin", "ruby_builtin_dlls")
+      bin = File.join(ruby, "bin")
+      builtin = File.join(bin, "ruby_builtin_dlls")
       FileUtils.mkdir_p(builtin)
-      bin = File.join(@msys2.root, @msys2.folder, "bin")
-      GEM_DLLS.each { |name| FileUtils.cp(File.join(bin, name), builtin) }
+      GEM_DLLS.each { |name| FileUtils.cp(File.join(msys2_bin, name), builtin) }
+      CXX_RUNTIME.fetch(platform, []).each { |name| FileUtils.cp(File.join(msys2_bin, name), bin) }
+    end
+
+    private def msys2_bin
+      File.join(@msys2.root, @msys2.folder, "bin")
     end
 
     # Copies Recipe::GEM_LIBRARIES from #deps into the Ruby tree +ruby+,

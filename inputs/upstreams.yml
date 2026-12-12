@@ -211,6 +211,7 @@ watched:
           pattern: '\[pkg\.rustc\]\nversion = "[^"]*"\ngit_commit_hash = "(?<evidence>\h{40})"'
   # MSYS2's packages, which compile a Windows ruby and give it
   # the two DLLs every Windows ruby ships, libz-1.dll and libffi-8.dll,
+  # and the ARM64 ruby LLVM's C++ runtime, libc++.dll and libunwind.dll,
   # read from the database of each repository they come from. Each
   # file's SHA-256 is the one its database records; the move downloads
   # and hashes each new signature.
@@ -225,6 +226,7 @@ watched:
     licensed:
       zlib-msys2-dll: mingw-w64-zlib
       libffi-msys2-dll: mingw-w64-libffi
+      llvm-cxx-runtime-msys2-dll: mingw-w64-libc++
     advisories:
       packages:
         mingw-w64-zlib: zlib

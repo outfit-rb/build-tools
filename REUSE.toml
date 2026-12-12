@@ -70,6 +70,12 @@ SPDX-FileCopyrightText = ["2017-2020 Ingy d\u00F6t Net", "2006-2016 Kirill Simon
 SPDX-License-Identifier = "MIT"
 
 [[annotations]]
+path = "inputs/notices/llvm/**"
+precedence = "override"
+SPDX-FileCopyrightText = "The LLVM Project contributors"
+SPDX-License-Identifier = "Apache-2.0 WITH LLVM-exception"
+
+[[annotations]]
 path = "inputs/notices/msys2/**"
 precedence = "override"
 SPDX-FileCopyrightText = "2013 \u0410\u043B\u0435\u043A\u0441\u0435\u0439"

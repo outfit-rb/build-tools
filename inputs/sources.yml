@@ -65,7 +65,9 @@ llvm-mingw:
 # from a repository's newest state. Each file comes from
 # mirror.msys2.org, which sends a download to a mirror near the computer,
 # or else from repo.msys2.org. Nothing of MSYS2 ships but
-# libz-1.dll and libffi-8.dll (RubyBuilder::WindowsRuby::GEM_DLLS).
+# libz-1.dll and libffi-8.dll (RubyBuilder::WindowsRuby::GEM_DLLS), and
+# on ARM64 libc++.dll and libunwind.dll
+# (RubyBuilder::WindowsRuby::CXX_RUNTIME).
 msys2:
   base:
     version: "20261120"

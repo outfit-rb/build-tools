@@ -18,6 +18,10 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** the ARM64 Windows ruby holds LLVM's C++ runtime, `libc++.dll` and `libunwind.dll`, in `bin/`, from the CLANGARM64 packages of the MSYS2 it is built in, so a gem's C++ extension compiled with that MSYS2's `clang++`, or precompiled for `aarch64-mingw-ucrt` against that runtime, loads on a computer without MSYS2. A caller's `pins` declares them in `licenses.yml`, as this repository's entry `llvm-cxx-runtime-msys2-dll` does, with their license texts in `notices/llvm/`; without them, the license audit fails the ARM64 Windows rubies.
+
 ## [0.4.0] - 2026-12-12
 
 ### Changed
