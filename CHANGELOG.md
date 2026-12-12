@@ -19,6 +19,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.8.9] - 2026-12-12
+
 ### Added
 
 - `vulnerabilities.yml`, a reusable workflow that keeps one open issue in the calling repository for each known vulnerability in code that a ruby the caller has published holds. For each platform's default and opt-in ruby, it takes the newest of the caller's releases that holds that ruby, and asks OSV and GitHub's security advisories about each pin in `inputs/sources.yml` at the commit of that release's tag, for the code that `inputs/licenses.yml` at that commit gives the ruby. Each issue is titled `Known vulnerability in NAME: RECORD`, and lists each release and ruby that holds an affected version, with what fixes it. The workflow writes a changed finding into its open issue, and closes the issue once no published ruby holds an affected version; an issue that a person closed stays closed. The run fails when a source of advisories, a release, or a file of one can't be read. Its inputs are `ref`, the commit of outfit-rb/build-tools the caller calls it at, and `snapshot`, the path of the caller's record of a day's snapshot of Ruby's master, as `rubies.yml` takes it, with which the workflow asks about the Ruby of each release by the revision in that release's record. Its job asks the caller for `contents: read` and `issues: write`.
@@ -216,7 +218,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.8.8...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.8.9...HEAD
+[0.8.9]: https://github.com/outfit-rb/build-tools/releases/tag/v0.8.9
 [0.8.8]: https://github.com/outfit-rb/build-tools/releases/tag/v0.8.8
 [0.8.7]: https://github.com/outfit-rb/build-tools/releases/tag/v0.8.7
 [0.8.6]: https://github.com/outfit-rb/build-tools/releases/tag/v0.8.6
