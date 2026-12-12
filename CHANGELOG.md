@@ -18,6 +18,8 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-12
+
 ### Changed
 
 - **Breaking:** `pins.yml` pushes the moves with a token of the caller's GitHub App, which it takes through three new required settings, the ones setdef/Cutter's release workflow takes: the input `app-id`, the App's ID or client ID; the input `app-environment`, the name of the caller's environment that holds the App's private key, whose deployment rules have to allow `trunk`; and the secret `app-private-key`, the key, which the call passes by name even when the secret exists only in that environment. The App needs the contents and workflows permissions on the caller, and the token `pins.yml` mints from it is for the calling repository alone, with only those two permissions. Its job asks the caller for `contents: read`, `issues: write`, and `actions: read`.
@@ -56,7 +58,8 @@ part of what a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.2.0
 [0.1.3]: https://github.com/outfit-rb/build-tools/releases/tag/v0.1.3
 [0.1.2]: https://github.com/outfit-rb/build-tools/releases/tag/v0.1.2
 [0.1.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.1.1
