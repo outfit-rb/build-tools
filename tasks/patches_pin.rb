@@ -18,7 +18,7 @@ require_relative "tools_pin"
 # trunk whose run of that CI passed, as a release job takes the newest
 # commit whose CI finished green, and never trunk's tip before its CI
 # has passed: a series that git can't apply would fail every build of
-# the caller, and no build cop reverts a move in a caller.
+# the caller.
 #
 # The submodule is the one the caller's calls of rubies.yml give as
 # their patches input, which is the one every ruby is built with, so
