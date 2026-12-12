@@ -18,6 +18,8 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-12
+
 ### Added
 
 - A caller's `pins` can give the CA certificates, `ca-certificates` under `mobile` and `musl-ruby` in `sources.yml`, as a crate of webpki-root-certs from crates.io, in which rustls publishes the Common CA Database's root certificates that Mozilla trusts for TLS, under CDLA-Permissive-2.0. Each ruby then holds those certificates as a PEM bundle where it holds its CA bundle: `libexec/cert.pem`, or `lib/ruby/ABI/etc/ssl/cert.pem` on Windows. The bundle gives each certificate under the name the crate gives it, after a header that names the crate and its license. A PEM bundle, such as curl's extract of Mozilla's CA certificates, is still held as it was downloaded.
@@ -103,7 +105,8 @@ part of what a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.3.4...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.3.5...HEAD
+[0.3.5]: https://github.com/outfit-rb/build-tools/releases/tag/v0.3.5
 [0.3.4]: https://github.com/outfit-rb/build-tools/releases/tag/v0.3.4
 [0.3.3]: https://github.com/outfit-rb/build-tools/releases/tag/v0.3.3
 [0.3.2]: https://github.com/outfit-rb/build-tools/releases/tag/v0.3.2
