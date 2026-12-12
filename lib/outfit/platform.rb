@@ -35,7 +35,6 @@ module Outfit
       version = gem_platform.version
       return "#{cpu}-darwin" if os == "darwin"
       return "#{cpu}-linux" if os == "linux" && [nil, "gnu"].include?(version)
-      return "#{cpu}-linux-musl" if os == "linux" && version == "musl"
 
       gem_platform.to_s
     end
