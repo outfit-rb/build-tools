@@ -12,6 +12,7 @@ module Outfit
       bzip2-1.0.6
       CC-BY-2.5
       CC0-1.0
+      CDLA-Permissive-2.0
       ISC
       LicenseRef-MinGW-w64-runtime
       LicenseRef-krb5

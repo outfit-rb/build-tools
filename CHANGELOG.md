@@ -18,6 +18,10 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+### Added
+
+- The license audit takes CDLA-Permissive-2.0 as a license that asks only that its text go with what it covers, as `docs/contributors/licensing.md` rules it, so a caller's license map can name a component under it.
+
 ## [0.3.3] - 2026-12-12
 
 ### Added

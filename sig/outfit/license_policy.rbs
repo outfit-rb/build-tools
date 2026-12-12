@@ -51,7 +51,10 @@ module Outfit
     # and permission notice go with every copy, and nothing more. WTFPL,
     # the terminfo crate's, asks nothing at all. bzip2-1.0.6, the license
     # of the bzip2 module in NSIS's makensis, asks that a binary
-    # reproduce its notice, and nothing more.
+    # reproduce its notice, and nothing more. CDLA-Permissive-2.0, under
+    # which rustls/webpki-roots publishes the Common CA Database's
+    # certificates, asks that its text go with the data (section 2.1),
+    # and nothing more.
     NOTICE_ONLY: Array[String]
     # Licenses whose copyleft reaches only the files they cover: allowed
     # for ruby components that ship as unmodified files, such as the CA

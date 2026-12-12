@@ -15,6 +15,7 @@ class LicensePolicyTest < Minitest::Test
       "(MIT OR Apache-2.0) AND Unicode-3.0" => :notice_only,
       "Unicode-DFS-2016" => :notice_only,
       "WTFPL" => :notice_only,
+      "CDLA-Permissive-2.0" => :notice_only,
       "LGPL-3.0-or-later OR GPL-2.0-or-later" => :shared_library,
       "Zlib AND bzip2-1.0.6 AND CPL-1.0" => :source_offer,
       "CPL-1.0 AND LGPL-2.1-only" => :shared_library,
