@@ -18,6 +18,8 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-12
+
 ### Fixed
 
 - The job "The release's files" of `rubies.yml` checks a ruby whose platform ships nothing whose source a release publishes, such as a musl Linux or Windows ruby built from this repository's pins. It expected an LGPL source bundle beside every Linux and Windows ruby, and failed on the first such ruby that had none, so the run released nothing. It compares the bundle with the ruby's `notices/sources/` when the caller's license map lists code on that platform whose source a release publishes, and otherwise checks that the ruby holds no `notices/sources/`.
@@ -121,7 +123,8 @@ part of what a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.5.1
 [0.5.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.5.0
 [0.4.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.4.0
 [0.3.5]: https://github.com/outfit-rb/build-tools/releases/tag/v0.3.5
