@@ -108,7 +108,7 @@ class LicenseAudit
 
         #{components.map { |entry| "  #{entry.fetch('source')}/  #{entry.fetch('name')} #{entry.fetch('version')} (#{entry.fetch('license')})" }.join("\n")}
 
-        Outfit: https://github.com/outfit-rb/builds (#{commit})
+        Outfit: https://github.com/outfit-rb/build-tools (#{commit})
       README
     end
 

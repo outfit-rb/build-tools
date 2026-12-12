@@ -453,7 +453,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
 
     private def request(uri, verb, body = nil)
       request = verb.new(uri)
-      request["User-Agent"] = "Outfit pin watch (https://github.com/outfit-rb/builds)"
+      request["User-Agent"] = "Outfit pin watch (https://github.com/outfit-rb/build-tools)"
       if body
         request["Content-Type"] = "application/json"
         request.body = body

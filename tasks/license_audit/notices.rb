@@ -67,7 +67,7 @@ class LicenseAudit
       intro = <<~HEADER
         The ruby in this folder
 
-        This folder holds a ruby that Outfit (https://github.com/outfit-rb/builds)
+        This folder holds a ruby that Outfit (https://github.com/outfit-rb/build-tools)
         built from Ruby's source. Ruby, and the libraries compiled into it or
         shipped beside it, are the work of the people below, under the
         licenses named. The full text of each license is at the end of this
@@ -93,7 +93,7 @@ class LicenseAudit
       <<~HEADER
         Outfit's build of Ruby in this archive
 
-        This archive holds a Ruby that Outfit (https://github.com/outfit-rb/builds)
+        This archive holds a Ruby that Outfit (https://github.com/outfit-rb/build-tools)
         built at its commit #{@commit}. Ruby, and the libraries compiled into
         it or shipped beside it, are the work of the people below, under the
         licenses named. The full
