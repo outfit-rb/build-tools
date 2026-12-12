@@ -55,29 +55,29 @@ lib/outfit/binary.rb:
     percent: 100.0
     missed: 0
   branches:
-    percent: 85.71
-    missed: 2
+    percent: 100.0
+    missed: 0
 lib/outfit/binary/objdump.rb:
   lines:
-    percent: 96.49
-    missed: 2
+    percent: 100.0
+    missed: 0
   branches:
-    percent: 80.0
-    missed: 3
+    percent: 100.0
+    missed: 0
 lib/outfit/binary/readers.rb:
   lines:
-    percent: 91.89
-    missed: 3
+    percent: 100.0
+    missed: 0
   branches:
-    percent: 50.0
-    missed: 4
+    percent: 100.0
+    missed: 0
 lib/outfit/binary/readobj.rb:
   lines:
-    percent: 95.0
-    missed: 1
+    percent: 100.0
+    missed: 0
   branches:
-    percent: 83.33
-    missed: 1
+    percent: 100.0
+    missed: 0
 lib/outfit/command.rb:
   lines:
     percent: 100.0

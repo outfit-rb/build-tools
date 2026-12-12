@@ -116,17 +116,19 @@ class FixtureBuilder
     run(tool("clang"), "--target=#{cpu}-apple-#{spec.fetch(:platform)}#{spec.fetch(:minos)}", "-c", source(dir, needed.size), "-o", object)
     stubs = needed.each_with_index.map { |library, index| tbd(dir, library, index, "#{cpu}-#{spec.fetch(:platform)}") }
     kind = spec[:install_name] ? ["-dylib", "-install_name", spec.fetch(:install_name)] : ["-bundle"]
-    run(tool("lld"), "-flavor", "darwin", "-arch", cpu, *kind, "-platform_version", spec.fetch(:platform), spec.fetch(:minos),
+    rpath = spec[:rpath] ? ["-rpath", spec.fetch(:rpath)] : []
+    run(tool("lld"), "-flavor", "darwin", "-arch", cpu, *kind, *rpath, "-platform_version", spec.fetch(:platform), spec.fetch(:minos),
       spec.fetch(:minos), object, *stubs, "-o", output)
   end
 
   # A text stub of the dylib whose install name is +library+, exporting
-  # the +index+th symbol for +target+ (such as arm64-macos), as Apple's
-  # SDKs describe their libraries.
+  # the +index+th symbol for +target+ (such as arm64-macos), and the
+  # dyld_stub_binder that a file for a macOS before 10.14 binds its
+  # lazy symbols through, as Apple's SDKs describe their libraries.
   private def tbd(dir, library, index, target)
     path = File.join(dir, "stub-#{index}.tbd")
     File.write(path, "--- !tapi-tbd\ntbd-version: 4\ntargets: [ #{target} ]\ninstall-name: '#{library}'\n" \
-      "exports:\n  - targets: [ #{target} ]\n    symbols: [ _#{symbol(index)} ]\n...\n")
+      "exports:\n  - targets: [ #{target} ]\n    symbols: [ _#{symbol(index)}, dyld_stub_binder ]\n...\n")
     path
   end
 

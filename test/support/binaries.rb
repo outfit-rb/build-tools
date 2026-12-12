@@ -26,7 +26,7 @@ module Binaries
   # its format's usual one (CPUS), and for ELF the glibc symbol versions it
   # needs, the SONAME it gives itself and its RUNPATH, if any, for Mach-O the platform
   # and oldest version it is built for and, for a dylib rather than a
-  # bundle, its install name,
+  # bundle, its install name, and the rpath it searches,
   # for PE the DLLs it delay-loads and whether it is a console or a GUI
   # program rather than a DLL.
   CATALOG = [
@@ -114,6 +114,8 @@ needed: [
     { format: "pe", needed: %w[KERNEL32.dll libxml2-16.dll libgmp-10.dll] },
     { format: "pe", needed: %w[KERNEL32.dll MSVCP140.dll VCRUNTIME140.dll libgmp-10.dll] },
     { format: "elf", needed: %w[libc.so.6 libxml2.so.2], runpath: "$ORIGIN/../tmp/installdir/lib:/opt/xml/lib" },
+    { format: "macho", needed: %w[/usr/lib/libSystem.B.dylib], rpath: "@loader_path/../lib" },
+    { format: "macho", cpu: "x86_64", needed: %w[/usr/lib/libSystem.B.dylib], minos: "10.13" },
   ].freeze
 
   # The processor each format's files are for unless a spec names
@@ -140,9 +142,9 @@ needed: [
   # A Mach-O bundle for +cpu+ (arm64 unless given: x86_64) that loads
   # +needed+, built for +platform+ (macos or ios) +minos+ and later,
   # followed by +payload+; with an +install_name+, a dylib that names
-  # itself so.
-  def self.macho(needed: [], payload: "", minos: "14.0", platform: "macos", install_name: nil, cpu: nil)
-    file({ format: "macho", needed:, minos:, platform:, install_name:, cpu: }.compact, payload)
+  # itself so; with an +rpath+, one that searches there.
+  def self.macho(needed: [], payload: "", minos: "14.0", platform: "macos", install_name: nil, rpath: nil, cpu: nil)
+    file({ format: "macho", needed:, minos:, platform:, install_name:, rpath:, cpu: }.compact, payload)
   end
 
   # A PE DLL for +cpu+ (x86_64 unless given: aarch64), or a +program+
