@@ -7,16 +7,10 @@ require "uri"
 # Asks one repository's part of GitHub's REST API, as a workflow's
 # steps can, with Net::HTTP alone.
 #
-# CI's own scripts read runs, jobs, and annotations from the API, and
 # GitHub answers 502 now and then, and to some requests for 100 items a
-# page every time. Each script asking on its own would repeat that
-# lesson, or forget it.
-#
-# This class asks 50 items a page, follows the pages, and asks again
-# after a pause while GitHub fails on its side, as CIRuns does with
-# its own copy of the same lines. RunnerlessRuns asks through it, and
-# CIRuns, which release.yml runs, can move onto it in a change of its
-# own.
+# page every time. This class asks 50 items a page, follows the pages,
+# and asks again after a pause while GitHub fails on its side. The
+# vulnerability watch keeps its issues through it.
 class GitHubAPI
   # GitHub's API answered something other than success.
   class Error < StandardError; end
@@ -43,18 +37,6 @@ class GitHubAPI
     @api = api.delete_suffix("/")
     @pause = pause
     @timeout = timeout
-  end
-
-  # Every item under +key+ on every page of the API's answer at +path+.
-  def all(path, key, **query)
-    items = []
-    (1..).each do |page|
-      answer = get(path, **query, per_page: PER_PAGE, page:)
-      batch = answer.fetch(key)
-      items.concat(batch)
-      return items if batch.size < PER_PAGE || items.size >= answer.fetch("total_count")
-    end
-    items
   end
 
   # The API's answer at +path+, asked again after a pause while GitHub
@@ -89,26 +71,7 @@ class GitHubAPI
     nil
   end
 
-  # Deletes +path+, asked again after a pause while GitHub fails on its
-  # side; true when it was there, false when GitHub answers that it is
-  # not (404), as when another run deleted it first.
-  def delete(path)
-    ask(Net::HTTP::Delete, path, absent: true).is_a?(Net::HTTPSuccess)
-  end
-
-  # The SHA of the commit the tag +name+ points to. An annotated tag
-  # points to a tag object, whose own SHA has a commit's form but names
-  # no commit, so this follows each tag object to what it tags. Raises
-  # Error for a tag that ends at anything but a commit.
-  def tag_commit(name)
-    object = get("git/ref/tags/#{name}").fetch("object")
-    object = get("git/tags/#{object.fetch('sha')}").fetch("object") while object.fetch("type") == "tag"
-    raise Error, "tag #{name} of #{@repository} ends at a #{object.fetch('type')}, not a commit" unless object.fetch("type") == "commit"
-
-    object.fetch("sha")
-  end
-
-  private def ask(verb, path, absent: false, fields: {}, **query)
+  private def ask(verb, path, fields: {}, **query)
     uri = URI("#{@api}/repos/#{@repository}/#{path}#{"?#{URI.encode_www_form(query)}" unless query.empty?}")
     response = nil
     ATTEMPTS.times do |attempt|
@@ -118,7 +81,6 @@ class GitHubAPI
       response = request(request)
       break unless response.is_a?(Net::HTTPServerError)
     end
-    return response if absent && response.is_a?(Net::HTTPNotFound)
     raise Error, "GitHub's API answered #{response.code} for #{verb::METHOD} #{uri}: #{response.body}" unless response.is_a?(Net::HTTPSuccess)
 
     response
