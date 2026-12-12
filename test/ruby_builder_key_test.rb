@@ -12,6 +12,7 @@ class RubyBuilderKeyTest < Minitest::Test
     "tasks/ruby_builder.rb" => "# builder\n",
     "tasks/ruby_builder/linux.rb" => "# linux\n",
     "lib/outfit/download.rb" => "# download\n",
+    "patches/4.1/umask-permission-bits.patch" => "Subject: umask\n",
   }.freeze
 
   def setup
@@ -69,6 +70,16 @@ class RubyBuilderKeyTest < Minitest::Test
     write("tasks/ruby_builder/linux.rb", "# linux, changed\n")
 
     assert_equal("its build tasks changed since it was built", key.mismatch(recorded))
+  end
+
+  # A ruby holds Ruby with its platform's series of Outfit's patches
+  # applied (RubyBuilder::Patches), so a patch that changed, from a move
+  # of the patches submodule, say, builds it again.
+  def test_a_changed_patch_names_the_patches
+    recorded = key.to_json
+    write("patches/4.1/umask-permission-bits.patch", "Subject: umask, changed\n")
+
+    assert_equal("its patches changed since it was built", key.mismatch(recorded))
   end
 
   def test_a_changed_library_file_the_build_uses_names_it
