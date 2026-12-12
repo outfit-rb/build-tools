@@ -45,8 +45,55 @@ module Outfit
     # What to do when this computer has no tar.
     INSTALL: String
 
+    # A tar, and how it takes an archive: the +command+ that runs it,
+    # and whether the archive goes to it on its +stdin+ (standard
+    # input) rather than as a path argument, as Windows' tar.exe needs
+    # (see Outfit::Archive).
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Outfit::Archive::Tar.new(command: "/usr/bin/bsdtar", stdin: false)
+    #--
+    # SPDX-SnippetEnd
+    #++
+    class Tar < Data
+      # The program that runs tar.
+      attr_reader command: String
+      # Whether the archive goes to tar on its standard input.
+      attr_reader stdin: bool
+
+      # A Tar that runs +command+, and takes the archive on its standard
+      # input when +stdin+ is true.
+      def self.new: (command: String, stdin: bool) -> instance
+
+      # The tar of the computer it runs on, or of Windows when +windows+
+      # is true, with +env+ as its environment: Windows' own
+      # <tt>System32\\tar.exe</tt>, found by +SystemRoot+, which takes
+      # the archive on its standard input; anywhere else the first tar on
+      # the +PATH+, which takes it as a path.
+      #
+      # === Example
+      #
+      #--
+      # SPDX-SnippetBegin
+      # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+      # SPDX-License-Identifier: MIT-0
+      #++
+      #   Outfit::Archive::Tar.local(windows: true, env: { "SystemRoot" => "D:\\Windows" }).command # => "D:\\Windows/System32/tar.exe"
+      #--
+      # SPDX-SnippetEnd
+      #++
+      def self.local: (?windows: bool, ?env: Download::_Env) -> Tar
+    end
+
     # Packs +folder+ into the TAR_GZ archive +to+, under +folder+'s own
-    # name, and returns +to+. Raises Outfit::Error when tar fails.
+    # name, with +tar+, and returns +to+. Raises Outfit::Error when tar
+    # fails.
     #
     # On Windows, the folder's name, and +to+'s path when it is not
     # beside the folder, must be in the ANSI code page, and so must
@@ -63,19 +110,32 @@ module Outfit
     #--
     # SPDX-SnippetEnd
     #++
-    def self.pack: (String folder, to: String) -> String
+    def self.pack: (String folder, to: String, ?tar: Tar) -> String
 
     # The options that make tar record owner id 0 and group id 0, with
     # no names, in place of the account that packs: +--numeric-owner+
     # drops the names in both tars, and each takes the ids in its own
     # spelling, GNU tar's +--owner+ and +--group+, bsdtar's +--uid+ and
     # +--gid+. GNU tar says "GNU tar" in its +--version+; bsdtar, which
-    # macOS and Windows ship, does not.
-    private def self.neutral_owner: () -> Array[String]
+    # macOS and Windows ship, does not. +version+ is what +tar --version+
+    # prints.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Outfit::Archive.neutral_owner("tar (GNU tar) 1.35") # => ["--owner=0", "--group=0", "--numeric-owner"]
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def self.neutral_owner: (String version) -> Array[String]
 
     # Unpacks the archive +archive+ into the folder +into+, which it
     # creates: all of it, or with +only+, those paths in it and what they
-    # hold. Raises Outfit::Error when tar fails.
+    # hold, with +tar+. Raises Outfit::Error when tar fails.
     #
     # === Example
     #
@@ -88,9 +148,9 @@ module Outfit
     #--
     # SPDX-SnippetEnd
     #++
-    def self.unpack: (String archive, into: String, ?only: Array[String]) -> String
+    def self.unpack: (String archive, into: String, ?only: Array[String], ?tar: Tar) -> String
 
-    # The path of every entry in +archive+, as tar lists them, a folder's
+    # The path of every entry in +archive+, as +tar+ lists them, a folder's
     # with a slash at its end, one per line as tar prints them (with
     # Windows' line endings on Windows).
     #
@@ -105,9 +165,9 @@ module Outfit
     #--
     # SPDX-SnippetEnd
     #++
-    def self.names: (String archive) -> Array[String]
+    def self.names: (String archive, ?tar: Tar) -> Array[String]
 
-    # The contents of the file +name+ in +archive+, as bytes.
+    # The contents of the file +name+ in +archive+, as bytes, read by +tar+.
     #
     # === Example
     #
@@ -120,21 +180,6 @@ module Outfit
     #--
     # SPDX-SnippetEnd
     #++
-    def self.read: (String archive, String name) -> String
-
-    # The tar to run: Windows' own, or the first on the +PATH+.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   Outfit::Archive.tar # => "tar", or "C:\\Windows\\System32\\tar.exe"
-    #--
-    # SPDX-SnippetEnd
-    #++
-    def self.tar: () -> String
+    def self.read: (String archive, String name, ?tar: Tar) -> String
   end
 end
