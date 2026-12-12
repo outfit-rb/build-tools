@@ -15,6 +15,7 @@ A ruby is what a release of rubies, such as one of outfit-rb/builds', publishes 
 | Building every platform in the CI of a repository that releases rubies, and gathering the release's files | `.github/workflows/rubies.yml`, `tasks/release_files.rb` |
 | Releasing the rubies | setdef/Cutter's workflows, from that repository's CI |
 | Keeping an issue for each ruby a caller's run couldn't release | `.github/workflows/ruby-issues.yml`, `tasks/ruby_issues.rb` ([A release of each ruby that built](#a-release-of-each-ruby-that-built)) |
+| Keeping an issue for each known vulnerability in a ruby a caller published | `.github/workflows/vulnerabilities.yml`, `VulnerabilityWatch::Released` (`tasks/vulnerability_watch/released.rb`) ([Known vulnerabilities in published rubies](#known-vulnerabilities-in-published-rubies)) |
 
 ## What a caller declares
 
@@ -92,6 +93,29 @@ outfit-rb/builds releases nothing until every ruby builds and passes ruby/spec, 
 - **A caller that sets `report-failures` and doesn't call `ruby-issues.yml` leaves a ruby out of its release,** and only the run's artifact and the step's log show it. The two go together, and `rubies.yml` can't see whether its caller calls the other.
 - **In a caller with setdef/Cutter's build cop, a run whose issues job fails is a red run.** The build cop runs the job again, and after the run's third attempt reverts a commit the run built, or reports one, though the release went out or was held as the build jobs decided. GitHub's answer that fails the task once, such as a 5xx, passes on a rerun; one that fails it every time, such as issues turned off, is the caller's setup to put right.
 - **If no ruby builds,** the release's files job fails: a release of no ruby is no release, and the check finds no platform's files.
+
+## Known vulnerabilities in published rubies
+
+`vulnerabilities.yml` is the vulnerability watch of a repository that calls `rubies.yml`, which calls it on a schedule. Its job runs `tasks/vulnerability_watch.rb --released` with this repository checked out at the release the caller pins, reads the caller's releases and files through GitHub's API with the run's token, and keeps the issues in the caller. This repository's `vulnerability-watch.yml` runs the same task on this repository's pins, which no published ruby holds unless a caller declares no `pins`.
+
+- **The watch judges the rubies a caller has published, not the caller's trunk.** A ruby holds what the commit of its release pinned, and goes on holding it after trunk's pin moves past a fix. A watch of trunk closed the issue at that move, while every published ruby still held the code, and kept it closed for as long as no run could release.
+- **Each ruby counts at the newest release that holds it.** A published ruby never changes, since a fix is a new release ([What this part doesn't do](#what-this-part-doesnt-do)), so a watch of every release ever published would close no issue. With `report-failures`, a release can leave a platform out, so the watch finds the newest release ruby by ruby, the opt-in rubies apart from the default ones, and one release can be the newest of some rubies and not of others.
+- **The pins come from the commit of the release's tag, not from each ruby's SBOM.** A release's tag points at the commit whose run built its rubies, and a ruby reused because its key matched (`RubyBuilder::Key`) was built from the same inputs. An SBOM lists an Alpine package's version without its apk release, which OSV's records of Alpine compare, so a build of a fixed version would read as affected; and an SBOM weighs some 2 MB, for each of up to eighteen rubies, where a release's `inputs/sources.yml` and `inputs/licenses.yml` take some 70 KB together. The pins are also what the watch asks about on this repository's trunk (`VulnerabilityWatch.of`), so it asks about a release's in the same way.
+- **The license map at the same commit says which rubies hold a pin's code.** `LicenseAudit.entries` gives the entries of each ruby, by platform and opt-in, which the audit held that ruby to, and `inputs/upstreams.yml` lists each upstream's entries (`licenses`, `release`'s `licenses`, and, for each MSYS2 package, `licensed`). The watch asks nothing about a pin in a release unless one of the rubies it is the newest of holds the pin's code, so for a release that left the musl rubies out, it asks nothing about Alpine's GCC. It asks about an upstream with no entries in every release.
+- **An issue closes only on what the watch could read.** A pin that no published ruby holds counts as checked, so its issues close. When a release's files can't be read, the watch closes no issue, since that release's rubies could hold any pin.
+- **A snapshot's Ruby is asked about by its commit.** A snapshot's revision has no tag. OSV takes a commit in place of a tag, and needs its whole hash: it answered the records of Ruby 3.3.0 for the whole hash of v3_3_0's commit, and nothing for its first ten digits, which is all a record of a snapshot gives. So the watch reads the whole hash from GitHub's API (`VulnerabilityWatch#commit`).
+- **The issues open in the caller.** That repository publishes the rubies, and its pins move there, as `pins.yml`'s issues for holds open there. This repository's code mentions no caller, and no caller's token reaches it.
+
+### Traps
+
+- **The watch reads every release of a caller with this repository's list of upstreams, at the release the caller pins.** A release made before a pin existed has no such pin in its `inputs/sources.yml`, and the watch fails on an upstream it asks about there, with an error that says which pin is missing.
+- **A release of build-tools changes what the caller's watch asks about.** An upstream added to `inputs/upstreams.yml`, or a source of advisories added to one, reaches a caller's issues with the next move of its pin of this repository.
+
+### What it doesn't do
+
+- Move a pin, or make a release. A fix reaches the rubies with a release whose pin is past it.
+- Know of a record that neither OSV nor the upstream's GitHub repository publishes, such as one for LLVM's C++ runtime, or for the gems Ruby's source holds (`advisories`' `none` in `inputs/upstreams.yml`).
+- Judge a ruby of a release older than the newest that holds that ruby.
 
 ## Why a build is shaped this way
 

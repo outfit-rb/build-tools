@@ -1,0 +1,106 @@
+# Keeps one issue open in the calling repository for each known
+# vulnerability in code that a ruby it has published holds
+# (tasks/vulnerability_watch.rb --released). For each platform's default
+# and opt-in ruby, it takes the newest of the caller's releases that
+# holds that ruby, and asks OSV's records and GitHub's security
+# advisories about each pin at the commit of that release's tag whose
+# code the license map there gives the ruby; opens an issue titled
+# "Known vulnerability in NAME: RECORD" for each record that affects
+# one, which lists each release and ruby that holds an affected version
+# and what fixes it; writes a changed finding into its open issue; and
+# closes the issue once no published ruby holds an affected version. A
+# repository that releases rubies calls it on a schedule, at the commit
+# of this repository it pins. It changes no file and pushes nothing: a
+# fix reaches the rubies with a release whose pin is past it.
+#
+# The run fails, and GitHub tells the account that owns the caller's
+# schedule, only when a source of advisories, a release, or a file of
+# one could not be read, since a person is needed; a vulnerability is
+# news for its issue, not a failure of the run.
+
+name: Vulnerabilities
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: >-
+          The commit of outfit-rb/build-tools the caller calls this workflow at,
+          whose tasks ask about the pins, with its list of upstreams.
+        type: string
+        required: true
+      snapshot:
+        description: >-
+          The path, in the calling repository, of its record of a day's
+          snapshot of Ruby's master, as rubies.yml takes it; given, the
+          watch asks about the Ruby of each release by the revision in the
+          record at the commit of the release's tag.
+        type: string
+        default: ""
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  watch:
+    name: Watch the published rubies for known vulnerabilities
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      # Reading the calling repository's releases, and the files at the
+      # commits of their tags.
+      contents: read
+      # One issue for each known vulnerability.
+      issues: write
+    steps:
+      # outfit-rb/build-tools at the commit the caller names, which holds
+      # the task and the list of upstreams.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: outfit-rb/build-tools
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
+        with:
+          cache: false
+          version: 2026.10.11
+          install: false
+          env: false
+
+      - name: Install the tools mise.toml pins
+        run: .github/scripts/mise-install.sh ruby
+
+      - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
+        name: Take the environment of the tools mise installed
+        with:
+          cache: false
+          version: 2026.10.11
+          install: false
+
+      # With the token, the task reads the caller's releases and files,
+      # and keeps the issues; GitHub then allows it the token's limit for
+      # reading public releases and advisories, not the 60 requests an
+      # hour that runners share.
+      - name: Watch, and keep the issues
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SNAPSHOT: ${{ inputs.snapshot }}
+        run: |
+          options=(--released --issues)
+          if [ -n "$SNAPSHOT" ]; then
+            options+=(--snapshot "$SNAPSHOT")
+          fi
+          mkdir -p tmp
+          ruby tasks/vulnerability_watch.rb tmp/vulnerability-watch.json "${options[@]}"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: vulnerability-watch
+          path: tmp/vulnerability-watch.json
+          retention-days: 30
+          if-no-files-found: ignore

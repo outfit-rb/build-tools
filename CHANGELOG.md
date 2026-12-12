@@ -6,17 +6,22 @@ call its reusable workflows, are in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 for what a caller relies on: the reusable workflows `rubies.yml`,
-`snapshot.yml`, and `pins.yml`, their inputs and secrets, the layout of
-what a caller declares through them, and the versions of the libraries,
-tools, and images that the build code can build a ruby with. A new
-optional input, or a new version that the build code can build with, is no
-breaking change. An input taken out, renamed, or made required, a change
-to the layout a caller declares, and a version that the build code can no
-longer build with are breaking changes. The pins in this repository's
-`inputs/`, which a caller that declares no `pins` builds from, are not
-part of what a caller relies on.
+`snapshot.yml`, `pins.yml`, `ruby-issues.yml`, and `vulnerabilities.yml`,
+their inputs and secrets, the layout of what a caller declares through
+them, and the versions of the libraries, tools, and images that the
+build code can build a ruby with. A new optional input, or a new
+version that the build code can build with, is no breaking change. An
+input taken out, renamed, or made required, a change to the layout a
+caller declares, and a version that the build code can no longer build
+with are breaking changes. The pins in this repository's `inputs/`,
+which a caller that declares no `pins` builds from, are not part of what
+a caller relies on.
 
 ## [Unreleased]
+
+### Added
+
+- `vulnerabilities.yml`, a reusable workflow that keeps one open issue in the calling repository for each known vulnerability in code that a ruby the caller has published holds. For each platform's default and opt-in ruby, it takes the newest of the caller's releases that holds that ruby, and asks OSV and GitHub's security advisories about each pin in `inputs/sources.yml` at the commit of that release's tag, for the code that `inputs/licenses.yml` at that commit gives the ruby. Each issue is titled `Known vulnerability in NAME: RECORD`, and lists each release and ruby that holds an affected version, with what fixes it. The workflow writes a changed finding into its open issue, and closes the issue once no published ruby holds an affected version; an issue that a person closed stays closed. The run fails when a source of advisories, a release, or a file of one can't be read. Its inputs are `ref`, the commit of outfit-rb/build-tools the caller calls it at, and `snapshot`, the path of the caller's record of a day's snapshot of Ruby's master, as `rubies.yml` takes it, with which the workflow asks about the Ruby of each release by the revision in that release's record. Its job asks the caller for `contents: read` and `issues: write`.
 
 ## [0.8.8] - 2026-12-12
 
