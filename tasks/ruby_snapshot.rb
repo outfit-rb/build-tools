@@ -1,9 +1,8 @@
 # frozen_string_literal: true
 
 require "json"
-require "rubygems/package"
 require "yaml"
-require "zlib"
+require_relative "ruby_source"
 
 # A day's snapshot of Ruby's master, as cache.ruby-lang.org publishes it.
 #
@@ -75,7 +74,7 @@ class RubySnapshot < Data.define(:date, :url, :sha256, :revision, :version)
   # revision of revision.h, and the version in ruby-build's words, such
   # as 4.1.0-dev for master, whose patch level is -1.
   def self.from(index, path)
-    new(**index.to_h, **described(read_headers(path)))
+    new(**index.to_h, **described(RubySource.read(path, HEADERS)))
   end
 
   # The snapshot in the tarball +path+, which tool/make-snapshot made from
@@ -88,7 +87,7 @@ class RubySnapshot < Data.define(:date, :url, :sha256, :revision, :version)
   def self.made(path, sha256)
     raise Error, "#{sha256.inspect} is not a SHA-256" unless sha256.match?(/\A\h{64}\z/)
 
-    headers = read_headers(path)
+    headers = RubySource.read(path, HEADERS)
     described = described(headers)
     day = %w[YEAR MONTH DAY].map { |part| define(headers, "revision.h", "RUBY_RELEASE_#{part}", /(\d+)/).to_i }
     new(date: format("%04d-%02d-%02d", *day), url: "#{SOURCE}#{described.fetch(:revision)}", sha256: sha256.downcase, **described)
@@ -112,16 +111,6 @@ class RubySnapshot < Data.define(:date, :url, :sha256, :revision, :version)
     teeny = define(headers, "version.h", "RUBY_VERSION_TEENY", /(\d+)/)
     dev = define(headers, "version.h", "RUBY_PATCHLEVEL", /(-?\d+)/) == "-1"
     { revision:, version: "#{major}.#{minor}.#{teeny}#{'-dev' if dev}" }
-  end
-
-  # The text of each of HEADERS at the top of the tarball +path+, by name.
-  private_class_method def self.read_headers(path)
-    Zlib::GzipReader.open(path) do |gz|
-      Gem::Package::TarReader.new(gz).each_with_object({}) do |entry, found|
-        name = entry.full_name.sub(%r{\A[^/]+/}, "")
-        found[name] = entry.read if HEADERS.include?(name)
-      end
-    end
   end
 
   # The value the header +file+ of +headers+ defines +name+ as, the first
