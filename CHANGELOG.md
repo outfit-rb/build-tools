@@ -18,6 +18,14 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** a caller's `pins` declares, in `sources.yml` under `alpine-packages`, the version of Alpine's `tzdata` (in this repository's pins, `tzdata: 2026f-r0`). The musl jobs of `rubies.yml` install it before they check a musl ruby with ruby/spec, and fail when the caller's pins lack it.
+
+### Fixed
+
+- The musl jobs of `rubies.yml` pass ruby/spec's examples of `Time` in a named time zone, such as `America/New_York`. The Alpine image held no time zone database, so musl took every such zone for UTC.
+
 ## [0.2.1] - 2026-12-12
 
 ### Added

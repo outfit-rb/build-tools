@@ -9,6 +9,13 @@
 #                               audit reads compiled files with, and
 #                               patchelf, which gives each extension
 #                               the RUNPATH that finds libruby
+#   alpine-packages.sh spec     what checks a musl ruby with ruby/spec:
+#                               the build's packages, whose compiler
+#                               builds the C API specs' extensions, and
+#                               tzdata, the IANA time zone database,
+#                               which musl reads a TZ such as
+#                               America/New_York from, and which the
+#                               image doesn't hold
 #
 # Each package's version is pinned in inputs/sources.yml, under
 # alpine-packages, beside this script's checkout, where the pin move can
@@ -22,8 +29,9 @@
 
 set -eu
 
-case "${1:?usage: alpine-packages.sh build}" in
+case "${1:?usage: alpine-packages.sh build|spec}" in
   build) names="build-base gcc musl-dev make linux-headers rust cargo perl binutils file tar xz zstd patchelf" ;;
+  spec) names="build-base gcc musl-dev make linux-headers rust cargo perl binutils file tar xz zstd patchelf tzdata" ;;
   *)
     echo "alpine-packages.sh: unknown role $1" >&2
     exit 2
