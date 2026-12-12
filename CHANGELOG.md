@@ -17,6 +17,8 @@ The pins in this repository's `inputs/`, which a caller that declares no
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-12
+
 ### Added
 
 - `rubies.yml`, a reusable workflow that builds each platform's rubies on a runner of that platform, audits their licenses, checks them with all of ruby/spec on every platform but iOS and Android, and uploads the files a release publishes as the artifact `release`, which setdef/Cutter's release workflow takes.
@@ -25,3 +27,6 @@ The pins in this repository's `inputs/`, which a caller that declares no
 - The input `patches` of `rubies.yml`: the path of the calling repository's submodule of outfit-rb/patches, whose series every ruby's build applies.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
+
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.1.0
