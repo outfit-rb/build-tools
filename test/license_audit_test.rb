@@ -697,7 +697,7 @@ class LicenseAuditTest < Minitest::Test
 
     assert_includes text, "LIBRARIES UNDER THE GNU LESSER GENERAL PUBLIC LICENSE"
     assert_includes text, "  lib/libcrypt.so.2"
-    assert_includes text, "https://github.com/outfit-rb/builds/releases/download/TAG/ruby-#{audit_run.ruby_version}.x86_64_linux_optin.lgpl-sources.tar.gz"
+    assert_includes text, "#{ORIGIN.repository}/releases/download/TAG/ruby-#{audit_run.ruby_version}.x86_64_linux_optin.lgpl-sources.tar.gz"
     assert_includes text, "=== libxcrypt/COPYING.LIB"
     refute_includes text, "AGPL"
     assert_includes text, "License text: lib/ruby/gems/4.1.0+5/gems/csv-3.3.5/LICENSE.txt"
@@ -760,6 +760,25 @@ class LicenseAuditTest < Minitest::Test
     ruby = sbom.fetch("packages").find { |package| package.fetch("SPDXID") == LicenseAudit::Spdx::RUBY_ID }
     assert_equal "45fde2e", ruby.fetch("versionInfo")
     assert_equal "built at https://github.com/outfit-rb/builds/tree/45fde2e", ruby.fetch("sourceInfo")
+  end
+
+  # A ruby of outfit-rb/builds-dev is published by that repository's
+  # releases, so its notices and SBOM send a reader there, and a local
+  # build, with no repository given, to Outfit's own.
+  def test_the_releases_the_notices_and_the_sbom_name_are_those_of_the_repository_that_builds
+    origin = LicenseAudit::Origin.new(repository: "https://github.com/outfit-rb/builds-dev", commit: "45fde2e")
+    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: origin.commit, opt_in: true)
+    report = audit_run.call
+    text = LicenseAudit::Notices.new(report, origin:, map: audit_run.map, version: audit_run.ruby_version, legal: LEGAL).text
+    sbom = LicenseAudit::Spdx.new(report, origin:, created: Time.utc(2026, 12, 12)).to_h
+    ruby = sbom.fetch("packages").find { |package| package.fetch("SPDXID") == LicenseAudit::Spdx::RUBY_ID }
+
+    assert_equal "https://github.com/outfit-rb/builds-dev/releases", origin.releases
+    assert_equal "https://github.com/outfit-rb/builds-dev/releases", ruby.fetch("downloadLocation")
+    assert_match %r{\Ahttps://github.com/outfit-rb/builds-dev/spdx/#{Regexp.escape(ruby.fetch('name'))}-45fde2e-\h{16}\z}, sbom.fetch("documentNamespace")
+    assert_includes text, "https://github.com/outfit-rb/builds-dev/releases/download/TAG/ruby-#{audit_run.ruby_version}.x86_64_linux_optin.lgpl-sources.tar.gz"
+    refute_includes text, "outfit-rb/builds/"
+    assert_equal "#{LicenseAudit::Origin::OUTFIT}/releases", LicenseAudit.origin(env: { "OUTFIT_COMMIT" => "5d14416a" }).releases
   end
 
   # Each Linux ruby's bundle holds libxcrypt's source, with its
@@ -854,7 +873,7 @@ class LicenseAuditTest < Minitest::Test
     text = LicenseAudit::Notices.new(report, origin: ORIGIN, map: run.map, version: run.ruby_version, legal: LEGAL).text
     lgpl = text[/^LIBRARIES UNDER THE GNU LESSER.*?(?=^LICENSE TEXTS)/m].to_s
     assert_includes lgpl, "in this ruby, in\n\n  notices/sources/libxcrypt/\n"
-    assert_includes lgpl, "\n  https://github.com/outfit-rb/builds/releases/download/TAG/ruby-#{run.ruby_version}.x86_64_linux_optin.lgpl-sources.tar.gz\n"
+    assert_includes lgpl, "\n  #{ORIGIN.repository}/releases/download/TAG/ruby-#{run.ruby_version}.x86_64_linux_optin.lgpl-sources.tar.gz\n"
     refute_includes lgpl, "  notices/sources/libxcrypt/BUILD.txt"
   end
 

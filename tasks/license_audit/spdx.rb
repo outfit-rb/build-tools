@@ -18,13 +18,11 @@ class LicenseAudit
   #
   # It names the ruby by its platform, and Outfit by the commit of the
   # +origin+ (Origin) that built it, whose address is the ruby package's
-  # sourceInfo, never by a release of Outfit's, as Notices does, so that
-  # every release whose ruby is built from the same files publishes it
-  # unchanged.
+  # sourceInfo, its releases the package's downloadLocation, and its
+  # repository the document's namespace, never by a release of Outfit's,
+  # as Notices does, so that every release whose ruby is built from the
+  # same files publishes it unchanged.
   class Spdx
-    # Where Outfit's releases are, any of which may publish the ruby.
-    RELEASES = "https://github.com/outfit-rb/builds/releases"
-
     # The SPDXID of the ruby's own package (#ruby_package).
     RUBY_ID = "SPDXRef-Outfit-ruby"
 
@@ -43,7 +41,7 @@ class LicenseAudit
         "dataLicense" => "CC0-1.0",
         "SPDXID" => "SPDXRef-DOCUMENT",
         "name" => name,
-        "documentNamespace" => "https://github.com/outfit-rb/builds/spdx/#{name}-#{@commit}-#{digest}",
+        "documentNamespace" => "#{@origin.repository}/spdx/#{name}-#{@commit}-#{digest}",
         "creationInfo" => { "created" => @created.iso8601, "creators" => ["Tool: outfit-license-audit-#{@commit}"] },
         "packages" => [ruby_package(name), *present.map { |component| package(component) }],
         "files" => @report.owners.keys.sort.map { |path| file(path) },
@@ -62,7 +60,7 @@ class LicenseAudit
         "versionInfo" => @commit,
         "sourceInfo" => "built at #{@origin.url}",
         "supplier" => "Organization: setdef",
-        "downloadLocation" => RELEASES,
+        "downloadLocation" => @origin.releases,
         "filesAnalyzed" => false,
         "licenseConcluded" => "NOASSERTION",
         "licenseDeclared" => "NOASSERTION",

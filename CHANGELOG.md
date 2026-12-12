@@ -18,6 +18,10 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+### Fixed
+
+- The notices and SBOM of every ruby that `rubies.yml` builds name the releases of the calling repository, which publishes the ruby. They named outfit-rb/builds' releases for every caller, so a ruby of outfit-rb/builds-dev named the wrong repository. The SBOM's `documentNamespace` and the ruby package's `downloadLocation` hold the calling repository's address, and `NOTICES.txt` gives the address of the source bundle in that repository's releases. A build with no calling repository, such as one run on a computer, names outfit-rb/build-tools.
+
 ## [0.8.6] - 2026-12-12
 
 ### Fixed

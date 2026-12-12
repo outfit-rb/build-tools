@@ -36,6 +36,12 @@ class LicenseAudit
       "#{repository}/tree/#{commit}"
     end
 
+    # The address of the repository's releases, any of which may publish
+    # the ruby.
+    def releases
+      "#{repository}/releases"
+    end
+
     def self.commit(env, root)
       given = env["OUTFIT_COMMIT"].to_s
       return given unless given.empty?

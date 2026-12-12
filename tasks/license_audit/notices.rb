@@ -34,7 +34,6 @@ class LicenseAudit
   # archive's own notices/sources/.
   class Notices
     NOTICES = File.join(ROOT, "inputs", "notices")
-    RELEASES = "https://github.com/outfit-rb/builds/releases/download"
     LICENSE_FILE = /\A(?:LICEN[CS]E|COPYING|BSDL|MIT-LICENSE|PSFL|LEGAL|license_of_)/i
     RUBY_LICENSES = ["Ruby", "Ruby OR BSD-2-Clause", "BSD-2-Clause OR Ruby"].freeze
 
@@ -183,7 +182,7 @@ class LicenseAudit
     # with TAG for the release's tag, which the header says how to read;
     # an archive has none.
     private def release_bundle
-      "#{RELEASES}/TAG/#{ReleaseName.assets(@version, @report.platform, opt_in: @report.opt_in).fetch(:sources)}" unless @archive
+      "#{@origin.releases}/download/TAG/#{ReleaseName.assets(@version, @report.platform, opt_in: @report.opt_in).fetch(:sources)}" unless @archive
     end
 
     private def lgpl_entry(library, bundle)
