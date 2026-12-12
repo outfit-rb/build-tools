@@ -18,6 +18,8 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-12
+
 ### Changed
 
 - **Breaking:** each Windows ruby holds `libz-1.dll` and `libffi-8.dll`, the DLLs that a gem's extension compiled against MSYS2's zlib or libffi imports, in `bin/`, beside `ruby.exe` and Ruby's DLL, and has no `bin/ruby_builtin_dlls/`, where no extension found them. Such an extension loads through `bin/ruby.exe` with nothing of MSYS2 on `PATH`, and through a program that embeds Ruby's DLL from `bin/`, or that gives `bin/` to `SetDllDirectoryW`. A caller's `pins` declares the two DLLs at their paths in `bin/` in `licenses.yml`, as this repository's entries `zlib-msys2-dll` and `libffi-msys2-dll` do; with their old paths, the license audit fails the Windows rubies.
@@ -160,7 +162,8 @@ part of what a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.8.0
 [0.7.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.7.1
 [0.7.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.7.0
 [0.6.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.6.1
