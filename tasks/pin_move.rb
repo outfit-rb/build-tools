@@ -235,7 +235,7 @@ class PinMove
     name = @fetch.call(upstream.url)[pattern, "version"] or raise Error, "#{upstream.url} names no release of #{to}"
     sources = YAML.safe_load(read("inputs/sources.yml"))
     old = PinWatch.new(sources:, upstreams: [named], unwatched: {}).current(named)
-    parts << [entry.except("release", "licenses", "also").merge(release.slice("licenses", "also")), named, old, name]
+    parts << [entry.except("release", "licenses", "also").merge(release.slice("licenses")), named, old, name]
   end
 
   private def move_sources(upstream, entry, from, to, changed)

@@ -791,20 +791,15 @@ class PinMoveTest < Minitest::Test
     old = "https://dl.google.com/android/repository/android-ndk-r30-linux.zip"
     new = "https://dl.google.com/android/repository/android-ndk-r31-linux.zip"
     sources = "mobile:\n  ndk:\n    version: r30\n    revision: 30.0.16248370\n    hosts:\n      x86_64-linux:\n        url: #{old}\n        sha256: #{OLD_SHA256}\n"
-    tool = "[tools.\"http:android-ndk\"]\nversion = \"r30\"\nplatforms.linux-x64 = { url = \"#{old}\", checksum = \"sha256:#{OLD_SHA256}\" }\n"
     files = {
 "inputs/sources.yml" => sources,
 "inputs/licenses.yml" => "components:\n  - id: compiler-rt-ndk\n    version: r30\n",
-"mise.android.toml" => tool,
 "ndk.rb" => "RECOMMENDED = \"30.0.16248370\"\n",
 }
     checkout(files) do |root|
       entry = entries.fetch("ndk")
       move = mover(root, Answers.new({ entry.fetch("page") => NDK_LISTING }, new => "ab" * 32),
-        "ndk" => {
-"also" => { "ndk.rb" => ['RECOMMENDED = "(?<version>[^"]+)"'] },
-"release" => entry.fetch("release").merge("also" => { "mise.android.toml" => ['version = "(?<version>[^"]+)"'] }),
-})
+        "ndk" => { "also" => { "ndk.rb" => ['RECOMMENDED = "(?<version>[^"]+)"'] } })
       watched = PinWatch.new(sources: YAML.safe_load(sources), upstreams: [PinWatch::Upstream.from("ndk", entry)], unwatched: {})
 
       assert_equal "31.0.2", watched.run(Answers.new(entry.fetch("page") => NDK_LISTING)).first.newer, "a preview is not the NDK's next version"
@@ -812,8 +807,6 @@ class PinMoveTest < Minitest::Test
 
       assert_equal "mobile:\n  ndk:\n    version: r31\n    revision: 31.0.2\n    hosts:\n      x86_64-linux:\n        url: #{new}\n        sha256: #{'ab' * 32}\n",
         move.read("inputs/sources.yml")
-      assert_equal "[tools.\"http:android-ndk\"]\nversion = \"r31\"\nplatforms.linux-x64 = { url = \"#{new}\", checksum = \"sha256:#{'ab' * 32}\" }\n",
-        move.read("mise.android.toml")
       assert_equal "RECOMMENDED = \"31.0.2\"\n", move.read("ndk.rb")
       assert_includes move.read("inputs/licenses.yml"), "version: r31\n"
       assert_includes move.read("CHANGELOG.md"), "- NDK r31, from r30.\n"
@@ -902,7 +895,7 @@ class PinMoveTest < Minitest::Test
   # name, its entry, the version its pin holds today, and that version as
   # the license map names it: the version the watch compares, and the
   # release name of an upstream with release, with that release's
-  # licenses and also.
+  # licenses.
   def movable_parts
     watch = PinWatch.load(ROOT)
     PinWatch.watched(entries, watch.sources).reject { |_, entry| held?(entry) }.flat_map do |name, entry|
@@ -912,7 +905,7 @@ class PinMoveTest < Minitest::Test
       if (release = entry["release"])
         named = upstream.with(field: release.fetch("field"), current: nil)
         name_of_release = watch.current(named)
-        parts << [name, entry.except("licenses", "also").merge(release.slice("licenses", "also")), name_of_release, name_of_release]
+        parts << [name, entry.except("licenses", "also").merge(release.slice("licenses")), name_of_release, name_of_release]
       end
       parts
     end

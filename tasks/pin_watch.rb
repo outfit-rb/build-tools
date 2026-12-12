@@ -503,19 +503,18 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
   OWN_FILES = %w[also fixtures verified].freeze
 
   # Whether build-tools' own code names the version of the pins of
-  # +entry+, an upstream's entry, beside them (also, or release's also),
-  # as mise.toml's Rust builds the Android ruby: the code then builds
-  # that version, and a calling repository's pin follows build-tools'.
+  # +entry+, an upstream's entry, beside them (also), as mise.toml's
+  # Rust builds the Android ruby: the code then builds that version, and
+  # a calling repository's pin follows build-tools'.
   def self.coded?(entry)
-    entry.key?("also") || entry.fetch("release", {}).key?("also")
+    entry.key?("also")
   end
 
   # +entry+, an upstream's entry, as it moves a calling repository's
   # pins: without the files of build-tools' own that name the version
-  # (OWN_FILES, and release's also).
+  # (OWN_FILES).
   def self.calling(entry)
-    entry = entry.except(*OWN_FILES)
-    entry.key?("release") ? entry.merge("release" => entry.fetch("release").except("also")) : entry
+    entry.except(*OWN_FILES)
   end
 
   # The watched upstreams of inputs/upstreams.yml's +entries+, by name,

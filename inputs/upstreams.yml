@@ -123,8 +123,8 @@
 #   version the watch compares (the NDK's release name, beside its revision), the
 #   key of that name (field), a pattern whose version capture finds the
 #   new release's name in the listing, with {version} for the new
-#   version, and the licenses and also that name it. The move rewrites
-#   the name as it rewrites the version.
+#   version, and the licenses that name it. The move rewrites the name
+#   as it rewrites the version.
 # names: what prose calls the input, the first in CHANGELOG.md; the key
 #   by default. test/pin_move_test.rb fails when a line names a movable
 #   pin's version beside one of these anywhere but in the files above,
