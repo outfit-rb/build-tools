@@ -208,9 +208,11 @@ class LicenseAudit
   # The entries of +map+'s components that describe +platform+'s ruby:
   # those whose platforms name it, without, for +archive+, the entries
   # marked archive: false, which describe what only a finished ruby holds
-  # and a Ruby archive (tasks/ruby_archive.rb) does not, and without,
-  # unless +opt_in+, the entries marked opt_in: true, which describe what
-  # only the platform's opt-in ruby holds. Each entry has an
+  # and a Ruby archive (tasks/ruby_archive.rb) does not, and without the
+  # entries whose opt_in is not +opt_in+: an entry marked opt_in: true
+  # describes what only the platform's opt-in ruby holds, one marked
+  # opt_in: false what only its default ruby holds, and one with neither
+  # both rubies. Each entry has an
   # id of its own, since a pin's move finds the entries it rewrites by id
   # (tasks/pin_move.rb): a map that gives two entries one id is refused.
   def self.entries(map, platform, archive: false, opt_in: false)
@@ -218,7 +220,7 @@ class LicenseAudit
     raise ArgumentError, "inputs/licenses.yml gives more than one entry the id #{shared.join(', ')}" if shared.any?
 
     map.fetch("components").select do |entry|
-      entry.fetch("platforms").include?(platform) && !(archive && entry["archive"] == false) && (opt_in || !entry["opt_in"])
+      entry.fetch("platforms").include?(platform) && !(archive && entry["archive"] == false) && entry.fetch("opt_in", opt_in) == opt_in
     end
   end
 

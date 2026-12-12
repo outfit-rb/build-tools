@@ -29,7 +29,7 @@ Every program that carries a ruby Outfit publishes passes the ruby's licenses on
 
 A license `WITH` an exception `licensing.md` rules "both" (the GCC runtime exceptions, Bison's, LLVM's) is notice only.
 
-- **What a ruby may hold is not what it holds.** The rulings say which rubies may hold a license's code. Which components each ruby holds is `inputs/licenses.yml`'s: an entry with `opt_in: true` describes only what the opt-in ruby holds, and the audit and the source bundle leave it out of the default ruby's (`LicenseAudit.entries`). An entry for the opt-in ruby records a person's judgment that the code improves the ruby enough to be worth its license's burden, which no audit can make.
+- **What a ruby may hold is not what it holds.** The rulings say which rubies may hold a license's code. Which components each ruby holds is `inputs/licenses.yml`'s: an entry with `opt_in: true` describes only what the opt-in ruby holds, and the audit and the source bundle leave it out of the default ruby's (`LicenseAudit.entries`); one with `opt_in: false` describes only what the default ruby holds, such as the GCC runtime of a default ruby built in another image than its opt-in ruby. An entry for the opt-in ruby records a person's judgment that the code improves the ruby enough to be worth its license's burden, which no audit can make.
 - **A license with no ruling fails in both rubies.** `licensing.md` asks for new licenses to be brought to the maintainer, so the audit refuses one rather than guess which ruby it belongs in. A gem whose license has no ruling fails the same way.
 
 ## What the audit refuses

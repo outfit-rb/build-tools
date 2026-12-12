@@ -118,7 +118,9 @@ signatures:
 #              does not
 #   opt_in:    true for an entry that describes only what each of its
 #              platforms' opt-in rubies holds, and not their default
-#              rubies (docs/contributors/licensing.md, "Two rubies")
+#              rubies (docs/contributors/licensing.md, "Two rubies"), and
+#              false for one that describes only what their default
+#              rubies hold
 components:
 
 

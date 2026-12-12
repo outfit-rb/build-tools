@@ -20,6 +20,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Added
+
+- An entry of a caller's `licenses.yml` with `opt_in: false` describes only what the default rubies of its platforms hold, and the license audit leaves it out of their opt-in rubies, as it leaves an entry with `opt_in: true` out of their default rubies.
+
 ## [0.10.0] - 2026-12-12
 
 ### Added

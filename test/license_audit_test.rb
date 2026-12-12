@@ -446,12 +446,19 @@ class LicenseAuditTest < Minitest::Test
   # A pin's move rewrites the entries inputs/upstreams.yml names by id,
   # so an id names one entry: two builds of one component are two ids,
   # and a move of one cannot rewrite the other.
-  # An entry marked opt_in describes what only a platform's opt-in
-  # ruby holds.
-  def test_an_entry_only_opt_in_rubies_hold_is_left_out_of_the_default_rubys
-    map = { "components" => [{ "id" => "both", "platforms" => ["x86_64-linux"] }, { "id" => "opt-in", "platforms" => ["x86_64-linux"], "opt_in" => true }] }
+  # An entry marked opt_in: true describes what only a platform's opt-in
+  # ruby holds, and one marked opt_in: false what only its default ruby
+  # holds, such as code a default ruby built with another toolchain holds.
+  def test_an_entry_only_one_of_a_platforms_rubies_holds_is_left_out_of_the_other
+    map = {
+      "components" => [
+        { "id" => "both", "platforms" => ["x86_64-linux"] },
+        { "id" => "opt-in", "platforms" => ["x86_64-linux"], "opt_in" => true },
+        { "id" => "default", "platforms" => ["x86_64-linux"], "opt_in" => false },
+      ],
+    }
 
-    assert_equal %w[both], LicenseAudit.entries(map, "x86_64-linux").map { |entry| entry.fetch("id") }
+    assert_equal %w[both default], LicenseAudit.entries(map, "x86_64-linux").map { |entry| entry.fetch("id") }
     assert_equal %w[both opt-in], LicenseAudit.entries(map, "x86_64-linux", opt_in: true).map { |entry| entry.fetch("id") }
   end
 
