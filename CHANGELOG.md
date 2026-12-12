@@ -18,6 +18,10 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+### Added
+
+- The build of the iOS ruby in `rubies.yml` links, for each slice of `OutfittedRuby.xcframework`, a program that embeds the ruby and names a CA certificate file with `ruby_embed_ssl_cert_file`, with Xcode's compiler against the slice's `OutfittedRuby.framework`, and fails unless the slice's openssl extension imports the variable from `OutfittedRuby`. A caller's `patches` whose iOS series leaves out `ruby-embed-ssl-cert-file.patch` fails the iOS build.
+
 ### Fixed
 
 - The notices and SBOM of every ruby that `rubies.yml` builds name the releases of the calling repository, which publishes the ruby. They named outfit-rb/builds' releases for every caller, so a ruby of outfit-rb/builds-dev named the wrong repository. The SBOM's `documentNamespace` and the ruby package's `downloadLocation` hold the calling repository's address, and `NOTICES.txt` gives the address of the source bundle in that repository's releases. A build with no calling repository, such as one run on a computer, names outfit-rb/build-tools.

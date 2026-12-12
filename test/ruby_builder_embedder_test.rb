@@ -226,4 +226,121 @@ class RubyBuilderEmbedderTest < Minitest::Test
       assert_equal expected, steps
     end
   end
+
+  # Records each command, and answers xcrun nm as Xcode's would for an
+  # openssl.bundle whose undefined symbols are +undefined+.
+  class XcodeBuilder < Builder
+    def initialize(undefined: "(undefined) external _ruby_embed_ssl_cert_file (from OutfittedRuby)")
+      super(platform: "x86_64-linux")
+      @undefined = undefined
+    end
+
+    def capture(*command)
+      return "" unless command.first(2) == %w[xcrun nm]
+
+      "(undefined) external _rb_define_module (from OutfittedRuby)\n#{@undefined}\n"
+    end
+  end
+
+  # An iOS recipe whose compiler for a target is Xcode's clang for it.
+  def ios(builder, dir)
+    RubyBuilder::IOS.new(builder:, build_dir: dir).tap do |recipe|
+      recipe.define_singleton_method(:compiler) { |target| "/xcode/clang -target #{target.triple} -isysroot /sdk/#{target.sdk}" }
+    end
+  end
+
+  # A slice of the XCFramework, with its framework and the openssl
+  # extension of its Ruby.
+  def make_slice(slice)
+    FileUtils.mkdir_p(File.join(slice, "OutfittedRuby.framework", "Headers"))
+    FileUtils.mkdir_p(File.join(slice, "lib/ruby/4.1.0+5/arm64-darwin"))
+    File.write(File.join(slice, "lib/ruby/4.1.0+5/arm64-darwin/openssl.bundle"), "")
+  end
+
+  # An iOS app links OutfittedRuby.framework with Xcode's compiler, with
+  # its Headers on the include path; no build runs it, so the build links
+  # the program against each slice the XCFramework ships, and reads that
+  # the slice's openssl extension takes the variable from the framework.
+  def test_an_ios_ruby_build_links_a_program_that_embeds_each_slice_and_reads_the_extensions_import
+    Dir.mktmpdir do |dir|
+      slice = File.join(dir, "ios-arm64-simulator")
+      make_slice(slice)
+      builder = XcodeBuilder.new
+      target = RubyBuilder::Mobile::PLATFORMS.fetch("ios").targets.last
+      folder = File.join(dir, target.name, "embedder")
+
+      ios(builder, dir).check_embedder(target, slice)
+
+      linked = [
+        "/xcode/clang",
+        "-target",
+        target.triple,
+        "-isysroot",
+        "/sdk/iphonesimulator",
+        "-I#{File.join(slice, 'OutfittedRuby.framework', 'Headers')}",
+        File.join(folder, "embedder.c"),
+        "-F#{slice}",
+        "-framework",
+        "OutfittedRuby",
+        "-o",
+        File.join(folder, "embedder"),
+      ]
+      assert_equal [linked], builder.runs.map { |run| run.fetch(:command) }
+    end
+  end
+
+  # An extension that defines the variable itself, reads none, or takes it
+  # from another image ignores what an app sets in OutfittedRuby.
+  def test_an_ios_ruby_fails_when_its_openssl_extension_takes_no_variable_from_the_framework
+    Dir.mktmpdir do |dir|
+      slice = File.join(dir, "ios-arm64")
+      make_slice(slice)
+      target = RubyBuilder::Mobile::PLATFORMS.fetch("ios").targets.first
+      openssl = File.join(slice, "lib/ruby/4.1.0+5/arm64-darwin/openssl.bundle")
+
+      error = assert_raises(RuntimeError) { ios(XcodeBuilder.new(undefined: ""), dir).check_embedder(target, slice) }
+      assert_equal "#{openssl} does not take ruby_embed_ssl_cert_file from OutfittedRuby, where an app sets it", error.message
+      undefined = "(undefined) external _ruby_embed_ssl_cert_file (dynamically looked up)"
+      assert_raises(RuntimeError) { ios(XcodeBuilder.new(undefined:), dir).check_embedder(target, slice) }
+      FileUtils.rm(openssl)
+      error = assert_raises(RuntimeError) { ios(XcodeBuilder.new, dir).check_embedder(target, slice) }
+      assert_equal "#{slice} holds no one openssl extension: ", error.message
+    end
+  end
+
+  # Makes each slice xcodebuild -create-xcframework is asked for.
+  class XcframeworkBuilder < Builder
+    def run(*command, **options)
+      super
+      return unless command.first == "xcodebuild"
+
+      output = command[command.index("-output") + 1]
+      RubyBuilder::Mobile::PLATFORMS.fetch("ios").targets.each { |target| FileUtils.mkdir_p(File.join(output, target.slice)) }
+    end
+  end
+
+  # Each slice is checked once its Ruby and its list of extensions are in
+  # place, the extensions' install names among them.
+  def test_an_ios_ruby_checks_each_slice_after_listing_its_extensions
+    Dir.mktmpdir do |dir|
+      steps = []
+      targets = RubyBuilder::Mobile::PLATFORMS.fetch("ios").targets
+      roots = targets.to_h do |target|
+        root = File.join(dir, target.name)
+        FileUtils.mkdir_p([File.join(root, "lib", "ruby"), File.join(root, "include")])
+        File.write(File.join(root, "lib", "libruby.dylib"), "")
+        [target, root]
+      end
+      recipe = ios(XcframeworkBuilder.new, dir)
+      recipe.instance_variable_set(:@roots, roots)
+      recipe.define_singleton_method(:framework) { |target, _root| "/#{target.name}/OutfittedRuby.framework" }
+      recipe.define_singleton_method(:copy_certificates) { |_libexec| nil }
+      recipe.define_singleton_method(:list_extensions) { |target, _slice, _library| steps << [:listed, target.name] }
+      recipe.define_singleton_method(:check_embedder) { |target, slice| steps << [:checked, target.name, File.basename(slice)] }
+
+      recipe.__send__(:package, dir)
+
+      assert_equal(targets.flat_map { |target| [[:listed, target.name], [:checked, target.name, target.slice]] }, steps)
+    end
+  end
 end

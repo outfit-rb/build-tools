@@ -109,7 +109,32 @@ class RubyBuilder
         FileUtils.cp_r(File.join(root, "include"), File.join(slice, "include"))
         copy_certificates(File.join(slice, "libexec"))
         list_extensions(target, slice, library_line(root))
+        check_embedder(target, slice)
       end
+    end
+
+    # Fails unless a program that embeds the ruby, which names its CA
+    # file with ruby_embed_ssl_cert_file, links with Xcode's compiler for
+    # +target+ against the framework in +slice+, the XCFramework's slice
+    # for it, with the framework's Headers on the include path, as an
+    # app links it; and unless the slice's openssl extension imports the
+    # variable from OutfittedRuby, which a Mach-O file records for each
+    # symbol it imports, so that the extension reads the copy the app
+    # set. No build runs an iOS program, so what the extension's store
+    # does with the file is proven where the desktops' builds run the
+    # same C (Embedder).
+    def check_embedder(target, slice)
+      embedder = Embedder.new(File.join(@build_dir, target.name, "embedder"))
+      framework = File.join(slice, "#{FRAMEWORK}.framework")
+      @builder.run(*compiler(target).split, "-I#{File.join(framework, 'Headers')}", embedder.write, "-F#{slice}", "-framework", FRAMEWORK,
+        "-o", embedder.program)
+      found = Dir.glob("lib/ruby/*/*-darwin/openssl.bundle", base: slice)
+      raise "#{slice} holds no one openssl extension: #{found.join(', ')}" unless found.size == 1
+
+      openssl = File.join(slice, found.first.to_s)
+      return if @builder.capture("xcrun", "nm", "-m", "-u", openssl).include?("_#{Embedder::VARIABLE} (from #{FRAMEWORK})")
+
+      raise "#{openssl} does not take #{Embedder::VARIABLE} from #{FRAMEWORK}, where an app sets it"
     end
 
     # The LINKS line for Ruby's library: where a shared Ruby's install
