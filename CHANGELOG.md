@@ -18,6 +18,8 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-12
+
 ### Fixed
 
 - Each ruby's `NOTICES.txt` holds, as `ruby/LEGAL`, the `LEGAL` of the Ruby source that the ruby is built from: the tarball of the Ruby pin in a caller's `pins`, or of its `snapshot` or `source`. It held the copy in the pins' `notices/ruby/LEGAL`, which no move of the Ruby pin kept in step with Ruby's source. A caller's `pins` needs no `notices/ruby/LEGAL`, and a copy there never ships.
@@ -153,7 +155,8 @@ part of what a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.7.1
 [0.7.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.7.0
 [0.6.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.6.1
 [0.6.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.6.0
