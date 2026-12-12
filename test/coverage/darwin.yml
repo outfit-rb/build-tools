@@ -87,18 +87,18 @@ lib/outfit/command.rb:
     missed: 0
 lib/outfit/download.rb:
   lines:
-    percent: 85.43
-    missed: 15
+    percent: 100.0
+    missed: 0
   branches:
-    percent: 45.94
-    missed: 20
+    percent: 100.0
+    missed: 0
 lib/outfit/download/meter.rb:
   lines:
-    percent: 89.47
-    missed: 4
+    percent: 100.0
+    missed: 0
   branches:
-    percent: 50.0
-    missed: 5
+    percent: 100.0
+    missed: 0
 lib/outfit/platform.rb:
   lines:
     percent: 100.0
