@@ -23,6 +23,8 @@ class LicensePolicyTest < Minitest::Test
       "WTFPL" => :forbidden,
       "0BSD" => :forbidden,
       "EPL-2.0" => :forbidden,
+      "ICU" => :notice_only,
+      "Unicode-3.0 AND ICU" => :notice_only,
       "CDLA-Permissive-2.0" => :notice_only,
       "LGPL-3.0-or-later OR GPL-2.0-or-later" => :shared_library,
       "Zlib AND bzip2-1.0.6 AND CPL-1.0" => :forbidden,

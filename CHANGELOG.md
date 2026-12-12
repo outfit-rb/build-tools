@@ -20,6 +20,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Added
+
+- The license audit takes ICU, the license of ICU 1.8.1 to ICU 57.1, as a license that asks only for its notice, as `docs/contributors/licensing.md` rules it, so a caller's license map can name a component under it.
+
 ## [0.11.1] - 2026-12-12
 
 ### Added

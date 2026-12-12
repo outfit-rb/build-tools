@@ -10,6 +10,7 @@ module Outfit
       BSL-1.0
       CC0-1.0
       CDLA-Permissive-2.0
+      ICU
       ISC
       LicenseRef-MinGW-w64-runtime
       MIT
