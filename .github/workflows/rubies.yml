@@ -1,8 +1,8 @@
 # Builds every ruby a release publishes, each on a runner of its own
 # platform, and gathers the files a release publishes into the one
 # artifact, named release, that setdef/Cutter's release workflow takes.
-# CI calls it (ci.yml), and so can another repository's CI, at a commit
-# of this repository it pins. That caller declares what to build from by
+# The CI of a repository that releases rubies calls it, at a commit of
+# this repository it pins. That caller declares what to build from by
 # paths in its own repository, which the jobs read from its checkout
 # (.caller) before any build step: a record of a day's snapshot of
 # Ruby's master, to which they move Ruby's pin (snapshot,
