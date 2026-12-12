@@ -710,6 +710,8 @@ class PinMoveTest < Minitest::Test
 
       assert_equal "chore: move Mozilla's CA certificates to 2026-11-05", message.lines.first.chomp
       assert_includes message.tr("\n", " "), "Mozilla's CA certificates behind upstream, at 2026-03-19,"
+      # A caller has no build cop, and a person may revert a move too.
+      assert_includes message.tr("\n", " "), "a revert of the move holds the pin back from 2026-11-05."
       assert(message.lines.all? { |line| line.chomp.size <= 72 }, message)
       assert_match(/\n\nPin-moved: ca-certificates 2026-11-05\nProvenance: requested\n\z/, message)
     end

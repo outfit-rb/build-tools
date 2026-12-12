@@ -14,7 +14,8 @@ require_relative "../lib/outfit/error"
 # reads (mise.toml, the Gradle wrapper's properties), and the changelog
 # of what the pins build, when the move is given one. This repository's
 # CHANGELOG.md is for the callers of its workflows, so the pin watch
-# (.github/scripts/pin-watch.sh) gives the move none. A move rewrites
+# (.github/scripts/pin-watch.sh) gives a move of its own pins none, and
+# a move of a caller's pins the caller's changelog. A move rewrites
 # all of them as text, so every comment stays, and takes each new
 # SHA-256 from upstream's own record of it: GitHub's digest of a
 # release asset, or the .sha256 file beside a download. Only where the
@@ -188,8 +189,8 @@ class PinMove
     name, from, to = finding.values_at("name", "current", "newer")
     body = "The pin watch found #{title(name)} behind upstream, at #{from}, and moved it with tasks/pin_move.rb, " \
       "which takes each SHA-256 from upstream's own record of it, and checked each new download against its " \
-      "SHA-256. Trunk's next full run of CI proves the move, and the build cop reverts it if that run is red " \
-      "because of it, after which the watch holds the pin back from #{to}."
+      "SHA-256. Trunk's next full run of CI proves the move, and a revert of the move holds the pin back " \
+      "from #{to}."
     "chore: move #{title(name)} to #{to}\n\n#{body.gsub(/(.{1,72})(?:\s+|\z)/, "\\1\n")}\n" \
       "#{PinHold::MOVED}: #{name} #{to}\nProvenance: requested\n"
   end
