@@ -367,7 +367,10 @@ components:
   # Apache-2.0, or Apache-2.0 with LLVM's exception, so it asks for its
   # notice at most. Its evidence is BLAKE3_VERSION_STRING (blake3.h). On
   # Windows on x64, MSYS2's GCC compiles one of its functions into a call
-  # to libgcc's __popcountdi2, from libgcc_s_seh-1.dll (gcc-runtime-dll).
+  # to libgcc's __popcountdi2. The build links libgcc statically
+  # (-static-libgcc, in windows_ruby.rb), so blake3.so holds that code,
+  # which gcc-runtime-msys2 covers, and imports no libgcc_s_seh-1.dll,
+  # which check_imports would refuse.
   - id: blake3
     name: BLAKE3, compiled into Ruby's digest/blake3 extension
     version: 1.8.5
