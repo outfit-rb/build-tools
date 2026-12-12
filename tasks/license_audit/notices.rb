@@ -78,13 +78,17 @@ class LicenseAudit
       intro = <<~HEADER
         The ruby in this folder
 
-        This folder holds a ruby that Outfit (https://github.com/outfit-rb/build-tools)
-        built from Ruby's source. Ruby, and the libraries compiled into it or
-        shipped beside it, are the work of the people below, under the
-        licenses named. The full text of each license is at the end of this
-        file. notices/sbom.spdx.json, an SPDX 2.3 software bill of materials,
-        lists every file of the ruby with its checksums, and what each compiled
-        file links.
+        This folder holds a ruby that Outfit (#{Origin::OUTFIT})
+        built from Ruby's source, at this commit, which holds the pins of
+        what the ruby is built from:
+
+          #{@origin.url}
+
+        Ruby, and the libraries compiled into it or shipped beside it, are
+        the work of the people below, under the licenses named. The full
+        text of each license is at the end of this file. notices/sbom.spdx.json,
+        an SPDX 2.3 software bill of materials, lists every file of the ruby
+        with its checksums, and what each compiled file links.
 
         The gems installed into this ruby later, and any program that carries
         it, are not listed here: their licenses are for whoever installs or
@@ -104,10 +108,14 @@ class LicenseAudit
       <<~HEADER
         Outfit's build of Ruby in this archive
 
-        This archive holds a Ruby that Outfit (#{@origin.repository})
-        built at its commit #{@origin.commit}. Ruby, and the libraries compiled into
-        it or shipped beside it, are the work of the people below, under the
-        licenses named. The full
+        This archive holds a Ruby that Outfit (#{Origin::OUTFIT})
+        built at this commit, which holds the pins of what the Ruby is built
+        from:
+
+          #{@origin.url}
+
+        Ruby, and the libraries compiled into it or shipped beside it, are
+        the work of the people below, under the licenses named. The full
         text of each license is at the end of this file. notices/sbom.spdx.json,
         an SPDX 2.3 software bill of materials, lists every file of the archive
         with its checksums, and what each compiled file links.

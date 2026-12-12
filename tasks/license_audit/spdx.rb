@@ -17,7 +17,8 @@ class LicenseAudit
   # DYNAMIC_LINKs each file in the ruby it loads.
   #
   # It names the ruby by its platform, and Outfit by the commit of the
-  # +origin+ (Origin) that built it, never by a release of Outfit's, as Notices does, so that
+  # +origin+ (Origin) that built it, whose address is the ruby package's
+  # sourceInfo, never by a release of Outfit's, as Notices does, so that
   # every release whose ruby is built from the same files publishes it
   # unchanged.
   class Spdx
@@ -29,6 +30,7 @@ class LicenseAudit
 
     def initialize(report, origin:, created: Time.at(Integer(ENV.fetch("SOURCE_DATE_EPOCH", Time.now.to_i.to_s))).utc)
       @report = report
+      @origin = origin
       @commit = origin.commit
       @created = created
     end
@@ -58,6 +60,7 @@ class LicenseAudit
         "SPDXID" => RUBY_ID,
         "name" => name,
         "versionInfo" => @commit,
+        "sourceInfo" => "built at #{@origin.url}",
         "supplier" => "Organization: setdef",
         "downloadLocation" => RELEASES,
         "filesAnalyzed" => false,

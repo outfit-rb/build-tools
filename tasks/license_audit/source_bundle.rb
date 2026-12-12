@@ -32,9 +32,11 @@ class LicenseAudit
     # release whose ruby is built from the same files publishes it
     # unchanged: the bundle takes none until #write names its file. With
     # +opt_in+, the bundle is the platform's opt-in ruby's, and named for
-    # it.
-    def initialize(platform:, map: MAP, sources: SOURCES, downloads: DownloadCache.folder, archive: false, opt_in: false)
+    # it. +origin+ is the Origin the ruby is built at, by default
+    # LicenseAudit.origin.
+    def initialize(platform:, map: MAP, sources: SOURCES, downloads: DownloadCache.folder, archive: false, opt_in: false, origin: nil)
       @platform = platform
+      @origin = origin
       @archive = archive
       @opt_in = opt_in
       @map = YAML.safe_load_file(map)
@@ -108,7 +110,8 @@ class LicenseAudit
 
         #{components.map { |entry| "  #{entry.fetch('source')}/  #{entry.fetch('name')} #{entry.fetch('version')} (#{entry.fetch('license')})" }.join("\n")}
 
-        Outfit: #{origin.repository} (#{origin.commit})
+        Outfit: #{Origin::OUTFIT}
+        Built at: #{origin.url}
       README
     end
 
@@ -126,9 +129,11 @@ class LicenseAudit
       <<~BUILD
         lib/libcrypt.so.2 in Outfit's #{@platform} ruby is libxcrypt
         #{pin.fetch('version')}, built from #{tarball} (SHA-256 #{pin.fetch('sha256')},
-        from #{pin.fetch('url')}) by tasks/ruby_builder.rb
-        (RubyBuilder::Linux#build_libxcrypt) at Outfit's commit #{origin.commit}, in
-        PyPA's manylinux_2_28 image (AlmaLinux 8) with the GCC of its
+        from #{pin.fetch('url')}) by
+        outfit-rb/build-tools' tasks/ruby_builder.rb
+        (RubyBuilder::Linux#build_libxcrypt), in the build at
+        #{origin.url},
+        in PyPA's manylinux_2_28 image (AlmaLinux 8) with the GCC of its
         gcc-toolset:
 
           tar -xJf #{tarball}

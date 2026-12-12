@@ -3,20 +3,37 @@
 require "open3"
 
 class LicenseAudit
-  # The repository and commit a ruby is built at, which its notices name
-  # instead of any release of Outfit's, so that every release whose ruby
-  # is built from the same files publishes it unchanged.
+  # The repository and commit a ruby is built at, whose files hold the
+  # pins of what it is built from. Its notices hold them instead of any
+  # release of Outfit's, so that every release whose ruby is built from
+  # the same files publishes it unchanged. A caller's run of rubies.yml
+  # builds from the pins of the caller's commit, which also pins the
+  # commit of this repository whose code builds, so the run names the
+  # caller's.
   class Origin < Data.define(:repository, :commit)
     # Where this repository is.
     OUTFIT = "https://github.com/outfit-rb/build-tools"
 
-    # The origin of a build in the checkout at +root+: OUTFIT_COMMIT in
-    # +env+, which the scripts that build in a container pass in, since
-    # the build there runs as another user than the checkout's owner, and
-    # git from 2.35.2 refuses such a checkout (its safe.directory); or
-    # else the checkout's HEAD. Raises when neither tells.
+    # The origin of a build in the checkout at +root+: the repository
+    # OUTFIT_REPOSITORY in +env+ names, as a URL, with the commit
+    # OUTFIT_COMMIT names, as rubies.yml gives a caller's; or else this
+    # repository, at OUTFIT_COMMIT, which the scripts that build in a
+    # container pass in, since the build there runs as another user than
+    # the checkout's owner, and git from 2.35.2 refuses such a checkout
+    # (its safe.directory), or at the checkout's HEAD. Raises when
+    # OUTFIT_REPOSITORY comes without OUTFIT_COMMIT, whose pair would be
+    # a commit of another repository, and when nothing tells the commit.
     def self.of(env: ENV, root: ROOT)
-      new(repository: OUTFIT, commit: commit(env, root))
+      repository = env["OUTFIT_REPOSITORY"].to_s
+      return new(repository: OUTFIT, commit: commit(env, root)) if repository.empty?
+      raise "OUTFIT_REPOSITORY is set without OUTFIT_COMMIT, the commit of #{repository} to name" if env["OUTFIT_COMMIT"].to_s.empty?
+
+      new(repository:, commit: env.fetch("OUTFIT_COMMIT"))
+    end
+
+    # The address of the repository's files at the commit.
+    def url
+      "#{repository}/tree/#{commit}"
     end
 
     def self.commit(env, root)

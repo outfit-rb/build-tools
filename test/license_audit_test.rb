@@ -434,6 +434,8 @@ class LicenseAuditTest < Minitest::Test
     notices = LicenseAudit::Notices.new(report, origin: ORIGIN, map: run.map, version: run.ruby_version, legal: LEGAL, archive: true)
     text = notices.text
 
+    assert_includes text.split("COMPONENTS").first, "\n  #{ORIGIN.url}\n"
+
     assert_empty report.violations.map(&:to_s)
     assert_empty notices.missing
     assert_equal "Outfit's build of Ruby in this archive", text.lines.first.chomp
@@ -728,6 +730,37 @@ class LicenseAuditTest < Minitest::Test
     end
   end
 
+  # A caller's run of rubies.yml builds from the pins of the caller's
+  # commit, so the origin is the caller's repository at that commit; the
+  # two come together, since a repository with this checkout's commit
+  # would lead nowhere.
+  def test_the_origin_names_the_repository_given_with_its_commit_or_else_outfits
+    given = LicenseAudit.origin(env: { "OUTFIT_REPOSITORY" => "https://github.com/outfit-rb/builds", "OUTFIT_COMMIT" => "45fde2e" })
+
+    assert_equal LicenseAudit::Origin.new(repository: "https://github.com/outfit-rb/builds", commit: "45fde2e"), given
+    assert_equal "https://github.com/outfit-rb/builds/tree/45fde2e", given.url
+    assert_equal LicenseAudit::Origin::OUTFIT, LicenseAudit.origin(env: { "OUTFIT_COMMIT" => "5d14416a" }).repository
+    error = assert_raises(RuntimeError) { LicenseAudit.origin(env: { "OUTFIT_REPOSITORY" => "https://github.com/outfit-rb/builds" }) }
+    assert_includes error.message, "OUTFIT_REPOSITORY is set without OUTFIT_COMMIT"
+  end
+
+  # The NOTICES.txt and SBOM of every ruby of a build hold the one commit
+  # it is built at, with the repository whose files at that commit hold
+  # the pins of what it is built from.
+  def test_the_notices_and_the_sbom_name_the_commit_the_ruby_is_built_at
+    origin = LicenseAudit::Origin.new(repository: "https://github.com/outfit-rb/builds", commit: "45fde2e")
+    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: origin.commit, opt_in: true)
+    report = audit_run.call
+    text = LicenseAudit::Notices.new(report, origin:, map: audit_run.map, version: audit_run.ruby_version, legal: LEGAL).text
+    sbom = LicenseAudit::Spdx.new(report, origin:, created: Time.utc(2026, 12, 12)).to_h
+
+    assert_includes text.split("COMPONENTS").first, "Outfit (https://github.com/outfit-rb/build-tools)"
+    assert_includes text.split("COMPONENTS").first, "\n  https://github.com/outfit-rb/builds/tree/45fde2e\n"
+    ruby = sbom.fetch("packages").find { |package| package.fetch("SPDXID") == LicenseAudit::Spdx::RUBY_ID }
+    assert_equal "45fde2e", ruby.fetch("versionInfo")
+    assert_equal "built at https://github.com/outfit-rb/builds/tree/45fde2e", ruby.fetch("sourceInfo")
+  end
+
   # Each Linux ruby's bundle holds libxcrypt's source, with its
   # license and how it was built.
   # Puts +content+ in the download cache +downloads+ as the file +name+,
@@ -796,7 +829,7 @@ class LicenseAuditTest < Minitest::Test
     File.write(sources, {
       "libxcrypt" => { "version" => "4.5.2", **pin.call("libxcrypt-4.5.2.tar.xz") },
     }.to_yaml)
-    LicenseAudit::SourceBundle.new(platform: "x86_64-linux", sources:, downloads:, archive:, opt_in: true)
+    LicenseAudit::SourceBundle.new(platform: "x86_64-linux", sources:, downloads:, archive:, opt_in: true, origin: ORIGIN)
   end
 
   # The app carries the source of each component whose license asks for
@@ -878,6 +911,8 @@ class LicenseAuditTest < Minitest::Test
       assert_path_exists File.join(top, "libxcrypt/COPYING.LIB")
       readme = File.read(File.join(top, "README.txt"))
       assert_includes readme, "  libxcrypt/"
+      assert_includes readme, "Built at: #{ORIGIN.url}"
+      assert_includes File.read(File.join(top, "libxcrypt/BUILD.txt")), "in the build at\n#{ORIGIN.url},"
     end
   end
 

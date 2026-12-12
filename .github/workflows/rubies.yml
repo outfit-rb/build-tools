@@ -131,6 +131,12 @@ jobs:
       # As the gate's: setup-ruby's Ruby, and none of the conda tools that
       # build mise's ruby-dev on macOS.
       MISE_DISABLE_TOOLS: ruby,conda:ruby,conda:autoconf,conda:automake,conda:yaml
+      # The commit every ruby's notices hold (LicenseAudit::Origin): the
+      # caller's, whose files hold the pins it declares and the pin of
+      # this repository, since a called workflow's github context is its
+      # caller's.
+      OUTFIT_COMMIT: ${{ github.sha }}
+      OUTFIT_REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
     steps:
       # outfit-rb/build-tools at the commit the caller names, which may be
       # another repository's than the run's.
@@ -252,13 +258,12 @@ jobs:
               musl)
                 # In Alpine, with docker run rather than a job container,
                 # since GitHub's JavaScript actions cannot run in an Alpine
-                # container on an ARM runner. The ruby's notices name the
-                # commit, which git in the container may not read from a
-                # checkout another user owns.
+                # container on an ARM runner, with the commit the ruby's
+                # notices hold.
                 image=$(ruby -ryaml -e 'print YAML.safe_load_file("inputs/sources.yml").dig("images", "alpine-ruby", "image")')
                 mkdir -p "$HOME/.cache/outfit/downloads"
                 docker run --rm -v "$GITHUB_WORKSPACE:/outfit" -v "$HOME/.cache/outfit/downloads:/cache/outfit/downloads" -w /outfit \
-                  -e SOURCE_DATE_EPOCH -e OUTFIT_COMMIT="$GITHUB_SHA" -e PLATFORM -e XDG_CACHE_HOME=/cache -e OUTFIT_OWNER="$(id -u):$(id -g)" \
+                  -e SOURCE_DATE_EPOCH -e OUTFIT_COMMIT -e OUTFIT_REPOSITORY -e PLATFORM -e XDG_CACHE_HOME=/cache -e OUTFIT_OWNER="$(id -u):$(id -g)" \
                   "docker.io/library/$image" \
                   sh -c 'trap ".github/scripts/hand-back.sh /outfit /cache/outfit" EXIT; .github/scripts/alpine-packages.sh build && ruby tasks/ruby_builder.rb "$PLATFORM" && ruby tasks/ruby_builder.rb "$PLATFORM" optin'
                 ;;

@@ -157,13 +157,15 @@ on_host() {
   image=$(pin manylinux images "$platform")
   set -- .github/scripts/glibc-ruby.sh --in-image "$platform" "$kind" "/cache/outfit/downloads/${archive#"$cache"/}" \
     "${packages[@]/#"$cache"//cache/outfit/downloads}"
-  # The ruby's notices name the commit that built it, which git in the
-  # image may not read from a checkout another user owns.
-  OUTFIT_COMMIT=$(git rev-parse HEAD)
+  # The ruby's notices hold the commit it is built at: OUTFIT_COMMIT, of
+  # OUTFIT_REPOSITORY, as rubies.yml gives a caller's, or else this
+  # checkout's, which git in the image may not read from a checkout
+  # another user owns.
+  OUTFIT_COMMIT=${OUTFIT_COMMIT:-$(git rev-parse HEAD)}
   export OUTFIT_COMMIT
   if command -v docker >/dev/null; then
     exec docker run --rm -v "$root:/outfit" -v "$cache:/cache/outfit/downloads" -v "$rubies:/cache/outfit/rubies" \
-      -w /outfit -e XDG_CACHE_HOME=/cache -e SOURCE_DATE_EPOCH -e OUTFIT_COMMIT \
+      -w /outfit -e XDG_CACHE_HOME=/cache -e SOURCE_DATE_EPOCH -e OUTFIT_COMMIT -e OUTFIT_REPOSITORY \
       -e OUTFIT_OWNER="$(id -u):$(id -g)" "$image" "$@"
   fi
   unprivileged "$image" "$root" "$cache" "$rubies" "$@"
@@ -189,7 +191,7 @@ unprivileged() {
   while IFS= read -r variable; do
     environment+=(--setenv "${variable%%=*}" "${variable#*=}")
   done < <(crane config "$image" | ruby -rjson -e 'puts JSON.parse(STDIN.read).dig("config", "Env")')
-  for variable in SOURCE_DATE_EPOCH OUTFIT_COMMIT; do
+  for variable in SOURCE_DATE_EPOCH OUTFIT_COMMIT OUTFIT_REPOSITORY; do
     [ -z "${!variable:-}" ] || environment+=(--setenv "$variable" "${!variable}")
   done
   bwrap --unshare-user --uid 0 --gid 0 --unshare-pid --unshare-ipc --unshare-uts --die-with-parent \

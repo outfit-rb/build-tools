@@ -18,6 +18,10 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+### Fixed
+
+- The notices of every ruby that `rubies.yml` builds hold the calling repository's commit that the run built it at, with that repository's address. `NOTICES.txt` holds the address of the repository's files at the commit, such as `https://github.com/outfit-rb/builds/tree/COMMIT`, which hold the pins, license map, notices, patches, and snapshot record the caller declares, and its pin of outfit-rb/build-tools. The SBOM holds the commit as the ruby package's `versionInfo`, as it did, and the address as its `sourceInfo`, and the source bundle's `README.txt` and each `BUILD.txt` hold the address too. The notices of the musl Linux rubies held the caller's commit, those of every other ruby outfit-rb/build-tools' commit, with no repository, and `NOTICES.txt` held neither.
+
 ## [0.8.5] - 2026-12-12
 
 ### Added
