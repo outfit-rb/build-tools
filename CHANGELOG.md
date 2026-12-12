@@ -20,6 +20,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-12
+
 ### Added
 
 - `source.yml`, a reusable workflow that makes Ruby's source from the commit of Ruby's master that the calling repository's record names, with Ruby's `tool/make-snapshot`, as Ruby makes its snapshots, and uploads it as one gzip tarball, `ruby-source.tar.gz`, in an artifact of the caller's run. Its outputs are the artifact's name and the tarball's SHA-256, which `rubies.yml` takes as `source` and `source-sha256`. Its inputs are `ref`, the commit of outfit-rb/build-tools the caller calls it at; `record`, the path of the caller's record; and `artifact`, the artifact's name, `source` unless given. Its job asks the caller for `contents: read`. The record is YAML that gives the commit's whole hash as `revision`, the day of the commit as `date`, Ruby's version at it as `version`, the container image whose tools make the tarball, by digest, as `image`, the SHA-256 of the tar that `git archive --format=tar` in that image makes of the commit as `sha256`, and the SHA-256 of each bundled gem, by its file name, as `gems`. The job checks the commit's files and each gem against the record before anything reads them, and runs `tool/make-snapshot` without network, so a make fails rather than read anything the record doesn't pin. One record makes the same tarball each time.
@@ -249,7 +251,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.10.0
 [0.9.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.9.0
 [0.8.10]: https://github.com/outfit-rb/build-tools/releases/tag/v0.8.10
 [0.8.9]: https://github.com/outfit-rb/build-tools/releases/tag/v0.8.9
