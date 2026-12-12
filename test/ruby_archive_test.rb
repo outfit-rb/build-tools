@@ -48,6 +48,14 @@ class RubyArchiveTest < Minitest::Test
     assert_equal SOURCES.dig("ruby", "version"), archive("arm64-darwin", "work").version
   end
 
+  # The macOS and glibc Linux Rubies take their platform's series of
+  # Outfit's patches, as every other platform's Ruby does.
+  def test_ruby_takes_its_platforms_series_of_patches
+    %w[x86_64-linux aarch64-linux arm64-darwin].each do |platform|
+      assert_equal platform, archive(platform, "work").ruby_build(nil).instance_variable_get(:@series)
+    end
+  end
+
   # Lota runs both JITs, so ZJIT is asked for and a build without it
   # fails; on glibc Linux, configure finds the libxcrypt built beside it.
   def test_glibc_ruby_configures_zjit_and_the_libxcrypt_it_links

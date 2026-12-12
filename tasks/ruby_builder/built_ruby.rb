@@ -42,9 +42,13 @@ class RubyBuilder
         tasks/ruby_builder/certificates.rb
         tasks/ruby_builder/linux.rb
         tasks/ruby_builder/mobile.rb
+        tasks/ruby_builder/patches.rb
         tasks/ruby_builder/pruning.rb
         tasks/ruby_builder/ruby_build.rb
         tasks/ruby_builder/system_certificates.rb
+        patches/lib/series.rb
+        patches/*/series.yml
+        patches/*/*.patch
         lib/outfit/binary.rb
         lib/outfit/binary/**/*.rb
         lib/outfit/download.rb

@@ -165,7 +165,7 @@ class RubyArchive
   # configure finds no OpenSSL.
   def ruby_build(xcrypt)
     options = ["--enable-zjit", *(["ac_cv_lib_z_uncompress=no", "LIBS=-ldl"] if linux?), *(OWN_CRYPT if linux? && !xcrypt)]
-    RubyBuilder::RubyBuild.new(builder: @builder, build_dir:, pins:,
+    RubyBuilder::RubyBuild.new(builder: @builder, build_dir:, pins:, series: @platform.name,
       openssl_target: OPENSSL_TARGETS.fetch(@platform.name), options:, library_path: xcrypt,
       ldflags: linux? ? ["-static-libgcc", *RubyBuilder::Hardening::RUBY_LINK.fetch(:glibc)].join(" ") : nil,
       certificates: RubyBuilder::SystemCertificates,

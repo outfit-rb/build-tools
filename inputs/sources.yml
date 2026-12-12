@@ -297,6 +297,7 @@ alpine-packages:
   cargo: 1.96.1-r0
   file: 5.47-r2
   gcc: 15.2.0-r5
+  git: 2.54.1-r0
   linux-headers: 7.0.0-r1
   make: 4.4.1-r4
   musl-dev: 1.2.6-r3

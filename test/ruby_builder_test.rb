@@ -862,6 +862,9 @@ class RubyBuilderTest < Minitest::Test
 
   # Pinned commands whose tar writes the lines of Ruby's and OpenSSL's
   # sources the musl recipe edits, and that stop at Ruby's configure.
+  # Ruby's source holds, besides, the lines that the platform's series
+  # of Outfit's patches changes, as each patch's diff has them, so that
+  # git applies the series as it does to the pinned source.
   class UnpackedMusl < Pinned
     Configured = Class.new(StandardError)
 
@@ -878,16 +881,37 @@ class RubyBuilderTest < Minitest::Test
         FileUtils.mkdir_p(File.join(folder, "include", "internal"))
         File.write(File.join(folder, "include", "internal", "common.h"), "getenv(\"SSL_CERT_FILE\")\n")
       elsif folder.end_with?("ruby")
+        write_patched_lines(folder)
         File.write(File.join(folder, "thread.c"),
           "    if (threadptr_initialized(target_th) && target_th->has_dedicated_nt) {\n")
       end
     end
+
+    # Writes into +folder+ each file x86_64-linux-musl's series changes,
+    # holding the lines its hunks match, in order.
+    private def write_patched_lines(folder)
+      line = File.join(RubyBuilder::Patches::FOLDER, sources.dig("ruby", "version")[/\A\d+\.\d+/])
+      files = Hash.new { |hash, file| hash[file] = +"" }
+      Series.load(line, "x86_64-linux-musl").patches.each do |patch|
+        file = nil
+        File.foreach(patch) do |text|
+          next file = text.delete_prefix("--- a/").chomp if text.start_with?("--- a/")
+          next file = nil if text.start_with?("--- ")
+
+          files[file] << text[1..] if file && text.match?(/\A[ -]/)
+        end
+      end
+      files.each do |file, text|
+        FileUtils.mkdir_p(File.dirname(File.join(folder, file)))
+        File.write(File.join(folder, file), text)
+      end
+    end
   end
 
-  # The musl ruby is built from its source as Ruby wrote it:
-  # Thread#name= on a thread that has ended crashed Ruby on musl until
-  # ruby/ruby 6fdd452087, which the pinned snapshot of Ruby's master
-  # holds, and the recipe edits no line of it.
+  # The musl ruby is built from its source as Ruby wrote it, but for its
+  # series of Outfit's patches: Thread#name= on a thread that has ended
+  # crashed Ruby on musl until ruby/ruby 6fdd452087, which the pinned
+  # snapshot of Ruby's master holds, and the recipe edits no line of it.
   def test_a_musl_ruby_is_built_from_its_source_unedited
     Dir.mktmpdir do |dir|
       commands = UnpackedMusl.new(YAML.safe_load_file(File.join(RubyBuilder::ROOT, "inputs", "sources.yml")))

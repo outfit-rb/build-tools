@@ -18,6 +18,10 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** the macOS, glibc Linux, and musl Linux rubies are built with their platform's series of Outfit's patches, as the iOS, Android, and Windows rubies are, so a caller's `patches` holds a series for each of `arm64-darwin`, `x86_64-linux`, `aarch64-linux`, `x86_64-linux-musl`, and `aarch64-linux-musl` in the line of the Ruby it builds; without one, that platform's build fails. The musl builds apply the series with git, so a caller's `sources.yml` pins `git` under `alpine-packages`, as this repository's pins `2.54.1-r0`. outfit-rb/patches has the series from 280ec02, where `ruby-embed-ssl-cert-file.patch` gives every ruby `ruby_embed_ssl_cert_file`, with which a program that embeds the ruby names the CA certificate file its OpenSSL trusts by default, with nothing in the environment.
+
 ## [0.6.1] - 2026-12-12
 
 ### Changed

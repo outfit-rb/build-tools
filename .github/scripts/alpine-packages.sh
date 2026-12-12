@@ -6,9 +6,11 @@
 #   alpine-packages.sh build    what builds a musl ruby: a C toolchain,
 #                               Rust for YJIT, Perl for OpenSSL's build,
 #                               binutils, whose objdump the license
-#                               audit reads compiled files with, and
+#                               audit reads compiled files with,
 #                               patchelf, which gives each extension
-#                               the RUNPATH that finds libruby
+#                               the RUNPATH that finds libruby; and
+#                               git, which applies Outfit's patches to
+#                               Ruby's source (RubyBuilder::Patches)
 #   alpine-packages.sh spec     what checks a musl ruby with ruby/spec:
 #                               the build's packages, whose compiler
 #                               builds the C API specs' extensions, and
@@ -30,8 +32,8 @@
 set -eu
 
 case "${1:?usage: alpine-packages.sh build|spec}" in
-  build) names="build-base gcc musl-dev make linux-headers rust cargo perl binutils file tar xz zstd patchelf" ;;
-  spec) names="build-base gcc musl-dev make linux-headers rust cargo perl binutils file tar xz zstd patchelf tzdata" ;;
+  build) names="build-base gcc musl-dev make linux-headers rust cargo perl binutils file tar xz zstd patchelf git" ;;
+  spec) names="build-base gcc musl-dev make linux-headers rust cargo perl binutils file tar xz zstd patchelf git tzdata" ;;
   *)
     echo "alpine-packages.sh: unknown role $1" >&2
     exit 2

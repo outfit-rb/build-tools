@@ -50,4 +50,21 @@ class RubyBuilderMuslTest < Minitest::Test
       assert_equal EXTENSIONS.transform_values { |runpath| ["--set-rpath", runpath] }, runpaths
     end
   end
+
+  # The musl Ruby takes its platform's series of Outfit's patches, as
+  # every other platform's Ruby does.
+  def test_ruby_takes_its_platforms_series_of_patches
+    builder = Builder.new
+    builder.define_singleton_method(:sources) { YAML.safe_load_file(File.join(RubyBuilder::ROOT, "inputs", "sources.yml")) }
+
+    assert_equal "x86_64-linux-musl", RubyBuilder::Musl.new(builder:, build_dir: "work").ruby_build.instance_variable_get(:@series)
+  end
+
+  # Series applies the patches with git, which the Alpine image the musl
+  # rubies are built in lacks, so the build's packages include it.
+  def test_the_alpine_build_installs_git_to_apply_the_patches
+    script = File.read(File.join(RubyBuilder::ROOT, ".github", "scripts", "alpine-packages.sh"))
+
+    assert_includes script[/^\s+build\) names="([^"]*)"/, 1].split, "git"
+  end
 end

@@ -59,7 +59,7 @@ class RubyBuilder
     # built from their pins (RubyBuild).
     def ruby_build
       RubyBuild.new(builder: @builder, build_dir: @build_dir, pins: @builder.sources.fetch("musl-ruby").merge("ruby" => @builder.sources.fetch("ruby")),
-        openssl_target: "linux-#{ARCHES.fetch(@builder.platform.name)}",
+        series: @builder.platform.name, openssl_target: "linux-#{ARCHES.fetch(@builder.platform.name)}",
         ldflags: ["-static-libgcc", *Hardening::RUBY_LINK.fetch(:musl)].join(" "), make_options: RubyBuild::Relocatable::PIE)
     end
 

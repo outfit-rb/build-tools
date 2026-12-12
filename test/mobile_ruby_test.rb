@@ -133,12 +133,13 @@ class MobileRubyTest < Minitest::Test
     assert_empty RubyBuilder::Android::CONFIGURE.grep(/\Aac_cv_func_/)
   end
 
-  # Each platform that takes Outfit's patches has a series in the line of
-  # the Ruby it pins, and each patch it names is there.
-  def test_each_patched_platforms_series_is_in_the_line_of_its_ruby
+  # Every platform's ruby takes Outfit's patches, so each platform has a
+  # series in the line of the Ruby it pins, and each patch it names is
+  # there.
+  def test_each_platforms_series_is_in_the_line_of_its_ruby
     sources = YAML.safe_load_file(File.join(RubyBuilder::ROOT, "inputs", "sources.yml"))
     version = sources.dig("ruby", "version")
-    %w[ios android x64-mingw-ucrt aarch64-mingw-ucrt].each do |platform|
+    [*Outfit::Platform::NAMES, "ios", "android"].each do |platform|
       line = File.join(RubyBuilder::Patches::FOLDER, version[/\A\d+\.\d+/])
       patches = Series.load(line, platform).patches
 
