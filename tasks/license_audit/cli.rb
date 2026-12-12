@@ -25,14 +25,16 @@ class LicenseAudit
   #
   # The audit reads the pins +pins+ (inputs/sources.yml), and its notices
   # take Ruby's LEGAL from the source of Ruby they pin, which it finds in
-  # the download cache +downloads+ or downloads there.
+  # the download cache +downloads+ or downloads there. It reads compiled
+  # files with +readers+ (LicenseAudit.readers).
   class CLI
-    def initialize(arguments, out: $stdout, pins: SOURCES, downloads: DownloadCache.folder)
+    def initialize(arguments, out: $stdout, pins: SOURCES, downloads: DownloadCache.folder, readers: LicenseAudit.readers)
       @arguments = arguments.dup
       @out = out
       @options = {}
       @pins = pins
       @downloads = downloads
+      @readers = readers
     end
 
     def call
@@ -70,7 +72,7 @@ class LicenseAudit
     private def audit
       tree = @options.fetch(:tree) { raise OptionParser::MissingArgument, "--tree" }
       origin = LicenseAudit.origin
-      audit = LicenseAudit.new(platform: @options.fetch(:platform), tree:, sources: @pins, outfit: origin.commit, opt_in: opt_in?)
+      audit = LicenseAudit.new(platform: @options.fetch(:platform), tree:, sources: @pins, outfit: origin.commit, opt_in: opt_in?, readers: @readers)
       report = audit.call
       notices = Notices.new(report, origin:, map: audit.map, version: audit.ruby_version, legal: legal(audit.sources.fetch("ruby")))
       outputs = { "sbom.spdx.json" => "#{JSON.pretty_generate(Spdx.new(report, origin:).to_h)}\n", "NOTICES.txt" => notices.text }
