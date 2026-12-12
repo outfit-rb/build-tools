@@ -20,6 +20,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-12
+
 ### Changed
 
 - **Breaking:** the license audit of every ruby that `rubies.yml` builds fails unless the `legal` parts of the caller's `licenses.yml` name each path that the `LEGAL` of the Ruby source the ruby is built from lists in brackets, and name no path it doesn't list. Each path is named by a part that gives its license and the files it reaches, or by one that says, as `why`, why no ruby holds it. A caller's `licenses.yml` copies this repository's entry `ruby`, `legal` and all, for the Ruby this repository's pins name, and maps each path a newer Ruby's `LEGAL` adds.
@@ -294,7 +296,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.13.0
 [0.12.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.12.0
 [0.11.2]: https://github.com/outfit-rb/build-tools/releases/tag/v0.11.2
 [0.11.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.11.1
