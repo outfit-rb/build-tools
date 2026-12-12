@@ -28,7 +28,7 @@ task :check, [:base] do |_task, arguments|
   end
   failures = []
 
-  targets = LintFiles.rubocop_inspects
+  targets = LintFiles.ruby(root)
   ruby = check.restyled? ? targets : check.among(targets)
   unless ruby.empty?
     puts "RuboCop on #{ruby.size} changed file(s)"
