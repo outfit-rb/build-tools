@@ -18,7 +18,8 @@ class LicenseAudit
   # A license text comes from the component's folder in inputs/notices/
   # (copied in below), from the license files a bundled gem ships in its
   # own folder, or, for a default gem, from Ruby's own COPYING and LEGAL.
-  # #missing lists the components whose text none of these holds, which
+  # +legal+ is the text of that LEGAL, whose entries name the default gems
+  # it covers. #missing lists the components whose text none of these holds, which
   # RubyBuilder refuses to ship.
   #
   # With +archive+, the file is the Ruby archive's (tasks/ruby_archive.rb),
@@ -32,13 +33,16 @@ class LicenseAudit
     LICENSE_FILE = /\A(?:LICEN[CS]E|COPYING|BSDL|MIT-LICENSE|PSFL|LEGAL|license_of_)/i
     RUBY_LICENSES = ["Ruby", "Ruby OR BSD-2-Clause", "BSD-2-Clause OR Ruby"].freeze
 
-    def initialize(report, commit:, map:, version:, archive: false)
+    # The copy of Ruby's LEGAL among the notices.
+    LEGAL = File.join(NOTICES, "ruby", "LEGAL")
+
+    def initialize(report, commit:, map:, version:, legal:, archive: false)
       @version = version
       @archive = archive
       @report = report
       @commit = commit
       @map = map
-      @legal = File.read(File.join(NOTICES, "ruby", "LEGAL"), encoding: "UTF-8")
+      @legal = legal
     end
 
     # The ids of the components present whose license text is nowhere.

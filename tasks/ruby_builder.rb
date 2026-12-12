@@ -258,7 +258,8 @@ class RubyBuilder
     commit = LicenseAudit.commit
     audit = LicenseAudit.new(platform: platform.name, tree: stage, outfit: commit, readers:, archive:, opt_in: @opt_in)
     report = audit.call
-    notices = LicenseAudit::Notices.new(report, commit:, map: audit.map, version: audit.ruby_version, archive:)
+    legal = File.read(LicenseAudit::Notices::LEGAL, encoding: "UTF-8")
+    notices = LicenseAudit::Notices.new(report, commit:, map: audit.map, version: audit.ruby_version, legal:, archive:)
     problems = LicenseAudit.problems(report, notices)
     raise LicenseAudit::Failure.new(platform.name, problems) unless problems.empty?
 

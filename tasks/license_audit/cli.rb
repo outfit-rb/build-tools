@@ -62,7 +62,7 @@ class LicenseAudit
       commit = LicenseAudit.commit
       audit = LicenseAudit.new(platform: @options.fetch(:platform), tree:, outfit: commit, opt_in: opt_in?)
       report = audit.call
-      notices = Notices.new(report, commit:, map: audit.map, version: audit.ruby_version)
+      notices = Notices.new(report, commit:, map: audit.map, version: audit.ruby_version, legal: File.read(Notices::LEGAL, encoding: "UTF-8"))
       outputs = { "sbom.spdx.json" => "#{JSON.pretty_generate(Spdx.new(report, commit:).to_h)}\n", "NOTICES.txt" => notices.text }
       write(outputs, @options[:out]) if @options[:out]
       write(outputs, File.join(report.tree, "notices")) if @options[:write]
