@@ -18,6 +18,8 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+## [0.8.6] - 2026-12-12
+
 ### Fixed
 
 - The notices of every ruby that `rubies.yml` builds hold the calling repository's commit that the run built it at, with that repository's address. `NOTICES.txt` holds the address of the repository's files at the commit, such as `https://github.com/outfit-rb/builds/tree/COMMIT`, which hold the pins, license map, notices, patches, and snapshot record the caller declares, and its pin of outfit-rb/build-tools. The SBOM holds the commit as the ruby package's `versionInfo`, as it did, and the address as its `sourceInfo`, and the source bundle's `README.txt` and each `BUILD.txt` hold the address too. The notices of the musl Linux rubies held the caller's commit, those of every other ruby outfit-rb/build-tools' commit, with no repository, and `NOTICES.txt` held neither.
@@ -197,7 +199,8 @@ part of what a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.8.5...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.8.6...HEAD
+[0.8.6]: https://github.com/outfit-rb/build-tools/releases/tag/v0.8.6
 [0.8.5]: https://github.com/outfit-rb/build-tools/releases/tag/v0.8.5
 [0.8.4]: https://github.com/outfit-rb/build-tools/releases/tag/v0.8.4
 [0.8.3]: https://github.com/outfit-rb/build-tools/releases/tag/v0.8.3
