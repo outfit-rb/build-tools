@@ -85,6 +85,12 @@ class LicensePolicyTest < Minitest::Test
     assert_equal [], Outfit::LicensePolicy.ids("NOASSERTION")
   end
 
+  def test_the_licenses_an_expression_names_leave_out_its_exceptions
+    assert_equal %w[Apache-2.0 BSD-2-Clause Ruby], Outfit::LicensePolicy.licenses("(Ruby OR BSD-2-Clause) AND Apache-2.0 WITH LLVM-exception AND Ruby")
+    assert_equal %w[GPL-3.0-or-later LGPL-2.1-or-later], Outfit::LicensePolicy.licenses("LGPL-2.1-or-later WITH GCC-exception-2.0-note AND GPL-3.0-or-later")
+    assert_equal [], Outfit::LicensePolicy.licenses("NOASSERTION")
+  end
+
   def test_a_gems_declared_licenses_are_alternatives
     assert_equal "Ruby OR BSD-2-Clause", Outfit::LicensePolicy.gem_license(%w[Ruby BSDL])
     assert_equal "MIT", Outfit::LicensePolicy.gem_license(%w[MIT MIT])

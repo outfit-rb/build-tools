@@ -20,6 +20,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Fixed
+
+- Each ruby's SBOM lists, as a package's `licenseInfoFromFiles`, only license identifiers. It listed license exceptions such as `Bison-exception-2.2` and `LLVM-exception` on their own, which the SPDX project's validator, `pyspdxtools`, rejects; every license field of the SBOM is now a valid SPDX expression, and the exceptions stay in the expressions they qualify, after `WITH`.
+
 ## [0.15.0] - 2026-12-12
 
 ### Removed

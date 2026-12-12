@@ -743,6 +743,18 @@ class LicenseAuditTest < Minitest::Test
     assert_equal ruby.fetch("licenseDeclared"), ruby.fetch("licenseConcluded")
   end
 
+  # A package's licenseInfoFromFiles lists license identifiers, and SPDX
+  # expressions that use an exception only after WITH, so an exception
+  # never stands alone in the SBOM.
+  def test_the_sboms_license_fields_hold_licenses_never_an_exception_alone
+    sbom = LicenseAudit::Spdx.new(audit, origin: ORIGIN, created: Time.utc(2026, 12, 12)).to_h
+    listed = sbom.fetch("packages").flat_map { |package| package.fetch("licenseInfoFromFiles", []) }
+
+    assert_includes listed, "LGPL-2.1-or-later"
+    assert_empty listed.grep(/exception/i)
+    assert_includes sbom.fetch("files").map { |file| file.fetch("licenseConcluded") }, "LGPL-2.1-or-later AND LGPL-2.1-or-later WITH GCC-exception-2.0-note"
+  end
+
   # The license map with +legal+ as the code of others that Ruby's entry
   # holds (inputs/licenses.yml, legal), in a file of the test's own.
   def map_with_legal(legal)

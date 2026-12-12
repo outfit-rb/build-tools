@@ -78,6 +78,10 @@ module Outfit
       expression.scan(/[A-Za-z0-9.+:-]+/).map(&:to_s).reject { |token| %w[AND OR WITH NOASSERTION NONE].include?(token) }.uniq.sort
     end
 
+    def self.licenses(expression)
+      ids(expression) - expression.scan(/\bWITH\s+([A-Za-z0-9.+:-]+)/).flatten
+    end
+
     def self.gem_license(licenses)
       return "NOASSERTION" if licenses.empty?
 

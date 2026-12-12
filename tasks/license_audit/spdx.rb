@@ -95,7 +95,7 @@ class LicenseAudit
       }
       return package if owned.empty?
 
-      package.merge("licenseInfoFromFiles" => owned.flat_map { |path| Outfit::LicensePolicy.ids(@report.license_of(path)) }.uniq.sort,
+      package.merge("licenseInfoFromFiles" => owned.flat_map { |path| Outfit::LicensePolicy.licenses(@report.license_of(path)) }.uniq.sort,
         "packageVerificationCode" => { "packageVerificationCodeValue" => Digest::SHA1.hexdigest(owned.map { |path| sha1(path) }.sort.join) })
     end
 

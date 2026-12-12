@@ -196,6 +196,26 @@ module Outfit
     #++
     def self.ids: (String expression) -> Array[String]
 
+    # The license identifiers +expression+ names, each once, sorted,
+    # without the exceptions that follow +WITH+. An exception is no
+    # license of its own, so a list of licenses, such as an SBOM's
+    # +licenseInfoFromFiles+, holds these and never an exception alone.
+    # Empty for NOASSERTION.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Outfit::LicensePolicy.licenses("GPL-3.0-or-later WITH GCC-exception-3.1 AND MIT")
+    #   # => ["GPL-3.0-or-later", "MIT"]
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def self.licenses: (String expression) -> Array[String]
+
     # The SPDX expression a gem's specification declares through its
     # +licenses+: each name mapped through ALIASES, alternatives joined by
     # +OR+, since RubyGems lists the licenses a gem may be taken under.
