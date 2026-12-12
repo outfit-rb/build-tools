@@ -6,7 +6,7 @@ These are the working rules for everyone who changes this repository: people, an
 
 ## The Tao of Outfit
 
-Someone who gives a Ruby program to a person without a ruby has to give them a ruby too. Outfit builds rubies for computers and phones of every kind, keeps each one as current as the latest work of Ruby's maintainers, and lets anyone take them into their own software without owing anyone that software's source. Where a ruby doesn't build or run on a platform, Outfit changes as little of Ruby's source as it can, in a way that anyone building a ruby there could use, and drops each change once a new release of Ruby makes it unnecessary.
+Someone who gives a Ruby program to a person without a ruby has to give them a ruby too. Outfit builds rubies for computers and phones of every kind, keeps each one as current as the latest work of Ruby's maintainers, and lets developers ship Ruby software under the terms they choose. To support more platforms, Outfit changes as little of Ruby's source as it can, in a way that anyone building a ruby there could use, and drops each change once a new release of Ruby makes it unnecessary.
 
 ## What the project is
 
