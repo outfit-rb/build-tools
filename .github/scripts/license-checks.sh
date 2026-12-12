@@ -7,8 +7,7 @@
 # archive agrees with the build's; that the audit still fails when a
 # GPL library and a GPL gem are slipped in (.github/scripts/plant_gpl.rb);
 # and that the SPDX project's own tool accepts the SBOM. It checks the
-# platform's default ruby, and its opt-in ruby too when RUNTIMES holds
-# one, as a glibc Linux platform's artifact does (RubyBuilder.released).
+# platform's default ruby and its opt-in ruby (RubyBuilder.released).
 # It unpacks each ruby into RUNNER_TEMP/audit-NAME, NAME being the
 # ruby's word below, and reads compiled files with the
 # LLVM tools OUTFIT_LLVM names.
@@ -62,6 +61,4 @@ check() {
 
 word=$(ruby -r ./tasks/release_name -e 'print ReleaseName.platform(ARGV[0])' "$platform")
 check "$word"
-for archive in "$rubies"/ruby-*."$word"_optin.tar.gz; do
-  if [ -e "$archive" ]; then check "${word}_optin"; fi
-done
+check "${word}_optin"

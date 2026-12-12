@@ -166,11 +166,46 @@ class RubyBuilderTest < Minitest::Test
     assert_equal "ruby-1.2.3.arm64_windows_optin.tar.gz", windows.assets(version: "1.2.3").fetch(:archive)
   end
 
-  # Only the platforms of Linux and Windows have an opt-in ruby.
-  def test_a_platform_with_no_opt_in_ruby_has_none_to_build
-    [Outfit::Platform.find("arm64-darwin"), RubyBuilder.platform("ios")].each do |platform|
-      error = assert_raises(Outfit::UsageError) { RubyBuilder.new(platform:, opt_in: true) }
-      assert_equal "#{platform} has no opt-in ruby: only the platforms of linux and windows have one", error.message
+  # Every platform has an opt-in ruby, the phones' included
+  # (docs/contributors/licensing.md, "Two rubies").
+  def test_every_platform_has_an_opt_in_ruby
+    assert_equal "ruby-macos_optin", RubyBuilder.new(platform: Outfit::Platform.find("arm64-darwin"), opt_in: true).top
+    assert_equal "ruby-ios_optin", RubyBuilder.new(platform: RubyBuilder.platform("ios"), opt_in: true).top
+  end
+
+  # An opt-in ruby that holds what its platform's default ruby holds is
+  # that ruby's files, from the default ruby's archive: its recipe
+  # builds the default ruby, or reuses it, and Ruby is compiled once.
+  def test_an_opt_in_ruby_that_holds_what_the_default_holds_is_copied_from_the_default
+    darwin = Outfit::Platform.find("arm64-darwin")
+    opt_in = RubyBuilder.new(platform: darwin, opt_in: true)
+    recipe = opt_in.recipe
+
+    assert_instance_of RubyBuilder::DefaultCopy, recipe
+    assert_equal ["arm64-darwin"], recipe.hosts
+    refute_predicate recipe.default, :opt_in?
+    assert_equal [darwin, opt_in.build_dir.delete_suffix("-optin")], [recipe.default.platform, recipe.default.build_dir]
+    assert_instance_of RubyBuilder::Darwin, RubyBuilder.new(platform: darwin).recipe
+  end
+
+  def test_a_copied_opt_in_ruby_holds_the_default_rubys_files_but_its_notices
+    Dir.mktmpdir do |directory|
+      tree = File.join(directory, "ruby-macos")
+      { "bin/ruby" => "ruby", "lib/ruby/4.1.0/set.rb" => "", "notices/NOTICES.txt" => "default's", "notices/sources/x/BUILD.txt" => "" }.each do |name, text|
+        FileUtils.mkdir_p(File.dirname(File.join(tree, name)))
+        File.write(File.join(tree, name), text)
+      end
+      File.symlink("ruby", File.join(tree, "bin", "ruby-link"))
+      archive = File.join(directory, "ruby-4.1.0.macos.tar.gz")
+      capture_io { ReleaseArchive.pack(tree, archive, top: "ruby-macos") }
+      default = Struct.new(:call, :top).new(archive, "ruby-macos")
+      stage = File.join(directory, "optin", "stage", "ruby-macos_optin")
+      FileUtils.mkdir_p(stage)
+
+      RubyBuilder::DefaultCopy.new(recipe: nil, default:).build(stage)
+
+      assert_equal %w[bin/ruby bin/ruby-link lib/ruby/4.1.0/set.rb], Dir.glob("**/*", base: stage).reject { |name| File.directory?(File.join(stage, name)) }.sort
+      assert_equal "ruby", File.readlink(File.join(stage, "bin", "ruby-link"))
     end
   end
 
@@ -191,7 +226,8 @@ class RubyBuilderTest < Minitest::Test
 
     assert_equal [*Outfit::Platform.names, "ios", "android"].sort, by_platform.keys.sort
     assert_includes by_platform.fetch("x86_64-linux"), "#{ruby}.x86_64_linux_optin.tar.gz"
-    assert_equal ["#{ruby}.macos.notices.txt", "#{ruby}.macos.spdx.json", "#{ruby}.macos.tar.gz"], by_platform.fetch("arm64-darwin")
+    assert_equal %W[#{ruby}.macos.notices.txt #{ruby}.macos.spdx.json #{ruby}.macos.tar.gz #{ruby}.macos_optin.notices.txt #{ruby}.macos_optin.spdx.json #{ruby}.macos_optin.tar.gz],
+      by_platform.fetch("arm64-darwin")
     assert_equal RubyBuilder.release_assets, by_platform.values.flatten.sort
   end
 
@@ -202,7 +238,7 @@ class RubyBuilderTest < Minitest::Test
     assets = RubyBuilder.release_assets
     ruby = "ruby-#{builder('x86_64-linux').ruby_version}"
 
-    assert_equal 37, assets.size
+    assert_equal 58, assets.size
     assert_equal assets.sort, assets
     assert_includes assets, "#{ruby}.arm64_linux.lgpl-sources.tar.gz"
     refute_includes assets, "#{ruby}.x86_64_windows.lgpl-sources.tar.gz"
@@ -213,20 +249,17 @@ class RubyBuilderTest < Minitest::Test
       assert_includes assets, "#{ruby}.#{word}_optin.tar.gz"
       assert_includes assets, "#{ruby}.#{word}_optin.lgpl-sources.tar.gz"
     end
-    refute_includes assets, "#{ruby}.x86_64_linux_musl_optin.tar.gz"
-    refute_includes assets, "#{ruby}.x86_64_windows_optin.tar.gz"
+    assert_includes assets, "#{ruby}.x86_64_linux_musl_optin.tar.gz"
+    assert_includes assets, "#{ruby}.x86_64_windows_optin.notices.txt"
+    assert_includes assets, "#{ruby}.android_optin.spdx.json"
+    refute_includes assets, "#{ruby}.macos_optin.lgpl-sources.tar.gz"
   end
 
-  # The opt-in ruby of each glibc Linux platform is published
-  # beside its default ruby. musl Linux's and Windows' are not: their
-  # builds compile Ruby again, which CI may not do for a ruby whose
-  # Ruby is the default's (#270).
-  def test_a_release_publishes_a_glibc_linux_platforms_opt_in_ruby_beside_its_default
-    linux = RubyBuilder.released("aarch64-linux")
-
-    assert_equal [["aarch64-linux", false], ["aarch64-linux", true]], linux.map { |each| [each.platform.name, each.opt_in?] }
-    %w[x86_64-linux-musl x64-mingw-ucrt arm64-darwin ios].each do |name|
-      assert_equal [[name, false]], RubyBuilder.released(name).map { |each| [each.platform.name, each.opt_in?] }
+  # Every platform's opt-in ruby is published beside its default ruby,
+  # and built after it.
+  def test_a_release_publishes_every_platforms_opt_in_ruby_beside_its_default
+    %w[aarch64-linux x86_64-linux-musl x64-mingw-ucrt arm64-darwin ios android].each do |name|
+      assert_equal [[name, false], [name, true]], RubyBuilder.released(name).map { |each| [each.platform.name, each.opt_in?] }
     end
   end
 

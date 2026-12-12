@@ -13,7 +13,7 @@ class RubyBuilder
   # tools read its files for the license audit and Hardening.
   class Windows < Recipe
     def build(stage)
-      @toolchain = unpack_toolchain
+      toolchain
       @built = WindowsRuby.new(builder: @builder, build_dir: @build_dir, readers:)
       FileUtils.cp_r(File.join(@built.tree, "."), stage)
       FileUtils.chmod_R("u+w", stage)
@@ -38,7 +38,14 @@ class RubyBuilder
     # LLVM's own tools, which read the Windows ruby's every file for
     # the license audit (Outfit::Binary::Readers.llvm): llvm-mingw's.
     def readers
-      Outfit::Binary::Readers.llvm(File.join(@toolchain, "bin"))
+      Outfit::Binary::Readers.llvm(File.join(toolchain, "bin"))
+    end
+
+    # llvm-mingw, unpacked once for this recipe: an opt-in ruby copied
+    # from the default ruby (DefaultCopy) reads its files with it
+    # without building.
+    private def toolchain
+      @toolchain ||= unpack_toolchain
     end
 
     # 7-Zip where it is installed (Windows' runners, and the 7za mise.toml

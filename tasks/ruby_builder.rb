@@ -45,10 +45,11 @@ require_relative "../lib/outfit/platform"
 # stay, since require "mkmf" reads them. Size matters less than that
 # rule.
 #
-# A Linux or Windows platform also has an opt-in ruby
-# (docs/contributors/licensing.md, "Two rubies"), which a release
-# publishes under names of its own, and which a builder made with
-# +opt_in+ builds and audits whole, in a work folder of its own.
+# Every platform also has an opt-in ruby (docs/contributors/licensing.md,
+# "Two rubies"), which a release publishes under names of its own, and
+# which a builder made with +opt_in+ builds and audits whole, in a work
+# folder of its own. Where it holds what the default ruby holds, it is
+# made of the default ruby's files (DefaultCopy).
 #
 # Run it as rake ruby (or rake "ruby[x64-mingw-ucrt]", and
 # rake "ruby[x64-mingw-ucrt,optin]" for its opt-in ruby), or
@@ -59,26 +60,18 @@ require_relative "../lib/outfit/platform"
 class RubyBuilder
   ROOT = File.expand_path("..", __dir__)
 
-  # The systems whose platforms have an opt-in ruby.
-  OPT_IN_SYSTEMS = %w[linux windows].freeze
-
   attr_reader :platform, :host, :sources, :downloads
 
-  # A builder of +platform+'s ruby, or with +opt_in+ of its opt-in
-  # ruby, which only the platforms of OPT_IN_SYSTEMS have: any
-  # other's raises Outfit::UsageError.
+  # A builder of +platform+'s ruby, or with +opt_in+ of its opt-in ruby.
   def initialize(platform: Outfit::Platform.local, host: Outfit::Platform.local, work: File.join(ROOT, "tmp", "ruby"),
     downloads: DownloadCache.folder, sources: File.join(ROOT, "inputs", "sources.yml"), rubies: BuiltRuby.folder, opt_in: false
   )
-    if opt_in && !(platform.is_a?(Outfit::Platform) && OPT_IN_SYSTEMS.include?(platform.os))
-      raise Outfit::UsageError, "#{platform} has no opt-in ruby: only the platforms of #{OPT_IN_SYSTEMS.join(' and ')} have one"
-    end
-
     @platform = platform
     @opt_in = opt_in
     @host = host
     @work = work
     @downloads = downloads
+    @sources_file = sources
     @sources = YAML.safe_load_file(sources)
     @rubies = rubies
   end
@@ -95,16 +88,11 @@ class RubyBuilder
   end
 
   # A builder of each ruby a release publishes for the platform named
-  # +name+: its default ruby, and on glibc Linux its opt-in ruby
-  # too, which travels in the same artifact of a CI run, since the two
-  # have the same inputs. Only a glibc Linux build unpacks the Ruby an
-  # earlier build kept (BuiltRuby); a musl Linux or Windows build compiles
-  # its Ruby each time, and CI compiles no platform's Ruby twice for two
-  # rubies whose Rubies are the same (#270).
+  # +name+: its default ruby, and then its opt-in ruby, which travels in
+  # the same artifact of a CI run.
   def self.released(name)
     platform = platform(name)
-    opt_in = platform.is_a?(Outfit::Platform) && platform.os == "linux" && !platform.musl?
-    [new(platform:), *(new(platform:, opt_in: true) if opt_in)]
+    [new(platform:), new(platform:, opt_in: true)]
   end
 
   # Whether this builder builds its platform's opt-in ruby.
@@ -121,7 +109,17 @@ class RubyBuilder
   # The names of the platforms whose computers can build this ruby
   # (Recipe#hosts).
   def hosts
-    recipe_class.new(builder: self, build_dir:).hosts
+    recipe.hosts
+  end
+
+  # What builds this ruby's folder: its platform's recipe, or, for an
+  # opt-in ruby that holds no more than the default ruby
+  # (Recipe#opt_in_holds_more?), a DefaultCopy of the default ruby.
+  def recipe
+    own = recipe_class.new(builder: self, build_dir:)
+    return own unless @opt_in && !own.opt_in_holds_more?
+
+    DefaultCopy.new(recipe: own, default: RubyBuilder.new(platform:, host:, work: @work, downloads:, sources: @sources_file, rubies: @rubies))
   end
 
   # Builds the ruby, audits it, and returns the path of its archive,
@@ -131,7 +129,7 @@ class RubyBuilder
   # again, and the output says which and why. Raises LicenseAudit::Failure,
   # and archives nothing, when the ruby breaks the license policy.
   def call
-    recipe = recipe_class.new(builder: self, build_dir:)
+    recipe = self.recipe
     hosts = recipe.hosts
     raise "#{platform} rubies build on #{hosts.join(', ')} only; this is #{host}" unless hosts.include?(host.name)
 
@@ -433,6 +431,7 @@ require_relative "ruby_builder/certificates"
 require_relative "ruby_builder/system_certificates"
 require_relative "ruby_builder/hardening"
 require_relative "ruby_builder/recipe"
+require_relative "ruby_builder/default_copy"
 require_relative "ruby_builder/unix"
 require_relative "ruby_builder/darwin"
 require_relative "ruby_builder/linux"

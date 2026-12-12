@@ -51,6 +51,13 @@ class RubyBuilder
       [@builder.platform.name]
     end
 
+    # Whether the platform's opt-in ruby holds more than its default
+    # ruby, so that this recipe builds it apart; where it doesn't, the
+    # opt-in ruby is the default ruby's files (DefaultCopy).
+    def opt_in_holds_more?
+      false
+    end
+
     # The kind of program this recipe's ruby ships, for
     # RubyBuilder::Hardening (:glibc, :musl, :darwin, or :windows), or
     # nil where it ships none.

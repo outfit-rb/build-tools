@@ -18,6 +18,10 @@ part of what a caller relies on.
 
 ## [Unreleased]
 
+### Added
+
+- `rubies.yml` builds an opt-in ruby for every platform, iOS and Android included, beside its default ruby, and checks its license audit, its notices, and its SBOM as it checks the default ruby's. The artifact `release` holds each opt-in ruby's archive, notices, and SBOM, named with `_optin` after the platform's word, such as `ruby-VERSION.macos_optin.tar.gz`. An opt-in ruby that holds no more than its platform's default ruby holds the same files.
+
 ### Changed
 
 - **Breaking:** the second ruby of a glibc Linux platform, which `rubies.yml` puts in the artifact `release` beside the platform's default ruby, is its opt-in ruby, and its files are named with `_optin` after the platform's word in place of `_copyleft`, such as `ruby-VERSION.x86_64_linux_optin.tar.gz`, whose folder is `ruby-x86_64_linux_optin`.

@@ -103,9 +103,10 @@ defaults:
 
 jobs:
   # Each ruby a release publishes, built on a runner of its platform:
-  # RubyBuilder#call refuses any other host. A glibc Linux platform
-  # builds its opt-in ruby too (RubyBuilder.released), which unpacks the
-  # Ruby the first build kept.
+  # RubyBuilder#call refuses any other host. Each platform builds its
+  # default ruby, then its opt-in ruby (RubyBuilder.released), which is
+  # made of the default ruby's files where it holds no more
+  # (RubyBuilder::DefaultCopy).
   build:
     name: Build ${{ matrix.platform }}
     runs-on: ${{ matrix.os }}
@@ -261,9 +262,12 @@ jobs:
                 docker run --rm -v "$GITHUB_WORKSPACE:/outfit" -v "$HOME/.cache/outfit/downloads:/cache/outfit/downloads" -w /outfit \
                   -e SOURCE_DATE_EPOCH -e OUTFIT_COMMIT="$GITHUB_SHA" -e PLATFORM -e XDG_CACHE_HOME=/cache -e OUTFIT_OWNER="$(id -u):$(id -g)" \
                   "docker.io/library/$image" \
-                  sh -c 'trap ".github/scripts/hand-back.sh /outfit /cache/outfit" EXIT; .github/scripts/alpine-packages.sh build && ruby tasks/ruby_builder.rb "$PLATFORM"'
+                  sh -c 'trap ".github/scripts/hand-back.sh /outfit /cache/outfit" EXIT; .github/scripts/alpine-packages.sh build && ruby tasks/ruby_builder.rb "$PLATFORM" && ruby tasks/ruby_builder.rb "$PLATFORM" optin'
                 ;;
-              *) mise x -- ruby tasks/ruby_builder.rb "$PLATFORM" ;;
+              *)
+                mise x -- ruby tasks/ruby_builder.rb "$PLATFORM"
+                mise x -- ruby tasks/ruby_builder.rb "$PLATFORM" optin
+                ;;
             esac
           } 2>&1 | tee "$RUNNER_TEMP/build.log"
 
