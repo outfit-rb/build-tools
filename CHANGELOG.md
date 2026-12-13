@@ -23,7 +23,7 @@ a caller relies on.
 
 ### Changed
 
-- When a launch of the app that the iOS check of `rubies.yml` runs ruby/spec in doesn't finish, the check's report of the directory gives the innermost frames of the app's thread that runs Ruby, as macOS's `sample` found them before the check ended the app.
+- When a launch of the app that the iOS check of `rubies.yml` runs ruby/spec in doesn't finish, the check's report of the directory gives the description of the example that was starting, and the innermost frames of the app's thread that runs Ruby, as macOS's `sample` found them before the check ended the app.
 
 ## [0.17.3] - 2026-12-13
 

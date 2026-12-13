@@ -22,3 +22,16 @@ require "mspec"
 private def ruby_exe(*)
   raise SkippedSpecError, "iOS lets no app start a program, and the iOS ruby holds none"
 end
+
+# Says on standard error, which the app writes to output.txt, which
+# example starts. An example that waits in C with Ruby's lock on its VM
+# held keeps MSpec's --timeout from running, so nothing else would name
+# it: the last of these lines does. The line goes to STDERR itself, not
+# through warn or $stderr, which examples silence or take over to read
+# what they print.
+class StartingExample
+  def before(state)
+    STDERR.write("starting: #{state.description}\n")
+  end
+end
+MSpec.register :before, StartingExample.new
