@@ -29,6 +29,7 @@ module Outfit
   #++
   #   Outfit::LicensePolicy.category("MIT")                        # => :notice_only
   #   Outfit::LicensePolicy.category("Ruby OR BSD-2-Clause")       # => :notice_only
+  #   Outfit::LicensePolicy.category("GPL-1.0-or-later OR Artistic-1.0-Perl") # => :source_in_ruby
   #   Outfit::LicensePolicy.category("LGPL-2.1-or-later")          # => :shared_library
   #   Outfit::LicensePolicy.category("GPL-3.0-only")               # => :forbidden
   #   Outfit::LicensePolicy.allowed?("MPL-2.0", opt_in: false)     # => false
@@ -38,7 +39,7 @@ module Outfit
   # SPDX-SnippetEnd
   #++
   module LicensePolicy
-    type category = :notice_only | :attribution | :file_level | :shared_library | :source_offer | :forbidden
+    type category = :notice_only | :source_in_ruby | :attribution | :file_level | :shared_library | :source_offer | :forbidden
 
     # Licenses licensing.md rules "both", allowed in every ruby with
     # their notices kept: each asks nothing more of whoever ships the ruby
@@ -52,6 +53,12 @@ module Outfit
     # LicenseRef-Unicode-mapping-files, Unicode's grant in the mapping
     # files Ruby's GB tables were made from.
     NOTICE_ONLY: Array[String]
+    # Licenses licensing.md rules "both" on the condition that each ruby
+    # holds, in notices/sources/, the source of its code under them
+    # (Artistic-1.0-Perl, section 4(b), "the machine-readable source of
+    # the Package"): allowed in every ruby whose notices/sources/ carries
+    # that source, with their notices kept.
+    SOURCE_IN_RUBY: Array[String]
     # Licenses licensing.md rules "opt-in only" that ask for a credit
     # only the developer can place, where the program shows comparable
     # credits (CC-BY-2.5, section 4(b)): allowed in an opt-in ruby however

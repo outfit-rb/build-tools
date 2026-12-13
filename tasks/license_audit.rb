@@ -151,7 +151,7 @@ class LicenseAudit
     check_signatures(binaries, owners, embeds)
     check_pins(components, files)
     texts = CopyleftText.new(self, method(:violate))
-    texts.check_files(files, owners, binaries)
+    texts.check_files(files, owners, binaries, wholes)
     texts.check_gem_archives(files, owners)
     report = Report.new(platform:, opt_in:, tree:, components: ordered, owners:, binaries:, links:, embeds:, violations: @violations,
       archived: @archived, wholes:, within:, snippets:, unmapped:)
@@ -385,8 +385,17 @@ class LicenseAudit
     owners
   end
 
+  # A component owns the files its patterns match, and the files of its
+  # source the ruby carries for its parts (#carried?).
   private def owns?(component, path)
-    component.files.any? { |pattern| matches?(pattern, path) }
+    component.files.any? { |pattern| matches?(pattern, path) } || component.legal.any? { |part| carried?(part, path) }
+  end
+
+  # Whether +path+ is a file of Ruby's source that SourceBundle carries in
+  # the ruby (SourceBundle::RUBY) for +part+, whose license asks for it.
+  private def carried?(part, path)
+    name = path.delete_prefix("#{SourceBundle::RUBY}/")
+    name != path && LicenseAudit.category(part.license) == :source_in_ruby && part.covers?(name)
   end
 
   private def read_binaries(files)
@@ -475,7 +484,7 @@ class LicenseAudit
       reach = owners.select { |path, owner| owner.equal?(component) || embeds.fetch(path, []).include?(component.id) }.keys
       component.legal.each do |part|
         reach.each do |path|
-          wholes[path] ||= part if part.files.any? { |pattern| matches?(pattern, path) }
+          wholes[path] ||= part if part.files.any? { |pattern| matches?(pattern, path) } || carried?(part, path)
           within[path] << part if part.compiled_into.flat_map { |pattern| (pattern == Part::LIBRARY) ? library : [pattern] }.any? { |pattern| matches?(pattern, path) }
         end
       end

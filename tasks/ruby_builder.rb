@@ -29,7 +29,8 @@ require_relative "../lib/outfit/platform"
 # Outfit's license policy. The audit's findings become the
 # ruby's notices/NOTICES.txt and notices/sbom.spdx.json, and, beside
 # the archive, the release assets that go with it: the SBOM, the
-# NOTICES, and the source of the ruby's LGPL libraries.
+# NOTICES, and the source of what the ruby holds under a license that
+# asks for it.
 #
 # Every input comes from inputs/sources.yml and is checked against its
 # SHA-256. The steps that differ by operating system (building Ruby,
@@ -225,11 +226,12 @@ class RubyBuilder
   # The file names of what a release publishes for this ruby, built from
   # Ruby +version+ (by default the version its pin names): its archive,
   # its SPDX SBOM and NOTICES (the same files as the archive's notices/),
-  # and, but for a phone's, the source bundle of its LGPL libraries, if
-  # it ships any (ReleaseName.assets, LicenseAudit::SourceBundle).
+  # and, but for a phone's, the source bundle of what it ships under a
+  # license that asks for its source, if it ships any (ReleaseName.assets,
+  # LicenseAudit::SourceBundle).
   def assets(version: ruby_version)
     named = ReleaseName.assets(version, platform.name, opt_in: @opt_in)
-    (mobile? || source_bundle.components.empty?) ? named.except(:sources) : named
+    (mobile? || source_bundle.empty?) ? named.except(:sources) : named
   end
 
   # The version of Ruby this ruby is built from, as its pin names it
@@ -333,7 +335,7 @@ class RubyBuilder
   end
 
   # Writes the release assets beside the archive: copies of the SBOM and
-  # NOTICES the ruby carries, and the LGPL source bundle.
+  # NOTICES the ruby carries, and the source bundle.
   private def publish(stage)
     FileUtils.cp(File.join(stage, "notices", "sbom.spdx.json"), File.join(@work, assets.fetch(:sbom)))
     FileUtils.cp(File.join(stage, "notices", "NOTICES.txt"), File.join(@work, assets.fetch(:notices)))

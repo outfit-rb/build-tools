@@ -9,7 +9,10 @@ class LicensePolicyTest < Minitest::Test
       "MIT" => :notice_only,
       "Ruby OR BSD-2-Clause" => :notice_only,
       "BSDL" => :notice_only,
-      "GPL-1.0-or-later OR Artistic-1.0-Perl" => :notice_only,
+      "GPL-1.0-or-later OR Artistic-1.0-Perl" => :source_in_ruby,
+      "Artistic-1.0-Perl AND MIT" => :source_in_ruby,
+      "MIT OR Artistic-1.0-Perl" => :notice_only,
+      "Artistic-1.0-Perl AND CC-BY-2.5" => :attribution,
       "GPL-3.0-or-later WITH GCC-exception-3.1" => :notice_only,
       "MIT AND MPL-2.0" => :file_level,
       "CC-BY-2.5" => :attribution,
@@ -56,14 +59,15 @@ class LicensePolicyTest < Minitest::Test
   # default ruby and the opt-in ruby, or opt-in only; a license with no
   # ruling is in neither.
   def test_only_a_license_ruled_for_both_rubies_may_be_in_the_default_ruby
-    assert_equal [true, false, false], %w[MIT MPL-2.0 AGPL-3.0-only].map { |license| Outfit::LicensePolicy.allowed?(license, opt_in: false) }
-    assert_equal [true, true, true, true, true, false, false], ["MIT", "CC-BY-2.5", "MPL-2.0", "LGPL-2.1-or-later", "GPL-2.0-or-later", "GPL-3.0-only", "Unlicense"].map { |license| Outfit::LicensePolicy.allowed?(license, opt_in: true) }
+    assert_equal [true, true, false, false], %w[MIT Artistic-1.0-Perl MPL-2.0 AGPL-3.0-only].map { |license| Outfit::LicensePolicy.allowed?(license, opt_in: false) }
+    assert_equal [true, true, true, true, true, true, false, false], ["MIT", "Artistic-1.0-Perl", "CC-BY-2.5", "MPL-2.0", "LGPL-2.1-or-later", "GPL-2.0-or-later", "GPL-3.0-only", "Unlicense"].map { |license| Outfit::LicensePolicy.allowed?(license, opt_in: true) }
   end
 
   def test_an_apps_gems_must_be_notice_only
     assert Outfit::LicensePolicy.notice_only?("MIT OR GPL-3.0-only")
     refute Outfit::LicensePolicy.notice_only?("LGPL-2.1-or-later")
     refute Outfit::LicensePolicy.notice_only?("MPL-2.0")
+    refute Outfit::LicensePolicy.notice_only?("Artistic-1.0-Perl")
     refute Outfit::LicensePolicy.notice_only?("AGPL-3.0-or-later")
   end
 

@@ -8,12 +8,14 @@ require "tmpdir"
 require_relative "../../lib/outfit/archive"
 require_relative "../../lib/outfit/download"
 require_relative "../download_cache"
+require_relative "../ruby_source"
 
 class LicenseAudit
   # The complete corresponding source of a platform's LGPL libraries, of
-  # the program an LGPL library is linked into, and of a component whose
-  # license asks that its source be available, in the ruby's own
-  # notices/sources/, which every
+  # the program an LGPL library is linked into, of a component whose
+  # license asks that its source be available, and of the code in Ruby's
+  # source under a license that asks the ruby to carry its source, in the
+  # ruby's own notices/sources/, which every
   # app copies, and as one .tar.gz that each release publishes beside
   # that platform's ruby. The ruby's NOTICES names both.
   #
@@ -28,6 +30,12 @@ class LicenseAudit
   class SourceBundle
     # Where in a ruby the sources are.
     FOLDER = "notices/sources"
+
+    # Where in a ruby the files of Ruby's source are whose code the ruby
+    # holds under a license that asks it to carry that code's source
+    # (Outfit::LicensePolicy::SOURCE_IN_RUBY), each under its path in
+    # Ruby's source, so that a reader finds it as Ruby publishes it.
+    RUBY = "#{FOLDER}/ruby"
 
     # A bundle that cannot be written.
     class Error < StandardError; end
@@ -66,21 +74,37 @@ class LicenseAudit
 
     # The components that ship on the platform with a source pin.
     def components
-      LicenseAudit.entries(@map, @platform, archive: @archive, opt_in: @opt_in).select { |entry| entry["source"] && entry.fetch("kind") != "source" }
+      entries.select { |entry| entry["source"] && entry.fetch("kind") != "source" }
     end
 
-    # Writes each component's folder into the ruby folder +ruby+,
+    # The parts of the components that ship on the platform
+    # (LicenseAudit::Part), such as code Ruby's LEGAL lists, under a
+    # license that asks the ruby to carry their source, which RUBY holds.
+    def parts
+      entries.flat_map { |entry| entry.fetch("legal", []) }
+        .select { |part| Part.describes?(part, @platform, opt_in: @opt_in) && LicenseAudit.category(part.fetch("license", "NONE")) == :source_in_ruby }
+        .map { |part| Part.from_map(part) }
+    end
+
+    # Whether the platform ships nothing whose source Outfit publishes.
+    def empty?
+      components.empty? && parts.empty?
+    end
+
+    # Writes each component's folder, and the files of Ruby's source that
+    # #parts name, into the ruby folder +ruby+,
     # under FOLDER, and returns FOLDER's path there, or nil when the
     # platform ships nothing whose source Outfit publishes. +relink+ gives,
     # by its path in the ruby, the Relink of each program a component is
     # linked into, whose objects go in that component's folder
     # (SourceBundle.relink_folder), and whose link its BUILD.txt gives.
     def copy_into(ruby, relink: {})
-      return nil if components.empty?
+      return nil if empty?
 
       folder = File.join(ruby, FOLDER)
       FileUtils.mkdir_p(folder)
       components.each { |entry| add_component(folder, entry, relink) }
+      add_ruby(File.join(ruby, RUBY))
       folder
     end
 
@@ -94,7 +118,7 @@ class LicenseAudit
     # Error for a component that is linked into a program, whose object
     # code no pin gives.
     def write(directory, version:, ruby: nil)
-      return nil if components.empty?
+      return nil if empty?
 
       name = ReleaseName.assets(version, @platform, opt_in: @opt_in).fetch(:sources)
       top = "#{ReleaseName.folder(@platform, opt_in: @opt_in)}-lgpl-sources"
@@ -104,10 +128,43 @@ class LicenseAudit
         folder = File.join(stage, top)
         FileUtils.mkdir_p(folder)
         File.write(File.join(folder, "README.txt"), readme)
-        components.each { |entry| ruby ? FileUtils.cp_r(File.join(ruby, FOLDER, entry.fetch("source")), folder) : add_component(folder, entry, {}) }
+        ruby ? copy_from(ruby, folder) : add_pinned(folder)
         Outfit::Archive.pack(folder, to: path)
       end
       path
+    end
+
+    # Copies into +folder+ the sources #copy_into wrote into the ruby
+    # folder +ruby+.
+    private def copy_from(ruby, folder)
+      sources = [*components.map { |entry| entry.fetch("source") }, *(File.basename(RUBY) unless parts.empty?)]
+      sources.each { |source| FileUtils.cp_r(File.join(ruby, FOLDER, source), folder) }
+    end
+
+    # Writes into +folder+ the sources the pins give.
+    private def add_pinned(folder)
+      components.each { |entry| add_component(folder, entry, {}) }
+      add_ruby(File.join(folder, File.basename(RUBY)))
+    end
+
+    private def entries
+      LicenseAudit.entries(@map, @platform, archive: @archive, opt_in: @opt_in)
+    end
+
+    # Writes into +folder+ each file of Ruby's source, from the tarball of
+    # Ruby's pin, under a path of one of #parts, by its path there.
+    private def add_ruby(folder)
+      return if parts.empty?
+
+      pin = @sources.fetch("ruby")
+      source = RubySource::Tarball.new(fetch(pin.fetch("url"), pin.fetch("sha256"), mirrors: pin.fetch("mirrors", [])))
+      RubySource.read(source.path, parts.flat_map(&:paths).flat_map { |path| source.listed(path) }).each do |name, bytes|
+        path = File.expand_path(name, folder)
+        raise Error, "Ruby's source holds #{name}, which leads out of #{RUBY}/" unless path.start_with?("#{File.expand_path(folder)}/")
+
+        FileUtils.mkdir_p(File.dirname(path))
+        File.binwrite(path, bytes)
+      end
     end
 
     private def add_component(top, entry, relink)
@@ -131,8 +188,8 @@ class LicenseAudit
       relink.select { |path, _| Array(entry["embedded"]).any? { |embedded| embedded.fetch("files").any? { |pattern| File.fnmatch(pattern, path) } } }
     end
 
-    private def fetch(url, sha256)
-      DownloadCache.new(@downloads).fetch(url, sha256)
+    private def fetch(url, sha256, mirrors: [])
+      DownloadCache.new(@downloads).fetch(url, sha256, mirrors:)
     end
 
     private def readme
@@ -140,18 +197,27 @@ class LicenseAudit
         The complete corresponding source code of what Outfit's
         #{@platform}#{' opt-in' if @opt_in} ruby ships under a license that asks for its source:
         its libraries under the GNU Lesser General Public License, any
-        program it ships that such a library is linked into, and any
-        component under a license that asks that its source be available.
+        program it ships that such a library is linked into, any
+        component under a license that asks that its source be available,
+        and the files of Ruby's source whose license asks the ruby to carry
+        their source, in #{File.basename(RUBY)}/, as Ruby's source holds them.
         Each folder holds one component's source exactly as its publisher
         released it, its license, and BUILD.txt, which says how the ruby's
         copy was built and how to replace it. The ruby carries the same
         folders in #{FOLDER}/.
 
-        #{components.map { |entry| "  #{entry.fetch('source')}/  #{entry.fetch('name')} #{entry.fetch('version')} (#{entry.fetch('license')})" }.join("\n")}
+        #{contents.join("\n")}
 
         Outfit: #{Origin::OUTFIT}
         Built at: #{origin.url}
       README
+    end
+
+    # A line for each folder of the bundle: what it holds the source of.
+    private def contents
+      ruby = "  #{File.basename(RUBY)}/  %s, of Ruby #{@sources.dig('ruby', 'version')} (%s)"
+      components.map { |entry| "  #{entry.fetch('source')}/  #{entry.fetch('name')} #{entry.fetch('version')} (#{entry.fetch('license')})" } +
+        parts.map { |part| format(ruby, part.name, part.license) }
     end
 
     # The folder and BUILD.txt are the source pin's.

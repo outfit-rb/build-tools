@@ -46,7 +46,7 @@ class LicenseAudit
         return if component.kind == "files"
 
         @violate.call("policy", where, "#{component.id} is #{component.license}, allowed only for unmodified files, but ships as #{component.kind}")
-      when :source_offer
+      when :source_offer, :source_in_ruby
         return if published?(component)
 
         @violate.call("policy", where, "#{component.id} is #{component.license}, which asks for its source, and needs a source pin in inputs/sources.yml")
@@ -59,9 +59,11 @@ class LicenseAudit
 
     # A part of +component+ (LicenseAudit::Part), such as code Ruby's
     # LEGAL lists, ships inside its component's files, so only a license
-    # that asks for no more than notices, or in an opt-in ruby a credit,
-    # may cover it: one that asks for a form to ship in, or for source,
-    # would ask it of the component's files too.
+    # that asks for no more than notices, or the source of the part's own
+    # files carried in the ruby (SourceBundle::RUBY), or in an opt-in ruby
+    # a credit, may cover it: one that asks for a form to ship in, or for
+    # the source of whatever holds it, would ask it of the component's
+    # files too.
     private def check_part(component, part, report)
       refusal = Policy.refusal(part.license, opt_in: report.opt_in) or return
 
@@ -71,11 +73,11 @@ class LicenseAudit
     # Why the policy refuses a part (LicenseAudit::Part) under +license+
     # in a ruby, the platform's opt-in ruby with +opt_in+, as the words
     # after "the policy", or nil when it allows it: a part may be under a
-    # license that asks for notices at most, and in an opt-in ruby for a
-    # credit.
+    # license that asks for notices at most, or for its own source in the
+    # ruby, and in an opt-in ruby for a credit.
     def self.refusal(license, opt_in:)
       category = LicenseAudit.category(license)
-      return nil if category == :notice_only || (opt_in && category == :attribution)
+      return nil if %i[notice_only source_in_ruby].include?(category) || (opt_in && category == :attribution)
 
       (opt_in || !opt_in_only?(category)) ? "does not allow in an app" : "allows only in the opt-in ruby"
     end

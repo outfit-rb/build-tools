@@ -941,6 +941,87 @@ class LicenseAuditTest < Minitest::Test
     assert_equal "LicenseRef-public-domain", report.license_of("include/ruby-4.1.0+5/ruby/st.h")
   end
 
+  # The code of Ruby's win32/win32.c and include/ruby/win32.h, as if this
+  # Linux ruby held it, and the files of Ruby's source it comes from.
+  CARRIED = WIN32.merge("paths" => ["win32/win32.c", "include/ruby/win32.h"], "platforms" => ["x86_64-linux"])
+  CARRIED_SOURCE = { "win32/win32.c" => "/* The parts under the copyright above are marked \"Artistic or GPL\". */\n", "include/ruby/win32.h" => "/* win32.h */\n", "win32/file.c" => "/* file.c */\n" }.freeze
+
+  # The SourceBundle of this Linux ruby, by a map whose ruby holds
+  # +legal+, with pins whose Ruby source, in +folder+, holds +files+.
+  def ruby_source_bundle(folder, legal, files = CARRIED_SOURCE)
+    sources, downloads = RubySourceTarball.write(folder, files.merge("LEGAL" => LEGAL))
+    LicenseAudit::SourceBundle.new(platform: "x86_64-linux", map: map_with_legal(legal), sources:, downloads:, origin: ORIGIN)
+  end
+
+  # A ruby that holds code of Ruby's source under a license that asks the
+  # ruby to carry its source (Artistic-1.0-Perl, which licensing.md rules
+  # so) carries those files of Ruby's source, as its tarball holds them,
+  # and the release's bundle holds the same, whether it copies them from
+  # the ruby or from the pins.
+  def test_a_ruby_carries_the_files_of_rubys_source_whose_license_asks_it_to
+    Dir.mktmpdir do |folder|
+      bundle = ruby_source_bundle(folder, [ONIGMO, CARRIED])
+      bundle.copy_into(@tree)
+      copied = bundle.write(File.join(folder, "copied"), version: "0.0.0", ruby: @tree)
+      pinned = bundle.write(File.join(folder, "pinned"), version: "0.0.0")
+      tops = { copied => "copied", pinned => "pinned" }.map do |path, name|
+        File.join(Outfit::Archive.unpack(path, into: File.join(folder, "unpacked-#{name}")), "ruby-x86_64_linux-lgpl-sources")
+      end
+
+      assert_empty bundle.components
+      assert_equal({ "ruby/include/ruby/win32.h" => "/* win32.h */\n", "ruby/win32/win32.c" => CARRIED_SOURCE.fetch("win32/win32.c") },
+        files_in(File.join(@tree, "notices/sources")))
+      tops.each { |top| assert_equal files_in(File.join(@tree, "notices/sources")), files_in(top).except("README.txt") }
+      assert_includes File.read(File.join(tops.first, "README.txt")),
+        "  ruby/  win32/win32.c, include/ruby/win32.h, of Ruby #{run_version} (GPL-1.0-or-later OR Artistic-1.0-Perl)"
+    end
+  end
+
+  # The files under +folder+, by their paths there, with their text.
+  def files_in(folder)
+    Dir.glob("**/*", base: folder).select { |path| File.file?(File.join(folder, path)) }.sort.to_h { |path| [path, File.read(File.join(folder, path))] }
+  end
+
+  # The version of Ruby the real pins name.
+  def run_version
+    YAML.safe_load_file(LicenseAudit::SOURCES).dig("ruby", "version")
+  end
+
+  # The audit gives the files a ruby carries of Ruby's source to Ruby,
+  # under the license of the code they hold, which a default ruby may
+  # hold too; the SBOM lists them, and NOTICES.txt says where they are.
+  def test_the_audit_accounts_for_the_files_of_rubys_source_a_ruby_carries
+    Dir.mktmpdir { |folder| ruby_source_bundle(folder, [ONIGMO, CARRIED]).copy_into(@tree) }
+    run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, map: map_with_legal([ONIGMO, CARRIED]), outfit: "0.0.0", opt_in: true, readers: TestReaders.all)
+    report = run.call
+    sbom = LicenseAudit::Spdx.new(report, origin: ORIGIN, created: Time.utc(2026, 12, 13)).to_h
+    text = LicenseAudit::Notices.new(report, origin: ORIGIN, map: run.map, version: "0.0.0", legal: LEGAL).text
+    published = text[/^SOURCE THAT OUTFIT PUBLISHES.*?(?=^LICENSE TEXTS)/m].to_s
+
+    assert_empty report.violations.map(&:to_s)
+    assert_equal "ruby", report.owners.fetch("notices/sources/ruby/win32/win32.c").id
+    assert_equal "GPL-1.0-or-later OR Artistic-1.0-Perl", report.license_of("notices/sources/ruby/include/ruby/win32.h")
+    assert_includes sbom.fetch("files").map { |file| file.fetch("fileName") }, "./notices/sources/ruby/win32/win32.c"
+    assert_includes published, "The code of Ruby's win32/win32.c, include/ruby/win32.h is licensed under\nGPL-1.0-or-later OR Artistic-1.0-Perl."
+    assert_includes published, "in\n\n  notices/sources/ruby/\n"
+    assert_includes published, "\n  #{ORIGIN.repository}/releases/download/TAG/ruby-0.0.0.x86_64_linux_optin.lgpl-sources.tar.gz\n"
+    assert Outfit::LicensePolicy.allowed?(CARRIED.fetch("license"), opt_in: false)
+    archived = LicenseAudit::Notices.new(report, origin: ORIGIN, map: run.map, version: "0.0.0", legal: LEGAL, archive: true).text
+    assert_includes archived, "is in\nthis archive, in\n\n  notices/sources/ruby/\n\nwhich whoever passes this archive on passes on with it, as long as they\nkeep its notices/ folder whole.\n"
+  end
+
+  # A file of Ruby's source whose path leads out of its folder is never
+  # written outside the folder of the ruby's sources.
+  def test_a_file_of_rubys_source_that_leads_out_of_its_folder_stops_the_bundle
+    Dir.mktmpdir do |folder|
+      bundle = ruby_source_bundle(folder, [CARRIED.merge("paths" => ["win32"])], { "win32/../../escaped.c" => "/* escaped */\n" })
+
+      error = assert_raises(LicenseAudit::SourceBundle::Error) { bundle.copy_into(File.join(folder, "ruby")) }
+      assert_equal "Ruby's source holds win32/../../escaped.c, which leads out of notices/sources/ruby/", error.message
+      refute_path_exists File.join(folder, "ruby", "notices", "escaped.c")
+    end
+  end
+
   # Every path Ruby's LEGAL lists is one inputs/licenses.yml names, on
   # some platform or with why no ruby holds it, so that code a new Ruby
   # adds to LEGAL fails the audit until someone maps its license; and the

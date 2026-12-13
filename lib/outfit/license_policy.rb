@@ -4,7 +4,6 @@ module Outfit
   module LicensePolicy
     NOTICE_ONLY = %w[
       Apache-2.0
-      Artistic-1.0-Perl
       BSD-2-Clause
       BSD-3-Clause
       BSL-1.0
@@ -28,6 +27,8 @@ module Outfit
       Zlib
     ].freeze
 
+    SOURCE_IN_RUBY = %w[Artistic-1.0-Perl].freeze
+
     ATTRIBUTION = %w[CC-BY-2.5].freeze
 
     FILE_LEVEL = %w[MPL-2.0].freeze
@@ -39,11 +40,11 @@ module Outfit
 
     ALIASES = { "BSDL" => "BSD-2-Clause", "PSFL" => "PSF-2.0" }.freeze
 
-    CATEGORIES = %i[notice_only attribution file_level shared_library source_offer forbidden].freeze
+    CATEGORIES = %i[notice_only source_in_ruby attribution file_level shared_library source_offer forbidden].freeze
 
-    DEFAULT = %i[notice_only].freeze
+    DEFAULT = %i[notice_only source_in_ruby].freeze
 
-    OPT_IN = %i[notice_only attribution file_level shared_library source_offer].freeze
+    OPT_IN = %i[notice_only source_in_ruby attribution file_level shared_library source_offer].freeze
 
     def self.category(expression)
       Expression.new(expression).category
@@ -137,6 +138,7 @@ module Outfit
       private def classify(id)
         id = ALIASES.fetch(id, id)
         return :notice_only if NOTICE_ONLY.include?(id)
+        return :source_in_ruby if SOURCE_IN_RUBY.include?(id)
         return :attribution if ATTRIBUTION.include?(id)
         return :file_level if FILE_LEVEL.include?(id)
         return :source_offer if SOURCE_OFFER.include?(id)

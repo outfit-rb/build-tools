@@ -310,17 +310,38 @@ class LicenseAudit
     # The components, but LGPL shared libraries, whose source Outfit
     # publishes because their licenses ask for it: an LGPL library linked
     # into another component, that component, and a component under a
-    # license that asks for its source, such as the Common Public License.
+    # license that asks for its source, such as the Common Public License;
+    # and the parts of components the ruby carries the source of
+    # (SourceBundle::RUBY).
     private def published(present)
       components = present.select { |component| component.source && !%w[shared_library source].include?(component.kind) && !relinked?(component) }
-      return [] if components.empty?
+      parts = present.flat_map { |component| @report.legal(component) }.select { |part| LicenseAudit.category(part.license) == :source_in_ruby }
+      return [] if components.empty? && parts.empty?
 
       bundle = release_bundle
       [
         "SOURCE THAT OUTFIT PUBLISHES",
         "",
         *components.map { |component| published_entry(component, bundle) },
+        *parts.map { |part| carried_entry(part, bundle) },
       ]
+    end
+
+    # Where the ruby, and each release that publishes it, carries the
+    # source of +part+, as Ruby's source holds it.
+    private def carried_entry(part, bundle)
+      what = @archive ? "archive" : "ruby"
+      release = "; and in each Outfit release that publishes this ruby, at\n\n  #{bundle}\n" unless @archive
+      <<~CARRIED
+        The code of Ruby's #{part.name} is licensed under
+        #{part.license}. Its source code, as Ruby's source holds it, is in
+        this #{what}, in
+
+          #{SourceBundle::RUBY}/
+
+        which whoever passes this #{what} on passes on with it, as long as they
+        keep its notices/ folder whole#{release || ".\n"}
+      CARRIED
     end
 
     private def published_entry(component, bundle)

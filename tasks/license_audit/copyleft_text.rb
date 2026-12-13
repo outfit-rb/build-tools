@@ -18,21 +18,25 @@ class LicenseAudit
       @violate = violate
     end
 
-    # Text that names a copyleft license must be in a file whose own
-    # component carries that license, or in one a person reviewed.
-    def check_files(files, owners, binaries)
+    # Text that names a copyleft license must be in a file whose license
+    # is that of its component, or of the part of it that the file is
+    # wholly the code of (+wholes+), and carries that license, or in one a
+    # person reviewed.
+    def check_files(files, owners, binaries, wholes = {})
       files.each do |path|
         next if binaries.key?(path) || @audit.symlink?(path)
 
         text = @audit.bytes(path)
         next if text.bytesize > TEXT_LIMIT
 
-        check_text(path, [path], owners[path], text)
+        check_text(path, [path], owners[path], text, wholes[path] || owners[path])
       end
     end
 
-    private def check_text(label, names, owner, text)
-      return if owner && LicenseAudit.category(owner.license) != :notice_only
+    # +licensed+, the file's component or the part of it the file is
+    # wholly the code of, gives the file's license.
+    private def check_text(label, names, owner, text, licensed = owner)
+      return if licensed && LicenseAudit.category(licensed.license) != :notice_only
       return if text.byteslice(0, 8192).to_s.include?("\0")
       return unless COPYLEFT_BYTES.match?(text)
       return if names.any? { |name| reviewed.any? { |pattern| @audit.matches?(pattern, name) } }

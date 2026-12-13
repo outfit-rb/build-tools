@@ -30,5 +30,11 @@ class LicenseAudit
     def name
       paths.join(", ")
     end
+
+    # Whether +path+, a file of its component's source, holds this part's
+    # code: a path its component's LEGAL names it by, or a file under one.
+    def covers?(path)
+      paths.any? { |listed| path == listed || path.start_with?("#{listed}/") }
+    end
   end
 end
