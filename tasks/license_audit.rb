@@ -530,9 +530,10 @@ class LicenseAudit
         content = bytes(path)
         next unless signature.fetch("bytes").any? { |needle| content.include?(needle.b) }
 
-        # A signature names its library by id.
+        # A signature names its library by id, and by the ids of its
+        # other entries (also), one for each platform's file names.
         owner = owners[path]
-        next if owner && owner.id == signature.fetch("component") && owner.kind == "shared_library"
+        next if owner && [signature.fetch("component"), *signature.fetch("also", [])].include?(owner.id) && owner.kind == "shared_library"
         next if embeds.fetch(path, []).include?(signature.fetch("component"))
 
         violate("static-copyleft", path, "holds #{signature.fetch('component')}'s code, which may ship only as its own shared library")

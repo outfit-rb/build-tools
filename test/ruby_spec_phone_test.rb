@@ -325,6 +325,6 @@ class RubySpecPhoneTest < Minitest::Test
   # Whether an opt-in ruby holds more is its platform's recipe's answer.
   def test_whether_an_opt_in_ruby_holds_more_is_its_recipes_answer
     assert RubySpec.holds_more?("x86_64-linux")
-    refute RubySpec.holds_more?("x86_64-linux-musl")
+    refute RubySpec.holds_more?("aarch64-linux-musl")
   end
 end

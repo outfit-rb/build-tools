@@ -5,6 +5,7 @@
 #
 #   alpine-packages.sh build    what builds a musl ruby: a C toolchain,
 #                               Rust for YJIT, Perl for OpenSSL's build,
+#                               m4 for GMP's (RubyBuilder::Gmp),
 #                               binutils, whose objdump the license
 #                               audit reads compiled files with,
 #                               patchelf, which gives each extension
@@ -32,7 +33,7 @@
 set -eu
 
 case "${1:?usage: alpine-packages.sh build|spec}" in
-  build) names="build-base gcc musl-dev make linux-headers rust cargo perl binutils file tar xz zstd patchelf git" ;;
+  build) names="build-base gcc musl-dev make m4 linux-headers rust cargo perl binutils file tar xz zstd patchelf git" ;;
   spec) names="build-base gcc musl-dev make linux-headers rust cargo perl binutils file tar xz zstd patchelf git tzdata" ;;
   *)
     echo "alpine-packages.sh: unknown role $1" >&2

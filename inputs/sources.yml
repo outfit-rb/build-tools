@@ -52,7 +52,8 @@ llvm-mingw:
 # its UCRT64 environment (GCC) for x64 and its CLANGARM64 environment
 # (clang) for ARM64, each with its dependencies, as MSYS2's package
 # databases named them on the day packages' version gives, plus MSYS2's
-# make and Perl, which OpenSSL's Configure runs; the pin watch moves the
+# make and Perl, which OpenSSL's Configure runs, and on x64 its m4, which
+# GMP's configure runs (RubyBuilder::Gmp); the pin watch moves the
 # set as one (inputs/upstreams.yml, msys2). MSYS2 replaces a package
 # with each new build, while repo.msys2.org keeps every version's file
 # and its detached
@@ -92,6 +93,7 @@ msys2:
     version: "2026-12-08"
     x64-mingw-ucrt:
       msys/x86_64/make-4.4.1-3-x86_64.pkg.tar.zst: {sha256: af0bdba17f06fe037f0194069adaa31a8fe45f1a11381501896aea1fae37bd5d, signature: 7f53c96aeb1a29d9917e2b00e9f709fbdc5b0458e6535e88b1fed69365191265}
+      msys/x86_64/m4-1.4.21-1-x86_64.pkg.tar.zst: {sha256: b561e8871c7599502d9fae7196ee965b3fed3d7af09154eb8d2f5e4d9e5e5106, signature: d38d5a7c83ef5a0ebe395bb9487e06d0067fc63f70921a23e25edfac7f34b972}
       mingw/ucrt64/mingw-w64-ucrt-x86_64-binutils-2.47-5-any.pkg.tar.zst: {sha256: 5a7d1127df76c2a06e37659cee57b18a3e4a59b2714e71469aa90049831a667d, signature: 02c27aa4d0eb7a737c6cb25e8b5ac3c6fe10913cec206889f859dcfa93c3939f}
       mingw/ucrt64/mingw-w64-ucrt-x86_64-cc-libs-16.2.0-7-any.pkg.tar.zst: {sha256: bf7dea230d49527d4634cb959a9e500b0f15f44e8ccfc690b99cba2299f17797, signature: 64e444756ebc1727c752b790f599e7ed4bb9cb6ba0b94472cb073a0f01b88e4e}
       mingw/ucrt64/mingw-w64-ucrt-x86_64-crt-14.0.0.r777.g38da246f8-2-any.pkg.tar.zst: {sha256: 70e07cad0db01e5f2d8a84a8c30df1704a7e9e470af3eb887d08cdb6648ef8a5, signature: d40830e8836fa1d10257ba88771b3bb419b49f959bbfe8e7c3ba70febc7a82b5}
@@ -145,6 +147,20 @@ libxcrypt:
   version: 4.5.2
   url: https://github.com/besser82/libxcrypt/releases/download/v4.5.2/libxcrypt-4.5.2.tar.xz
   sha256: 71513a31c01a428bccd5367a32fd95f115d6dac50fb5b60c779d5c7942aec071
+
+# GMP, the GNU Multiple Precision Arithmetic Library, which the Ruby of
+# an opt-in ruby calls for Integer arithmetic on large numbers, where
+# inputs/licenses.yml lists it for that ruby (RubyBuilder::Gmp). Its
+# license is LGPL-3.0-or-later OR GPL-2.0-or-later, so the ruby builds it
+# as a shared library, from the pinned release, and libruby loads it from
+# the ruby's lib/ folder, where whoever receives the ruby can replace it.
+# GNU's FTP server publishes the same tarball as gmplib.org, and the
+# SHA-256 is that of the tarball whose signature checked against the key
+# gmplib.org gives, 343C 2FF0 FBEE 5EC2 EDBE F399 F359 9FF8 28C6 7298.
+gmp:
+  version: 6.3.0
+  url: https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz
+  sha256: a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898
 
 # The images the glibc Linux rubies are built in
 # (.github/scripts/glibc-ruby.sh), PyPA's, one a week, by the digest of
@@ -415,6 +431,7 @@ alpine-packages:
   gcc: 15.2.0-r5
   git: 2.54.1-r0
   linux-headers: 7.0.0-r1
+  m4: 1.4.20-r1
   make: 4.4.1-r4
   musl-dev: 1.2.6-r3
   patchelf: 0.18.0-r3

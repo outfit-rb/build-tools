@@ -1,0 +1,181 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+require_relative "../tasks/ruby_builder"
+
+# How each recipe builds GMP into an opt-in ruby whose license map lists
+# it (RubyBuilder::Gmp), and what the ruby's source bundle says of it,
+# with no compiler.
+class RubyBuilderGmpTest < Minitest::Test
+  SOURCES = YAML.safe_load_file(File.join(RubyBuilder::ROOT, "inputs", "sources.yml"))
+  PIN = SOURCES.fetch("gmp")
+
+  # Records the commands it is asked to run, as a builder or an Msys2.
+  class Commands
+    attr_reader :ran, :platform
+
+    def initialize(platform, opt_in: true)
+      @platform = RubyBuilder.platform(platform)
+      @opt_in = opt_in
+      @ran = []
+    end
+
+    def opt_in? = @opt_in
+    def sources = SOURCES
+    def fetch(url, _sha256) = File.basename(url)
+    def path(file) = "/msys#{file}"
+
+    def run(*command, **)
+      @ran << command.reject { |word| word.is_a?(Hash) }
+    end
+  end
+
+  # The opt-in ruby of each platform whose map lists GMP holds more than
+  # its default ruby, and is built apart; the others are copies.
+  def test_an_opt_in_ruby_holds_more_where_the_map_lists_gmp
+    %w[x86_64-linux x86_64-linux-musl arm64-darwin x64-mingw-ucrt].each do |platform|
+      assert RubyBuilder.new(platform: RubyBuilder.platform(platform), opt_in: true).recipe.opt_in_holds_more?, platform
+    end
+    %w[aarch64-linux-musl aarch64-mingw-ucrt ios android].each do |platform|
+      refute RubyBuilder.new(platform: RubyBuilder.platform(platform)).recipe.opt_in_holds_more?, platform
+    end
+  end
+
+  # A desktop's GMP builds through whatever runs the recipe's commands,
+  # an Msys2 on Windows, with each path as its programs read it.
+  def test_a_windows_gmp_builds_in_the_msys2
+    Dir.mktmpdir do |dir|
+      commands = Commands.new("x64-mingw-ucrt")
+      RubyBuilder::Gmp.new(builder: commands, build_dir: dir, runner: commands).build
+
+      assert_equal ["tar", "-xJf", "/msys#{File.basename(PIN.fetch('url'))}", "-C", "/msys#{dir}/gmp", "--strip-components=1", "--no-same-owner"], commands.ran.first
+      assert_equal [
+        "./configure",
+        "--prefix=/msys#{dir}/gmp-prefix",
+        "--build=x86_64-w64-mingw32",
+        "--host=x86_64-w64-mingw32",
+        "--enable-shared",
+        "--disable-static",
+        "--enable-fat",
+        "CC=gcc -std=gnu17",
+], commands.ran[1]
+    end
+  end
+
+  # The Windows ruby's GMP is its DLL, in bin/ beside Ruby's, and nothing
+  # links to it.
+  def test_a_windows_gmp_installs_its_dll_beside_rubys
+    Dir.mktmpdir do |dir|
+      gmp = RubyBuilder::Gmp.new(builder: Commands.new("x64-mingw-ucrt"), build_dir: dir)
+      FileUtils.mkdir_p([File.join(gmp.prefix, "bin"), File.join(dir, "ruby", "bin")])
+      File.write(File.join(gmp.prefix, "bin", "libgmp-10.dll"), "MZ")
+
+      gmp.install(File.join(dir, "ruby"))
+
+      assert_equal ["libgmp-10.dll"], Dir.children(File.join(dir, "ruby", "bin"))
+    end
+  end
+
+  # A Linux ruby's GMP is its library by its soname, and the link a
+  # gem's -lgmp finds it by.
+  def test_a_linux_gmp_installs_its_library_and_link
+    Dir.mktmpdir do |dir|
+      gmp = RubyBuilder::Gmp.new(builder: Commands.new("x86_64-linux"), build_dir: dir)
+      FileUtils.mkdir_p([File.join(gmp.prefix, "lib"), File.join(dir, "ruby", "lib")])
+      File.write(File.join(gmp.prefix, "lib", "libgmp.so.10"), "\x7fELF")
+
+      gmp.install(File.join(dir, "ruby"))
+
+      assert_equal "\x7fELF", File.read(File.join(dir, "ruby", "lib", "libgmp.so"))
+      assert_equal "libgmp.so.10", File.readlink(File.join(dir, "ruby", "lib", "libgmp.so"))
+    end
+  end
+
+  # Stands in for a Gmp: what it was asked to do, and its prefix.
+  class FakeGmp
+    attr_reader :done
+
+    def initialize = @done = []
+    def prefix = "/gmp"
+    def build = @done << :build
+    def install(prefix) = @done << [:install, prefix]
+  end
+
+  # The musl opt-in ruby builds GMP before Ruby, which configure finds
+  # there, and installs it into Ruby's prefix after.
+  def test_the_musl_opt_in_rubys_ruby_links_gmp
+    musl = RubyBuilder::Musl.new(builder: Commands.new("x86_64-linux-musl"), build_dir: "/b")
+    gmp = FakeGmp.new
+    musl.define_singleton_method(:gmp) { gmp }
+    musl.define_singleton_method(:ruby_build) { Struct.new(:call).new("/prefix") }
+
+    assert_equal "/prefix", musl.__send__(:unpack_ruby)
+    assert_equal [:build, [:install, "/prefix"]], gmp.done
+    assert_equal "/b/gmp-prefix", RubyBuilder::Musl.new(builder: Commands.new("x86_64-linux-musl"), build_dir: "/b").__send__(:gmp).prefix
+  end
+
+  # The Windows opt-in ruby builds GMP in the MSYS2 before Ruby, and puts
+  # its DLL into the Ruby's bin/ after.
+  def test_the_windows_opt_in_rubys_ruby_builds_gmp_first
+    windows_ruby = RubyBuilder::WindowsRuby.new(builder: Commands.new("x64-mingw-ucrt"), build_dir: "/b", readers: nil)
+    gmp = FakeGmp.new
+    windows_ruby.define_singleton_method(:gmp) { gmp }
+    windows_ruby.instance_variable_get(:@msys2).define_singleton_method(:install) { nil }
+    %i[install_rust forget_libraries strip_debug check_imports].each { |step| windows_ruby.define_singleton_method(step) { |*| nil } }
+    given = nil
+    build = RubyBuilder::RubyBuild
+    build.define_singleton_method(:new) do |**options|
+      given = options
+      Struct.new(:call).new("/prefix")
+    end
+    begin
+      windows_ruby.tree
+    ensure
+      build.singleton_class.remove_method(:new)
+    end
+
+    assert_equal [:build, [:install, "/prefix"]], gmp.done
+    assert_equal [["/gmp"], true], given.values_at(:library_paths, :gmp)
+  end
+
+  # The Windows opt-in ruby's Ruby is configured with GMP from its
+  # prefix, and its DLL goes into the Ruby's bin/.
+  def test_the_windows_opt_in_rubys_ruby_links_gmp
+    Dir.mktmpdir do |dir|
+      windows_ruby = RubyBuilder::WindowsRuby.new(builder: Commands.new("x64-mingw-ucrt"), build_dir: dir, readers: nil)
+      gmp = windows_ruby.gmp
+
+      assert_predicate windows_ruby, :gmp?
+      assert_equal File.join(dir, "ruby-build", "gmp-prefix"), gmp.prefix
+      refute_predicate RubyBuilder::WindowsRuby.new(builder: Commands.new("x64-mingw-ucrt", opt_in: false), build_dir: dir, readers: nil), :gmp?
+    end
+  end
+
+  # Each desktop recipe runs its ruby, as a computer runs it, and fails
+  # unless its Ruby uses GMP where the map has it hold GMP, and only there.
+  def test_each_desktop_ruby_is_checked_for_gmp
+    version = "GMP #{PIN.fetch('version')}"
+    [["x86_64-linux-musl", true, version], ["x86_64-linux-musl", false, "none"]].each do |platform, opt_in, answer|
+      commands = Commands.new(platform, opt_in:)
+      commands.define_singleton_method(:capture) { |*command| (@asked = command) && answer }
+      RubyBuilder::Musl.new(builder: commands, build_dir: "/b").check_gmp("/stage")
+      assert_equal [{}, "/stage/bin/ruby"], commands.instance_variable_get(:@asked).first(2)
+    end
+    commands = Commands.new("x64-mingw-ucrt")
+    commands.define_singleton_method(:capture) { |*command| (@asked = command) && "none" }
+    windows_ruby = RubyBuilder::WindowsRuby.new(builder: commands, build_dir: "/b", readers: nil)
+    error = assert_raises(RuntimeError) { windows_ruby.check_gmp("/stage") }
+    assert_equal "/stage/bin/ruby.exe has none for Integer::GMP_VERSION, not #{version}", error.message
+    assert_equal "/stage/bin", commands.instance_variable_get(:@asked).first.fetch("PATH").split(File::PATH_SEPARATOR).first
+  end
+
+  # The source bundle says how each ruby's GMP was built, and how to
+  # replace it.
+  def test_the_build_text_gives_each_platforms_build_and_replacement
+    mac = RubyBuilder::Gmp.build_text("arm64-darwin", PIN, origin: "https://example.com/run")
+
+    assert_includes mac, "  MACOSX_DEPLOYMENT_TARGET=26.0 ./configure --prefix=PREFIX --build=aarch64-apple-darwin --host=aarch64-apple-darwin " \
+      "--enable-shared --disable-static CC=clang\n  make\n  make check\n  make install\n"
+    assert_includes mac, "copy\nPREFIX/lib/libgmp.10.dylib over the ruby's lib/libgmp.10.dylib."
+  end
+end

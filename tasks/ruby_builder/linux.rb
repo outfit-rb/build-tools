@@ -31,8 +31,8 @@ class RubyBuilder
     ].freeze
 
     # The shared libraries a ruby's programs and libruby may need: glibc's,
-    # and the ruby's own libruby and libxcrypt.
-    ALLOWED = /\A(?:libc\.so\.6|libm\.so\.6|libdl\.so\.2|libpthread\.so\.0|librt\.so\.1|ld-linux[-\w.]*\.so\.\d|libcrypt\.so\.\d+|libruby\.so\.[\d.]+)\z/
+    # and the ruby's own libruby, libxcrypt, and GMP.
+    ALLOWED = /\A(?:libc\.so\.6|libm\.so\.6|libdl\.so\.2|libpthread\.so\.0|librt\.so\.1|ld-linux[-\w.]*\.so\.\d|libcrypt\.so\.\d+|libgmp\.so\.\d+|libruby\.so\.[\d.]+)\z/
 
     # Strips debug sections from extensions, and removes the RUNPATH
     # that Ruby's build leaves in openssl.so, zlib.so, and fiddle.so: the

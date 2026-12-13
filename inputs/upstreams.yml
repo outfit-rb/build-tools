@@ -255,6 +255,17 @@ watched:
     line: 1
     licenses: [libxcrypt, libxcrypt-static, libxcrypt-source]
     named: [tasks/ruby_builder/linux.rb, test/ruby_builder_test.rb, test/license_audit_test.rb]
+  # GMP, from the listing of GNU's FTP folder its pin's tarball is in,
+  # which lists every release; the move hashes the new tarball.
+  gmp:
+    pins: [gmp]
+    page: https://ftp.gnu.org/gnu/gmp/
+    pattern: 'href="gmp-(?<version>\d+\.\d+\.\d+)\.tar\.xz"'
+    names: [GMP]
+    licenses: [gmp, gmp-macos, gmp-windows, gmp-source]
+    named: [test/license_audit_test.rb]
+    advisories:
+      none: OSV's records of GMP are those of a distribution's packages, such as Alpine's, which name the distribution's builds and not GMP's releases.
   # Rust, whose standard library YJIT and ZJIT compile into the Ruby of
   # the macOS, glibc Linux, and Android rubies: ruby-build's Rust, and
   # the one mise.toml installs, which builds the Android ruby and

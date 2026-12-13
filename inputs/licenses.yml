@@ -88,11 +88,13 @@ platforms:
 
 # Code of copyleft libraries that must never be compiled into another
 # file: bytes found only in that library's own code. A match anywhere but
-# in a file the named component owns as a shared library fails.
+# in a file the named component owns as a shared library, or one of the
+# components also names, fails.
 signatures:
   - component: libxcrypt
     bytes: ["yescrypt-ROMhash", "$sm3y$"]
   - component: gmp
+    also: [gmp-macos, gmp-windows]
     bytes: ["GNU MP: Cannot allocate memory"]
   # libfuse's low-level library.
   - component: libfuse
@@ -632,6 +634,64 @@ components:
     files: ["{prefix}lib/libcrypt.a"]
     binaries: ["{prefix}lib/libcrypt.a"]
 
+  # GMP, which the Ruby of an opt-in ruby calls for Integer arithmetic on
+  # large numbers (RubyBuilder::Gmp). Its README offers it under the
+  # LGPL-3.0-or-later or the GPL-2.0-or-later, so it ships as a shared
+  # library of its own, which lib/libruby.so loads from beside it, with
+  # its source; lib/libgmp.so is the link a gem's -lgmp finds it by. Only
+  # the opt-in rubies of the platforms below hold it: the build of a
+  # ruby whose map lists no GMP for it builds none (RubyBuilder::Gmp.held?).
+  - id: gmp
+    name: GMP, the GNU Multiple Precision Arithmetic Library, which backs Integer arithmetic on large numbers
+    version: 6.3.0
+    license: LGPL-3.0-or-later OR GPL-2.0-or-later
+    kind: shared_library
+    download: https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz
+    notice: gmp
+    source: gmp
+    ships: lib/libgmp.so.10, a shared library bin/ruby and lib/libruby.so load when they start
+    platforms: [x86_64-linux, x86_64-linux-musl]
+    opt_in: true
+    files: [lib/libgmp.so.10, lib/libgmp.so]
+    binaries: [lib/libgmp.so.10]
+    embedded:
+      - files: [lib/libgmp.so.10]
+        evidence: "\x006.3.0\x00"
+
+  - id: gmp-windows
+    name: GMP, the GNU Multiple Precision Arithmetic Library, which backs Integer arithmetic on large numbers
+    version: 6.3.0
+    license: LGPL-3.0-or-later OR GPL-2.0-or-later
+    kind: shared_library
+    download: https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz
+    notice: gmp
+    source: gmp
+    ships: bin/libgmp-10.dll, a DLL Ruby's DLL imports
+    platforms: [x64-mingw-ucrt]
+    opt_in: true
+    files: [bin/libgmp-10.dll]
+    binaries: [bin/libgmp-10.dll]
+    embedded:
+      - files: [bin/libgmp-10.dll]
+        evidence: "6.3.0\x00"
+
+  - id: gmp-macos
+    name: GMP, the GNU Multiple Precision Arithmetic Library, which backs Integer arithmetic on large numbers
+    version: 6.3.0
+    license: LGPL-3.0-or-later OR GPL-2.0-or-later
+    kind: shared_library
+    download: https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz
+    notice: gmp
+    source: gmp
+    ships: lib/libgmp.10.dylib, a shared library Ruby's library in lib/ loads when it starts
+    platforms: [arm64-darwin]
+    opt_in: true
+    files: [lib/libgmp.10.dylib, lib/libgmp.dylib]
+    binaries: [lib/libgmp.10.dylib]
+    embedded:
+      - files: [lib/libgmp.10.dylib]
+        evidence: "\x006.3.0\x00"
+
   # glibc's start code for aarch64 (sysdeps/aarch64/start.S, in Scrt1.o),
   # which GCC links into every program it links against glibc. glibc
   # 2.28 offers it under LGPL-2.1-or-later and no linking exception,
@@ -760,6 +820,19 @@ components:
     platforms: [x86_64-linux, aarch64-linux]
     opt_in: true
     files: ["notices/sources/libxcrypt/**"]
+
+  - id: gmp-source
+    name: GMP's source code, as its authors released it, and how the ruby's copy was built
+    version: 6.3.0
+    license: LGPL-3.0-or-later OR GPL-2.0-or-later
+    kind: source
+    download: https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz
+    notice: gmp
+    source: gmp
+    ships: notices/sources/gmp/, in every app
+    platforms: [x86_64-linux, x86_64-linux-musl, arm64-darwin, x64-mingw-ucrt]
+    opt_in: true
+    files: ["notices/sources/gmp/**"]
 
   - id: glibc-source
     name: glibc's source code, as AlmaLinux built the glibc whose start code bin/ruby holds, and how bin/ruby was linked
@@ -1233,11 +1306,13 @@ texts:
   GCC-exception-2.0-note: licenses/GCC-exception-2.0-note.txt
   GCC-exception-3.1: licenses/GCC-exception-3.1.txt
   GPL-1.0-or-later: licenses/GPL-1.0-or-later.txt
+  GPL-2.0-or-later: gmp/COPYINGv2
   GPL-3.0-or-later: licenses/GPL-3.0-or-later.txt
   HPND-Markus-Kuhn: ruby/LEGAL
   ICU: icu-data/LICENSE
   ISC: ruby/LEGAL
   LGPL-2.1-or-later: glibc/COPYING.LIB
+  LGPL-3.0-or-later: gmp/COPYING.LESSERv3
   LLVM-exception: blake3/LICENSE_A2LLVM
   LicenseRef-MinGW-w64-runtime: mingw-w64/COPYING.MinGW-w64-runtime.txt
   LicenseRef-public-domain: licenses/LicenseRef-public-domain.txt

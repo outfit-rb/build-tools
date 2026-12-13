@@ -68,7 +68,14 @@ class RubyArchive
   # bin/ruby's own object code, which a ruby carries where the start
   # code linked into bin/ruby is under the LGPL (RubyBuilder::Linux#relink).
   def outputs
-    ["ruby", "deps", *("libxcrypt-prefix" if xcrypt?), File.join("sources", "ruby", "gems", "bundled_gems"), File.join("sources", "ruby", "main.o")]
+    [
+      "ruby",
+      "deps",
+      *("libxcrypt-prefix" if xcrypt?),
+      *("gmp-prefix" if gmp?),
+      File.join("sources", "ruby", "gems", "bundled_gems"),
+      File.join("sources", "ruby", "main.o"),
+]
   end
 
   # The folder #ruby builds in, which it empties first.
@@ -97,10 +104,21 @@ class RubyArchive
     linux? && @builder.opt_in?
   end
 
+  # Whether the Ruby links GMP: an opt-in ruby's does where the license
+  # map lists GMP for it (RubyBuilder::Gmp.held?).
+  def gmp?
+    @builder.opt_in? && RubyBuilder::Gmp.held?(@platform.name, opt_in: true)
+  end
+
+  # How GMP is built for the Ruby, into a prefix in the build folder.
+  def gmp
+    RubyBuilder::Gmp.new(builder: @builder, build_dir:)
+  end
+
   # The prefixes of the shared libraries the Ruby links that its build
-  # makes, beside Ruby's own: libxcrypt's, where it links libxcrypt.
+  # makes, beside Ruby's own: libxcrypt's and GMP's, where it links them.
   def libraries
-    [*(xcrypt if xcrypt?)]
+    [*(xcrypt if xcrypt?), *(gmp.prefix if gmp?)]
   end
 
   # Removes from +prefix+ what a ruby removes from the Ruby it copies,
@@ -176,7 +194,7 @@ class RubyArchive
   def ruby_build(libraries)
     options = ["--enable-zjit", *(["ac_cv_lib_z_uncompress=no", "LIBS=-ldl"] if linux?), *(OWN_CRYPT if linux? && !xcrypt?)]
     RubyBuilder::RubyBuild.new(builder: @builder, build_dir:, pins:, series: @platform.name,
-      openssl_target: OPENSSL_TARGETS.fetch(@platform.name), options:, library_paths: libraries,
+      openssl_target: OPENSSL_TARGETS.fetch(@platform.name), options:, library_paths: libraries, gmp: gmp?,
       ldflags: linux? ? ["-static-libgcc", *RubyBuilder::Hardening::RUBY_LINK.fetch(:glibc)].join(" ") : nil,
       env: environment(libraries), make_options: linux? ? RubyBuilder::RubyBuild::Relocatable::PIE : [])
   end
@@ -216,8 +234,10 @@ class RubyArchive
 
   private def build(prefix)
     RubyBuilder::Linux.build_libxcrypt(@builder, build_dir) if xcrypt?
+    gmp.build if gmp?
     ruby_build(libraries).call(prefix)
     install_libcrypt(xcrypt, prefix) if xcrypt?
+    gmp.install(prefix) if gmp?
     set_rpaths(prefix) if linux?
     relocate(prefix, libraries)
     prefix
@@ -290,28 +310,45 @@ class RubyArchive
   # file that links it, and gives bin/ruby the run path to lib/, so that a
   # program outside the prefix that loads libruby, and puts lib/ on its
   # own run path, loads the extensions too: Ruby's install names it by
-  # @executable_path, which only bin/ruby's own folder satisfies. Each
-  # changed file is signed again, ad hoc, since Apple Silicon runs only
-  # signed code and the change breaks the signature the linker made.
+  # @executable_path, which only bin/ruby's own folder satisfies. GMP,
+  # where the Ruby links it, is named by its @rpath the same way, in place
+  # of the folder of the build it was installed into, and libruby gets the
+  # run path to its own folder, which holds GMP, so that it loads GMP
+  # whatever run path the program has. Each changed file is signed again,
+  # ad hoc, since Apple Silicon runs only signed code and the change
+  # breaks the signature the linker made.
   def use_rpath(prefix)
-    library = Dir.glob(File.join(prefix, "lib", "libruby.*.dylib")).find { |path| !File.symlink?(path) } or
-      raise "#{prefix}/lib holds no libruby"
+    lib = File.join(prefix, "lib")
+    library = dylib(lib, "libruby") or raise "#{lib} holds no libruby"
+    libraries = [library, *dylib(lib, "libgmp")]
+    ruby = File.join(prefix, "bin", "ruby")
+    files = [ruby, *libraries, *Dir.glob(File.join(lib, "ruby", "**", "*.bundle"))]
+    changed = libraries.flat_map { |each| [each, *name_by_rpath(each, files)] }
+    @builder.run("install_name_tool", "-add_rpath", "@executable_path/../lib", ruby)
+    @builder.run("install_name_tool", "-add_rpath", "@loader_path", library) if libraries.size > 1
+    [*changed, ruby].uniq.each { |path| @builder.run("codesign", "--sign", "-", "--force", path) }
+  end
+
+  # The dylib named +name+ in the folder +lib+, not a link to it, or nil.
+  private def dylib(lib, name)
+    Dir.glob(File.join(lib, "#{name}.*.dylib")).find { |path| !File.symlink?(path) }
+  end
+
+  # Names +library+ by its @rpath, in itself and in each of +files+ that
+  # links it by its old name, and returns those files.
+  private def name_by_rpath(library, files)
     old = @builder.capture("otool", "-D", library).lines.last.to_s.strip
     new = "@rpath/#{File.basename(library)}"
     @builder.run("install_name_tool", "-id", new, library)
-    ruby = File.join(prefix, "bin", "ruby")
-    linking = [ruby, *Dir.glob(File.join(prefix, "lib", "ruby", "**", "*.bundle"))].select do |path|
-      @builder.capture("otool", "-L", path).include?(old)
-    end
+    linking = (files - [library]).select { |path| @builder.capture("otool", "-L", path).include?(old) }
     linking.each { |path| @builder.run("install_name_tool", "-change", old, new, path) }
-    @builder.run("install_name_tool", "-add_rpath", "@executable_path/../lib", ruby)
-    [library, *linking].uniq.each { |path| @builder.run("codesign", "--sign", "-", "--force", path) }
+    linking
   end
 
   # Fails unless nothing Ruby reads its folders from names the build
   # folder, bin/ruby needs only the system's C library and the libraries
-  # beside it in lib/, every compiled file runs on the floor, and both
-  # JITs are compiled in.
+  # beside it in lib/, every compiled file runs on the floor, both JITs
+  # are compiled in, and Ruby uses GMP where it links it (#check_gmp).
   private def check(prefix)
     ruby = File.join(prefix, "bin", "ruby")
     check_relocated(prefix)
@@ -321,6 +358,13 @@ class RubyArchive
       enabled = @builder.capture(ruby, "--#{jit}", "-e", "print RubyVM::#{jit.upcase}.enabled?")
       raise "#{ruby} --#{jit} leaves #{jit.upcase} disabled" unless enabled == "true"
     end
+    check_gmp(ruby)
+  end
+
+  # Fails unless the Ruby at +ruby+ (its bin/ruby) uses GMP where the
+  # build linked it, and only there (RubyBuilder::Gmp.check).
+  def check_gmp(ruby)
+    RubyBuilder::Gmp.check(@builder, ruby, held: gmp?)
   end
 
   private def check_floor(prefix)

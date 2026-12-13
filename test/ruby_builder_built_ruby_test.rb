@@ -12,6 +12,7 @@ class RubyBuilderBuiltRubyTest < Minitest::Test
     "ruby" => { "version" => "4.1.0", "sha256" => "a" * 64 },
     "musl-ruby" => { "openssl" => { "version" => "1.1.1" } },
     "libxcrypt" => { "version" => "1.2.3" },
+    "gmp" => { "version" => "1.0.0" },
     "llvm-mingw" => { "version" => "20261101" },
   }.freeze
 
@@ -51,6 +52,7 @@ class RubyBuilderBuiltRubyTest < Minitest::Test
       File.join(archive.deps, "lib", "pkgconfig", "openssl.pc") => "prefix=#{archive.deps}\nlibdir=#{archive.deps}/lib\n",
       File.join(archive.deps, "lib", "libffi.la") => "libdir='#{archive.deps}/lib'\n",
       File.join(archive.xcrypt, "lib", "libcrypt.so.2") => "crypt",
+      File.join(archive.gmp.prefix, "lib", "libgmp.so.10") => "gmp",
       File.join(archive.build_dir, "sources", "ruby", "gems", "bundled_gems") => "minitest 5.0\n",
       File.join(archive.build_dir, "sources", "ruby", "main.o") => "main",
     }
@@ -76,6 +78,7 @@ class RubyBuilderBuiltRubyTest < Minitest::Test
     opt_in = builder(opt_in: true).ruby_key.digest
     refute_equal(key, opt_in)
     refute_equal(opt_in, builder(moved(%w[libxcrypt version], "1.2.4"), opt_in: true).ruby_key.digest)
+    refute_equal(opt_in, builder(moved(%w[gmp version], "1.0.1"), opt_in: true).ruby_key.digest)
   end
 
   def test_the_key_leaves_out_pins_the_ruby_is_not_built_from
@@ -83,6 +86,10 @@ class RubyBuilderBuiltRubyTest < Minitest::Test
 
     assert_equal(key, builder(moved(%w[llvm-mingw version], "20261201")).ruby_key.digest)
     assert_equal(key, builder(moved(%w[libxcrypt version], "1.2.4")).ruby_key.digest)
+    assert_equal(key, builder(moved(%w[gmp version], "1.0.1")).ruby_key.digest)
+    # The license map lists GMP for no aarch64-linux ruby.
+    arm = builder(name: "aarch64-linux", opt_in: true).ruby_key.digest
+    assert_equal(arm, builder(moved(%w[gmp version], "1.0.1"), name: "aarch64-linux", opt_in: true).ruby_key.digest)
   end
 
   def test_the_key_reads_the_build_of_ruby_and_not_the_license_records
@@ -166,6 +173,7 @@ class RubyBuilderBuiltRubyTest < Minitest::Test
     assert_equal("libdir='#{elsewhere.deps}/lib'\n", File.read(File.join(elsewhere.deps, "lib", "libffi.la")))
     assert_equal(%w[minitest], elsewhere.bundled_gems)
     assert_path_exists(File.join(elsewhere.xcrypt, "lib", "libcrypt.so.2"))
+    assert_path_exists(File.join(elsewhere.gmp.prefix, "lib", "libgmp.so.10"))
     refute_path_exists(File.join(elsewhere.build_dir, "stale"))
   end
 

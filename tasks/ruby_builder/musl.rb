@@ -19,19 +19,31 @@ class RubyBuilder
   # String#crypt, so no libxcrypt ships.
   class Musl < Unix
     # The only libraries bin/ruby and libruby may need: musl's C library,
-    # which is also its dynamic linker, and the ruby's own libruby.
-    ALLOWED = /\A(?:libc\.musl-(?:x86_64|aarch64)\.so\.1|ld-musl-(?:x86_64|aarch64)\.so\.1|libruby\.so\.[\d.]+)\z/
+    # which is also its dynamic linker, and the ruby's own libruby and,
+    # in an opt-in ruby, GMP.
+    ALLOWED = /\A(?:libc\.musl-(?:x86_64|aarch64)\.so\.1|ld-musl-(?:x86_64|aarch64)\.so\.1|libruby\.so\.[\d.]+|libgmp\.so\.\d+)\z/
 
     # The architecture of each musl target, as OpenSSL's Configure names
     # its Linux targets.
     ARCHES = { "x86_64-linux-musl" => "x86_64", "aarch64-linux-musl" => "aarch64" }.freeze
 
     # Strips the extensions, gives each the RUNPATH that finds libruby,
-    # and checks what bin/ruby needs.
+    # gives libruby the RUNPATH that finds GMP beside it where the Ruby
+    # links GMP, and checks what bin/ruby needs. musl's dynamic linker
+    # finds the libraries a library needs along that library's own
+    # RUNPATH, and a program that loads libruby by its path has none that
+    # leads to the ruby's lib.
     def finish(stage)
       Pruning.strip_extensions(@builder, File.join(stage, "lib", "ruby"))
       find_libruby(stage)
+      Dir.glob(File.join(stage, "lib", "libruby.so.*")).reject { |path| File.symlink?(path) }.each { |path| @builder.run("patchelf", "--set-rpath", "$ORIGIN", path) } if gmp?
       check_dynamic_section(File.join(stage, "bin", "ruby"))
+    end
+
+    # The opt-in ruby holds GMP where the license map lists it for that
+    # ruby (Gmp.held?), and is otherwise the default ruby's files.
+    def opt_in_holds_more?
+      Gmp.held?(@builder.platform.name, opt_in: true)
     end
 
     # Gives each extension in +stage+ the RUNPATH of the ruby's lib from
@@ -52,7 +64,21 @@ class RubyBuilder
     # their pins (#ruby_build), and returns the prefix, which the
     # Unix recipe copies a ruby from.
     private def unpack_ruby
-      ruby_build.call
+      gmp.build if gmp?
+      prefix = ruby_build.call
+      gmp.install(prefix) if gmp?
+      prefix
+    end
+
+    # Whether this ruby's Ruby links GMP: an opt-in ruby's, where the map
+    # lists it (Gmp.held?).
+    private def gmp?
+      @builder.opt_in? && opt_in_holds_more?
+    end
+
+    # How GMP is built for the Ruby, into a prefix in the build folder.
+    private def gmp
+      Gmp.new(builder: @builder, build_dir: @build_dir)
     end
 
     # How Ruby, and the libraries its extensions link statically, are
@@ -60,7 +86,8 @@ class RubyBuilder
     def ruby_build
       RubyBuild.new(builder: @builder, build_dir: @build_dir, pins: @builder.sources.fetch("musl-ruby").merge("ruby" => @builder.sources.fetch("ruby")),
         series: @builder.platform.name, openssl_target: "linux-#{ARCHES.fetch(@builder.platform.name)}",
-        ldflags: ["-static-libgcc", *Hardening::RUBY_LINK.fetch(:musl)].join(" "), make_options: RubyBuild::Relocatable::PIE)
+        ldflags: ["-static-libgcc", *Hardening::RUBY_LINK.fetch(:musl)].join(" "), make_options: RubyBuild::Relocatable::PIE,
+        library_paths: [*(gmp.prefix if gmp?)], gmp: gmp?)
     end
 
     # The bundled gems of the source RubyBuild built Ruby from, which

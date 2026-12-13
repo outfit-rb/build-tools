@@ -15,6 +15,13 @@ class RubyBuilder
       finish(stage)
       check_embedder(stage)
       check_ca_order(stage)
+      check_gmp(stage)
+    end
+
+    # Fails unless the ruby at +stage+ uses GMP where the license map has
+    # it hold GMP, and only there (Gmp.check).
+    def check_gmp(stage)
+      Gmp.check(@builder, File.join(stage, "bin", "ruby"), held: Gmp.held?(@builder.platform.name, opt_in: @builder.opt_in?))
     end
 
     # Fails unless a program that embeds the ruby at +stage+, compiled

@@ -91,9 +91,10 @@ class RubyBuilder
     # gives each path as its programs read it: the builder itself
     # (RubyBuilder#run and #path), or an Msys2. +make_options+ are
     # variables make takes beside the Makefile's, when it builds and when
-    # it installs.
+    # it installs. With +gmp+, one of +library_paths+ holds GMP, which
+    # Ruby's configure then finds and links (Gmp).
     def initialize(builder:, build_dir:, pins:, openssl_target:, series: nil, openssl_options: [], options: [], ldflags: "-static-libgcc",
-      library_paths: [], env: {}, bundle: nil, library: Relocatable, runner: builder, make_options: []
+      library_paths: [], env: {}, bundle: nil, library: Relocatable, runner: builder, make_options: [], gmp: false
     )
       @builder = builder
       @build_dir = build_dir
@@ -109,6 +110,7 @@ class RubyBuilder
       @library = library
       @runner = runner
       @make_options = make_options
+      @gmp = gmp
     end
 
     # Builds the libraries and Ruby, installs Ruby into +prefix+, and
@@ -152,7 +154,7 @@ class RubyBuilder
         "--with-libyaml-dir=#{deps}",
         "--with-libffi-dir=#{deps}",
         "--with-zlib-dir=#{deps}",
-        "--without-gmp",
+        *("--without-gmp" unless @gmp),
         *(@library_paths.empty? ? [] : ["CPPFLAGS=#{@library_paths.map { |path| "-I#{File.join(path, 'include')}" }.join(' ')}"]),
         *ldflags_option,
       ]

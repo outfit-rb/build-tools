@@ -33,6 +33,8 @@ class RubyArchiveTest < Minitest::Test
     def fetch(url, _sha256)
       File.basename(url)
     end
+
+    def path(file) = file
   end
 
   def archive(platform, work, commands = Commands.new)
@@ -105,6 +107,103 @@ class RubyArchiveTest < Minitest::Test
         assert_equal ["patchelf", "--force-rpath", "--set-rpath", "$ORIGIN/../lib", File.join(prefix, "bin", "ruby")], commands.ran.first
         assert_equal count, commands.ran.size
       end
+    end
+  end
+
+  # An opt-in ruby's Ruby links GMP where the license map lists GMP for
+  # it, from the prefix GMP's build makes, and configure looks for it
+  # there; every other Ruby is configured without GMP.
+  def test_an_opt_in_ruby_links_gmp_where_the_map_lists_it
+    Dir.mktmpdir do |dir|
+      linux = archive("x86_64-linux", dir, Commands.new(opt_in: true))
+      gmp = File.join(linux.build_dir, "gmp-prefix")
+      options = linux.ruby_build(linux.libraries).configure_options("/prefix", "/deps")
+
+      assert_equal [linux.xcrypt, gmp], linux.libraries
+      assert_includes linux.outputs, "gmp-prefix"
+      refute_includes options, "--without-gmp"
+      assert_includes options, "CPPFLAGS=-I#{linux.xcrypt}/include -I#{gmp}/include"
+      [archive("x86_64-linux", dir), archive("arm64-darwin", dir), archive("aarch64-linux", dir, Commands.new(opt_in: true))].each do |without|
+        refute_includes without.outputs, "gmp-prefix"
+        assert_includes without.ruby_build(without.libraries).configure_options("/prefix", "/deps"), "--without-gmp"
+      end
+    end
+  end
+
+  # The Ruby names GMP's pinned version as Integer::GMP_VERSION where it
+  # links GMP, and has no such constant where it doesn't: configure
+  # leaves GMP out, and says nothing, when it can't link it.
+  def test_the_build_fails_unless_ruby_uses_gmp_where_it_links_it
+    answers = Class.new(Commands) do
+      attr_accessor :answer
+
+      def capture(*) = answer
+    end
+    opt_in = answers.new(opt_in: true)
+    default = answers.new
+    linux = archive("x86_64-linux", "work", opt_in)
+
+    opt_in.answer = "GMP #{SOURCES.dig('gmp', 'version')}"
+    linux.check_gmp("bin/ruby")
+    opt_in.answer = "none"
+    error = assert_raises(RuntimeError) { linux.check_gmp("bin/ruby") }
+    assert_equal "bin/ruby has none for Integer::GMP_VERSION, not GMP #{SOURCES.dig('gmp', 'version')}", error.message
+    default.answer = "none"
+    archive("x86_64-linux", "work", default).check_gmp("bin/ruby")
+    default.answer = "GMP #{SOURCES.dig('gmp', 'version')}"
+    assert_raises(RuntimeError) { archive("x86_64-linux", "work", default).check_gmp("bin/ruby") }
+  end
+
+  # On macOS, libruby and GMP are each named by their @rpath in every file
+  # that links them, libruby finds GMP beside it, bin/ruby finds libruby
+  # in lib/, and each changed file is signed again.
+  def test_a_macs_libraries_are_named_by_their_rpath
+    Dir.mktmpdir do |prefix|
+      lib = File.join(prefix, "lib")
+      FileUtils.mkdir_p(File.join(lib, "ruby", "4.1.0", "arm64-darwin25"))
+      %w[libruby.4.1.dylib libgmp.10.dylib ruby/4.1.0/arm64-darwin25/zlib.bundle].each { |name| FileUtils.touch(File.join(lib, name)) }
+      File.symlink("libruby.4.1.dylib", File.join(lib, "libruby.dylib"))
+      ruby, libruby, gmp = File.join(prefix, "bin", "ruby"), File.join(lib, "libruby.4.1.dylib"), File.join(lib, "libgmp.10.dylib")
+      names = { libruby => "/built/lib/libruby.4.1.dylib", gmp => "/built/gmp/lib/libgmp.10.dylib" }
+      links = { ruby => [libruby], libruby => [gmp], gmp => [], File.join(lib, "ruby", "4.1.0", "arm64-darwin25", "zlib.bundle") => [libruby] }
+      commands = Class.new(Commands) do
+        define_method(:capture) do |_tool, flag, path|
+          (flag == "-D") ? "#{path}:\n#{names.fetch(path)}\n" : links.fetch(path).map { |each| names.fetch(each) }.join("\n")
+        end
+      end.new
+      archive("arm64-darwin", "work", commands).use_rpath(prefix)
+
+      assert_includes commands.ran, ["install_name_tool", "-id", "@rpath/libgmp.10.dylib", gmp]
+      assert_includes commands.ran, ["install_name_tool", "-change", "/built/gmp/lib/libgmp.10.dylib", "@rpath/libgmp.10.dylib", libruby]
+      assert_includes commands.ran, ["install_name_tool", "-change", "/built/lib/libruby.4.1.dylib", "@rpath/libruby.4.1.dylib", ruby]
+      assert_includes commands.ran, ["install_name_tool", "-add_rpath", "@loader_path", libruby]
+      assert_equal [libruby, gmp, ruby, File.join(lib, "ruby", "4.1.0", "arm64-darwin25", "zlib.bundle")].sort,
+        commands.ran.select { |command| command.first == "codesign" }.map(&:last).sort
+    end
+  end
+
+  # GMP builds for a family's generic processor, as a shared library
+  # alone, and on x86_64 picks its code for the processor as it loads.
+  def test_gmp_builds_shared_for_every_processor_of_the_family
+    Dir.mktmpdir do |dir|
+      commands = Commands.new(opt_in: true)
+      commands.define_singleton_method(:platform) { Outfit::Platform.find("x86_64-linux") }
+      gmp = RubyBuilder::Gmp.new(builder: commands, build_dir: dir)
+
+      assert_equal File.join(dir, "gmp-prefix"), gmp.build
+      ran = commands.ran.map { |command| command.reject { |word| word.is_a?(Hash) } }
+      assert_equal [
+        "./configure",
+        "--prefix=#{dir}/gmp-prefix",
+        "--build=x86_64-pc-linux-gnu",
+        "--host=x86_64-pc-linux-gnu",
+        "--enable-shared",
+        "--disable-static",
+        "--enable-fat",
+        "CC=gcc -std=gnu17",
+      ], ran[1]
+      assert_includes ran, ["make", "-j#{Etc.nprocessors}", "check"]
+      assert_equal ["make", "install"], ran.last
     end
   end
 
@@ -210,6 +309,7 @@ class RubyArchiveTest < Minitest::Test
       files = {
         "bin/ruby" => Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "ruby (revision #{RubySourcePin.revision}) #{rust} GCC: (Ubuntu 11.4.0)"),
         "lib/libcrypt.so.2" => Binaries.elf(needed: %w[libc.so.6], payload: "XCRYPT_4.4\0yescrypt-ROMhash"),
+        "lib/libgmp.so.10" => Binaries.elf(needed: %w[libc.so.6], payload: "\x006.3.0\x00GNU MP: Cannot allocate memory"),
         "lib/ruby/4.1.0+5/x86_64-linux/openssl.so" => Binaries.elf(needed: %w[libc.so.6], payload: "OpenSSL #{openssl} /etc/pki/tls/certs/ca-bundle.crt"),
         "lib/ruby/4.1.0+5/set.rb" => "class Set; end\n",
         "libexec/cert.pem" => CaBundles.pinned,
@@ -220,16 +320,14 @@ class RubyArchiveTest < Minitest::Test
       end
       downloads = File.join(dir, "downloads")
       pretend = "pretend libxcrypt"
-      FileUtils.mkdir_p(File.join(downloads, Digest::SHA256.hexdigest(pretend)))
-      File.write(File.join(downloads, Digest::SHA256.hexdigest(pretend), "libxcrypt-pretend.tar.xz"), pretend)
+      pins = %w[libxcrypt gmp].to_h do |name|
+        bytes = "pretend #{name}"
+        FileUtils.mkdir_p(File.join(downloads, Digest::SHA256.hexdigest(bytes)))
+        File.write(File.join(downloads, Digest::SHA256.hexdigest(bytes), "#{name}-pretend.tar.xz"), bytes)
+        [name, { "version" => "1.0", "url" => "https://example.com/#{name}-pretend.tar.xz", "sha256" => Digest::SHA256.hexdigest(bytes) }]
+      end
       sources = File.join(dir, "sources.yml")
-      File.write(sources, {
-"libxcrypt" => {
-"version" => "1.0",
-"url" => "https://example.com/libxcrypt-pretend.tar.xz",
-"sha256" => Digest::SHA256.hexdigest(pretend),
-},
-}.to_yaml)
+      File.write(sources, pins.to_yaml)
       bundle = LicenseAudit::SourceBundle.new(platform: "x86_64-linux", sources:, downloads:, archive: true, opt_in: true)
 
       ruby.license(prefix, bundle:, readers: TestReaders.all)
@@ -237,6 +335,7 @@ class RubyArchiveTest < Minitest::Test
       text = File.read(File.join(prefix, "notices", "NOTICES.txt"))
       assert_equal "Outfit's build of Ruby in this archive", text.lines.first.chomp
       assert_includes text, "notices/sources/libxcrypt/"
+      assert_includes text, "notices/sources/gmp/"
       assert_equal "SPDX-2.3", JSON.parse(File.read(File.join(prefix, "notices", "sbom.spdx.json"))).fetch("spdxVersion")
       assert_equal pretend, File.read(File.join(prefix, "notices", "sources", "libxcrypt", "libxcrypt-pretend.tar.xz"))
 

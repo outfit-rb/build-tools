@@ -229,6 +229,7 @@ class LicenseAudit
       case entry.fetch("source")
       when "libxcrypt" then libxcrypt_text(pin)
       when "glibc" then glibc_text(pin, linked)
+      when "gmp" then gmp_text(pin)
       else raise "no build instructions for #{entry.fetch('source')}"
       end
     end
@@ -268,6 +269,11 @@ class LicenseAudit
         -B FOLDER after gcc, FOLDER being the folder that holds your Scrt1.o,
         crti.o, and crtn.o.
       BUILD
+    end
+
+    private def gmp_text(pin)
+      require_relative "../ruby_builder"
+      RubyBuilder::Gmp.build_text(@platform, pin, origin: origin.url)
     end
 
     private def libxcrypt_text(pin)

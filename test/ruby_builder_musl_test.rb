@@ -10,10 +10,13 @@ class RubyBuilderMuslTest < Minitest::Test
   class Builder
     attr_reader :ran, :platform
 
-    def initialize
+    def initialize(opt_in: false)
       @platform = Outfit::Platform.find("x86_64-linux-musl")
       @ran = []
+      @opt_in = opt_in
     end
+
+    def opt_in? = @opt_in
 
     def run(*command, **)
       @ran << command
@@ -60,11 +63,40 @@ class RubyBuilderMuslTest < Minitest::Test
     assert_equal "x86_64-linux-musl", RubyBuilder::Musl.new(builder:, build_dir: "work").ruby_build.instance_variable_get(:@series)
   end
 
+  # An opt-in musl ruby whose map lists GMP links it, and its libruby
+  # finds GMP beside it by its own RUNPATH, which musl's dynamic linker
+  # reads for the libraries libruby needs.
+  def test_an_opt_in_rubys_libruby_finds_gmp_beside_it
+    Dir.mktmpdir do |stage|
+      FileUtils.mkdir_p(File.join(stage, "lib"))
+      FileUtils.touch(File.join(stage, "lib", "libruby.so.4.1.0"))
+      File.symlink("libruby.so.4.1.0", File.join(stage, "lib", "libruby.so"))
+      builder = Builder.new(opt_in: true)
+      builder.define_singleton_method(:sources) { YAML.safe_load_file(File.join(RubyBuilder::ROOT, "inputs", "sources.yml")) }
+      musl = RubyBuilder::Musl.new(builder:, build_dir: stage)
+
+      musl.finish(stage)
+
+      assert_includes builder.ran, ["patchelf", "--set-rpath", "$ORIGIN", File.join(stage, "lib", "libruby.so.4.1.0")]
+      refute_includes musl.ruby_build.configure_options("/prefix", "/deps"), "--without-gmp"
+      default = Builder.new
+      default.define_singleton_method(:sources) { YAML.safe_load_file(File.join(RubyBuilder::ROOT, "inputs", "sources.yml")) }
+      assert_includes RubyBuilder::Musl.new(builder: default, build_dir: stage).ruby_build.configure_options("/prefix", "/deps"), "--without-gmp"
+    end
+  end
+
   # Series applies the patches with git, which the Alpine image the musl
   # rubies are built in lacks, so the build's packages include it.
   def test_the_alpine_build_installs_git_to_apply_the_patches
     script = File.read(File.join(RubyBuilder::ROOT, ".github", "scripts", "alpine-packages.sh"))
 
     assert_includes script[/^\s+build\) names="([^"]*)"/, 1].split, "git"
+  end
+
+  # GMP's configure runs m4, which the Alpine image lacks.
+  def test_the_alpine_build_installs_m4_for_gmp
+    script = File.read(File.join(RubyBuilder::ROOT, ".github", "scripts", "alpine-packages.sh"))
+
+    assert_includes script[/^\s+build\) names="([^"]*)"/, 1].split, "m4"
   end
 end

@@ -39,6 +39,7 @@ class RubyBuilder
         tasks/ruby_builder.rb
         tasks/ruby_builder/built_ruby.rb
         tasks/ruby_builder/ca_bundle.rb
+        tasks/ruby_builder/gmp.rb
         tasks/ruby_builder/linux.rb
         tasks/ruby_builder/mobile.rb
         tasks/ruby_builder/patches.rb
@@ -84,7 +85,8 @@ class RubyBuilder
     PINS = %w[ruby ruby-build musl-ruby manylinux manylinux-ruby almalinux-perl almalinux-10-perl].freeze
 
     # The pins only an opt-in ruby's Ruby reads: libxcrypt, which glibc
-    # Linux's links, and glibc, whose image aarch64-linux's is built in.
+    # Linux's links, and glibc, whose image aarch64-linux's is built in;
+    # and GMP's, where the license map has the ruby hold it (Gmp.held?).
     OPT_IN_PINS = %w[libxcrypt glibc].freeze
 
     # The pins under mobile in inputs/sources.yml that iOS's Ruby is
@@ -124,7 +126,8 @@ class RubyBuilder
     def self.pins(sources, platform, opt_in: false)
       return { "ruby" => sources["ruby"], **sources.fetch("mobile").slice(*IOS_LIBRARIES) } if platform.name == "ios"
 
-      [*PINS, *(OPT_IN_PINS if opt_in)].to_h { |name| [name, sources[name]] }
+      gmp = opt_in && Gmp.held?(platform.name, opt_in:)
+      [*PINS, *(OPT_IN_PINS if opt_in), *(Gmp::PIN if gmp)].to_h { |name| [name, sources[name]] }
     end
 
     # +builder+ is the RubyBuilder whose Ruby this is; +folder+ is where

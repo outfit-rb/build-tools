@@ -81,6 +81,14 @@ precedence = "override"
 SPDX-FileCopyrightText = "1991, 1999 Free Software Foundation, Inc."
 SPDX-License-Identifier = "LGPL-2.1-or-later"
 
+# GMP's own files, from the tarball of the gmp pin of inputs/sources.yml:
+# its README, AUTHORS, and the licenses it offers.
+[[annotations]]
+path = "inputs/notices/gmp/**"
+precedence = "override"
+SPDX-FileCopyrightText = "Free Software Foundation, Inc."
+SPDX-License-Identifier = "LGPL-3.0-or-later OR GPL-2.0-or-later"
+
 [[annotations]]
 path = "inputs/notices/libxcrypt/**"
 precedence = "override"

@@ -23,10 +23,17 @@ class RubyBuilder
       @built.check_extensions(stage)
       @built.check_embedder(stage)
       @built.check_ca_order(stage)
+      @built.check_gmp(stage)
     end
 
     def hardening_kind
       :windows
+    end
+
+    # The opt-in ruby holds GMP where the license map lists it for that
+    # ruby (Gmp.held?), and is otherwise the default ruby's files.
+    def opt_in_holds_more?
+      Gmp.held?(@builder.platform.name, opt_in: true)
     end
 
     # The programs Hardening reads: Ruby's console and GUI programs.

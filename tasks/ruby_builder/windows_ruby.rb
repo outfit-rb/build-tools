@@ -57,12 +57,15 @@ class RubyBuilder
       @msys2 = Msys2.new(builder:, build_dir:)
     end
 
-    # Builds the Ruby and returns the prefix it installed into.
+    # Builds the Ruby and returns the prefix it installed into. An opt-in
+    # ruby's Ruby links GMP where the license map lists it (Gmp.held?),
+    # whose DLL goes in bin/ beside Ruby's.
     def tree
       @msys2.install
       sources = @builder.sources
       pins = sources.fetch("musl-ruby").merge("ruby" => sources.fetch("ruby"))
       rust = install_rust
+      gmp.build if gmp?
       # --target gives rbconfig.rb a host_alias, which a gem that builds a
       # library for the Ruby's host reads before host (nokogiri's
       # extconf.rb); host alone is x64-w64-mingw32, which no config.sub
@@ -71,11 +74,25 @@ class RubyBuilder
       prefix = RubyBuild.new(builder: @builder, build_dir: ruby_build_dir, pins:, series: platform, openssl_target: OPENSSL_TARGETS.fetch(platform),
         openssl_options:,
         library: RubyBuild::Shared, runner: @msys2, bundle: BUNDLE, options: ["--target=#{@msys2.chost}", *CXX_OPTIONS.fetch(platform, []), *("--enable-zjit" if rust)],
-        env: rust ? { "PATH" => File.join(rust, "bin") } : {}, ldflags: [*("-static-libgcc" if platform == "x64-mingw-ucrt"), *Hardening::RUBY_LINK.fetch(:windows)].join(" ")).call
+        env: rust ? { "PATH" => File.join(rust, "bin") } : {}, ldflags: [*("-static-libgcc" if platform == "x64-mingw-ucrt"), *Hardening::RUBY_LINK.fetch(:windows)].join(" "),
+        library_paths: [*(gmp.prefix if gmp?)], gmp: gmp?).call
+      gmp.install(prefix) if gmp?
       forget_libraries(prefix)
       strip_debug(prefix)
       check_imports(prefix)
       prefix
+    end
+
+    # Whether the Ruby links GMP: an opt-in ruby's, where the license map
+    # lists it (Gmp.held?).
+    def gmp?
+      @builder.opt_in? && Gmp.held?(platform, opt_in: true)
+    end
+
+    # How GMP is built for the Ruby, in the MSYS2, into a prefix in the
+    # build folder.
+    def gmp
+      Gmp.new(builder: @builder, build_dir: ruby_build_dir, runner: @msys2)
     end
 
     # What Configure takes beyond the common options: ARM64's target
@@ -168,6 +185,12 @@ class RubyBuilder
     def check_ca_order(stage)
       CaOrder.new(File.join(@build_dir, "ca-order")).run(@builder, File.join(stage, "bin", "ruby.exe"), bundle: BUNDLE.call(stage), computer: false,
         env: outside(stage))
+    end
+
+    # Fails unless the ruby at +stage+, run as a computer without MSYS2
+    # runs it, uses GMP where it holds it, and only there (Gmp.check).
+    def check_gmp(stage)
+      Gmp.check(@builder, File.join(stage, "bin", "ruby.exe"), held: gmp?, env: outside(stage))
     end
 
     # The environment of a computer without MSYS2, with the ruby's bin,

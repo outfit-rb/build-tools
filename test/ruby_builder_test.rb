@@ -204,15 +204,17 @@ class RubyBuilderTest < Minitest::Test
   # that ruby's files, from the default ruby's archive: its recipe
   # builds the default ruby, or reuses it, and Ruby is compiled once.
   def test_an_opt_in_ruby_that_holds_what_the_default_holds_is_copied_from_the_default
-    darwin = Outfit::Platform.find("arm64-darwin")
-    opt_in = RubyBuilder.new(platform: darwin, opt_in: true)
+    musl = Outfit::Platform.find("aarch64-linux-musl")
+    opt_in = RubyBuilder.new(platform: musl, opt_in: true)
     recipe = opt_in.recipe
 
     assert_instance_of RubyBuilder::DefaultCopy, recipe
-    assert_equal ["arm64-darwin"], recipe.hosts
+    assert_equal ["aarch64-linux-musl"], recipe.hosts
     refute_predicate recipe.default, :opt_in?
-    assert_equal [darwin, opt_in.build_dir.delete_suffix("-optin")], [recipe.default.platform, recipe.default.build_dir]
-    assert_instance_of RubyBuilder::Darwin, RubyBuilder.new(platform: darwin).recipe
+    assert_equal [musl, opt_in.build_dir.delete_suffix("-optin")], [recipe.default.platform, recipe.default.build_dir]
+    assert_instance_of RubyBuilder::Musl, RubyBuilder.new(platform: musl).recipe
+    # The license map lists GMP for the macOS opt-in ruby, which holds more.
+    assert_instance_of RubyBuilder::Darwin, RubyBuilder.new(platform: Outfit::Platform.find("arm64-darwin"), opt_in: true).recipe
   end
 
   # glibc Linux's opt-in ruby holds libxcrypt, which its default ruby
@@ -299,14 +301,15 @@ class RubyBuilderTest < Minitest::Test
 
     assert_equal [*Outfit::Platform.names, "ios", "android"].sort, by_platform.keys.sort
     assert_includes by_platform.fetch("x86_64-linux"), "#{ruby}.x86_64_linux_optin.tar.gz"
-    assert_equal %W[#{ruby}.macos.notices.txt #{ruby}.macos.spdx.json #{ruby}.macos.tar.gz #{ruby}.macos_optin.notices.txt #{ruby}.macos_optin.spdx.json #{ruby}.macos_optin.tar.gz],
+    assert_equal %W[#{ruby}.macos.notices.txt #{ruby}.macos.spdx.json #{ruby}.macos.tar.gz #{ruby}.macos_optin.notices.txt #{ruby}.macos_optin.sources.tar.gz #{ruby}.macos_optin.spdx.json #{ruby}.macos_optin.tar.gz],
       by_platform.fetch("arm64-darwin")
     assert_equal RubyBuilder.release_assets, by_platform.values.flatten.sort
   end
 
   # glibc Linux's opt-in ruby ships an LGPL library, libxcrypt, so its
-  # releases carry its source; its default ruby, and macOS and musl Linux,
-  # ship none. Both Windows rubies hold Ruby's win32/win32.c and
+  # releases carry its source; and where the license map lists GMP for an
+  # opt-in ruby, as for x86_64-linux-musl's and macOS's, GMP's. A default
+  # ruby of Linux or macOS ships none. Both Windows rubies hold Ruby's win32/win32.c and
   # include/ruby/win32.h, under GPL-1.0-or-later OR Artistic-1.0-Perl,
   # whose source they carry. The phones'
   # rubies carry three each (test/mobile_ruby_test.rb).
@@ -314,9 +317,11 @@ class RubyBuilderTest < Minitest::Test
     assets = RubyBuilder.release_assets
     ruby = "ruby-#{builder('x86_64-linux').ruby_version}"
 
-    assert_equal 60, assets.size
+    assert_equal 62, assets.size
     assert_equal assets.sort, assets
     refute_includes assets, "#{ruby}.arm64_linux.sources.tar.gz"
+    %w[x86_64_linux_musl_optin macos_optin].each { |word| assert_includes assets, "#{ruby}.#{word}.sources.tar.gz" }
+    refute_includes assets, "#{ruby}.macos.sources.tar.gz"
     %w[x86_64_windows x86_64_windows_optin arm64_windows arm64_windows_optin].each { |word| assert_includes assets, "#{ruby}.#{word}.sources.tar.gz" }
     refute_includes assets, "#{ruby}.x86_64_linux_musl.sources.tar.gz"
     refute_includes assets, "#{ruby}.macos.sources.tar.gz"
@@ -328,7 +333,7 @@ class RubyBuilderTest < Minitest::Test
     assert_includes assets, "#{ruby}.x86_64_linux_musl_optin.tar.gz"
     assert_includes assets, "#{ruby}.x86_64_windows_optin.notices.txt"
     assert_includes assets, "#{ruby}.android_optin.spdx.json"
-    refute_includes assets, "#{ruby}.macos_optin.sources.tar.gz"
+    refute_includes assets, "#{ruby}.arm64_linux_musl_optin.sources.tar.gz"
   end
 
   # Every platform's opt-in ruby is published beside its default ruby,
@@ -992,6 +997,8 @@ class RubyBuilderTest < Minitest::Test
   # its series changes.
   class UnpackedMusl < Pinned
     Configured = Class.new(StandardError)
+
+    def opt_in? = false
 
     def initialize(sources, openssl: true)
       super(sources)

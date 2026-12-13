@@ -658,7 +658,7 @@ class LicenseAuditTest < Minitest::Test
     assert_includes text, "=== libxcrypt/COPYING.LIB"
     refute_includes text, "This app"
     refute_includes text, "sources.tar.gz"
-    assert_equal %w[libxcrypt], Dir.children(File.join(@tree, "notices/sources"))
+    assert_equal %w[gmp libxcrypt], Dir.children(File.join(@tree, "notices/sources")).sort
   end
 
   # A pin's move rewrites the entries inputs/upstreams.yml names by id,
@@ -1472,6 +1472,7 @@ class LicenseAuditTest < Minitest::Test
     sources = File.join(directory, "sources.yml")
     File.write(sources, {
       "libxcrypt" => { "version" => "4.5.2", **pin.call("libxcrypt-4.5.2.tar.xz") },
+      "gmp" => { "version" => "6.3.0", **pin.call("gmp-6.3.0.tar.xz") },
     }.to_yaml)
     LicenseAudit::SourceBundle.new(platform: "x86_64-linux", sources:, downloads:, archive:, opt_in: true, origin: ORIGIN)
   end
@@ -1581,6 +1582,15 @@ class LicenseAuditTest < Minitest::Test
       assert_includes readme, "  libxcrypt/"
       assert_includes readme, "Built at: #{ORIGIN.url}"
       assert_includes File.read(File.join(top, "libxcrypt/BUILD.txt")), "in the build at\n#{ORIGIN.url},"
+      assert_equal "pretend gmp-6.3.0.tar.xz", File.read(File.join(top, "gmp/gmp-6.3.0.tar.xz"))
+      gmp = File.read(File.join(top, "gmp/BUILD.txt"))
+      assert_includes gmp, "lib/libgmp.so.10 in Outfit's x86_64-linux opt-in ruby is GMP 6.3.0"
+      assert_includes gmp, "./configure --prefix=PREFIX --build=x86_64-pc-linux-gnu --host=x86_64-pc-linux-gnu --enable-shared --disable-static --enable-fat " \
+        "CC=\"gcc -std=gnu17\"\n"
+      assert_includes gmp, "copy\nPREFIX/lib/libgmp.so.10 over the ruby's lib/libgmp.so.10"
+      assert_path_exists File.join(top, "gmp/COPYING.LESSERv3")
+      assert_includes readme, "  gmp/  GMP, the GNU Multiple Precision Arithmetic Library, which backs Integer arithmetic on large numbers 6.3.0 " \
+        "(LGPL-3.0-or-later OR GPL-2.0-or-later)"
     end
   end
 
@@ -2060,6 +2070,19 @@ class LicenseAuditTest < Minitest::Test
     assert_empty audit_with([LINKED, LINKED_LGPL], signatures:).violations.map(&:to_s)
     unlisted = audit_with([LINKED, LINKED_LGPL.merge("embedded" => [{ "files" => ["tools/other"], "evidence" => "linked-lgpl 2.0" }])], signatures:)
     assert_includes rules(unlisted), ["static-copyleft", "tools/linked-program"]
+  end
+
+  # A library a map describes in one entry for each platform's file
+  # names, as GMP's, may hold its bytes in the shared library of any of
+  # those entries, which its signature lists.
+  def test_a_copyleft_librarys_bytes_may_be_in_each_of_its_entries_shared_library
+    write("tools/libshared.so", Binaries.elf(payload: "linked-lgpl 2.0"))
+    shared = LINKED_LGPL.merge("id" => "shared-lgpl-other", "kind" => "shared_library", "ships" => "tools/libshared.so",
+      "files" => ["tools/libshared.so"], "binaries" => ["tools/libshared.so"], "embedded" => [{ "files" => ["tools/libshared.so"], "evidence" => "linked-lgpl 2.0" }])
+    signature = { "component" => "shared-lgpl", "bytes" => ["linked-lgpl 2.0"] }
+
+    assert_includes rules(audit_with([shared], signatures: [signature])), ["static-copyleft", "tools/libshared.so"]
+    refute_includes rules(audit_with([shared], signatures: [signature.merge("also" => ["shared-lgpl-other"])])), ["static-copyleft", "tools/libshared.so"]
   end
 
   # The command's audit of this test's tree, with the pins and Ruby's

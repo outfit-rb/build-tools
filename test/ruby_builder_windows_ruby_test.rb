@@ -22,6 +22,7 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
 
     attr_reader :platform
 
+    def opt_in? = false
     def fetch(url, _sha256) = File.basename(url)
     def which(*tools) = tools.first
     def path(file) = file
@@ -329,7 +330,7 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
       built = Object.new
       built.define_singleton_method(:tree) { FileUtils.mkdir_p(File.join(dir, "tree")).first }
       built.define_singleton_method(:bundled_gems) { [] }
-      %i[add_dlls add_gem_libraries check_extensions check_embedder check_ca_order].each { |step| built.define_singleton_method(step) { |_stage| steps << step } }
+      %i[add_dlls add_gem_libraries check_extensions check_embedder check_ca_order check_gmp].each { |step| built.define_singleton_method(step) { |_stage| steps << step } }
       recipe = RubyBuilder::Windows.new(builder: Builder.new, build_dir: dir)
       recipe.define_singleton_method(:toolchain) { dir }
       recipe.define_singleton_method(:readers) { nil }
@@ -339,7 +340,7 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
 
       recipe.build(File.join(dir, "stage"))
 
-      assert_equal %i[add_dlls add_gem_libraries check_extensions check_embedder check_ca_order], steps
+      assert_equal %i[add_dlls add_gem_libraries check_extensions check_embedder check_ca_order check_gmp], steps
     ensure
       windows_ruby.alias_method(:new, :original_new)
       windows_ruby.remove_method(:original_new)

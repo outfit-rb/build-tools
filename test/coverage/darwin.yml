@@ -304,18 +304,18 @@ tasks/ruby.rake:
     missed: 0
 tasks/ruby_archive.rb:
   lines:
-    percent: 71.03
-    missed: 42
+    percent: 78.65
+    missed: 35
   branches:
-    percent: 48.27
+    percent: 48.52
     missed: 30
 tasks/ruby_builder.rb:
   lines:
-    percent: 84.44
+    percent: 84.51
     missed: 35
   branches:
-    percent: 70.31
-    missed: 19
+    percent: 71.87
+    missed: 18
 tasks/ruby_builder/android.rb:
   lines:
     percent: 49.64
@@ -325,14 +325,14 @@ tasks/ruby_builder/android.rb:
     missed: 15
 tasks/ruby_builder/built_ruby.rb:
   lines:
-    percent: 98.91
+    percent: 98.92
     missed: 1
   branches:
-    percent: 85.0
+    percent: 86.36
     missed: 3
 tasks/ruby_builder/darwin.rb:
   lines:
-    percent: 85.71
+    percent: 88.88
     missed: 1
   branches:
     percent: 100.0
@@ -395,10 +395,10 @@ tasks/ruby_builder/msys2.rb:
     missed: 2
 tasks/ruby_builder/musl.rb:
   lines:
-    percent: 93.1
+    percent: 95.0
     missed: 2
   branches:
-    percent: 50.0
+    percent: 80.0
     missed: 1
 tasks/ruby_builder/patches.rb:
   lines:
@@ -416,7 +416,7 @@ tasks/ruby_builder/recipe.rb:
     missed: 0
 tasks/ruby_builder/ruby_build.rb:
   lines:
-    percent: 90.47
+    percent: 90.69
     missed: 8
   branches:
     percent: 81.25
@@ -430,24 +430,24 @@ tasks/ruby_builder/ruby_description.rb:
     missed: 3
 tasks/ruby_builder/unix.rb:
   lines:
-    percent: 96.22
+    percent: 96.42
     missed: 2
   branches:
     percent: 100.0
     missed: 0
 tasks/ruby_builder/windows.rb:
   lines:
-    percent: 82.35
+    percent: 83.33
     missed: 9
   branches:
     percent: 37.5
     missed: 5
 tasks/ruby_builder/windows_ruby.rb:
   lines:
-    percent: 95.37
+    percent: 95.61
     missed: 5
   branches:
-    percent: 61.11
+    percent: 70.83
     missed: 7
 tasks/ruby_header.rb:
   lines:

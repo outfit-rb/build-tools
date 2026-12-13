@@ -524,6 +524,7 @@ require_relative "ruby_builder/patches"
 require_relative "ruby_builder/mobile"
 require_relative "ruby_builder/ios"
 require_relative "ruby_builder/android"
+require_relative "ruby_builder/gmp"
 
 if $PROGRAM_NAME == __FILE__
   platform = ARGV.first ? RubyBuilder.platform(ARGV.first) : Outfit::Platform.local
