@@ -24,6 +24,8 @@ a caller relies on.
 
 - The SBOM of each macOS and glibc Linux ruby that `rubies.yml` builds gives its `lib/libcrypto.a` jdx/ruby's BSD-2-Clause beside OpenSSL's Apache-2.0, since the OpenSSL compiled into that file holds the lookup of CA certificates that outfit-rb/patches' `openssl/3.5/system-default-cert-paths.patch` adapted from jdx/ruby. A caller's `licenses.yml` lists `"{prefix}lib/libcrypto.a"` among the `embedded` files of its entry `jdx-ruby-certificates`, as this repository's does.
 
+## [0.16.0] - 2026-12-13
+
 ### Changed
 
 - **Breaking:** the license audit of every ruby that `rubies.yml` builds fails when a patch of the platform's series holds another project's code, between `SPDX-SnippetBegin` and `SPDX-SnippetEnd`, unless an entry of the caller's `licenses.yml` that the ruby holds lists that patch, by its path in outfit-rb/patches, in its `patches`, under the snippet's license, with notices that carry each of the snippet's copyright lines. A caller's `licenses.yml` lists the `patches` of its entries `jdx-ruby-certificates` and `rv-ruby-certificates` as this repository's does, and maps the code of any other patch of its own that holds a snippet.
@@ -347,7 +349,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.15.4...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.16.0
 [0.15.4]: https://github.com/outfit-rb/build-tools/releases/tag/v0.15.4
 [0.15.3]: https://github.com/outfit-rb/build-tools/releases/tag/v0.15.3
 [0.15.2]: https://github.com/outfit-rb/build-tools/releases/tag/v0.15.2
