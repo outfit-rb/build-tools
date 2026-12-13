@@ -566,7 +566,7 @@ class LicenseAudit
   # new code fails until a person maps its license; and the map may name
   # no path LEGAL doesn't list, which would describe another Ruby.
   private def check_legal
-    listed = @legal.scan(/^\[(.+)\]$/).flatten.uniq
+    listed = Legal.new(@legal).paths
     named = @map.fetch("components").flat_map { |entry| entry.fetch("legal", []).flat_map { |part| part.fetch("paths") } }.uniq
     (listed - named).each { |path| violate("legal", "LEGAL", "Ruby's LEGAL lists #{path}, which no entry's legal in inputs/licenses.yml names") }
     (named - listed).each { |path| violate("legal", "LEGAL", "an entry's legal in inputs/licenses.yml names #{path}, which Ruby's LEGAL doesn't list") }
@@ -583,6 +583,7 @@ require_relative "license_audit/component"
 require_relative "license_audit/copyleft_text"
 require_relative "license_audit/failure"
 require_relative "license_audit/inventory"
+require_relative "license_audit/legal"
 require_relative "license_audit/origin"
 require_relative "license_audit/part"
 require_relative "license_audit/policy"
