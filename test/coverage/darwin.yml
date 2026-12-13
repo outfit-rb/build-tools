@@ -136,10 +136,10 @@ tasks/github_api.rb:
     missed: 0
 tasks/license_audit.rb:
   lines:
-    percent: 98.14
+    percent: 98.31
     missed: 5
   branches:
-    percent: 86.04
+    percent: 88.18
     missed: 12
 tasks/license_audit/cli.rb:
   lines:
@@ -185,7 +185,7 @@ tasks/license_audit/origin.rb:
     missed: 0
 tasks/license_audit/policy.rb:
   lines:
-    percent: 91.52
+    percent: 91.66
     missed: 5
   branches:
     percent: 76.92
@@ -311,10 +311,10 @@ tasks/ruby_archive.rb:
     missed: 33
 tasks/ruby_builder.rb:
   lines:
-    percent: 82.35
+    percent: 83.48
     missed: 36
   branches:
-    percent: 62.06
+    percent: 65.62
     missed: 22
 tasks/ruby_builder/android.rb:
   lines:
@@ -458,10 +458,10 @@ tasks/ruby_header.rb:
     missed: 4
 tasks/ruby_issues.rb:
   lines:
-    percent: 86.66
+    percent: 88.75
     missed: 8
   branches:
-    percent: 65.0
+    percent: 71.87
     missed: 7
 tasks/ruby_snapshot.rb:
   lines:
