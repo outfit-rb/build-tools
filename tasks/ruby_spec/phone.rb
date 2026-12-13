@@ -171,15 +171,16 @@ module RubySpec
     # run them.
     PLATFORMS = %w[ios android].freeze
 
-    # Checks +platform+'s ruby, which the build of the checkout at +root+
-    # left in tmp/ruby, on +device+, in the folder +work+, with Ruby's
-    # tarball from +downloads+: says on +out+ what the phone leaves out
-    # and what ruby/spec found (RubySpec.report), and returns the exit
-    # status. The device is closed however the run ends.
-    def self.check(platform, device:, root:, work:, downloads: DownloadCache.new, out: $stdout)
+    # Checks +platform+'s ruby, or with +opt_in+ its opt-in ruby, which
+    # the build of the checkout at +root+ left in tmp/ruby, on +device+,
+    # in the folder +work+, with Ruby's tarball from +downloads+: says on
+    # +out+ what the phone leaves out and what ruby/spec found
+    # (RubySpec.report), and returns the exit status. The device is
+    # closed however the run ends.
+    def self.check(platform, device:, root:, work:, downloads: DownloadCache.new, opt_in: false, out: $stdout)
       sources = YAML.safe_load_file(File.join(root, "inputs", "sources.yml"))
       FileUtils.rm_rf(work)
-      ruby = RubySpec.unpack(platform, sources, root:, work:)
+      ruby = RubySpec.unpack(platform, sources, root:, work:, opt_in:)
       specs = File.dirname(RubySpec.unpack_specs(sources.fetch("ruby"), work:, downloads:))
       left_out = LEFT_OUT.fetch(platform)
       results = begin

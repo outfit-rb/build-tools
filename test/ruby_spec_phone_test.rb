@@ -207,9 +207,16 @@ class RubySpecPhoneTest < Minitest::Test
       device = Device.new(results: RubySpec::DIRECTORIES.to_h { |directory| [directory, NOTHING_FAILED] })
       out = StringIO.new
 
+      FileUtils.mv(File.join(root, "pack", "ruby-ios"), File.join(root, "pack", "ruby-ios_optin"))
+      Outfit::Archive.pack(File.join(root, "pack", "ruby-ios_optin"), to: File.join(root, "tmp", "ruby", "ruby-#{version}.ios_optin.tar.gz"))
+      opt_in = Device.new(results: RubySpec::DIRECTORIES.to_h { |directory| [directory, NOTHING_FAILED] })
+
       status = RubySpec::Phone.check("ios", device:, root:, work: File.join(root, "work"), downloads: DownloadCache.new(downloads), out:)
+      RubySpec::Phone.check("ios", device: opt_in, root:, work: File.join(root, "work-optin"), downloads: DownloadCache.new(downloads), opt_in: true,
+        out: StringIO.new)
 
       assert_equal 0, status
+      assert_equal File.join(root, "work-optin", "ruby", "ruby-ios_optin"), opt_in.opened.first
       ruby, specs, opened_version = device.opened
       assert_equal [File.join(root, "work", "ruby", "ruby-ios"), version[/\A\d+\.\d+\.\d+/]], [ruby, opened_version]
       assert File.file?(File.join(specs, "mspec", "bin", "mspec-run"))
@@ -285,8 +292,39 @@ class RubySpecPhoneTest < Minitest::Test
     fake = Module.new
     fake.const_set(:PLATFORMS, RubySpec::Phone::PLATFORMS)
     fake.define_singleton_method(:device) { |platform, root:, work:| [:device, platform, work] }
-    fake.define_singleton_method(:check) { |platform, device:, root:, work:, out:| (checked << [platform, device, work]) && 1 }
+    fake.define_singleton_method(:check) { |platform, device:, root:, work:, opt_in:, out:| (checked << [platform, device, work, opt_in]) && 1 }
     assert_equal 1, RubySpec.main("android", opt_in: false, root: "/r", phone: fake, out:)
-    assert_equal [["android", [:device, "android", "/r/tmp/ruby-spec/android/device"], "/r/tmp/ruby-spec/android/check"]], checked
+    assert_equal 1, RubySpec.main("ios", opt_in: true, root: "/r", phone: fake, out:)
+    assert_equal [
+      ["android", [:device, "android", "/r/tmp/ruby-spec/android/device"], "/r/tmp/ruby-spec/android/check", false],
+      ["ios", [:device, "ios", "/r/tmp/ruby-spec/ios-optin/device"], "/r/tmp/ruby-spec/ios-optin/check", true],
+    ], checked
+  end
+
+  # A release's check runs ruby/spec on each ruby that holds its own
+  # files: the default ruby, and the opt-in ruby only where it holds more
+  # than the default ruby, phones and all; the worse status is the check's.
+  def test_a_release_checks_the_opt_in_ruby_only_where_it_holds_more
+    checked = []
+    main = lambda do |platform, opt_in:, root:|
+      checked << [platform, opt_in, root]
+      opt_in ? 1 : 0
+    end
+    ios = -> (platform) { platform == "ios" }
+
+    assert_equal 0, RubySpec.command(%w[x64-mingw-ucrt released], root: "/r", main:, holds_more: ios)
+    assert_equal 1, RubySpec.command(%w[ios released], root: "/r", main:, holds_more: ios)
+    assert_equal 1, RubySpec.command(%w[android optin], root: "/r", main:, holds_more: ios)
+    assert_equal 0, RubySpec.command(%w[android], root: "/r", main:, holds_more: ios)
+    assert_equal [["x64-mingw-ucrt", false, "/r"], ["ios", false, "/r"], ["ios", true, "/r"], ["android", true, "/r"], ["android", false, "/r"]], checked
+    assert_nil RubySpec.command(%w[android both], root: "/r", main:, holds_more: ios)
+    assert_nil RubySpec.command(%w[android optin more], root: "/r", main:, holds_more: ios)
+    assert_nil RubySpec.command([], root: "/r", main:, holds_more: ios)
+  end
+
+  # Whether an opt-in ruby holds more is its platform's recipe's answer.
+  def test_whether_an_opt_in_ruby_holds_more_is_its_recipes_answer
+    assert RubySpec.holds_more?("x86_64-linux")
+    refute RubySpec.holds_more?("x86_64-linux-musl")
   end
 end

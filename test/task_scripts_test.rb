@@ -131,7 +131,7 @@ class TaskScriptsTest < Minitest::Test
 
       assert_equal 1, status.exitstatus
       assert_equal "", out
-      assert_equal "usage: ruby tasks/ruby_spec.rb PLATFORM [optin]\n", err
+      assert_equal "usage: ruby tasks/ruby_spec.rb PLATFORM [optin|released]\n", err
     end
   end
 

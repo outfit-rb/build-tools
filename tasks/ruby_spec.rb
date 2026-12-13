@@ -29,9 +29,11 @@ require_relative "ruby_spec/phone_failures"
 # the ruby.
 #
 #   ruby tasks/ruby_spec.rb PLATFORM [optin]   # after ruby tasks/ruby_builder.rb PLATFORM [optin]
+#   ruby tasks/ruby_spec.rb PLATFORM released  # after building both
 #
 # checks PLATFORM's default ruby, or with optin its opt-in ruby, against
-# the same list.
+# the same list; with released, the default ruby, and the opt-in ruby
+# too where it holds more (RubySpec.command).
 module RubySpec
   # MSpec wrote no results Outfit can read.
   class Error < StandardError; end
@@ -142,10 +144,38 @@ module RubySpec
   def self.main(platform, opt_in:, root:, phone: Phone, desktop: method(:run), out: $stdout)
     work = File.join(root, "tmp", "ruby-spec", opt_in ? "#{platform}-optin" : platform)
     if phone::PLATFORMS.include?(platform)
-      return phone.check(platform, device: phone.device(platform, root:, work: File.join(work, "device")), root:, work: File.join(work, "check"), out:)
+      return phone.check(platform, device: phone.device(platform, root:, work: File.join(work, "device")), root:, work: File.join(work, "check"), opt_in:,
+        out:)
     end
 
     report(platform, desktop.call(platform, root:, work:, opt_in:), FAILING.fetch(platform, {}), out:)
+  end
+
+  # What the command line +arguments+ name: a platform's default ruby
+  # with PLATFORM, its opt-in ruby with PLATFORM optin, and with PLATFORM
+  # released each ruby a release publishes for it that is built from
+  # files of its own: the default ruby, and the opt-in ruby where it
+  # holds more than the default ruby (+holds_more+, RubySpec.holds_more?).
+  # Any other opt-in ruby is the default ruby's files
+  # (RubyBuilder::DefaultCopy), which the default ruby's check covers.
+  # Checks each with +main+ (RubySpec.main) from the checkout at +root+,
+  # and returns the worse exit status, or nil for arguments it can't
+  # read.
+  def self.command(arguments, root:, main: method(:main), holds_more: method(:holds_more?))
+    platform, kind = arguments
+    return nil unless platform && arguments.size <= 2 && KINDS.include?(kind)
+
+    kinds = { "optin" => [true], "released" => [false, *(true if holds_more.call(platform))] }.fetch(kind, [false])
+    kinds.map { |opt_in| main.call(platform, opt_in:, root:) }.max
+  end
+
+  # The words the command takes after a platform, nil being none.
+  KINDS = [nil, "optin", "released"].freeze
+
+  # Whether +platform+'s opt-in ruby holds more than its default ruby, as
+  # the platform's recipe says (RubyBuilder::Recipe#opt_in_holds_more?).
+  def self.holds_more?(platform)
+    RubyBuilder.new(platform: RubyBuilder.platform(platform)).recipe.opt_in_holds_more?
   end
 
   # Where MSpec's temporary folder goes: under +tmp+ when the computer
@@ -216,7 +246,6 @@ end
 require_relative "ruby_spec/phone"
 
 if $PROGRAM_NAME == __FILE__
-  platform, kind = ARGV
-  abort "usage: ruby tasks/ruby_spec.rb PLATFORM [optin]" unless platform && [nil, "optin"].include?(kind)
-  exit RubySpec.main(platform, opt_in: kind == "optin", root: File.expand_path("..", __dir__))
+  status = RubySpec.command(ARGV, root: File.expand_path("..", __dir__)) or abort "usage: ruby tasks/ruby_spec.rb PLATFORM [optin|released]"
+  exit status
 end
