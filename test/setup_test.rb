@@ -124,6 +124,13 @@ class SetupTest < Minitest::Test
     assert_equal "+ mise install\nmise ruby@4.1.0-preview1 install\n", @out.string
   end
 
+  def test_a_command_that_writes_several_lines_is_announced_once_before_the_first
+    recorder = Recorder.new(output: { MISSING => ["ruby 4.1.0 (missing)\n"], MISE_INSTALL => ["installing a\n", "installing b\n"] })
+
+    assert_equal 0, run_setup(runner: recorder)
+    assert_equal "+ mise install\ninstalling a\ninstalling b\n", @out.string
+  end
+
   def test_the_docs_are_built_quietly_and_shown_only_when_they_fail
     run_setup(runner: Recorder.new(output: { RDOC => ["Parsing sources...\n"] }))
 
@@ -221,6 +228,24 @@ class SetupTest < Minitest::Test
       first.flock(File::LOCK_UN)
       second.join
     end
+  end
+
+  # The command is a program started with an environment, in a folder,
+  # with its standard error on the same stream as its output and no
+  # input a person could be asked for.
+  def test_the_runner_hands_the_block_each_line_a_command_writes_and_answers_its_exit_status
+    script = [
+      'puts "out " + ENV.fetch("SETUP_PROBE")',
+      '$stderr.puts "err in " + File.basename(Dir.pwd)',
+      'puts "stdin " + $stdin.read.inspect',
+      "exit 3",
+    ].join("; ")
+    lines = []
+
+    status = Setup::Runner.new.call([RbConfig.ruby, "-e", script], env: { "SETUP_PROBE" => "seen" }, chdir: @cache) { |line| lines << line }
+
+    assert_equal 3, status
+    assert_equal ["err in #{File.basename(@cache)}", "out seen", 'stdin ""'], lines.map(&:chomp).sort
   end
 
   def test_the_lock_is_in_the_cache_folder_the_tools_use

@@ -479,11 +479,11 @@ tasks/ruby_spec.rb:
     missed: 6
 tasks/setup.rb:
   lines:
-    percent: 97.33
-    missed: 2
+    percent: 100.0
+    missed: 0
   branches:
-    percent: 93.54
-    missed: 2
+    percent: 96.77
+    missed: 1
 tasks/steep.rake:
   lines:
     percent: 0.0
