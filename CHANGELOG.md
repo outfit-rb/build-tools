@@ -20,6 +20,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.15.2] - 2026-12-13
+
 ### Added
 
 - `rubies.yml` checks the iOS ruby and the Android ruby with all of ruby/spec before a release holds them, as it checks every other platform's ruby: each in an app built from the ruby, the iOS ruby on the iOS Simulator of the runtime that the pinned Xcode brings, and the Android ruby on Android's emulator of Android 17 for x86_64. An example that fails there without a reason in the check's list fails the platform's job, and with `report-failures` leaves that platform's ruby out of the release, as on the other platforms. The iOS job takes some 5 minutes longer, and the Android job some 2 minutes once the download cache holds the emulator, its system image, and the SDK's tools, about 1.5 GB, which the Android job's first run downloads. A caller declares nothing new: what runs the check is pinned in outfit-rb/build-tools, not in a caller's `pins`.
@@ -325,7 +327,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.15.1...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.15.2...HEAD
+[0.15.2]: https://github.com/outfit-rb/build-tools/releases/tag/v0.15.2
 [0.15.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.15.1
 [0.15.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.15.0
 [0.14.2]: https://github.com/outfit-rb/build-tools/releases/tag/v0.14.2
