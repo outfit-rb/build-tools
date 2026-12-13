@@ -13,21 +13,38 @@ require "rbconfig"
 module TaskScript
   ROOT = File.expand_path("../..", __dir__)
 
-  # Starts SimpleCov in the process, from the folder of .simplecov.
-  MEASURING = File.expand_path("task_script_coverage.rb", __dir__)
+  # Sets the process up, and starts SimpleCov in it when the run measures
+  # coverage (task_script_preload.rb).
+  PRELOAD = File.expand_path("task_script_preload.rb", __dir__)
 
-  # The variable that gives the process the name of its result.
+  # The variable that gives the process the name of its result, when it
+  # measures coverage.
   RESULT_NAME = "OUTFIT_TASK_SCRIPT_RESULT"
 
-  # Runs the task +name+ (such as "pin_check.rb") with +arguments+, +stdin+
+  # The variable that gives the process the PATH of the test.
+  PATH = "OUTFIT_TASK_SCRIPT_PATH"
+
+  # Runs the task +name+ (such as "pin_check.rb", in tasks, or +folder+) with +arguments+, +stdin+
   # as its standard input, and +env+ added to its environment, in the
   # folder +chdir+, and returns its output, its error output, and its
   # Process::Status.
-  def self.run(name, *arguments, stdin: "", env: {}, chdir: ROOT)
-    result = "#{name} #{Digest::SHA1.hexdigest([arguments, stdin, env, chdir].inspect)[0, 8]}"
-    options = measuring? ? ["-r#{MEASURING}"] : []
-    Open3.capture3({ RESULT_NAME => result }.merge(env), RbConfig.ruby, *options, File.join(ROOT, "tasks", name), *arguments, stdin_data: stdin, chdir:)
+  def self.run(name, *arguments, stdin: "", env: {}, chdir: ROOT, folder: "tasks")
+    start(File.join(ROOT, folder, name), [], arguments, stdin:, env:, chdir:)
   end
+
+  # Runs rake as a caller does, on the Rakefile +rakefile+ with +arguments+,
+  # and returns what Rake wrote, and how it ended, as TaskScript.run does.
+  def self.rake(*arguments, rakefile: File.join(ROOT, "Rakefile"), env: {}, chdir: ROOT)
+    start(Gem.bin_path("rake", "rake"), ["-f", rakefile], arguments, env:, chdir:)
+  end
+
+  def self.start(program, before, arguments, env:, chdir:, stdin: "")
+    result = "#{File.basename(program)} #{Digest::SHA1.hexdigest([before, arguments, stdin, env, chdir].inspect)[0, 8]}"
+    given = env.slice("PATH").transform_keys { PATH }
+    given[RESULT_NAME] = result if measuring?
+    Open3.capture3(given.merge(env), RbConfig.ruby, "-r#{PRELOAD}", program, *before, *arguments, stdin_data: stdin, chdir:)
+  end
+  private_class_method :start
 
   # Whether the run of the tests this is in measures coverage. When it
   # first does, it forgets the results an earlier run left, which would

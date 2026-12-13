@@ -31,8 +31,8 @@
     missed: 5
 Rakefile:
   lines:
-    percent: 0.0
-    missed: 7
+    percent: 100.0
+    missed: 0
   branches:
     percent: 100.0
     missed: 0
@@ -115,8 +115,8 @@ lib/outfit/ruby_contents.rb:
     missed: 0
 tasks/check.rake:
   lines:
-    percent: 0.0
-    missed: 33
+    percent: 6.06
+    missed: 31
   branches:
     percent: 0.0
     missed: 18
@@ -213,8 +213,8 @@ tasks/license_audit/violation.rb:
     missed: 0
 tasks/lint.rake:
   lines:
-    percent: 0.0
-    missed: 60
+    percent: 65.0
+    missed: 21
   branches:
     percent: 0.0
     missed: 12
@@ -297,11 +297,11 @@ tasks/release_files.rb:
     missed: 1
 tasks/ruby.rake:
   lines:
-    percent: 0.0
-    missed: 5
+    percent: 100.0
+    missed: 0
   branches:
-    percent: 0.0
-    missed: 2
+    percent: 100.0
+    missed: 0
 tasks/ruby_archive.rb:
   lines:
     percent: 70.62
@@ -486,18 +486,18 @@ tasks/setup.rb:
     missed: 0
 tasks/steep.rake:
   lines:
-    percent: 0.0
-    missed: 17
+    percent: 100.0
+    missed: 0
   branches:
     percent: 100.0
     missed: 0
 tasks/test.rake:
   lines:
-    percent: 0.0
-    missed: 19
+    percent: 68.42
+    missed: 6
   branches:
-    percent: 0.0
-    missed: 4
+    percent: 50.0
+    missed: 2
 tasks/tools_pin.rb:
   lines:
     percent: 78.4
