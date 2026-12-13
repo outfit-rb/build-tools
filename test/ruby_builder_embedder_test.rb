@@ -114,6 +114,23 @@ class RubyBuilderEmbedderTest < Minitest::Test
     end
   end
 
+  # A macOS or Linux ruby's build runs its bin/ruby to show that its
+  # OpenSSL takes the file in a variable first, then the computer's first
+  # file, and the ruby's libexec/cert.pem where the computer has none.
+  def test_a_unix_ruby_build_shows_the_order_it_takes_ca_certificates_in
+    Dir.mktmpdir do |dir|
+      stage = File.join(dir, "stage")
+      builder = Builder.new
+      order = RubyBuilder::CaOrder.new(File.join(dir, "ca-order"))
+
+      RubyBuilder::Linux.new(builder:, build_dir: dir).check_ca_order(stage)
+
+      bundle = File.join(stage, "libexec", "cert.pem")
+      expected = RubyBuilder::CaOrder::KINDS.map { |kind| [File.join(stage, "bin", "ruby"), *order.launch(kind, bundle:, computer: true).last] }
+      assert_equal expected, builder.runs.map { |run| run.fetch(:command) }
+    end
+  end
+
   # The check comes last in a Unix recipe's build, once the ruby's files
   # are where they ship from.
   def test_a_unix_ruby_is_checked_after_it_is_finished
@@ -123,10 +140,11 @@ class RubyBuilderEmbedderTest < Minitest::Test
     recipe.define_singleton_method(:copy_ruby) { |_stage| steps << :copy }
     recipe.define_singleton_method(:finish) { |_stage| steps << :finish }
     recipe.define_singleton_method(:check_embedder) { |stage| steps << [:check, stage] }
+    recipe.define_singleton_method(:check_ca_order) { |stage| steps << [:order, stage] }
 
     recipe.build("/work/stage")
 
-    assert_equal [:unpack, :copy, :finish, [:check, "/work/stage"]], steps
+    assert_equal [:unpack, :copy, :finish, [:check, "/work/stage"], [:order, "/work/stage"]], steps
   end
 
   # Records each command, and answers llvm-nm and llvm-readelf as the NDK's

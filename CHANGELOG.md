@@ -23,6 +23,7 @@ a caller relies on.
 
 ### Changed
 
+- **Breaking:** the build of each macOS, Linux, and Windows ruby in `rubies.yml` runs the ruby's `bin/ruby` three times, with `SSL_CERT_FILE` set, with `SSL_CERT_DIR` set, and with neither, and the iOS and Android checks run the same in the app before ruby/spec. Each fails unless the ruby's OpenSSL trusts by default the file or folder that the variable names, or else, on every platform but iOS and Windows, the first of the computer's CA certificate files that the process can read, or else the ruby's own file. The iOS check also fails when the app trusts a certificate of the computer's files that the ruby's file lacks, since an app in the Simulator can read the Mac's files and an app on an iPhone can't. A caller's `patches` needs outfit-rb/patches at 15d4018 or a later commit, whose series follow that order; at an earlier commit the musl Linux, Android, iOS, and Windows rubies fail.
 - With outfit-rb/patches at 15d4018 or a later commit, the rubies that `rubies.yml` builds hold jdx/ruby's code where they held rv-ruby's: its lookup of CA certificates in the musl Linux and Android rubies' `openssl.rb` and openssl extension, and its fallback on the ruby's CA certificates in the iOS and Windows rubies' `openssl.rb`. A caller's `licenses.yml` lists it as this repository's does, in `jdx-ruby-certificates` for macOS, Linux, and Android and in `jdx-ruby-bundled-cert-file` for iOS and Windows, with no `rv-ruby-certificates`, and its `notices/` needs no `rv-ruby/`.
 
 ## [0.17.8] - 2026-12-13

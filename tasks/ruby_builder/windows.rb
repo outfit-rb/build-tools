@@ -22,6 +22,7 @@ class RubyBuilder
       @built.add_gem_libraries(stage)
       @built.check_extensions(stage)
       @built.check_embedder(stage)
+      @built.check_ca_order(stage)
     end
 
     def hardening_kind

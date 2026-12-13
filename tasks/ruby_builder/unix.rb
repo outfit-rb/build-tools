@@ -14,6 +14,7 @@ class RubyBuilder
       copy_ruby(stage)
       finish(stage)
       check_embedder(stage)
+      check_ca_order(stage)
     end
 
     # Fails unless a program that embeds the ruby at +stage+, compiled
@@ -26,6 +27,13 @@ class RubyBuilder
       lib = File.join(stage, "lib")
       @builder.run(@builder.cc, *Embedder.include_options(stage), embedder.write, "-L#{lib}", "-lruby", "-Wl,-rpath,#{lib}", "-o", embedder.program)
       embedder.run(@builder)
+    end
+
+    # Fails unless the ruby at +stage+ takes its CA certificates in the
+    # order every ruby does (CaOrder), the computer's files first.
+    def check_ca_order(stage)
+      CaOrder.new(File.join(@build_dir, "ca-order")).run(@builder, File.join(stage, "bin", "ruby"), bundle: File.join(stage, "libexec", "cert.pem"),
+        computer: true)
     end
 
     # Ruby's bin/ruby, with the libruby it loads, which Hardening reads

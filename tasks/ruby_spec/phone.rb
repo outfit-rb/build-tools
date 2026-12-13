@@ -140,6 +140,33 @@ module RubySpec
       text.empty? ? "(nothing)" : text.lines.last(OUTPUT_LINES).join
     end
 
+    # The longest one launch of RubyBuilder::CaOrder::SCRIPT may take, in
+    # seconds.
+    CA_ORDER_SECONDS = 300
+
+    # Raises unless the app's OpenSSL on +device+ takes its CA certificates
+    # in the order every ruby's does (RubyBuilder::CaOrder), with one launch
+    # of the app for each of the order's runs, and says on +out+ what each
+    # found. The ruby's own file is its libexec/cert.pem; on Android the
+    # ruby looks at the computer's files first, and on iOS at none of them,
+    # since an app on an iPhone can't read them and an app in the
+    # Simulator reads the Mac's.
+    def self.check_ca_order(platform, device, out: $stdout)
+      order = RubyBuilder::CaOrder.new(File.join(device.folder, "ca-order"), script: File.join(device.folder, "ca-order.rb"))
+      device.write("ca-order.rb", RubyBuilder::CaOrder::SCRIPT)
+      bundle = File.join(File.dirname(File.dirname(device.ruby)), "libexec", "cert.pem")
+      RubyBuilder::CaOrder::KINDS.each do |kind|
+        env, arguments = order.launch(kind, bundle:, computer: platform != "ios")
+        device.write("environment", env.compact.map { |name, value| "#{name}=#{value}\n" }.join)
+        device.write("arguments", arguments.map { |word| "#{word}\n" }.join)
+        status = device.launch(CA_ORDER_SECONDS)
+        output = device.read("output.txt")
+        raise Error, "#{platform}'s OpenSSL takes its CA certificates out of order: #{ended(status)}, and its output ended:\n#{tail(output)}" unless status&.zero?
+
+        out.puts "#{platform}: #{output.to_s.lines.last}"
+      end
+    end
+
     # The phones whose rubies run only in an app, and the devices that
     # run them.
     PLATFORMS = %w[ios android].freeze
@@ -157,6 +184,7 @@ module RubySpec
       left_out = LEFT_OUT.fetch(platform)
       results = begin
         device.open(ruby, specs, version: sources.fetch("ruby").fetch("version")[/\A\d+\.\d+\.\d+/])
+        check_ca_order(platform, device, out:)
         run(device, left_out)
       ensure
         device.close

@@ -299,6 +299,28 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
     end
   end
 
+  # The build of each Windows ruby runs its ruby.exe as a computer without
+  # MSYS2 runs it, with the ruby's bin on PATH, to show that its OpenSSL
+  # takes the file in a variable first and the ruby's own file otherwise,
+  # since Windows keeps none of the computer's files that the order names.
+  def test_each_windows_ruby_shows_the_order_it_takes_ca_certificates_in
+    Dir.mktmpdir do |dir|
+      builder = EnvironmentBuilder.new(platform: "x64-mingw-ucrt")
+      stage = File.join(dir, "stage")
+      make_windows_ruby(stage, "x64-mingw-ucrt")
+      order = RubyBuilder::CaOrder.new(File.join(dir, "ca-order"))
+
+      windows_ruby(dir, builder).check_ca_order(stage)
+
+      bundle = File.join(stage, "lib", "ruby", "4.1.0+5", "etc", "ssl", "cert.pem")
+      expected = RubyBuilder::CaOrder::KINDS.map { |kind| order.launch(kind, bundle:, computer: false).last.unshift(File.join(stage, "bin", "ruby.exe")) }
+      assert_equal expected, builder.runs.map { |run| run.fetch(:command) }
+      outside = RubyBuilder::MiniatureExtension.environment
+      assert_equal [File.join(stage, "bin"), outside.fetch("PATH")].join(File::PATH_SEPARATOR), builder.runs.first.fetch(:env).fetch("PATH")
+      assert_equal File.read(File.join(dir, "ca-order", "script.rb")), RubyBuilder::CaOrder::SCRIPT
+    end
+  end
+
   # The program is checked last, once the ruby's tree holds everything
   # it ships.
   def test_a_windows_ruby_is_checked_after_its_extensions
@@ -307,7 +329,7 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
       built = Object.new
       built.define_singleton_method(:tree) { FileUtils.mkdir_p(File.join(dir, "tree")).first }
       built.define_singleton_method(:bundled_gems) { [] }
-      %i[add_dlls add_gem_libraries check_extensions check_embedder].each { |step| built.define_singleton_method(step) { |_stage| steps << step } }
+      %i[add_dlls add_gem_libraries check_extensions check_embedder check_ca_order].each { |step| built.define_singleton_method(step) { |_stage| steps << step } }
       recipe = RubyBuilder::Windows.new(builder: Builder.new, build_dir: dir)
       recipe.define_singleton_method(:toolchain) { dir }
       recipe.define_singleton_method(:readers) { nil }
@@ -317,7 +339,7 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
 
       recipe.build(File.join(dir, "stage"))
 
-      assert_equal %i[add_dlls add_gem_libraries check_extensions check_embedder], steps
+      assert_equal %i[add_dlls add_gem_libraries check_extensions check_embedder check_ca_order], steps
     ensure
       windows_ruby.alias_method(:new, :original_new)
       windows_ruby.remove_method(:original_new)

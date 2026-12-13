@@ -158,8 +158,23 @@ class RubyBuilder
       lib = File.join(stage, "lib")
       @msys2.run(COMPILERS.fetch(platform), *Embedder.include_options(stage), embedder.write, "-L#{lib}", "-l#{ruby_library(lib)}",
         "-o", embedder.program, chdir: File.dirname(embedder.program))
+      embedder.run(@builder, outside(stage))
+    end
+
+    # Fails unless the ruby at +stage+, run as a computer without MSYS2
+    # runs it, takes its CA certificates in the order every ruby does
+    # (CaOrder): on Windows, which keeps none of the computer's files that
+    # the order names, the ruby's own file.
+    def check_ca_order(stage)
+      CaOrder.new(File.join(@build_dir, "ca-order")).run(@builder, File.join(stage, "bin", "ruby.exe"), bundle: BUNDLE.call(stage), computer: false,
+        env: outside(stage))
+    end
+
+    # The environment of a computer without MSYS2, with the ruby's bin,
+    # which holds Ruby's DLL, first on PATH.
+    private def outside(stage)
       outside = MiniatureExtension.environment
-      embedder.run(@builder, outside.merge("PATH" => [File.join(stage, "bin"), outside.fetch("PATH")].join(File::PATH_SEPARATOR)))
+      outside.merge("PATH" => [File.join(stage, "bin"), outside.fetch("PATH")].join(File::PATH_SEPARATOR))
     end
 
     # The name a program links Ruby's DLL by, from its import library in
@@ -252,7 +267,7 @@ class RubyBuilder
     # Where the Ruby at a prefix keeps its CA bundle:
     # lib/ruby/ABI/etc/ssl/cert.pem (to which installed.yml's Windows
     # delivery adds an authority), where the Windows series' openssl.rb
-    # points OpenSSL unless SSL_CERT_FILE names another, and never in
+    # points OpenSSL unless SSL_CERT_FILE or SSL_CERT_DIR is set, and never in
     # OpenSSL's compiled-in folder (Shared), which an app run without an
     # installer does not have.
     BUNDLE = lambda do |prefix|

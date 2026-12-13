@@ -50,10 +50,17 @@ class RubySpecPhoneTest < Minitest::Test
 
     def launch(seconds)
       words = @files.fetch("arguments").lines(chomp: true)
+      return ca_order(words, seconds) if words.first == "/app/files/ca-order.rb"
+
       directory = words[words.index("-o") + 2]
       @launches << [directory, seconds, @files.fetch("arguments"), @files.fetch("environment")]
       @files["#{directory}.yml"] = @results[directory] if @results.key?(directory)
       @statuses.fetch(directory, 0)
+    end
+
+    private def ca_order(words, seconds)
+      @launches << [:ca_order, words[1], seconds, @files.fetch("environment")]
+      @statuses.fetch("ca-order", 0)
     end
   end
 
@@ -150,6 +157,42 @@ class RubySpecPhoneTest < Minitest::Test
   end
 
   # The check unpacks the phone's ruby the build left and ruby/spec from
+  # Before ruby/spec, the app runs the script that shows the order its
+  # OpenSSL takes CA certificates in, once for each of the order's runs,
+  # with the ruby's libexec/cert.pem as its own file: on iOS looking at
+  # none of the computer's files, and on Android at those first.
+  def test_the_app_shows_the_order_its_openssl_takes_ca_certificates_in
+    { "ios" => "bundle", "android" => "computer" }.each do |platform, looks|
+      device = Device.new(output: "OpenSSL trusts /app/ruby/libexec/cert.pem\n")
+      out = StringIO.new
+
+      RubySpec::Phone.check_ca_order(platform, device, out:)
+
+      assert_equal RubyBuilder::CaOrder::SCRIPT, device.files.fetch("ca-order.rb")
+      assert_equal [
+        [:ca_order, "default", 300, ""],
+        [:ca_order, "file", 300, "SSL_CERT_FILE=/app/files/ca-order/named.pem\n"],
+        [:ca_order, "folder", 300, "SSL_CERT_DIR=/app/files/ca-order/certs\n"],
+      ], device.launches
+      assert_equal ["folder", "/app/ruby/libexec/cert.pem", looks, "/app/files/ca-order"], device.files.fetch("arguments").lines(chomp: true)[1, 4]
+      assert_equal "#{platform}: OpenSSL trusts /app/ruby/libexec/cert.pem\n" * 3, out.string
+    end
+  end
+
+  def test_an_app_whose_openssl_takes_ca_certificates_out_of_order_fails_the_check
+    device = Device.new(statuses: { "ca-order" => 1 }, output: "OpenSSL trusts /CN=Apple, of the computer's files\n")
+
+    error = assert_raises(RubySpec::Error) { RubySpec::Phone.check_ca_order("ios", device, out: StringIO.new) }
+
+    assert_equal "ios's OpenSSL takes its CA certificates out of order: the app's Ruby exited with 1, and its output ended:\n" \
+      "OpenSSL trusts /CN=Apple, of the computer's files\n", error.message
+    assert_equal 1, device.launches.size
+
+    ended = Device.new(statuses: { "ca-order" => nil })
+    error = assert_raises(RubySpec::Error) { RubySpec::Phone.check_ca_order("android", ended, out: StringIO.new) }
+    assert_includes error.message, "android's OpenSSL takes its CA certificates out of order: the app ended without an exit status"
+  end
+
   # Ruby's tarball, opens the device on them, and reports as the
   # desktops' check does; the device is closed however the run ends.
   def test_the_check_runs_the_phones_ruby_on_its_device_and_reports
@@ -171,6 +214,7 @@ class RubySpecPhoneTest < Minitest::Test
       assert_equal [File.join(root, "work", "ruby", "ruby-ios"), version[/\A\d+\.\d+\.\d+/]], [ruby, opened_version]
       assert File.file?(File.join(specs, "mspec", "bin", "mspec-run"))
       assert device.closed
+      assert_equal [:ca_order] * 3, device.launches.first(3).map(&:first)
       assert_includes out.string, "left out on ios: core/process/daemon_spec.rb"
       assert_includes out.string, "ruby/spec on the ios ruby:\n  command_line: 13 files"
     end

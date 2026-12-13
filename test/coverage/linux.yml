@@ -311,7 +311,7 @@ tasks/ruby_archive.rb:
     missed: 31
 tasks/ruby_builder.rb:
   lines:
-    percent: 83.92
+    percent: 84.0
     missed: 36
   branches:
     percent: 68.75
@@ -430,14 +430,14 @@ tasks/ruby_builder/ruby_description.rb:
     missed: 3
 tasks/ruby_builder/unix.rb:
   lines:
-    percent: 96.0
+    percent: 96.22
     missed: 2
   branches:
     percent: 100.0
     missed: 0
 tasks/ruby_builder/windows.rb:
   lines:
-    percent: 82.0
+    percent: 82.35
     missed: 9
   branches:
     percent: 37.5
