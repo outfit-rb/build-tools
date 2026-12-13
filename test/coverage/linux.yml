@@ -353,8 +353,8 @@ tasks/ruby_builder/hardening.rb:
     missed: 24
 tasks/ruby_builder/ios.rb:
   lines:
-    percent: 47.1
-    missed: 64
+    percent: 47.93
+    missed: 63
   branches:
     percent: 31.81
     missed: 15
@@ -472,10 +472,10 @@ tasks/ruby_snapshot.rb:
     missed: 3
 tasks/ruby_spec.rb:
   lines:
-    percent: 72.0
-    missed: 21
+    percent: 82.92
+    missed: 14
   branches:
-    percent: 66.66
+    percent: 72.72
     missed: 6
 tasks/setup.rb:
   lines:

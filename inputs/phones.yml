@@ -1,0 +1,57 @@
+# What checks the phone rubies with all of ruby/spec, each inside an
+# app (RubySpec::Phone): the iOS Simulator and Android's emulator, and
+# the tools that build and install the app. No ruby holds any of it, so
+# a caller's pins never take its place, and no ruby's key reads it
+# (RubyBuilder::Key::LEFT_OUT). Nothing moves these pins: a person moves
+# each, with its SHA-256.
+#
+# The iOS Simulator comes with the Xcode that inputs/sources.yml pins
+# (mobile.xcode), and Apple publishes no download of it to pin, so it is
+# chosen by the version of its runtime and the device it simulates: the
+# runtime that Xcode brings on GitHub's macos-26 runners, and an
+# iPhone 17, which that runtime simulates there (actions/runner-images,
+# images/macos/macos-26-arm64-Readme.md, "Xcode" and "Installed
+# Simulators", image 20261130.0538.1).
+ios:
+  runtime: "26.5"
+  device: iPhone 17
+
+# Android's emulator, the system image it boots, and the SDK's tools
+# that build, sign, and install the app, from Google's SDK repository
+# (https://dl.google.com/android/repository/repository2-3.xml, and
+# sys-img/android/sys-img2-3.xml for the image), each on its stable
+# channel, by the SHA-256 of the file as downloaded when it was pinned;
+# the repository gives only a SHA-1, which each file matched. The image
+# is Android 17's, API level 37, without Google's apps, for x86_64, the
+# one architecture GitHub's Linux runners emulate with KVM. apksigner
+# runs on Java, so a JRE comes too: Eclipse Temurin's, from Adoptium's
+# releases, by the SHA-256 Adoptium's API gives. Each tool is pinned for
+# the computer that runs it, as the NDK is.
+android:
+  api: 37
+  image:
+    version: android-37.0 default x86_64 r6
+    url: https://dl.google.com/android/repository/sys-img/android/x86_64-37.0_r06.zip
+    sha256: a80ad9f0f8b487df146df1c1412ee4744ba95dde471b601843b8039616be28d2
+  platform:
+    version: android-37.0 r2
+    url: https://dl.google.com/android/repository/platform-37.0_r02.zip
+    sha256: 840b23e827f96e64aea4c89a1194aac3dc5f6bad37edb231c5c795d890330e8d
+  hosts:
+    x86_64-linux:
+      emulator:
+        version: 37.3.10
+        url: https://dl.google.com/android/repository/emulator-linux_x64-16970787.zip
+        sha256: a4405349d8a9c52136ab7861e5331dc40e85574bd91cb8889a298a2ff4c52e26
+      platform-tools:
+        version: 37.0.3
+        url: https://dl.google.com/android/repository/platform-tools_r37.0.3-linux.zip
+        sha256: 214548146cadb2ca3508143d8a1d4be4c59de5bb837253e3ede89ed74cf450d1
+      build-tools:
+        version: 37.0.0
+        url: https://dl.google.com/android/repository/build-tools_r37_linux.zip
+        sha256: 01af179347cbcd9c208b7f8171f7b21f6dd1d2f85bcd15e88caa51d5d7b86060
+      jre:
+        version: 21.0.13.1+2
+        url: https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jre_x64_linux_hotspot_21.0.13.1_2.tar.gz
+        sha256: 18f44fab9065217f3ba61d0eef8a7b5f3c3713aa7293001b0d4ac10ede3850f0

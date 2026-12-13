@@ -1,0 +1,219 @@
+# frozen_string_literal: true
+
+require "fileutils"
+require "json"
+require "tmpdir"
+
+module RubySpec
+  module Phone
+    # The iOS Simulator, as a device Phone runs ruby/spec on: an app made
+    # of the iOS ruby's Simulator slice, installed on a simulated iPhone
+    # that the check creates, boots, and deletes, all with Xcode's simctl.
+    #
+    # The app is made as an app's build makes one from the ruby's
+    # XCFramework (RubyBuilder::IOS): OutfittedRuby.framework in its
+    # Frameworks folder, each extension a framework of its own beside it,
+    # under the name the slice's outfit.links gives, with a link at the
+    # extension's path under lib/ruby, where Ruby requires it from, and the
+    # slice's Ruby, headers, and CA certificates in the app's bundle. Its
+    # program is app.c, compiled with Xcode's compiler for the Simulator,
+    # and every bundle is signed ad hoc, as Xcode signs an app for the
+    # Simulator. The Simulator keeps the app's data container in a folder
+    # of the Mac's, so ruby/spec goes there, and each launch's files are
+    # read there, with no tool in between.
+    class Simulator
+      # What iOS knows the app by, and its program's name.
+      NAME = "RubySpec"
+      IDENTIFIER = "#{RubyBuilder::Mobile::IDENTIFIER}.#{NAME}".freeze
+
+      # The XCFramework's slice for the Simulator.
+      SLICE = "ios-arm64-simulator"
+
+      # The platform the Simulator's bundles are for (CFBundleSupportedPlatforms).
+      PLATFORM = "iPhoneSimulator"
+
+      # MSpec's configuration for the app (ios.mspec).
+      CONFIGURATION = File.join(__dir__, "ios.mspec")
+
+      attr_reader :folder
+
+      # A Simulator of the runtime of iOS +runtime+ (a version, such as
+      # 26.5) simulating +device+ (such as iPhone 17), whose app is made
+      # in +work+, with commands run by +shell+ (Shell).
+      def initialize(shell:, work:, runtime:, device:)
+        @shell = shell
+        @work = work
+        @runtime = runtime
+        @device = device
+      end
+
+      # Makes the app from the ruby unpacked in the folder +ruby+, boots a
+      # new simulator, installs the app, and puts ruby/spec from the folder
+      # +specs+ (with ruby/ and mspec/) in the app's data container, with
+      # the C API specs' extensions compiled (CApi) beside it.
+      def open(ruby, specs, version:)
+        app = make_app(File.join(ruby, "OutfittedRuby.xcframework", SLICE))
+        @udid = @shell.capture("xcrun", "simctl", "create", "outfit-ruby-spec-#{Process.pid}", device_type, runtime_identifier).strip
+        @shell.run("xcrun", "simctl", "boot", @udid)
+        @shell.run("xcrun", "simctl", "bootstatus", @udid, "-b")
+        @shell.run("xcrun", "simctl", "install", @udid, app)
+        @bundle = container("app")
+        @folder = container("data")
+        FileUtils.cp_r(specs, File.join(@folder, "spec"))
+        CApi.new(File.join(@folder, "spec"), version:, extension: "bundle").compile { |source, output| compile_extension(source, output) }
+        FileUtils.cp(CONFIGURATION, @folder)
+        @temporary = Dir.mktmpdir("rs", "/tmp")
+      end
+
+      # Shuts the simulator down and deletes it.
+      def close
+        return unless @udid
+
+        @shell.run("xcrun", "simctl", "shutdown", @udid)
+        @shell.run("xcrun", "simctl", "delete", @udid)
+        FileUtils.rm_rf(Array(@temporary))
+      end
+
+      def specs
+        File.join(@folder, "spec", "ruby")
+      end
+
+      def ruby
+        File.join(@bundle, "bin", "ruby")
+      end
+
+      def configuration
+        [File.join(@folder, File.basename(CONFIGURATION))]
+      end
+
+      # A folder under /tmp, which the Simulator's apps write to as the
+      # Mac's programs do: MSpec makes UNIX sockets there, whose paths hold
+      # at most 104 bytes, and the data container's path alone has some 150.
+      def temporary(directory)
+        File.join(@temporary, directory)
+      end
+
+      def write(name, text)
+        File.write(File.join(@folder, name), text)
+      end
+
+      def read(name)
+        path = File.join(@folder, name)
+        File.file?(path) ? File.read(path) : nil
+      end
+
+      # The Simulator's log of the app is os_log's, which holds nothing of
+      # Ruby's output.
+      def log
+        nil
+      end
+
+      # Launches the app, and waits for it with simctl, which returns once
+      # the app's process ends.
+      def launch(seconds)
+        File.delete(File.join(@folder, "status")) if File.file?(File.join(@folder, "status"))
+        pid = @shell.start("xcrun", "simctl", "launch", "--console-pty", "--terminate-running-process", @udid, IDENTIFIER)
+        @shell.run("xcrun", "simctl", "terminate", @udid, IDENTIFIER) unless @shell.finish(pid, seconds)
+        status = read("status")
+        status && Integer(status)
+      end
+
+      # The identifier of the runtime of iOS @runtime among those Xcode has.
+      private def runtime_identifier
+        runtimes = JSON.parse(@shell.capture("xcrun", "simctl", "list", "runtimes", "--json")).fetch("runtimes")
+        found = runtimes.find { |each| each["platform"] == "iOS" && each["version"] == @runtime && each["isAvailable"] }
+        found&.fetch("identifier") or
+          raise Shell::Failure, "Xcode has no iOS #{@runtime} Simulator runtime; it has #{runtimes.map { |each| each.fetch('name') }.join(', ')}"
+      end
+
+      # The identifier of the device type named @device.
+      private def device_type
+        types = JSON.parse(@shell.capture("xcrun", "simctl", "list", "devicetypes", "--json")).fetch("devicetypes")
+        types.find { |each| each["name"] == @device }&.fetch("identifier") or raise Shell::Failure, "Xcode simulates no #{@device}"
+      end
+
+      private def container(kind)
+        @shell.capture("xcrun", "simctl", "get_app_container", @udid, IDENTIFIER, kind).strip
+      end
+
+      # The app, made in the work folder from the XCFramework's +slice+.
+      private def make_app(slice)
+        app = File.join(@work, "#{NAME}.app")
+        FileUtils.rm_rf(app)
+        FileUtils.mkdir_p(File.join(app, "Frameworks"))
+        FileUtils.cp_r(File.join(slice, "OutfittedRuby.framework"), File.join(app, "Frameworks"))
+        %w[lib include libexec].each { |folder| FileUtils.cp_r(File.join(slice, folder), File.join(app, folder)) }
+        File.readlines(File.join(slice, RubyBuilder::IOS::LINKS), chomp: true).each { |line| link(app, *line.split("\t")) }
+        @shell.run(*compiler, "-I#{File.join(slice, 'OutfittedRuby.framework', 'Headers')}", "-F#{File.join(app, 'Frameworks')}", "-framework",
+          RubyBuilder::IOS::FRAMEWORK, "-Wl,-rpath,@executable_path/Frameworks", File.join(__dir__, "app.c"), "-o", File.join(app, NAME))
+        plist(Simulator.info, File.join(app, "Info.plist"))
+        Dir.glob(File.join(app, "Frameworks", "*.framework")).each { |framework| @shell.run("codesign", "--force", "--sign", "-", framework) }
+        @shell.run("codesign", "--force", "--sign", "-", app)
+        app
+      end
+
+      # Puts the library outfit.links names +name+ at +path+ in the app: a
+      # framework of the extension's file there, with a link to it in its
+      # place, or for Ruby's own library a link to OutfittedRuby.framework.
+      # An extension a gem installs twice has one name for both paths.
+      private def link(app, name, path)
+        target = File.join(app, path)
+        binary = File.join(app, "Frameworks", "#{name}.framework", name)
+        if name == RubyBuilder::IOS::FRAMEWORK || File.file?(binary)
+          FileUtils.rm_f(target)
+        else
+          FileUtils.mkdir_p(File.dirname(binary))
+          FileUtils.mv(target, binary)
+          plist(RubyBuilder::IOS.info(name, version: "1.0", platform: PLATFORM), File.join(File.dirname(binary), "Info.plist"))
+        end
+        FileUtils.mkdir_p(File.dirname(target))
+        File.symlink(Pathname.new(binary).relative_path_from(Pathname.new(File.dirname(target))).to_s, target)
+      end
+
+      # Compiles the C API spec +source+ into the dynamic library +output+,
+      # linked against OutfittedRuby, as configure links each extension on
+      # iOS (RubyBuilder::IOSCrossBuild, target_options).
+      private def compile_extension(source, output)
+        headers = File.join(@bundle, "Frameworks", "OutfittedRuby.framework", "Headers")
+        @shell.run(*compiler, "-dynamiclib", "-I#{headers}", "-I#{File.dirname(source)}", "-F#{File.join(@bundle, 'Frameworks')}", "-framework",
+          RubyBuilder::IOS::FRAMEWORK, source, "-o", output)
+      end
+
+      private def compiler
+        sdk = @shell.capture("xcrun", "--sdk", "iphonesimulator", "--show-sdk-path").strip
+        [
+          @shell.capture("xcrun", "--sdk", "iphonesimulator", "--find", "clang").strip,
+          "-target",
+          "arm64-apple-ios#{RubyBuilder::Mobile::IOS_MINIMUM}-simulator",
+          "-isysroot",
+          sdk,
+]
+      end
+
+      # Writes the Hash +info+ as the property list +path+, with plutil.
+      private def plist(info, path)
+        json = "#{path}.json"
+        File.write(json, JSON.generate(info))
+        @shell.run("plutil", "-convert", "xml1", "-o", path, json)
+        File.delete(json)
+      end
+
+      # The app's Info.plist: what installing it on the Simulator reads.
+      def self.info
+        {
+          "CFBundleExecutable" => NAME,
+          "CFBundleIdentifier" => IDENTIFIER,
+          "CFBundleInfoDictionaryVersion" => "6.0",
+          "CFBundleName" => NAME,
+          "CFBundlePackageType" => "APPL",
+          "CFBundleShortVersionString" => "1.0",
+          "CFBundleSupportedPlatforms" => [PLATFORM],
+          "CFBundleVersion" => "1",
+          "LSRequiresIPhoneOS" => true,
+          "MinimumOSVersion" => RubyBuilder::Mobile::IOS_MINIMUM,
+          "UIDeviceFamily" => [1, 2],
+        }
+      end
+    end
+  end
+end

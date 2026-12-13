@@ -1,0 +1,191 @@
+# frozen_string_literal: true
+
+require "json"
+require_relative "test_helper"
+require_relative "support/shell_recorder"
+require_relative "../tasks/ruby_spec"
+
+# The app the iOS ruby's ruby/spec runs in, and the simulator it runs
+# on, asserted on the files the app is made of and the commands that
+# would make and drive it: a recorder takes the place of xcrun, so no
+# simulator starts, and the test runs on every system.
+class RubySpecSimulatorTest < Minitest::Test
+  RUNTIMES = {
+"runtimes" => [
+  { "platform" => "iOS", "version" => "24.1", "isAvailable" => true, "identifier" => "iOS-24-1", "name" => "iOS 24.1" },
+  { "platform" => "iOS", "version" => "24.5", "isAvailable" => true, "identifier" => "iOS-24-5", "name" => "iOS 24.5" },
+  ],
+}.freeze
+
+  DEVICE_TYPES = { "devicetypes" => [{ "name" => "iPhone 17", "identifier" => "iPhone-17" }] }.freeze
+
+  SLICE_LIBRARY = "4.1.0/arm64-darwin"
+
+  def setup
+    @root = Dir.mktmpdir
+    @ruby = File.join(@root, "ruby")
+    @bundle = File.join(@root, "bundle")
+    @data = File.join(@root, "data")
+    [@bundle, @data].each { |folder| FileUtils.mkdir_p(folder) }
+    slice = File.join(@ruby, "OutfittedRuby.xcframework", "ios-arm64-simulator")
+    {
+      "OutfittedRuby.framework/OutfittedRuby" => "ruby",
+      "OutfittedRuby.framework/Headers/ruby.h" => "",
+      "lib/ruby/#{SLICE_LIBRARY}/openssl.bundle" => "openssl",
+      "lib/ruby/gems/4.1.0/gems/json-2.0/lib/json/ext/parser.bundle" => "parser",
+      "lib/ruby/gems/4.1.0/extensions/arm64-darwin/4.1.0/json-2.0/json/ext/parser.bundle" => "parser",
+      "include/ruby-4.1.0/ruby.h" => "",
+      "libexec/cert.pem" => "",
+      "outfit.links" => "OutfittedRuby\tlib/libruby.dylib\n" \
+        "outfittedrubyext.openssl.bundle\tlib/ruby/#{SLICE_LIBRARY}/openssl.bundle\n" \
+        "outfittedrubyext.json.ext.parser.bundle\tlib/ruby/gems/4.1.0/gems/json-2.0/lib/json/ext/parser.bundle\n" \
+        "outfittedrubyext.json.ext.parser.bundle\tlib/ruby/gems/4.1.0/extensions/arm64-darwin/4.1.0/json-2.0/json/ext/parser.bundle\n",
+    }.each { |path, text| write(File.join(slice, path), text) }
+    @specs = File.join(@root, "specs")
+    write(File.join(@specs, "ruby", "optional", "capi", "ext", "array_spec.c"), "")
+    write(File.join(@specs, "mspec", "bin", "mspec-run"), "")
+  end
+
+  def teardown
+    FileUtils.rm_rf(@root)
+  end
+
+  def write(path, text)
+    FileUtils.mkdir_p(File.dirname(path))
+    File.write(path, text)
+  end
+
+  def shell(**)
+    ShellRecorder.new({
+      %w[xcrun --sdk iphonesimulator --show-sdk-path] => "/sdk\n",
+      %w[xcrun --sdk iphonesimulator --find clang] => "/xcode/clang\n",
+      %w[xcrun simctl list runtimes] => JSON.generate(RUNTIMES),
+      %w[xcrun simctl list devicetypes] => JSON.generate(DEVICE_TYPES),
+      %w[xcrun simctl create] => "UDID\n",
+      %w[xcrun simctl get_app_container UDID org.setdef.outfit.RubySpec app] => "#{@bundle}\n",
+      %w[xcrun simctl get_app_container UDID org.setdef.outfit.RubySpec data] => "#{@data}\n",
+      # The compiler writes what it was told to.
+      %w[/xcode/clang] => -> (command) { File.write(command.last, "") },
+    }, **)
+  end
+
+  def simulator(shell, runtime: "24.5")
+    RubySpec::Phone::Simulator.new(shell:, work: File.join(@root, "work"), runtime:, device: "iPhone 17")
+  end
+
+  def opened(shell = self.shell)
+    device = simulator(shell)
+    device.open(@ruby, @specs, version: "4.1.0")
+    device
+  end
+
+  def app
+    File.join(@root, "work", "RubySpec.app")
+  end
+
+  # Each extension becomes a framework of its own, as an app's build
+  # makes it from outfit.links, with a link where Ruby requires it from;
+  # one a gem installs twice is one framework, and Ruby's library is the
+  # framework it is.
+  def test_the_app_holds_each_extension_as_a_framework_with_a_link_where_ruby_requires_it
+    opened
+
+    framework = File.join(app, "Frameworks", "outfittedrubyext.openssl.bundle.framework")
+    assert_equal "openssl", File.read(File.join(framework, "outfittedrubyext.openssl.bundle"))
+    assert_equal "../../../../Frameworks/outfittedrubyext.openssl.bundle.framework/outfittedrubyext.openssl.bundle",
+      File.readlink(File.join(app, "lib", "ruby", SLICE_LIBRARY, "openssl.bundle"))
+    parser = "outfittedrubyext.json.ext.parser.bundle.framework/outfittedrubyext.json.ext.parser.bundle"
+    assert(%w[gems/json-2.0/lib/json/ext extensions/arm64-darwin/4.1.0/json-2.0/json/ext].all? do |folder|
+      File.readlink(File.join(app, "lib", "ruby", "gems", "4.1.0", folder, "parser.bundle")).end_with?("Frameworks/#{parser}")
+    end)
+    assert_equal "../Frameworks/OutfittedRuby.framework/OutfittedRuby", File.readlink(File.join(app, "lib", "libruby.dylib"))
+    assert File.file?(File.join(app, "libexec", "cert.pem"))
+  end
+
+  def test_the_app_is_compiled_for_the_simulator_and_signed_and_installed_on_a_new_simulator_of_the_pinned_runtime
+    shell = self.shell
+    opened(shell)
+
+    compile = shell.commands.find { |command| command.last == File.join(app, "RubySpec") }
+    assert_equal ["/xcode/clang", "-target", "arm64-apple-ios15.0-simulator", "-isysroot", "/sdk"], compile.first(5)
+    assert_equal ["-o", File.join(app, "RubySpec")], compile.last(2)
+    assert shell.ran?("codesign", "--force", "--sign", "-", app)
+    assert shell.ran?("xcrun", "simctl", "create", "outfit-ruby-spec-#{Process.pid}", "iPhone-17", "iOS-24-5")
+    assert shell.ran?("xcrun", "simctl", "install", "UDID", app)
+  end
+
+  def test_the_specs_go_in_the_apps_data_with_the_c_api_extensions_compiled_against_the_installed_ruby
+    shell = self.shell
+    device = opened(shell)
+
+    assert File.file?(File.join(@data, "spec", "mspec", "bin", "mspec-run"))
+    assert_equal File.join(@data, "spec", "ruby"), device.specs
+    compile = shell.commands.find { |command| command.include?("-dynamiclib") }
+    assert_equal ["-o", File.join(@data, "spec", "ruby", "ext", "ruby", "4.1.0", "array_spec.bundle")], compile.last(2)
+    assert_includes compile, "-F#{File.join(@bundle, 'Frameworks')}"
+    assert_equal [File.join(@data, "ios.mspec")], device.configuration
+    assert File.file?(device.configuration.first)
+    assert_equal File.join(@bundle, "bin", "ruby"), device.ruby
+    assert_match %r{\A/tmp/rs.*/core\z}, device.temporary("core")
+  ensure
+    device&.close
+  end
+
+  def test_a_launch_waits_for_the_app_and_reads_the_status_it_wrote
+    device = opened(shell(on_start: -> (_) { File.write(File.join(@data, "status"), "1\n") }))
+    device.write("arguments", "-e\n")
+
+    assert_equal 1, device.launch(60)
+    assert_equal "-e\n", device.read("arguments")
+    assert_nil device.read("core.yml")
+    assert_nil device.log
+  end
+
+  def test_a_launch_that_doesnt_finish_is_ended_and_has_no_status
+    shell = self.shell(finishes: false)
+    device = opened(shell)
+    File.write(File.join(@data, "status"), "0\n")
+
+    assert_nil device.launch(60)
+    assert shell.ran?("xcrun", "simctl", "terminate", "UDID", "org.setdef.outfit.RubySpec")
+  end
+
+  def test_closing_shuts_the_simulator_down_and_deletes_it
+    shell = self.shell
+    opened(shell).close
+
+    assert shell.ran?("xcrun", "simctl", "shutdown", "UDID")
+    assert shell.ran?("xcrun", "simctl", "delete", "UDID")
+  end
+
+  def test_closing_a_simulator_never_created_does_nothing
+    shell = self.shell
+    simulator(shell).close
+
+    assert_empty shell.commands
+  end
+
+  def test_a_runtime_xcode_lacks_fails_with_the_runtimes_it_has
+    error = assert_raises(RubySpec::Phone::Shell::Failure) { simulator(shell, runtime: "27.0").open(@ruby, @specs, version: "4.1.0") }
+
+    assert_equal "Xcode has no iOS 27.0 Simulator runtime; it has iOS 24.1, iOS 24.5", error.message
+  end
+
+  def test_a_device_xcode_doesnt_simulate_fails
+    shell = ShellRecorder.new({
+      %w[xcrun simctl list runtimes] => JSON.generate(RUNTIMES),
+      %w[xcrun simctl list devicetypes] => JSON.generate({ "devicetypes" => [] }),
+    })
+
+    error = assert_raises(RubySpec::Phone::Shell::Failure) { simulator(shell).open(@ruby, @specs, version: "4.1.0") }
+
+    assert_equal "Xcode simulates no iPhone 17", error.message
+  end
+
+  def test_the_apps_info_names_its_program_and_the_simulator
+    info = RubySpec::Phone::Simulator.info
+
+    assert_equal ["RubySpec", "org.setdef.outfit.RubySpec", "APPL", ["iPhoneSimulator"], "15.0"],
+      info.values_at("CFBundleExecutable", "CFBundleIdentifier", "CFBundlePackageType", "CFBundleSupportedPlatforms", "MinimumOSVersion")
+  end
+end

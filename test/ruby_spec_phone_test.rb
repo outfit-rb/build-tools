@@ -1,0 +1,214 @@
+# frozen_string_literal: true
+
+require "stringio"
+require_relative "test_helper"
+require_relative "support/ruby_source_tarball"
+require_relative "../tasks/ruby_spec"
+
+# Running ruby/spec in the app on a phone, one launch for each
+# directory, against a device that keeps the app's files in memory and
+# answers each launch from a script, so no simulator or emulator starts.
+class RubySpecPhoneTest < Minitest::Test
+  # Stands in for a Simulator or an Emulator.
+  class Device
+    attr_reader :files, :launches
+
+    attr_reader :log, :opened, :closed
+
+    def initialize(results: {}, statuses: {}, output: "", log: nil)
+      @results = results
+      @statuses = statuses
+      @output = output
+      @log = log
+      @files = {}
+      @launches = []
+    end
+
+    def folder = "/app/files"
+    def specs = "/app/files/spec/ruby"
+    def ruby = "/app/ruby/bin/ruby"
+    def configuration = ["/app/files/ios.mspec"]
+    def temporary(directory) = "/tmp/rs/#{directory}"
+
+    def write(name, text)
+      @files[name] = text
+    end
+
+    def read(name)
+      return @output if name == "output.txt"
+
+      @files[name]
+    end
+
+    def open(ruby, specs, version:)
+      @opened = [ruby, specs, version]
+    end
+
+    def close
+      @closed = true
+    end
+
+    def launch(seconds)
+      words = @files.fetch("arguments").lines(chomp: true)
+      directory = words[words.index("-o") + 2]
+      @launches << [directory, seconds, @files.fetch("arguments"), @files.fetch("environment")]
+      @files["#{directory}.yml"] = @results[directory] if @results.key?(directory)
+      @statuses.fetch(directory, 0)
+    end
+  end
+
+  NOTHING_FAILED = "---\nexceptions:\ntime: 1.5\nfiles: 13\nexamples: 34\nexpectations: 35\nfailures: 0\nerrors: 0\ntagged: 0\n"
+
+  IOS = RubySpec::Phone::LeftOut.new(reason: "iOS lets no app start a program", files: ["command_line", "core/process/spawn_spec.rb"],
+    examples: ["Process.kill signals the process group"])
+
+  def test_the_app_runs_mspec_on_one_directory_as_a_desktop_does_with_what_the_phone_leaves_out
+    arguments = RubySpec::Phone.arguments("core", "/app/files/core.yml", [IOS], ["/app/files/ios.mspec"])
+
+    assert_equal [
+      "../mspec/bin/mspec-run",
+      "-B",
+      "default.mspec",
+      "-f",
+      "yaml",
+      "-o",
+      "/app/files/core.yml",
+      "core",
+      "-B",
+      "/app/files/ios.mspec",
+      "--timeout",
+      "300",
+      "-E",
+      "Process.kill signals the process group",
+      "^core/process/spawn_spec.rb",
+], arguments
+  end
+
+  def test_a_directory_left_out_whole_doesnt_run_and_finds_nothing
+    device = Device.new
+
+    result = RubySpec::Phone.run_directory(device, "command_line", [IOS])
+
+    assert_empty device.launches
+    assert_equal ["command_line", 0, 0, []], [result.directory, result.files, result.examples, result.failed]
+  end
+
+  def test_each_launch_gets_its_arguments_and_environment_and_hands_back_mspecs_results
+    device = Device.new(results: { "security" => NOTHING_FAILED })
+
+    result = RubySpec::Phone.run_directory(device, "security", [])
+
+    assert_equal 34, result.examples
+    directory, seconds, arguments, environment = device.launches.first
+    assert_equal ["security", 1800], [directory, seconds]
+    assert_equal "-C\n/app/files/spec/ruby\n../mspec/bin/mspec-run\n-B\ndefault.mspec\n-f\nyaml\n-o\n" \
+      "/app/files/security.yml\nsecurity\n-B\n/app/files/ios.mspec\n--timeout\n300\n", arguments
+    assert_equal "RUBY_EXE=/app/ruby/bin/ruby\nRUBY_FLAGS=\nSPEC_TEMP_DIR=/tmp/rs/security\n", environment
+  end
+
+  # A launch that leaves no results fails with how the app's Ruby ended
+  # and the end of what it wrote, which names an example that never
+  # ended, or the error that stopped MSpec.
+  def test_a_launch_with_no_results_says_how_the_app_ended_and_what_it_wrote
+    device = Device.new(statuses: { "core" => 2 }, output: "Example took longer than the configured timeout of 300.0s:\nIO.select waits\n")
+
+    result = RubySpec::Phone.run_directory(device, "core", [])
+
+    assert_equal ["core: MSpec's run"], result.failed
+    assert_equal "MSpec wrote no results for core; the app's Ruby exited with 2, and its output ended:\n" \
+      "Example took longer than the configured timeout of 300.0s:\nIO.select waits\n", result.messages.fetch("core: MSpec's run")
+  end
+
+  # An app that ended with a signal wrote no status; the system's log
+  # of its crash says why.
+  def test_a_launch_that_ended_without_a_status_gives_the_systems_log_of_the_crash
+    device = Device.new(statuses: { "core" => nil }, log: "F libc    : fdsan: failed to exchange ownership of file descriptor\n")
+
+    result = RubySpec::Phone.run_directory(device, "core", [])
+
+    assert_equal "MSpec wrote no results for core; the app ended without an exit status, or didn't finish within 1800 seconds, " \
+      "and its output ended:\n(nothing)\nThe system logged:\nF libc    : fdsan: failed to exchange ownership of file descriptor\n",
+      result.messages.fetch("core: MSpec's run")
+  end
+
+  def test_every_directory_runs_in_a_launch_of_its_own
+    device = Device.new(results: RubySpec::DIRECTORIES.to_h { |directory| [directory, NOTHING_FAILED] })
+
+    results = RubySpec::Phone.run(device, [])
+
+    assert_equal RubySpec::DIRECTORIES, results.map(&:directory)
+    assert_equal RubySpec::DIRECTORIES, device.launches.map(&:first)
+  end
+
+  def test_the_report_says_what_the_phone_leaves_out_and_why
+    out = StringIO.new
+
+    RubySpec::Phone.report_left_out("ios", [IOS], out:)
+
+    assert_equal "left out on ios: command_line, core/process/spawn_spec.rb, Process.kill signals the process group\n" \
+      "  since iOS lets no app start a program\n", out.string
+  end
+
+  # The check unpacks the phone's ruby the build left and ruby/spec from
+  # Ruby's tarball, opens the device on them, and reports as the
+  # desktops' check does; the device is closed however the run ends.
+  def test_the_check_runs_the_phones_ruby_on_its_device_and_reports
+    Dir.mktmpdir do |root|
+      sources, downloads = RubySourceTarball.write(root, { "spec/ruby/core/a_spec.rb" => "", "spec/mspec/bin/mspec-run" => "" })
+      FileUtils.mkdir_p(File.join(root, "inputs"))
+      FileUtils.cp(sources, File.join(root, "inputs", "sources.yml"))
+      version = YAML.safe_load_file(sources).dig("ruby", "version")
+      FileUtils.mkdir_p(File.join(root, "pack", "ruby-ios"))
+      FileUtils.mkdir_p(File.join(root, "tmp", "ruby"))
+      Outfit::Archive.pack(File.join(root, "pack", "ruby-ios"), to: File.join(root, "tmp", "ruby", "ruby-#{version}.ios.tar.gz"))
+      device = Device.new(results: RubySpec::DIRECTORIES.to_h { |directory| [directory, NOTHING_FAILED] })
+      out = StringIO.new
+
+      status = RubySpec::Phone.check("ios", device:, root:, work: File.join(root, "work"), downloads: DownloadCache.new(downloads), out:)
+
+      assert_equal 0, status
+      ruby, specs, opened_version = device.opened
+      assert_equal [File.join(root, "work", "ruby", "ruby-ios"), version[/\A\d+\.\d+\.\d+/]], [ruby, opened_version]
+      assert File.file?(File.join(specs, "mspec", "bin", "mspec-run"))
+      assert device.closed
+      assert_includes out.string, "left out on ios: core/process/daemon_spec.rb"
+      assert_includes out.string, "ruby/spec on the ios ruby:\n  command_line: 13 files"
+    end
+  end
+
+  def test_each_phone_has_its_device_as_inputs_phones_yml_pins_it
+    root = File.expand_path("..", __dir__)
+
+    simulator = RubySpec::Phone.device("ios", root:, work: "/w", env: {})
+    local = RubySpec::Phone.device("ios", root:, work: "/w", env: { "OUTFIT_IOS_RUNTIME" => "26.1" })
+    emulator = RubySpec::Phone.device("android", root:, work: "/w")
+
+    pins = YAML.safe_load_file(File.join(root, "inputs", "phones.yml")).fetch("ios")
+    assert_equal pins.values_at("runtime", "device"), [simulator.instance_variable_get(:@runtime), simulator.instance_variable_get(:@device)]
+    assert_equal "26.1", local.instance_variable_get(:@runtime)
+    assert_instance_of RubySpec::Phone::Emulator, emulator
+  end
+
+  # A phone's check runs in its app, and every other platform's with the
+  # desktops' check, each in its folder of tmp/ruby-spec.
+  def test_main_checks_a_phone_on_its_device_and_any_other_ruby_as_the_desktops_do
+    stub = Struct.new(:calls) do
+      def call(platform, root:, work:, opt_in:)
+        calls << [platform, root, work, opt_in]
+        [RubySpec::Result.parse("security", RubySpecPhoneTest::NOTHING_FAILED)]
+      end
+    end.new([])
+    out = StringIO.new
+
+    assert_equal 0, RubySpec.main("x86_64-linux", opt_in: true, root: "/r", phone: RubySpec::Phone, desktop: stub, out:)
+    assert_equal [["x86_64-linux", "/r", "/r/tmp/ruby-spec/x86_64-linux-optin", true]], stub.calls
+    assert_includes out.string, "ruby/spec on the x86_64-linux ruby:"
+    checked = []
+    fake = Module.new
+    fake.const_set(:PLATFORMS, RubySpec::Phone::PLATFORMS)
+    fake.define_singleton_method(:device) { |platform, root:, work:| [:device, platform, work] }
+    fake.define_singleton_method(:check) { |platform, device:, root:, work:, out:| (checked << [platform, device, work]) && 1 }
+    assert_equal 1, RubySpec.main("android", opt_in: false, root: "/r", phone: fake, out:)
+    assert_equal [["android", [:device, "android", "/r/tmp/ruby-spec/android/device"], "/r/tmp/ruby-spec/android/check"]], checked
+  end
+end

@@ -66,6 +66,15 @@ class RubyBuilderKeyTest < Minitest::Test
     assert_equal("its inputs changed since it was built", key.mismatch(recorded))
   end
 
+  # No ruby is built from what checks the phone rubies with ruby/spec.
+  def test_the_pins_of_the_phone_check_leave_the_key_as_it_was
+    write("inputs/phones.yml", "ios:\n  runtime: '26.5'\n")
+    recorded = key.to_json
+    write("inputs/phones.yml", "ios:\n  runtime: '27.0'\n")
+
+    assert_nil(key.mismatch(recorded))
+  end
+
   def test_a_changed_build_task_names_the_build_tasks
     recorded = key.to_json
     write("tasks/ruby_builder/linux.rb", "# linux, changed\n")

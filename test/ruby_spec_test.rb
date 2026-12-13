@@ -181,7 +181,7 @@ class RubySpecTest < Minitest::Test
   # failure a reason.
   def test_every_listed_failure_has_a_reason
     RubySpec::FAILING.each do |platform, failing|
-      assert_includes Outfit::Platform.names, platform
+      assert_includes [*Outfit::Platform.names, *RubySpec::Phone::PLATFORMS], platform
       failing.each do |example, reason|
         assert_includes RubySpec::DIRECTORIES, example[/\A\w+(?=: )/], example
         refute_empty reason.to_s.strip, example

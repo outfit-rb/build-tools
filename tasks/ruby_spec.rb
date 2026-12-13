@@ -7,6 +7,7 @@ require_relative "download_cache"
 require_relative "release_name"
 require_relative "../lib/outfit/archive"
 require_relative "../lib/outfit/platform"
+require_relative "ruby_spec/phone_failures"
 
 # Checks a ruby with all of ruby/spec, every directory, optional
 # included: ruby/spec is the specification of how a Ruby behaves, and a
@@ -45,7 +46,9 @@ module RubySpec
       "musl's syslog() logs nothing, not even to stderr under LOG_PERROR, for a priority with a bit outside the " \
       "facility and level (priority & ~0x3ff, in __vsyslog of src/misc/syslog.c, musl 1.2.6), and the example's " \
       "priority, 1337, has one",
-  }.freeze.then { |musl| { "x86_64-linux-musl" => musl, "aarch64-linux-musl" => musl } }.freeze
+  }.freeze.then do |musl|
+    { "x86_64-linux-musl" => musl, "aarch64-linux-musl" => musl, "ios" => PhoneFailures::IOS, "android" => PhoneFailures::ANDROID }
+  end.freeze
 
   # What MSpec found in one directory: its counts, the examples that
   # failed or raised, each named for the directory and its description,
@@ -125,6 +128,20 @@ module RubySpec
     end
   end
 
+  # Checks +platform+'s ruby, or with +opt_in+ its opt-in ruby, which the
+  # build of the checkout at +root+ left in tmp/ruby, in a folder of
+  # tmp/ruby-spec, and returns the exit status (RubySpec.report): a
+  # phone's in an app on a device (+phone+, Phone), and any other's with
+  # +desktop+ (RubySpec.run).
+  def self.main(platform, opt_in:, root:, phone: Phone, desktop: method(:run), out: $stdout)
+    work = File.join(root, "tmp", "ruby-spec", opt_in ? "#{platform}-optin" : platform)
+    if phone::PLATFORMS.include?(platform)
+      return phone.check(platform, device: phone.device(platform, root:, work: File.join(work, "device")), root:, work: File.join(work, "check"), out:)
+    end
+
+    report(platform, desktop.call(platform, root:, work:, opt_in:), FAILING.fetch(platform, {}), out:)
+  end
+
   # Where MSpec's temporary folder goes: under +tmp+ when the computer
   # has it and may write there (+writable+), or else, and on +windows+,
   # under +system+, its temporary folder. MSpec makes UNIX sockets there,
@@ -162,20 +179,26 @@ module RubySpec
   end
 
   # The program of +platform+'s ruby, or with +opt_in+ its opt-in ruby's,
+  # unpacked from its archive (RubySpec.unpack). A Windows ruby's program
+  # is ruby.exe, whichever computer unpacks it.
+  def self.program(platform, sources, root:, work:, opt_in: false)
+    program = Outfit::Platform.find(platform).windows? ? "ruby.exe" : "ruby"
+    File.join(unpack(platform, sources, root:, work:, opt_in:), "bin", program)
+  end
+
+  # The folder of +platform+'s ruby, or with +opt_in+ its opt-in ruby's,
   # unpacked from its archive in +root+'s tmp/ruby, where the build left
   # it, into +work+. +sources+ holds the pins, which name the version of
-  # Ruby its archive is named for. A Windows ruby's program is ruby.exe,
-  # whichever computer unpacks it.
-  def self.program(platform, sources, root:, work:, opt_in: false)
+  # Ruby its archive is named for.
+  def self.unpack(platform, sources, root:, work:, opt_in: false)
     archive = File.join(root, "tmp", "ruby", ReleaseName.assets(ReleaseName.ruby_version(sources), platform, opt_in:).fetch(:archive))
     Outfit::Archive.unpack(archive, into: File.join(work, "ruby"))
-    program = Outfit::Platform.find(platform).windows? ? "ruby.exe" : "ruby"
-    File.join(work, "ruby", ReleaseName.folder(platform, opt_in:), "bin", program)
+    File.join(work, "ruby", ReleaseName.folder(platform, opt_in:))
   end
 
   # The folder of ruby/spec that Ruby's tarball, as +pin+ pins it, holds,
   # unpacked into +work+ with MSpec beside it.
-  private_class_method def self.unpack_specs(pin, work:, downloads:)
+  def self.unpack_specs(pin, work:, downloads:)
     tarball = downloads.fetch(pin.fetch("url"), pin.fetch("sha256"))
     top = Outfit::Archive.names(tarball).first.to_s.strip.split("/").first
     source = File.join(work, "source")
@@ -184,10 +207,10 @@ module RubySpec
   end
 end
 
+require_relative "ruby_spec/phone"
+
 if $PROGRAM_NAME == __FILE__
   platform, kind = ARGV
   abort "usage: ruby tasks/ruby_spec.rb PLATFORM [optin]" unless platform && [nil, "optin"].include?(kind)
-  root = File.expand_path("..", __dir__)
-  results = RubySpec.run(platform, root:, work: File.join(root, "tmp", "ruby-spec", [platform, kind].compact.join("-")), opt_in: kind == "optin")
-  exit RubySpec.report(platform, results, RubySpec::FAILING.fetch(platform, {}))
+  exit RubySpec.main(platform, opt_in: kind == "optin", root: File.expand_path("..", __dir__))
 end

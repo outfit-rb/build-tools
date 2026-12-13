@@ -42,8 +42,10 @@ class RubyBuilder
       ],
     }.freeze
 
-    # Files an input's globs match that are not part of it.
-    LEFT_OUT = { "inputs" => %w[inputs/sources.yml] }.freeze
+    # Files an input's globs match that are not part of it: the pins,
+    # which are an input of their own, and the pins of what checks the
+    # phone rubies with ruby/spec, which no ruby is built from.
+    LEFT_OUT = { "inputs" => %w[inputs/sources.yml inputs/phones.yml] }.freeze
 
     # The inputs every key has, whatever else it names.
     OWN = %w[build toolchain].freeze
