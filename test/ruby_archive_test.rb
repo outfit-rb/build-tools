@@ -53,7 +53,7 @@ class RubyArchiveTest < Minitest::Test
   # Outfit's patches, as every other platform's Ruby does.
   def test_ruby_takes_its_platforms_series_of_patches
     %w[x86_64-linux aarch64-linux arm64-darwin].each do |platform|
-      assert_equal platform, archive(platform, "work").ruby_build(nil).instance_variable_get(:@series)
+      assert_equal platform, archive(platform, "work").ruby_build([]).instance_variable_get(:@series)
     end
   end
 
@@ -61,7 +61,7 @@ class RubyArchiveTest < Minitest::Test
   # fails; on glibc Linux, configure finds the libxcrypt built beside it.
   def test_glibc_ruby_configures_zjit_and_the_libxcrypt_it_links
     Dir.mktmpdir do |dir|
-      build = archive("x86_64-linux", dir).ruby_build("/xcrypt")
+      build = archive("x86_64-linux", dir, Commands.new(opt_in: true)).ruby_build(["/xcrypt"])
       options = build.configure_options("/prefix", "/deps")
 
       assert_equal "/xcrypt/lib", build.instance_variable_get(:@env).fetch("LD_LIBRARY_PATH")
@@ -70,7 +70,7 @@ class RubyArchiveTest < Minitest::Test
       assert_includes options, "--enable-zjit"
       assert_includes options, "ac_cv_lib_z_uncompress=no"
       assert_includes options, "LIBS=-ldl"
-      refute_includes archive("arm64-darwin", dir).ruby_build(nil).configure_options("/prefix", "/deps"), "ac_cv_lib_z_uncompress=no"
+      refute_includes archive("arm64-darwin", dir).ruby_build([]).configure_options("/prefix", "/deps"), "ac_cv_lib_z_uncompress=no"
       assert_includes options, "CPPFLAGS=-I/xcrypt/include"
       assert_includes options, "LDFLAGS=-L/xcrypt/lib -static-libgcc -Wl,-z,relro,-z,now,-z,noexecstack"
     end
@@ -81,9 +81,9 @@ class RubyArchiveTest < Minitest::Test
   # Windows' does.
   def test_a_glibc_ruby_without_libxcrypt_takes_rubys_own_crypt
     Dir.mktmpdir do |dir|
-      without = archive("x86_64-linux", dir).ruby_build(nil).configure_options("/prefix", "/deps")
-      with = archive("x86_64-linux", dir).ruby_build("/xcrypt").configure_options("/prefix", "/deps")
-      mac = archive("arm64-darwin", dir).ruby_build(nil).configure_options("/prefix", "/deps")
+      without = archive("x86_64-linux", dir).ruby_build([]).configure_options("/prefix", "/deps")
+      with = archive("x86_64-linux", dir, Commands.new(opt_in: true)).ruby_build(["/xcrypt"]).configure_options("/prefix", "/deps")
+      mac = archive("arm64-darwin", dir).ruby_build([]).configure_options("/prefix", "/deps")
 
       assert_equal %w[ac_cv_lib_crypt_crypt=no ac_cv_func_crypt=no ac_cv_func_crypt_r=no], without.grep(/crypt/)
       assert_empty with.grep(/\Aac_cv_.*crypt/)
@@ -145,7 +145,7 @@ class RubyArchiveTest < Minitest::Test
       RUBY
       File.write(pc, "prefix=#{prefix}\nexec_prefix=${prefix}\nlibdir=${exec_prefix}/lib\nLDFLAGS=-L. -L#{xcrypt}/lib -static-libgcc\n")
 
-      ruby.relocate(prefix, xcrypt)
+      ruby.relocate(prefix, [xcrypt])
       ruby.check_relocated(prefix)
 
       assert_equal <<~RUBY, File.read(rbconfig)
@@ -168,7 +168,7 @@ class RubyArchiveTest < Minitest::Test
   def test_the_pinned_rust_leads_the_builds_path
     Dir.mktmpdir do |dir|
       commands = Commands.new
-      build = archive("arm64-darwin", dir, commands).ruby_build(nil)
+      build = archive("arm64-darwin", dir, commands).ruby_build([])
       env = build.instance_variable_get(:@env)
 
       rust = File.join(dir, "arm64-darwin", "rust")
@@ -188,7 +188,7 @@ class RubyArchiveTest < Minitest::Test
   # passes no LDFLAGS of its own; macOS has no libgcc to take statically.
   def test_a_macs_build_links_with_no_libgcc_flag
     Dir.mktmpdir do |dir|
-      options = archive("arm64-darwin", dir).ruby_build(nil).configure_options("/prefix", "/deps")
+      options = archive("arm64-darwin", dir).ruby_build([]).configure_options("/prefix", "/deps")
 
       refute options.any? { |option| option.start_with?("LDFLAGS") }, options.inspect
     end

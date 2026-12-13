@@ -304,11 +304,11 @@ tasks/ruby.rake:
     missed: 0
 tasks/ruby_archive.rb:
   lines:
-    percent: 70.62
+    percent: 71.03
     missed: 42
   branches:
-    percent: 46.55
-    missed: 31
+    percent: 48.27
+    missed: 30
 tasks/ruby_builder.rb:
   lines:
     percent: 84.44

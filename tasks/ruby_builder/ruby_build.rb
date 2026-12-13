@@ -80,8 +80,9 @@ class RubyBuilder
     # +openssl_target+ is OpenSSL's Configure target and +openssl_options+
     # the options beyond the common ones that Configure takes; +options+ are
     # configure options beyond the common ones, and +ldflags+ the LDFLAGS
-    # Ruby links with, or +nil+ for none (macOS). A +library_path+ names a prefix of other libraries
-    # Ruby's configure may find (libxcrypt's, on glibc Linux), and +env+
+    # Ruby links with, or +nil+ for none (macOS). +library_paths+ name the
+    # prefixes of other libraries Ruby's configure may find (libxcrypt's,
+    # on glibc Linux), and +env+
     # sets variables of every step's environment (the Rust compiler's
     # PATH, say). +bundle+ gives, from the prefix, where the Ruby keeps
     # its CA bundle, which the platform's openssl.rb points OpenSSL at,
@@ -92,7 +93,7 @@ class RubyBuilder
     # variables make takes beside the Makefile's, when it builds and when
     # it installs.
     def initialize(builder:, build_dir:, pins:, openssl_target:, series: nil, openssl_options: [], options: [], ldflags: "-static-libgcc",
-      library_path: nil, env: {}, bundle: nil, library: Relocatable, runner: builder, make_options: []
+      library_paths: [], env: {}, bundle: nil, library: Relocatable, runner: builder, make_options: []
     )
       @builder = builder
       @build_dir = build_dir
@@ -102,7 +103,7 @@ class RubyBuilder
       @openssl_options = openssl_options
       @options = options
       @ldflags = ldflags
-      @library_path = library_path
+      @library_paths = library_paths
       @env = env
       @bundle = bundle
       @library = library
@@ -152,7 +153,7 @@ class RubyBuilder
         "--with-libffi-dir=#{deps}",
         "--with-zlib-dir=#{deps}",
         "--without-gmp",
-        *(@library_path ? ["CPPFLAGS=-I#{File.join(@library_path, 'include')}"] : []),
+        *(@library_paths.empty? ? [] : ["CPPFLAGS=#{@library_paths.map { |path| "-I#{File.join(path, 'include')}" }.join(' ')}"]),
         *ldflags_option,
       ]
     end
@@ -171,7 +172,7 @@ class RubyBuilder
     # LDFLAGS for configure, or none when there is nothing to pass, as on
     # macOS, whose clang refuses -static-libgcc.
     private def ldflags_option
-      flags = [*(@library_path ? ["-L#{File.join(@library_path, 'lib')}"] : []), *@ldflags].join(" ")
+      flags = [*@library_paths.map { |path| "-L#{File.join(path, 'lib')}" }, *@ldflags].join(" ")
       flags.empty? ? [] : ["LDFLAGS=#{flags}"]
     end
 

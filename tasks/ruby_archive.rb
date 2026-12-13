@@ -97,6 +97,12 @@ class RubyArchive
     linux? && @builder.opt_in?
   end
 
+  # The prefixes of the shared libraries the Ruby links that its build
+  # makes, beside Ruby's own: libxcrypt's, where it links libxcrypt.
+  def libraries
+    [*(xcrypt if xcrypt?)]
+  end
+
   # Removes from +prefix+ what a ruby removes from the Ruby it copies,
   # with the code the rubies use (RubyBuilder::Pruning), since no
   # program reads it and the license audit then need not account for it:
@@ -156,7 +162,7 @@ class RubyArchive
   # read compressed debug sections, which pruning strips anyway), and the
   # manylinux image has one, so bin/ruby and the launcher would need
   # libz.so.1; the cached answer no keeps them to the C library, as the
-  # musl rubies' Ruby is. Without +xcrypt+, the cached answers that
+  # musl rubies' Ruby is. Without libxcrypt (#xcrypt?), the cached answers that
   # neither libcrypt nor the C library has crypt or crypt_r have Ruby
   # compile its own crypt(3), missing/crypt.c, as it does on Windows,
   # whatever libcrypt the image has, which a computer running the ruby
@@ -165,12 +171,14 @@ class RubyArchive
   # and the static libcrypto that openssl.so links calls dlopen, which
   # glibc keeps in libdl before 2.34, so without it the extension's
   # configure finds no OpenSSL.
-  def ruby_build(xcrypt)
-    options = ["--enable-zjit", *(["ac_cv_lib_z_uncompress=no", "LIBS=-ldl"] if linux?), *(OWN_CRYPT if linux? && !xcrypt)]
+  # +libraries+ are the prefixes of the libraries the Ruby links that the
+  # build made (#libraries).
+  def ruby_build(libraries)
+    options = ["--enable-zjit", *(["ac_cv_lib_z_uncompress=no", "LIBS=-ldl"] if linux?), *(OWN_CRYPT if linux? && !xcrypt?)]
     RubyBuilder::RubyBuild.new(builder: @builder, build_dir:, pins:, series: @platform.name,
-      openssl_target: OPENSSL_TARGETS.fetch(@platform.name), options:, library_path: xcrypt,
+      openssl_target: OPENSSL_TARGETS.fetch(@platform.name), options:, library_paths: libraries,
       ldflags: linux? ? ["-static-libgcc", *RubyBuilder::Hardening::RUBY_LINK.fetch(:glibc)].join(" ") : nil,
-      env: environment(xcrypt), make_options: linux? ? RubyBuilder::RubyBuild::Relocatable::PIE : [])
+      env: environment(libraries), make_options: linux? ? RubyBuilder::RubyBuild::Relocatable::PIE : [])
   end
 
   # Rewrites what Ruby's install recorded of the build folder, in
@@ -186,12 +194,13 @@ class RubyArchive
   # fallback for an rbconfig.rb loaded from elsewhere, which becomes the
   # folder's name in the archive, /ruby/VERSION. The pkg-config file's
   # prefix becomes its own folder's, by pkg-config's pcfiledir.
-  def relocate(prefix, xcrypt)
+  # +libraries+ are the prefixes of the libraries Ruby linked (#libraries).
+  def relocate(prefix, libraries)
     Dir.glob(File.join(prefix, "lib", "ruby", "*", "*", "rbconfig.rb")).each do |path|
-      rewrite(path, xcrypt, libdir: "$(libdir)") { |text| text.gsub(prefix, "/ruby/#{version}") }
+      rewrite(path, libraries, libdir: "$(libdir)") { |text| text.gsub(prefix, "/ruby/#{version}") }
     end
     Dir.glob(File.join(prefix, "lib", "pkgconfig", "*.pc")).each do |path|
-      rewrite(path, xcrypt, libdir: "${libdir}") { |text| text.sub(/^prefix=#{Regexp.escape(prefix)}$/, "prefix=${pcfiledir}/../..") }
+      rewrite(path, libraries, libdir: "${libdir}") { |text| text.sub(/^prefix=#{Regexp.escape(prefix)}$/, "prefix=${pcfiledir}/../..") }
     end
   end
 
@@ -206,34 +215,34 @@ class RubyArchive
   end
 
   private def build(prefix)
-    xcrypt = xcrypt? ? RubyBuilder::Linux.build_libxcrypt(@builder, build_dir) : nil
-    ruby_build(xcrypt).call(prefix)
-    install_libcrypt(xcrypt, prefix) if xcrypt
+    RubyBuilder::Linux.build_libxcrypt(@builder, build_dir) if xcrypt?
+    ruby_build(libraries).call(prefix)
+    install_libcrypt(xcrypt, prefix) if xcrypt?
     set_rpaths(prefix) if linux?
-    relocate(prefix, xcrypt)
+    relocate(prefix, libraries)
     prefix
   end
 
-  private def rewrite(path, xcrypt, libdir:)
+  private def rewrite(path, libraries, libdir:)
     deps = Regexp.escape(self.deps)
     text = File.read(path).gsub(/ ?'--with-[\w-]+-dir=#{deps}'/, "")
-    if xcrypt
-      text = text.gsub("-L#{File.join(xcrypt, 'lib')}", "-L#{libdir}").gsub(/-I#{Regexp.escape(File.join(xcrypt, 'include'))} ?/, "")
+    libraries.each do |library|
+      text = text.gsub("-L#{File.join(library, 'lib')}", "-L#{libdir}").gsub(/-I#{Regexp.escape(File.join(library, 'include'))} ?/, "")
     end
     File.write(path, yield(text))
   end
 
   # The build's environment: the pinned Rust compiler first on PATH; on
   # macOS the deployment target of the macOS floor; and on glibc Linux a
-  # loader path to the libxcrypt built for it, which miniruby and the
+  # loader path to the +libraries+ built for it, which miniruby and the
   # Ruby that make install runs need while they run in the build folder.
   # It is the build's alone: nothing installed records it, and the
-  # installed bin/ruby finds its libcrypt through $ORIGIN/../lib.
-  private def environment(xcrypt)
+  # installed bin/ruby finds them through $ORIGIN/../lib.
+  private def environment(libraries)
     rust = install_rust
     env = { "PATH" => [File.join(rust, "bin"), ENV.fetch("PATH", "")].join(File::PATH_SEPARATOR) }
     env["MACOSX_DEPLOYMENT_TARGET"] = Outfit::Platform::MACOS_MINIMUM unless linux?
-    env["LD_LIBRARY_PATH"] = File.join(xcrypt, "lib") if xcrypt
+    env["LD_LIBRARY_PATH"] = libraries.map { |library| File.join(library, "lib") }.join(File::PATH_SEPARATOR) unless libraries.empty?
     env
   end
 
@@ -263,13 +272,14 @@ class RubyArchive
   end
 
   # On glibc Linux, has bin/ruby find libruby in the prefix's lib/, and
-  # where the Ruby links libxcrypt, libruby the libcrypt beside it,
-  # wherever the prefix is, by an RPATH: Ruby's install leaves bin/ruby a
-  # RUNPATH, which LD_LIBRARY_PATH overrides, so that another libruby on
-  # a person's LD_LIBRARY_PATH would load in its place (#check_libraries).
+  # where the Ruby links libraries its build made (#libraries), libruby
+  # those beside it, wherever the prefix is, by an RPATH: Ruby's install
+  # leaves bin/ruby a RUNPATH, which LD_LIBRARY_PATH overrides, so that
+  # another libruby on a person's LD_LIBRARY_PATH would load in its place
+  # (#check_libraries).
   def set_rpaths(prefix)
     @builder.run("patchelf", "--force-rpath", "--set-rpath", "$ORIGIN/../lib", File.join(prefix, "bin", "ruby"))
-    return unless xcrypt?
+    return if libraries.empty?
 
     Dir.glob(File.join(prefix, "lib", "libruby.so.*")).reject { |library| File.symlink?(library) }.each do |library|
       @builder.run("patchelf", "--force-rpath", "--set-rpath", "$ORIGIN", library)
