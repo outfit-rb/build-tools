@@ -29,7 +29,7 @@ class CheckRakeTest < Minitest::Test
   RUBY
 
   def setup
-    @tools = FakeTools.new("shellcheck", "actionlint")
+    @tools = tools("shellcheck", "actionlint")
     @checkout = Checkout.new
     @folder = Dir.mktmpdir("check-rake")
     @checkout.track(".rubocop.yml" => RUBOCOP, "README.md" => "readme\n", "lib/a.rb" => CLEAN, "lib/b.rb" => CLEAN, "bin/run" => "#!/bin/sh\necho 1\n", ".github/workflows/ci.yml" => "name: ci\n")
@@ -100,7 +100,7 @@ class CheckRakeTest < Minitest::Test
   end
 
   def test_a_lint_that_fails_fails_the_check_naming_the_files
-    failing = FakeTools.new("shellcheck", "actionlint", statuses: { "shellcheck" => 1 })
+    failing = tools("shellcheck", "actionlint", statuses: { "shellcheck" => 1 })
     change("bin/run" => "#!/bin/sh\necho 2\n")
 
     _out, err, status = check(tools: failing)
@@ -112,7 +112,7 @@ class CheckRakeTest < Minitest::Test
   end
 
   def test_a_changed_shell_script_with_no_shellcheck_on_path_fails_the_check_and_says_how_to_get_it
-    bare = FakeTools.new("actionlint")
+    bare = tools("actionlint")
     change("bin/run" => "#!/bin/sh\necho 2\n")
 
     _out, err, status = check(tools: bare)
@@ -153,11 +153,17 @@ class CheckRakeTest < Minitest::Test
 
   private def step_log = File.join(@folder, "steps.log")
 
+  # The programs of +names+ and git, alone on a PATH with Ruby's folder: a
+  # program left out is one the computer lacks, whatever it has installed.
+  private def tools(*names, statuses: {})
+    FakeTools.new(*names, statuses:).pass_through("git")
+  end
+
   # Runs the task as bin/check does, in the checkout, since +base+.
   private def check(base: @base, tools: @tools, env: {})
     rakefile = File.join(@folder, "Rakefile")
     File.write(rakefile, RAKEFILE)
-    environment = tools.env.merge("STEP_LOG" => step_log, "PATH" => [tools.folder, File.dirname(RbConfig.ruby), File.dirname(LintFiles.which("git"))].join(File::PATH_SEPARATOR)).merge(env)
+    environment = tools.env.merge("STEP_LOG" => step_log, "PATH" => [tools.folder, File.dirname(RbConfig.ruby)].join(File::PATH_SEPARATOR)).merge(env)
     TaskScript.rake(base ? "check[#{base}]" : "check", rakefile:, env: environment, chdir: @checkout.root)
   end
 end

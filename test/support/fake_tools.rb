@@ -32,6 +32,21 @@ class FakeTools
     File.join(@folder, Gem.win_platform? ? "#{name}.cmd" : name)
   end
 
+  # Puts a program in the folder that starts the real +name+, which
+  # the computer has, so that a PATH of this folder alone still gives a
+  # task git, and not the other programs that git's own folder holds
+  # (on a CI runner, /usr/bin holds shellcheck).
+  def pass_through(name)
+    real = LintFiles.which(name)
+    if Gem.win_platform?
+      File.binwrite(path(name), "@\"#{real}\" %*\r\n")
+    else
+      File.write(path(name), "#!/bin/sh\nexec '#{real}' \"$@\"\n")
+      File.chmod(0o755, path(name))
+    end
+    self
+  end
+
   # The path of the program +name+ as a task finds it on PATH, which on
   # Windows has the extension PATHEXT gives, in the case it gives it.
   def which(name)
