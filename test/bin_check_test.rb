@@ -9,6 +9,8 @@ require_relative "support/task_script"
 # commits since BASE. A program that records its calls takes mise's place,
 # so that nothing is installed and no check runs.
 class BinCheckTest < Minitest::Test
+  parallelize_me!
+
   def teardown
     @tools&.remove
   end

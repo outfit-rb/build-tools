@@ -7,6 +7,8 @@ require_relative "support/task_script"
 # file of the library folders and says whether the signatures agree with
 # what they defined.
 class RbsParityScriptTest < Minitest::Test
+  parallelize_me!
+
   def setup
     @folder = Dir.mktmpdir("rbs-parity-script")
     FileUtils.mkdir_p([File.join(@folder, "lib", "parity"), File.join(@folder, "sig")])

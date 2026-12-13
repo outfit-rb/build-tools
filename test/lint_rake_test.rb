@@ -10,6 +10,8 @@ require_relative "support/task_script"
 # programs that record how they were called in place of the tools a
 # task runs.
 class LintRakeTest < Minitest::Test
+  parallelize_me!
+
   CLEAN = "# frozen_string_literal: true\n\nputs 1\n"
   RUBOCOP = "AllCops:\n  SuggestExtensions: false\n  NewCops: disable\nStyle/Documentation:\n  Enabled: false\n"
   # The wrapper of a test's Rakefile: the lint tasks and the RBS ones the

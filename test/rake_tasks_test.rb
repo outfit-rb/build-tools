@@ -8,6 +8,8 @@ require_relative "support/task_script"
 # as a caller starts it, with programs that record how they were called
 # in place of the tools a task runs.
 class RakeTasksTest < Minitest::Test
+  parallelize_me!
+
   def setup
     @tools = FakeTools.new("bundle", "ruby")
   end

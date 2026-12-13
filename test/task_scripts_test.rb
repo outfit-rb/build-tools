@@ -13,6 +13,8 @@ require_relative "../tasks/pin_hold"
 # show that running the file reaches it, with the status and the words a
 # caller reads.
 class TaskScriptsTest < Minitest::Test
+  parallelize_me!
+
   def test_the_license_audit_needs_a_platform
     out, err, status = TaskScript.run("license_audit.rb")
 

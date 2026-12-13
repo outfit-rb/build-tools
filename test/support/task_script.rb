@@ -11,6 +11,14 @@ require "rbconfig"
 # it too and add what it ran to the run's, so that the lines and branches
 # a file runs only as a script count: a test that loaded the file again in
 # the test's process would measure only that second load.
+#
+# A test that uses it spends most of its time waiting for the process,
+# which takes from a quarter of a second to a few seconds to start Ruby,
+# the bundle, and the task. Each class of such tests calls
+# parallelize_me!, so that Minitest runs its tests on threads that wait
+# together, after the tests that run one at a time. Each call gives its
+# process its own environment and folder, and the processes share only
+# the file of coverage results, which SimpleCov writes under a lock.
 module TaskScript
   ROOT = File.expand_path("../..", __dir__)
 

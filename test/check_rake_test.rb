@@ -12,6 +12,8 @@ require_relative "../tasks/lint_files"
 # slow checks to, and the tools a lint runs, are programs and tasks that
 # record how they were called.
 class CheckRakeTest < Minitest::Test
+  parallelize_me!
+
   CLEAN = "# frozen_string_literal: true\n\nputs 1\n"
   RUBOCOP = "AllCops:\n  SuggestExtensions: false\n  NewCops: disable\nStyle/Documentation:\n  Enabled: false\n"
   STEPS = %w[reuse:lint lint:alibi steep rbs:validate rbs:parity lint:safe_rdoc_coverage coverage:floors].freeze
