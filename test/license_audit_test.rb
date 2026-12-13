@@ -272,6 +272,18 @@ class LicenseAuditTest < Minitest::Test
     end
   end
 
+  # A glibc Linux ruby keeps OpenSSL's libcrypto.a for compiling gems,
+  # and the OpenSSL it holds has jdx/ruby's lookup of CA certificates
+  # compiled in, so the archive is under jdx/ruby's license too.
+  def test_the_libcrypto_a_a_glibc_ruby_keeps_holds_jdx_rubys_code
+    write("lib/libcrypto.a", "!<arch>\nx509_def.o/ OpenSSL #{OPENSSL} #{LicenseEvidence.of('jdx-ruby-certificates')}")
+    report = audit
+    jdx = report.present.find { |component| component.id == "jdx-ruby-certificates" }
+
+    assert_includes report.embedded_in(jdx), "lib/libcrypto.a"
+    assert_equal "Apache-2.0 AND BSD-2-Clause", report.license_of("lib/libcrypto.a")
+  end
+
   # The patches that x86_64-linux-musl's build applies and that hold
   # rv-ruby's code as snippets (outfit-rb/patches' 4.1/series.yml and
   # openssl/3.5/series.yml).

@@ -666,8 +666,9 @@ components:
   # macOS and glibc Linux take (patches/4.1/openssl-bundled-cert-file-fallback.patch
   # and patches/openssl/3.5/system-default-cert-paths.patch): its lines
   # of openssl.rb, and its OpenSSL's default certificate file and folder,
-  # compiled into the openssl extension. Its version is the jdx/ruby
-  # release whose commit the code was taken from.
+  # compiled into the openssl extension and into the libcrypto.a that a
+  # ruby keeps for compiling gems. Its version is the jdx/ruby release
+  # whose commit the code was taken from.
   - id: jdx-ruby-certificates
     name: jdx/ruby's lookup of CA certificates, in Ruby's openssl.rb and its openssl extension
     version: 4.1.0-preview1-1
@@ -675,11 +676,11 @@ components:
     kind: files
     download: https://github.com/jdx/ruby/tree/4.1.0-preview1-1
     notice: jdx-ruby
-    ships: "lines of lib/ruby/{abi}/openssl.rb, and compiled into lib/ruby/{abi}/{arch}/openssl.{so}"
+    ships: "lines of lib/ruby/{abi}/openssl.rb, and compiled into lib/ruby/{abi}/{arch}/openssl.{so} and lib/libcrypto.a"
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
     patches: [4.1/openssl-bundled-cert-file-fallback.patch, openssl/3.5/system-default-cert-paths.patch]
     embedded:
-      - files: ["{prefix}lib/ruby/{abi}/openssl.rb", "{prefix}lib/ruby/{abi}/{arch}/openssl.{so}"]
+      - files: ["{prefix}lib/ruby/{abi}/openssl.rb", "{prefix}lib/ruby/{abi}/{arch}/openssl.{so}", "{prefix}lib/libcrypto.a"]
         evidence: /etc/pki/tls/certs/ca-bundle.crt
 
   # rv-ruby's PORTABLE_RUBY_SSL_CERT_FILE, which Outfit's patches for

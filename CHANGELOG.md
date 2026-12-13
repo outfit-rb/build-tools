@@ -20,6 +20,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Fixed
+
+- The SBOM of each macOS and glibc Linux ruby that `rubies.yml` builds gives its `lib/libcrypto.a` jdx/ruby's BSD-2-Clause beside OpenSSL's Apache-2.0, since the OpenSSL compiled into that file holds the lookup of CA certificates that outfit-rb/patches' `openssl/3.5/system-default-cert-paths.patch` adapted from jdx/ruby. A caller's `licenses.yml` lists `"{prefix}lib/libcrypto.a"` among the `embedded` files of its entry `jdx-ruby-certificates`, as this repository's does.
+
 ### Changed
 
 - **Breaking:** the license audit of every ruby that `rubies.yml` builds fails when a patch of the platform's series holds another project's code, between `SPDX-SnippetBegin` and `SPDX-SnippetEnd`, unless an entry of the caller's `licenses.yml` that the ruby holds lists that patch, by its path in outfit-rb/patches, in its `patches`, under the snippet's license, with notices that carry each of the snippet's copyright lines. A caller's `licenses.yml` lists the `patches` of its entries `jdx-ruby-certificates` and `rv-ruby-certificates` as this repository's does, and maps the code of any other patch of its own that holds a snippet.
