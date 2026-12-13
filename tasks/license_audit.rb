@@ -156,7 +156,7 @@ class LicenseAudit
   def self.problems(report, notices)
     report.violations.map(&:to_s) + notices.missing.map { |id| "missing-notice: #{id} has no license text in inputs/notices/ or its gem" } +
       notices.missing_texts.map { |id| "missing-text: #{id} has no text in inputs/licenses.yml's texts" } +
-      notices.missing_copyrights.map { |snippet, copyright| "missing-copyright: #{snippet.patch}: the notices of #{report.holder(snippet).id} carry no #{copyright.inspect}" }
+      notices.missing_copyrights.map { |snippet, copyright| "missing-copyright: #{snippet.path}: the notices of #{report.holder(snippet).id} carry no #{copyright.inspect}" }
   end
 
   # The license policy's verdict on an SPDX license expression
@@ -523,7 +523,7 @@ class LicenseAudit
   # that adapts another project's code until a person maps that code.
   private def check_snippets(report)
     report.snippets.reject { |snippet| report.holder(snippet) }.each do |snippet|
-      violate("snippet", snippet.patch, "holds code of another project under #{snippet}, which no component of inputs/licenses.yml that the ruby " \
+      violate("snippet", snippet.path, "holds code of another project under #{snippet}, which no component of inputs/licenses.yml that the ruby " \
         "holds lists among its patches under that license")
     end
   end

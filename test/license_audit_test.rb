@@ -352,7 +352,7 @@ class LicenseAuditTest < Minitest::Test
     _report, kept = audit_musl
 
     assert_empty kept.missing_copyrights
-    assert_equal MUSL_SNIPPETS.map { |patch| [patch, "Homebrew contributors"] }, notices.missing_copyrights.map { |snippet, copyright| [snippet.patch, copyright] }
+    assert_equal MUSL_SNIPPETS.map { |patch| [patch, "Homebrew contributors"] }, notices.missing_copyrights.map { |snippet, copyright| [snippet.path, copyright] }
     assert_includes LicenseAudit.problems(report, notices),
       "missing-copyright: 4.1/openssl-bundled-cert-file.patch: the notices of rv-ruby-certificates carry no \"Homebrew contributors\""
   end
