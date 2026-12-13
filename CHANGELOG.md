@@ -20,6 +20,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.15.4] - 2026-12-13
+
 ### Added
 
 - The notices and SBOM of the iOS, Android, musl Linux, and Windows rubies that `rubies.yml` builds list the code that outfit-rb/patches' `4.1/openssl-bundled-cert-file.patch`, `4.1/openssl-windows-bundled-cert-file.patch`, and `openssl/3.5/portable-ruby-ssl-cert-file.patch` adapted from rv-ruby, under BSD-2-Clause, with rv-ruby's copyright notice: the line of `openssl.rb` that sets `PORTABLE_RUBY_SSL_CERT_FILE`, and OpenSSL's reading of its default CA certificate file from that variable, in the openssl extension and in `libcrypto.a`. A caller's `pins` declares it, as this repository's do: the entry `rv-ruby-certificates` in `licenses.yml`, with rv-ruby's `LICENSE.txt` in `notices/rv-ruby/`.
@@ -337,7 +339,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.15.3...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.15.4...HEAD
+[0.15.4]: https://github.com/outfit-rb/build-tools/releases/tag/v0.15.4
 [0.15.3]: https://github.com/outfit-rb/build-tools/releases/tag/v0.15.3
 [0.15.2]: https://github.com/outfit-rb/build-tools/releases/tag/v0.15.2
 [0.15.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.15.1
