@@ -8,6 +8,8 @@ require "outfit/command"
 # with Ruby itself as the tool, since every computer that runs the tests
 # has it.
 class CommandTest < Minitest::Test
+  parallelize_me!
+
   INSTALL = "Install the tool."
 
   def ruby(*arguments)

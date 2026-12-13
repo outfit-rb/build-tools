@@ -9,6 +9,8 @@ require_relative "test_helper"
 # repository, against a calling repository's checkout, with patches
 # served from a repository on this computer instead of outfit-rb/patches.
 class CallerInputsTest < Minitest::Test
+  parallelize_me!
+
   SCRIPT = File.expand_path("../.github/scripts/caller-inputs.sh", __dir__)
 
   # What the caller's pins hold, and what this repository's own hold.
@@ -34,8 +36,12 @@ class CallerInputsTest < Minitest::Test
 
     Made = Data.define(:root, :own_patches, :callers_patches)
 
+    # Tests on several threads ask for what they share at once: one makes
+    # it, and the others wait for it.
+    MAKING = Mutex.new
+
     def self.made
-      @made ||= build.tap { |made| Minitest.after_run { FileUtils.rm_rf(made.root) } }
+      MAKING.synchronize { @made ||= build.tap { |made| Minitest.after_run { FileUtils.rm_rf(made.root) } } }
     end
 
     def self.build

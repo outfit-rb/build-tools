@@ -7,17 +7,24 @@ require_relative "../tasks/fast_check"
 # What the fast check before a push reads from git: which commits are
 # about to be pushed, and which files they and the working tree change.
 class FastCheckTest < Minitest::Test
+  parallelize_me!
+
   # A repository, built once because git is the slow part, that each
   # test copies: two commits on trunk, the second of which adds lib/b.rb,
   # deletes gone.rb, and renames old.rb to new.rb.
   module Fixture
+    # Tests on several threads ask for the repository at once: one builds
+    # it, and the others wait for it.
+    BUILDING = Mutex.new
+
     def self.root
-      @root ||= build.tap { |root| Minitest.after_run { FileUtils.rm_rf(root) } }
+      BUILDING.synchronize { @root ||= build.tap { |root| Minitest.after_run { FileUtils.rm_rf(root) } } }
     end
 
     # The two commits' ids, the first one's first.
     def self.commits
-      @commits ||= git(root, "rev-list", "--reverse", "HEAD").split
+      repository = root
+      BUILDING.synchronize { @commits ||= git(repository, "rev-list", "--reverse", "HEAD").split }
     end
 
     def self.build
