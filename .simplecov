@@ -12,9 +12,11 @@
 # Steepfile, which hold settings for Bundler and Steep. Ruby's Coverage
 # reads no shell script.
 #
-# Each system's run counts alone, with no merging of runs, since code
-# that asks which system it is on runs other lines on each, and each
-# system's run has to cover every line that system runs. The tests cover
+# Each system's run counts alone, since code that asks which system it
+# is on runs other lines on each, and each system's run has to cover
+# every line that system runs. A run merges in the results of the
+# processes its tests start (test/support/task_script.rb) and of no
+# earlier run. The tests cover
 # 100% of a file's lines and branches, or the file has a floor in that
 # system's file under test/coverage, at what they already covered; a new
 # file has none, so its tests have to cover all of it. SimpleCov fails
@@ -23,7 +25,6 @@
 # cover (tasks/coverage_floors.rb), so floors only rise.
 SimpleCov.configure do
   enable_coverage :branch
-  merging false
 
   # SimpleCov's default skips drop .github, as a hidden folder; the globs
   # of cover list every file counted.

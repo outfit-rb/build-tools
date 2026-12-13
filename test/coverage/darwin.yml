@@ -276,11 +276,11 @@ tasks/pin_watch/msys2_set.rb:
     missed: 2
 tasks/rbs_parity.rb:
   lines:
-    percent: 89.7
-    missed: 14
+    percent: 100.0
+    missed: 0
   branches:
-    percent: 95.77
-    missed: 3
+    percent: 100.0
+    missed: 0
 tasks/release_archive.rb:
   lines:
     percent: 100.0
