@@ -69,10 +69,10 @@ module LintFiles
   end
 
   # The path of the executable +name+ on the PATH in +env+, or nil. On
-  # Windows a name is tried with each extension PATHEXT lists, as cmd
-  # does, so shellcheck is found as shellcheck.exe.
-  def which(name, env = ENV)
-    extensions = ["", *(env.fetch("PATHEXT", "").split(File::PATH_SEPARATOR) if Gem.win_platform?)]
+  # Windows (+windows+) a name is tried with each extension PATHEXT
+  # lists, as cmd does, so shellcheck is found as shellcheck.exe.
+  def which(name, env = ENV, windows: Gem.win_platform?)
+    extensions = ["", *(env.fetch("PATHEXT", "").split(File::PATH_SEPARATOR) if windows)]
     env.fetch("PATH", "").split(File::PATH_SEPARATOR).product(extensions).map { |dir, extension| File.join(dir, name + extension) }
       .find { |path| File.file?(path) && File.executable?(path) }
   end
