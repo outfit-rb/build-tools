@@ -108,15 +108,15 @@ class MobileRubyTest < Minitest::Test
   def test_a_phones_openssl_takes_its_series_of_outfits_patches
     version = RubyBuilder.new(platform: mobile("android")).sources.dig("mobile", "openssl", "version")
     series = Series.load(File.join(RubyBuilder::Patches::OPENSSL, version[/\A\d+\.\d+/]), "android")
-    header = File.join("include", "internal", "common.h")
+    file = File.join("crypto", "x509", "x509_def.c")
     context = series.patches.flat_map { |patch| File.readlines(patch).grep(/\A[ -]/).reject { |line| line.start_with?("--- ") } }.join.gsub(/^./, "")
 
-    built = openssl_built("android", header => context)
-    assert_includes File.read(File.join(built.source, header)), %(#define X509_CERT_FILE_EVP "PORTABLE_RUBY_SSL_CERT_FILE"\n)
+    built = openssl_built("android", file => context)
+    assert_includes File.read(File.join(built.source, file)), %(        "/etc/ssl/certs/ca-certificates.crt",\n)
     assert(built.builder.ran.any? { |command| command.include?("./Configure") })
 
-    error = assert_raises(RuntimeError) { openssl_built("android", header => "#define X509_CERT_FILE_EVP \"SSL_CERT_FILE\"\n") }
-    assert_match(/\AOutfit's patches for android do not apply to OpenSSL #{Regexp.escape(version)}: portable-ruby-ssl-cert-file\.patch does not apply/,
+    error = assert_raises(RuntimeError) { openssl_built("android", file => "const char *X509_get_default_cert_file(void)\n") }
+    assert_match(/\AOutfit's patches for android do not apply to OpenSSL #{Regexp.escape(version)}: system-default-cert-paths\.patch does not apply/,
       error.message)
   end
 

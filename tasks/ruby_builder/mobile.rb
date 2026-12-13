@@ -397,9 +397,7 @@ class RubyBuilder
 
     # OpenSSL with its own target for the platform, no shared library, no
     # programs, tests, or documents, and no loadable modules, from its
-    # source with the platform's series of Outfit's patches (Patches),
-    # which has it read its CA certificate file from the variable the
-    # ruby's openssl.rb sets.
+    # source with the platform's series of Outfit's patches (Patches).
     private def build_openssl(target)
       prefix = File.join(@build_dir, target.name, "openssl")
       return prefix if File.file?(File.join(prefix, "lib", "libssl.a"))

@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Changed
+
+- With outfit-rb/patches at 15d4018 or a later commit, the rubies that `rubies.yml` builds hold jdx/ruby's code where they held rv-ruby's: its lookup of CA certificates in the musl Linux and Android rubies' `openssl.rb` and openssl extension, and its fallback on the ruby's CA certificates in the iOS and Windows rubies' `openssl.rb`. A caller's `licenses.yml` lists it as this repository's does, in `jdx-ruby-certificates` for macOS, Linux, and Android and in `jdx-ruby-bundled-cert-file` for iOS and Windows, with no `rv-ruby-certificates`, and its `notices/` needs no `rv-ruby/`.
+
 ## [0.17.8] - 2026-12-13
 
 ### Added

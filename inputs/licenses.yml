@@ -677,8 +677,9 @@ components:
       "{prefix}libexec/cert.pem": 6c3c82a6b5321a02c2071c8c6faa1e1f33d53ca333d7598ac3baeeb994986e7a
 
   # jdx/ruby's lookup of CA certificates, which Outfit's patches for
-  # macOS and glibc Linux take (patches/4.1/openssl-bundled-cert-file-fallback.patch
-  # and patches/openssl/3.5/system-default-cert-paths.patch): its lines
+  # macOS, glibc and musl Linux, and Android take
+  # (patches/4.1/openssl-bundled-cert-file-fallback.patch and
+  # patches/openssl/3.5/system-default-cert-paths.patch): its lines
   # of openssl.rb, and its OpenSSL's default certificate file and folder,
   # compiled into the openssl extension and into the libcrypto.a that a
   # ruby keeps for compiling gems. Its version is the jdx/ruby release
@@ -690,38 +691,34 @@ components:
     kind: files
     download: https://github.com/jdx/ruby/tree/4.1.0-preview1-1
     notice: jdx-ruby
-    ships: "lines of lib/ruby/{abi}/openssl.rb, and compiled into lib/ruby/{abi}/{arch}/openssl.{so} and lib/libcrypto.a"
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
+    ships: "lines of lib/ruby/{abi}/openssl.rb, and compiled into lib/ruby/{abi}/{arch}/openssl.{so} and, where a ruby keeps it, lib/libcrypto.a"
+    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, android]
     patches: [4.1/openssl-bundled-cert-file-fallback.patch, openssl/3.5/system-default-cert-paths.patch]
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/openssl.rb", "{prefix}lib/ruby/{abi}/{arch}/openssl.{so}", "{prefix}lib/libcrypto.a"]
         evidence: /etc/pki/tls/certs/ca-bundle.crt
 
-  # rv-ruby's PORTABLE_RUBY_SSL_CERT_FILE, which Outfit's patches for
-  # iOS, Android, musl Linux, and Windows take: its line of openssl.rb,
-  # which sets that variable to the ruby's CA certificate file
-  # (patches/4.1/openssl-bundled-cert-file.patch, and
-  # patches/4.1/openssl-windows-bundled-cert-file.patch with the file a
-  # Windows ruby keeps), and its rename of the variable OpenSSL reads its
-  # default CA certificate file from
-  # (patches/openssl/3.5/portable-ruby-ssl-cert-file.patch), compiled
-  # into the openssl extension, and into the libcrypto.a that the musl
-  # and Windows rubies keep for compiling gems, which a Windows ruby
-  # keeps again as libcrypto.dll.a. Its version is the commit of rv-ruby
-  # the code was taken from, which no release of rv-ruby names.
-  - id: rv-ruby-certificates
-    name: rv-ruby's PORTABLE_RUBY_SSL_CERT_FILE, in Ruby's openssl.rb and its OpenSSL
-    version: 7a0e584a71
+  # jdx/ruby's fallback on the CA certificates a ruby carries, without
+  # its lookup of the computer's, which Outfit's patches for iOS and
+  # Windows take (patches/4.1/openssl-bundled-cert-file.patch and
+  # patches/4.1/openssl-windows-bundled-cert-file.patch): lines of
+  # openssl.rb alone, since those platforms' OpenSSL takes no patch. An
+  # entry's embedded files are the same on every platform it lists, so
+  # this code has an entry apart from jdx-ruby-certificates, whose
+  # rubies hold jdx/ruby's code in their openssl extension too.
+  - id: jdx-ruby-bundled-cert-file
+    name: jdx/ruby's fallback on a ruby's CA certificates, in Ruby's openssl.rb
+    version: 4.1.0-preview1-1
     license: BSD-2-Clause
     kind: files
-    download: https://github.com/spinel-coop/rv-ruby/tree/7a0e584a71246aaaf5572547b53670267935aaed
-    notice: rv-ruby
-    ships: "lines of lib/ruby/{abi}/openssl.rb, and compiled into lib/ruby/{abi}/{arch}/openssl.{so} and, where a ruby keeps it, lib/libcrypto.a"
-    platforms: [ios, android, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, aarch64-mingw-ucrt]
-    patches: [4.1/openssl-bundled-cert-file.patch, 4.1/openssl-windows-bundled-cert-file.patch, openssl/3.5/portable-ruby-ssl-cert-file.patch]
+    download: https://github.com/jdx/ruby/tree/4.1.0-preview1-1
+    notice: jdx-ruby
+    ships: "lines of lib/ruby/{abi}/openssl.rb"
+    platforms: [ios, x64-mingw-ucrt, aarch64-mingw-ucrt]
+    patches: [4.1/openssl-bundled-cert-file.patch, 4.1/openssl-windows-bundled-cert-file.patch]
     embedded:
-      - files: ["{prefix}lib/ruby/{abi}/openssl.rb", "{prefix}lib/ruby/{abi}/{arch}/openssl.{so}", "{prefix}lib/libcrypto.{a,dll.a}"]
-        evidence: PORTABLE_RUBY_SSL_CERT_FILE
+      - files: ["{prefix}lib/ruby/{abi}/openssl.rb"]
+        evidence: 'ENV["SSL_CERT_DIR"].to_s.empty?'
 
   # xord/cruby's change to vm_dump.c, which Outfit's patch for iOS takes
   # (patches/4.1/vm-dump-without-system.patch): Ruby's report of a crash

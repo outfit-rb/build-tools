@@ -1066,8 +1066,8 @@ class RubyBuilderTest < Minitest::Test
       commands.define_singleton_method(:platform) { Outfit::Platform.find("x86_64-linux-musl") }
 
       assert_raises(UnpackedMusl::Configured) { RubyBuilder::Musl.new(builder: commands, build_dir: dir).__send__(:unpack_ruby) }
-      assert_includes File.read(File.join(dir, "sources", "openssl", "include", "internal", "common.h")),
-        %(#define X509_CERT_FILE_EVP "PORTABLE_RUBY_SSL_CERT_FILE"\n)
+      assert_includes File.read(File.join(dir, "sources", "openssl", "crypto", "x509", "x509_def.c")),
+        %(        "/etc/ssl/certs/ca-certificates.crt",\n)
     end
     Dir.mktmpdir do |dir|
       commands = UnpackedMusl.new(sources, openssl: false)

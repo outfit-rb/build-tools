@@ -60,12 +60,6 @@ precedence = "override"
 SPDX-FileCopyrightText = ["Homebrew contributors", "Jeff Dickey"]
 SPDX-License-Identifier = "BSD-2-Clause"
 
-[[annotations]]
-path = "inputs/notices/rv-ruby/**"
-precedence = "override"
-SPDX-FileCopyrightText = "Homebrew contributors"
-SPDX-License-Identifier = "BSD-2-Clause"
-
 # xord/cruby's LICENSE at the commit given as the download of the xord-cruby
 # entry of inputs/licenses.yml: its own MIT license, and Ruby's, which it
 # repeats.

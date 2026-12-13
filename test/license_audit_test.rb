@@ -205,30 +205,28 @@ class LicenseAuditTest < Minitest::Test
     FileUtils.rm_rf(tree) if tree
   end
 
-  # A musl ruby's openssl.rb, and the OpenSSL compiled into its openssl
-  # extension, hold code that Outfit's patches adapted from rv-ruby,
-  # under BSD-2-Clause, whose notice its NOTICES carries, and whose
-  # license its SBOM gives each of those files.
-  def test_a_musl_ruby_lists_the_code_adapted_from_rv_ruby_with_its_notice
+  # A Windows ruby's openssl.rb holds code that Outfit's patches adapted
+  # from jdx/ruby, under BSD-2-Clause, whose notice its NOTICES carries,
+  # and whose license its SBOM gives that file, and its OpenSSL holds
+  # none.
+  def test_a_windows_ruby_lists_the_code_adapted_from_jdx_ruby_in_its_openssl_rb_with_its_notice
     Dir.mktmpdir do |tree|
-      arch = "lib/ruby/4.1.0+5/x86_64-linux-musl"
       {
-        "lib/ruby/4.1.0+5/openssl.rb" => %(ENV["PORTABLE_RUBY_SSL_CERT_FILE"] = ENV["SSL_CERT_FILE"]\nrequire 'openssl.so'\n),
-        "#{arch}/openssl.so" => Binaries.elf(needed: %w[libc.so.6], payload: "OpenSSL #{OPENSSL} PORTABLE_RUBY_SSL_CERT_FILE"),
+        "lib/ruby/4.1.0+5/openssl.rb" => %(if ENV["SSL_CERT_FILE"].to_s.empty? && ENV["SSL_CERT_DIR"].to_s.empty?\nend\nrequire 'openssl.so'\n),
       }.each do |path, bytes|
         FileUtils.mkdir_p(File.dirname(File.join(tree, path)))
         File.binwrite(File.join(tree, path), bytes)
       end
-      run = LicenseAudit.new(platform: "x86_64-linux-musl", tree:, outfit: "0.0.0", readers: TestReaders.all)
+      run = LicenseAudit.new(platform: "x64-mingw-ucrt", tree:, outfit: "0.0.0", readers: TestReaders.all)
       report = run.call
       text = LicenseAudit::Notices.new(report, origin: ORIGIN, map: run.map, version: run.ruby_version, legal: LEGAL).text
-      adapted = report.present.find { |component| component.id == "rv-ruby-certificates" }
+      adapted = report.present.find { |component| component.id == "jdx-ruby-bundled-cert-file" }
 
-      assert adapted, "the musl ruby lists rv-ruby's code"
-      assert_equal ["lib/ruby/4.1.0+5/openssl.rb", "#{arch}/openssl.so"], report.embedded_in(adapted)
+      assert adapted, "the Windows ruby lists jdx/ruby's code"
+      assert_equal ["lib/ruby/4.1.0+5/openssl.rb"], report.embedded_in(adapted)
       assert_equal "(Ruby OR BSD-2-Clause) AND BSD-2-Clause", report.license_of("lib/ruby/4.1.0+5/openssl.rb")
-      assert_includes text, "License text: rv-ruby/, below"
-      assert_includes text, "=== rv-ruby/LICENSE.txt\n\nCopyright Homebrew contributors.\n"
+      assert_includes text, "License text: jdx-ruby/, below"
+      refute report.present.any? { |component| component.id == "jdx-ruby-certificates" }
     end
   end
 
@@ -245,21 +243,21 @@ class LicenseAuditTest < Minitest::Test
   end
 
   # The patches that x86_64-linux-musl's build applies and that hold
-  # rv-ruby's code as snippets (outfit-rb/patches' 4.1/series.yml and
+  # jdx/ruby's code as snippets (outfit-rb/patches' 4.1/series.yml and
   # openssl/3.5/series.yml).
-  MUSL_SNIPPETS = %w[4.1/openssl-bundled-cert-file.patch openssl/3.5/portable-ruby-ssl-cert-file.patch].freeze
+  MUSL_SNIPPETS = %w[4.1/openssl-bundled-cert-file-fallback.patch openssl/3.5/system-default-cert-paths.patch].freeze
 
   # The audit of a musl ruby whose openssl.rb and openssl extension hold
-  # rv-ruby's code, or with +bare+ neither file, against
-  # inputs/licenses.yml with the entry rv-ruby-certificates changed by
+  # jdx/ruby's code, or with +bare+ neither file, against
+  # inputs/licenses.yml with the entry jdx-ruby-certificates changed by
   # +change+, and the notices written from it. +root+ holds the code that
   # builds the ruby (LicenseAudit::BUILD_CODE).
   def audit_musl(bare: false, root: LicenseAudit::ROOT, &change)
     Dir.mktmpdir do |directory|
       tree = File.join(directory, "tree")
       files = {
-        "lib/ruby/4.1.0+5/openssl.rb" => %(ENV["PORTABLE_RUBY_SSL_CERT_FILE"] = ENV["SSL_CERT_FILE"]\n),
-        "lib/ruby/4.1.0+5/x86_64-linux-musl/openssl.so" => Binaries.elf(needed: %w[libc.so.6], payload: "OpenSSL #{OPENSSL} PORTABLE_RUBY_SSL_CERT_FILE"),
+        "lib/ruby/4.1.0+5/openssl.rb" => %(system_certs = %w[/etc/pki/tls/certs/ca-bundle.crt]\n),
+        "lib/ruby/4.1.0+5/x86_64-linux-musl/openssl.so" => Binaries.elf(needed: %w[libc.so.6], payload: "OpenSSL #{OPENSSL} /etc/pki/tls/certs/ca-bundle.crt"),
       }
       files = { "lib/ruby/4.1.0+5/set.rb" => "class Set; end\n" } if bare
       files.each do |path, bytes|
@@ -267,7 +265,7 @@ class LicenseAuditTest < Minitest::Test
         File.binwrite(File.join(tree, path), bytes)
       end
       map = YAML.safe_load_file(LicenseAudit::MAP)
-      entry = map.fetch("components").find { |component| component.fetch("id") == "rv-ruby-certificates" }
+      entry = map.fetch("components").find { |component| component.fetch("id") == "jdx-ruby-certificates" }
       change&.call(entry)
       File.write(map_path = File.join(directory, "map.yml"), map.to_yaml)
       run = LicenseAudit.new(platform: "x86_64-linux-musl", tree:, map: map_path, outfit: "0.0.0", readers: TestReaders.all, root:)
@@ -290,8 +288,8 @@ class LicenseAuditTest < Minitest::Test
 
     assert_empty snippet_rules(listed)
     assert_equal MUSL_SNIPPETS.map { |patch| ["snippet", patch] }, snippet_rules(unlisted)
-    assert_includes unlisted.violations.map(&:to_s), "snippet: 4.1/openssl-bundled-cert-file.patch: holds code of another project under " \
-      "BSD-2-Clause (Homebrew contributors), which no component of inputs/licenses.yml that the ruby holds lists, among its patches or build files, under that license"
+    assert_includes unlisted.violations.map(&:to_s), "snippet: 4.1/openssl-bundled-cert-file-fallback.patch: holds code of another project under " \
+      "BSD-2-Clause (Homebrew contributors, Jeff Dickey), which no component of inputs/licenses.yml that the ruby holds lists, among its patches or build files, under that license"
   end
 
   # An entry that lists the patch accounts for its code only under the
@@ -313,9 +311,9 @@ class LicenseAuditTest < Minitest::Test
     _report, kept = audit_musl
 
     assert_empty kept.missing_copyrights
-    assert_equal MUSL_SNIPPETS.map { |patch| [patch, "Homebrew contributors"] }, notices.missing_copyrights.map { |snippet, copyright| [snippet.path, copyright] }
+    assert_equal MUSL_SNIPPETS.flat_map { |patch| [[patch, "Homebrew contributors"], [patch, "Jeff Dickey"]] }, notices.missing_copyrights.map { |snippet, copyright| [snippet.path, copyright] }
     assert_includes LicenseAudit.problems(report, notices),
-      "missing-copyright: 4.1/openssl-bundled-cert-file.patch: the notices of rv-ruby-certificates carry no \"Homebrew contributors\""
+      "missing-copyright: 4.1/openssl-bundled-cert-file-fallback.patch: the notices of jdx-ruby-certificates carry no \"Homebrew contributors\""
   end
 
   # The audit reads the series of the lines of patches for the versions
@@ -1759,7 +1757,8 @@ class LicenseAuditTest < Minitest::Test
       put.call("#{framework}/Headers/ruby/internal/ctype.h", "/* not GPL'ed, but ISO C's own */\n")
       put.call("#{root}/outfit.links", "outfittedrubyext.openssl.bundle\tlib/ruby/4.1.0+5/arm64-darwin/openssl.bundle\n")
       put.call("#{root}/privacy/outfittedrubyext.openssl.bundle.xcprivacy", "<plist/>\n")
-      put.call("#{root}/lib/ruby/4.1.0+5/arm64-darwin/openssl.bundle", "#{mobile_evidence('openssl-mobile')} #{LicenseEvidence.of('rv-ruby-certificates')}")
+      put.call("#{root}/lib/ruby/4.1.0+5/arm64-darwin/openssl.bundle", mobile_evidence("openssl-mobile"))
+      put.call("#{root}/lib/ruby/4.1.0+5/openssl.rb", "#{LicenseEvidence.of('jdx-ruby-bundled-cert-file')}\n")
       put.call("#{root}/lib/ruby/4.1.0+5/arm64-darwin/psych.bundle", mobile_evidence("libyaml-mobile"))
       put.call("#{root}/lib/ruby/4.1.0+5/set.rb", "class Set; end\n")
       put.call("#{root}/libexec/cert.pem", CaBundles.pinned)
@@ -1841,7 +1840,7 @@ class LicenseAuditTest < Minitest::Test
   def test_the_audit_fails_an_ios_ruby_that_holds_xord_cruby_s_code_without_its_entry
     unlisted, = audit_ios { |entry| entry.delete("patches") }
     relicensed, = audit_ios { |entry| entry["license"] = "BSD-2-Clause" }
-    report, notices, = audit_ios { |entry| entry["notice"] = "rv-ruby" }
+    report, notices, = audit_ios { |entry| entry["notice"] = "jdx-ruby" }
 
     assert_equal [["snippet", "4.1/vm-dump-without-system.patch"]], snippet_rules(unlisted)
     assert_includes snippet_rules(relicensed), ["snippet", "4.1/vm-dump-without-system.patch"]
@@ -1923,7 +1922,7 @@ class LicenseAuditTest < Minitest::Test
       entries = {
         "AndroidManifest.xml" => "<manifest/>\n",
         "jni/x86_64/libruby.so" => library,
-        "jni/x86_64/#{openssl}" => extension.call("#{mobile_evidence('openssl-mobile')} #{LicenseEvidence.of('rv-ruby-certificates')}"),
+        "jni/x86_64/#{openssl}" => extension.call("#{mobile_evidence('openssl-mobile')} #{LicenseEvidence.of('jdx-ruby-certificates')}"),
         "jni/x86_64/#{psych}" => extension.call(mobile_evidence("libyaml-mobile")),
       }
       File.binwrite(aar, ZipArchive.bytes(entries))
