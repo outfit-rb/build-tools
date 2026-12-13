@@ -121,4 +121,20 @@ class RubySpecShellTest < Minitest::Test
     refute shell(process:, clock: -> { times.shift }, sleeper: -> (_) {}).finish(42, 60)
     assert_equal [[:KILL, -42]], process.killed
   end
+
+  def test_waiting_for_a_program_still_running_at_the_deadline_leaves_it_running
+    process = FakeProcess.new(ends: [nil, nil])
+    times = [0, 0, 61]
+
+    refute shell(process:, clock: -> { times.shift }, sleeper: -> (_) {}).wait(42, 60)
+    assert_empty process.killed
+  end
+
+  def test_stopping_a_program_ends_it_with_its_group
+    process = FakeProcess.new
+
+    shell(process:).stop(42)
+
+    assert_equal [[:KILL, -42]], process.killed
+  end
 end

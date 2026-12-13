@@ -56,16 +56,28 @@ module RubySpec
       # Waits up to +seconds+ for the process +pid+ to end, and returns
       # whether it did; one still running then is ended, with its group.
       def finish(pid, seconds)
+        return true if wait(pid, seconds)
+
+        stop(pid)
+        false
+      end
+
+      # Waits up to +seconds+ for the process +pid+ to end, and returns
+      # whether it did, leaving one still running as it is.
+      def wait(pid, seconds)
         deadline = @clock.call + seconds
         loop do
           return true if @process.wait(pid, Process::WNOHANG)
-          break if @clock.call >= deadline
+          return false if @clock.call >= deadline
 
           @sleeper.call(1)
         end
+      end
+
+      # Ends the process +pid+, which start started, with its group.
+      def stop(pid)
         @process.kill(:KILL, -pid)
         @process.wait(pid)
-        false
       end
     end
   end
