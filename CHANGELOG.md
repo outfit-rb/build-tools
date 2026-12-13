@@ -20,6 +20,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.16.2] - 2026-12-13
+
 ### Fixed
 
 - A Ruby that an Android app starts through the Android ruby's program loads Ruby's library, RubyGems, and the extensions from the ruby's `lib/ruby` when started from inside the ruby's `bin/` as `./ruby`, through a link to `bin/ruby` in another folder, or as a `#!` script's interpreter, as it does when started by the path of `bin/ruby` or through `PATH`. Ruby took its prefix from the path the program was executed by, whatever that path was. With outfit-rb/patches' `4.1/ruby-executed-path-prefix.patch`, which replaces `4.1/main-android-executed-path.patch` in this repository's `patches` submodule, Ruby takes it from a path the program was started by only when the prefix from `libruby.so` contains none of Ruby's library, and follows that path through each link to the one beside the library. The glibc and musl Linux rubies take the same patch, and keep their prefix, since their library sits under the prefix from `libruby`.
@@ -355,7 +357,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.16.1...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.16.2...HEAD
+[0.16.2]: https://github.com/outfit-rb/build-tools/releases/tag/v0.16.2
 [0.16.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.16.1
 [0.16.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.16.0
 [0.15.4]: https://github.com/outfit-rb/build-tools/releases/tag/v0.15.4
