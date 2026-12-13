@@ -220,11 +220,11 @@ tasks/lint.rake:
     missed: 12
 tasks/lint_files.rb:
   lines:
-    percent: 80.0
-    missed: 6
+    percent: 100.0
+    missed: 0
   branches:
-    percent: 50.0
-    missed: 1
+    percent: 100.0
+    missed: 0
 tasks/llvm_tools.rb:
   lines:
     percent: 100.0
