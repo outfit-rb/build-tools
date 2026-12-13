@@ -72,10 +72,13 @@ class LicenseAuditTest < Minitest::Test
   end
 
   # Writes RubyGems' cache/NAME-VERSION.gem holding +files+, as the tar
-  # of metadata.gz and data.tar.gz that RubyGems writes.
+  # of metadata.gz and data.tar.gz that RubyGems writes; a path with nil
+  # for its bytes is a folder.
   def write_cached_gem(name, version, files)
     data = StringIO.new(+"".b)
-    Gem::Package::TarWriter.new(data) { |tar| files.each { |path, bytes| tar.add_file(path, 0o644) { |io| io.write(bytes) } } }
+    Gem::Package::TarWriter.new(data) do |tar|
+      files.each { |path, bytes| bytes ? tar.add_file(path, 0o644) { |io| io.write(bytes) } : tar.mkdir(path, 0o755) }
+    end
     gem = StringIO.new(+"".b)
     Gem::Package::TarWriter.new(gem) { |tar| tar.add_file("data.tar.gz", 0o444) { |io| io.write(Zlib.gzip(data.string)) } }
     write("lib/ruby/gems/4.1.0+5/cache/#{name}-#{version}.gem", gem.string)
@@ -2132,5 +2135,27 @@ class LicenseAuditTest < Minitest::Test
 
     assert_includes audit.violations.map(&:to_s),
       "copyleft-text: lib/ruby/4.1.0+5/borrowed.rb: names \"GNU General Public License\", but ruby is Ruby OR BSD-2-Clause; review it in inputs/licenses.yml"
+  end
+
+  # The audit reads the words of a file up to a limit, which a file of
+  # words that large, such as a data file, is over.
+  def test_the_audit_reads_no_file_over_the_limit_for_copyleft_words
+    words = "GNU General Public License\n"
+    write("lib/ruby/gems/4.1.0+5/gems/csv-3.3.5/small.txt", words)
+    write("lib/ruby/gems/4.1.0+5/gems/csv-3.3.5/large.txt", words + ("x" * LicenseAudit::TEXT_LIMIT))
+
+    assert_includes rules(audit), ["copyleft-text", "lib/ruby/gems/4.1.0+5/gems/csv-3.3.5/small.txt"]
+    refute_includes rules(audit), ["copyleft-text", "lib/ruby/gems/4.1.0+5/gems/csv-3.3.5/large.txt"]
+  end
+
+  # A cached gem's folders hold no words of their own, so the audit
+  # reads only the files in them.
+  def test_a_cached_gem_with_folders_is_read_by_its_files
+    write_cached_gem("csv", "3.3.5", "lib/" => nil, "lib/csv.rb" => "class CSV; end\n", "lib/borrowed.rb" => "# GNU General Public License\n")
+    names = []
+
+    assert LicenseAudit::CopyleftText.gem_files(File.join(@tree, "lib/ruby/gems/4.1.0+5/cache/csv-3.3.5.gem")) { |name, _bytes| names << name }
+    assert_equal %w[lib/csv.rb lib/borrowed.rb], names
+    assert_includes rules(audit), ["copyleft-text", "lib/ruby/gems/4.1.0+5/cache/csv-3.3.5.gem!lib/borrowed.rb"]
   end
 end
