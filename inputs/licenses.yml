@@ -131,6 +131,14 @@ signatures:
 #              snippet unless a component it holds lists the patch under
 #              the snippet's license, and its notice carries each of the
 #              snippet's copyright lines
+#   build_files: the files of this repository's code that builds rubies
+#              (tasks/ruby_builder/), by their paths from its root, that
+#              hold the component's code as snippets, which the audit
+#              treats as it does patches: it fails every ruby unless an
+#              entry lists each such file, and a ruby of a platform that
+#              an entry lists it for unless that entry's evidence is in
+#              the ruby's files and its notice carries each of the
+#              snippet's copyright lines
 #   legal:     the code inside the component that its LEGAL lists under
 #              terms of its own, as Ruby's does: for each, the paths LEGAL
 #              names it by (paths), its license, the files that are
@@ -711,20 +719,23 @@ components:
 
   # xord/cruby's change to vm_dump.c, which Outfit's patch for iOS takes
   # (patches/4.1/vm-dump-without-system.patch): Ruby's report of a crash
-  # calls system() only where configure found it. It is compiled into
-  # the library of each slice of the iOS ruby, whose vm_dump.o holds the
+  # calls system() only where configure found it; and its stub
+  # sys/vnode.h, which the iOS build compiles Ruby's dir.c against
+  # (tasks/ruby_builder/ios_cross_build.rb). Both are compiled into the
+  # library of each slice of the iOS ruby, whose vm_dump.o holds the
   # message the evidence quotes. Its version is the commit of xord/cruby
   # the code was taken from, which no release of xord/cruby names.
   - id: xord-cruby
-    name: xord/cruby's change to Ruby's vm_dump.c
+    name: xord/cruby's change to Ruby's vm_dump.c, and the stub sys/vnode.h that Ruby's dir.c is compiled against
     version: 11d62c4
     license: MIT
     kind: files
     download: https://github.com/xord/cruby/tree/11d62c4089c37d7ebc5cfd16cca0efd09cab3bcd
     notice: xord-cruby
-    ships: compiled into OutfittedRuby.framework's library, in each slice of OutfittedRuby.xcframework
+    ships: compiled into the library of OutfittedRuby.framework, in each slice of OutfittedRuby.xcframework
     platforms: [ios]
     patches: [4.1/vm-dump-without-system.patch]
+    build_files: [tasks/ruby_builder/ios_cross_build.rb]
     embedded:
       - files: [OutfittedRuby.xcframework/*/OutfittedRuby.framework/OutfittedRuby]
         evidence: "Launching RUBY_ON_BUG command failed."

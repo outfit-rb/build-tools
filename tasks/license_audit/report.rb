@@ -7,7 +7,7 @@ class LicenseAudit
   # inside an archive (LicenseAudit#bytes), by its ARCHIVE!ENTRY name;
   # +opt_in+ says whether the tree is its platform's opt-in ruby, and
   # +snippets+ are the snippets of other projects' code in the patches
-  # its build applied (LicenseAudit::Snippet).
+  # its build applied and the code that builds it (LicenseAudit::Snippet).
   class Report < Data.define(:platform, :opt_in, :tree, :components, :owners, :binaries, :links, :embeds, :violations, :archived, :wholes, :within,
     :snippets)
     # The bytes of the file at +path+ in the tree, or of the archive
@@ -33,12 +33,12 @@ class LicenseAudit
     end
 
     # The component present that holds the code of +snippet+: one that
-    # lists its patch among its patches, under a license that names every
-    # license the snippet gives. Nil when none does, as when no entry lists
-    # the patch, or the entry's files hold none of its code.
+    # lists its file among its patches or build files, under a license that
+    # names every license the snippet gives. Nil when none does, as when no
+    # entry lists the file, or the entry's files hold none of its code.
     def holder(snippet)
       ids = snippet.license && Outfit::LicensePolicy.ids(snippet.license)
-      ids && present.find { |component| component.patches.include?(snippet.path) && (ids - Outfit::LicensePolicy.ids(component.license)).empty? }
+      ids && present.find { |component| [*component.patches, *component.build_files].include?(snippet.path) && (ids - Outfit::LicensePolicy.ids(component.license)).empty? }
     end
 
     # The SPDX expression the file at +path+ is distributed under: the

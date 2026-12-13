@@ -9,7 +9,7 @@ Every program that carries a ruby Outfit publishes passes the ruby's licenses on
 | `inputs/licenses.yml` | the license map: each component of every ruby, with its files, its SPDX license expression, its notice text, and how it is linked; plus each platform's system libraries and the byte signatures that find a component compiled into another file |
 | `LicenseAudit` | audits one ruby's folder for a platform, its default ruby or its opt-in ruby: owns every file by its most specific component, reads compiled files' needs, and applies the policy |
 | `LicenseAudit::Inventory`, `::Component`, `::Part`, `::Binaries` | the files and their owners; one component; code inside a component under terms of its own, such as each piece of code Ruby's `LEGAL` lists; what each compiled file needs and what is compiled into it |
-| `LicenseAudit::Snippet` | another project's code inside one of Outfit's patches, as the patch's SPDX snippet marks it |
+| `LicenseAudit::Snippet` | another project's code inside one of Outfit's patches or one of this repository's recipes, as the file's SPDX snippet marks it |
 | `LicenseAudit::Policy`, `Outfit::LicensePolicy` | categorizes an SPDX expression by `licensing.md`'s rulings, taking the least restrictive alternative of an `OR` and the most restrictive part of an `AND`, and says which rubies each category may be in and what it requires there |
 | `LicenseAudit::CopyleftText` | finds copyleft license text in files, such as inside a cached gem, which must have been reviewed |
 | `LicenseAudit::Notices`, `::Spdx`, `::SourceBundle`, `::Texts` | write the ruby's `NOTICES`, its SPDX SBOM accounting for every file, link, and license, and the bundle of LGPL components' sources and build instructions; find the text of each license |
@@ -61,6 +61,15 @@ A patch of outfit-rb/patches that adapts another project's code marks it as an S
 - **The license and the copyright are checked, not only the patch.** The entry has to name each license the snippet gives, and its folder of notices has to hold each of the snippet's copyright lines, the words after `SPDX-SnippetCopyrightText`, so that the audit fails a ruby whose entry borrows another project's notice, such as jdx/ruby's for rv-ruby's code.
 - **One entry for each project the code comes from.** rv-ruby's code reaches each ruby through two patches, one to Ruby's `openssl.rb` and one to OpenSSL, from one commit under one license and notice, so one entry lists both, as one package in the SBOM.
 
+## Code adapted in the recipes
+
+A recipe in `tasks/ruby_builder/` that adapts another project's code marks it as an SPDX snippet too, as this repository's `CONTRIBUTING.md` requires, and the code can reach a ruby through what the recipe makes, as the stub header that the iOS build compiles Ruby against reaches the library compiled with it. An entry lists such a file in its `build_files`, as it lists a patch in its `patches`, and one entry serves a project whose code reaches a ruby both ways, as xord/cruby's reaches the iOS ruby through a patch and a recipe.
+
+- **The audit reads every recipe, and the map says which rubies each is for.** A recipe holds code for the rubies of one or two platforms, and the audit has no other way to learn which recipe built a ruby than the platform list that its entry gives. The snippets of a file that no entry lists fail every ruby, so that a new snippet is mapped when it is written. The snippets of a file whose entries all list other platforms are left to those platforms' rubies. Reading only the files an entry lists would miss each new snippet, a table of recipes by platform in the audit would repeat the platform list of the entry, and the files a process has loaded are not those of the release's second audit, which runs in another process.
+- **Only `tasks/ruby_builder/` is read.** It holds the recipes. A test fails when another file of `tasks/` or `lib/` holds a snippet, so that a person decides whether that code reaches a ruby, and lists the file there when it only reads rubies, as `lib/outfit/ruby_contents.rb` does.
+- **A snippet needs a string to count.** The code compiles to constants that carry none of its text, so an entry's evidence is a string that code beside it leaves in the same file, such as the message in the function that a patch changes. Like every `platforms` list of a part, the entry's list rests on how each platform builds, and nothing in the audit sees a recipe change for another platform.
+- **Moving the code into a patch would put it in Ruby's source.** A stub header that only the build compiles against is part of the build, and Outfit changes as little of Ruby's source as it can.
+
 ## What the audit refuses
 
 - A file no component owns, or a compiled file its component doesn't list.
@@ -70,7 +79,7 @@ A patch of outfit-rb/patches that adapts another project's code marks it as an S
 - In a default ruby, a component or gem under a license `licensing.md` rules "opt-in only".
 - A gem in the ruby under a forbidden license, one that declares none, or a cached gem holding copyleft text nobody reviewed.
 - A CA bundle that isn't the one its entry pins, and a component whose version changed from the pin.
-- A snippet of another project's code in a patch its build applied that no component the ruby holds lists under the snippet's license, or whose copyright lines that component's notices don't carry.
+- A snippet of another project's code in a patch its build applied, or in a recipe, that no component the ruby holds lists under the snippet's license, or whose copyright lines that component's notices don't carry.
 - On macOS, a Mach-O file that needs a newer macOS than the floor, or declares none.
 
 The audit runs inside every ruby's build, so a ruby that breaks the policy is never archived.

@@ -23,11 +23,12 @@ a caller relies on.
 
 ### Added
 
-- The notices and SBOM of the iOS ruby that `rubies.yml` builds list the code that outfit-rb/patches' `4.1/vm-dump-without-system.patch` adapted from xord/cruby, under MIT, with xord/cruby's license text: the guard that has Ruby's report of a crash call `system()` only where the C library has it, in the library of `OutfittedRuby.framework`. A caller's `pins` declares it, as this repository's do: the entry `xord-cruby` in `licenses.yml`, with xord/cruby's `LICENSE` in `notices/xord-cruby/`.
+- The notices and SBOM of the iOS ruby that `rubies.yml` builds list the code that Outfit's build took from xord/cruby, under MIT, with xord/cruby's license text: the guard that outfit-rb/patches' `4.1/vm-dump-without-system.patch` adapted, which has Ruby's report of a crash call `system()` only where the C library has it, and the stub `sys/vnode.h` that the build compiles Ruby's `dir.c` against, both in the library of `OutfittedRuby.framework`. A caller's `pins` declares it, as this repository's do: the entry `xord-cruby` in `licenses.yml`, with xord/cruby's `LICENSE` in `notices/xord-cruby/`.
 
 ### Changed
 
-- **Breaking:** the license audit of the iOS ruby that `rubies.yml` builds fails unless an entry of the caller's `licenses.yml` that the ruby holds lists outfit-rb/patches' `4.1/vm-dump-without-system.patch` in its `patches`, under MIT, with notices that carry the line `2014 xord.org`. A caller whose `patches` submodule holds that patch lists it as this repository's `licenses.yml` does, in its entry `xord-cruby`.
+- **Breaking:** the license audit of every ruby that `rubies.yml` builds fails when a file under this repository's `tasks/ruby_builder/` holds another project's code, between `SPDX-SnippetBegin` and `SPDX-SnippetEnd`, unless an entry of the caller's `licenses.yml` lists that file in its `build_files`; and, for a ruby of a platform the entry lists, unless the entry that the ruby holds lists it under the snippet's license, with notices that carry each of the snippet's copyright lines. The only such file is `tasks/ruby_builder/ios_cross_build.rb`, which a caller's `licenses.yml` lists in the `build_files` of its entry `xord-cruby`, as this repository's does.
+- **Breaking:** the license audit of the iOS ruby that `rubies.yml` builds fails unless an entry of the caller's `licenses.yml` that the ruby holds lists outfit-rb/patches' `4.1/vm-dump-without-system.patch` in its `patches`, under MIT, with notices that carry the line `2014 xord.org`. A caller whose `patches` submodule holds that patch lists it in its entry `xord-cruby`, as this repository's `licenses.yml` does.
 
 ## [0.16.3] - 2026-12-13
 

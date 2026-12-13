@@ -51,6 +51,12 @@ class LicenseAudit
   # (RubyBuilder::Patches): the patches submodule.
   PATCHES = File.join(ROOT, "patches")
 
+  # The code of this repository that builds a ruby (the recipes of
+  # RubyBuilder), relative to its root, whose snippets of another
+  # project's code (Snippet) the audit reads (#snippets). A file of
+  # another folder reaches no ruby.
+  BUILD_CODE = "tasks/ruby_builder/**/*.rb"
+
   # Words that name a copyleft license in a text file.
   COPYLEFT_WORDS = /GNU (?:Lesser |Library |Affero )?General Public License|\b(?:[AL]?GPL)(?:-?v?[123](?:\.[01])?)?\b|Eclipse Public License|Mozilla Public License|European Union Public Licen[cs]e|Common Development and Distribution License/
 
@@ -79,13 +85,15 @@ class LicenseAudit
   # of LicenseAudit.origin. +legal+ is the text of Ruby's LEGAL in the
   # source the ruby is built from, every path of which the map's legal
   # parts must name (#check_legal). +patches+ is the folder of Outfit's
-  # patches, whose series for +platform+ the ruby's build applied
+  # patches, whose series for +platform+ the ruby's build applied, and
+  # +root+ the folder of the code that builds it (BUILD_CODE)
   # (#snippets).
   def initialize(platform:, tree:, map: MAP, sources: SOURCES, outfit: nil, readers: LicenseAudit.readers, archive: false, opt_in: false, legal: nil,
-    patches: PATCHES
+    patches: PATCHES, root: ROOT
   )
     @platform = platform
     @patches = patches
+    @root = root
     @legal = legal
     @archive = archive
     @opt_in = opt_in
@@ -503,12 +511,19 @@ class LicenseAudit
     end
   end
 
-  # The snippets of other projects' code (Snippet) in the patches the
-  # ruby's build applied: +platform+'s series of the line of Ruby's
-  # patches for the version of Ruby the pins name, and of the line of
-  # OpenSSL's patches for the version of OpenSSL its build takes, the
-  # phones' pin or else musl-ruby's (RubyBuilder::Patches).
+  # The snippets of other projects' code (Snippet) in what the ruby's
+  # build took: the patches it applied (#patch_snippets), and the code
+  # that builds it (#build_snippets).
   private def snippets
+    patch_snippets + build_snippets
+  end
+
+  # The snippets in the patches the ruby's build applied: +platform+'s
+  # series of the line of Ruby's patches for the version of Ruby the pins
+  # name, and of the line of OpenSSL's patches for the version of OpenSSL
+  # its build takes, the phones' pin or else musl-ruby's
+  # (RubyBuilder::Patches).
+  private def patch_snippets
     openssl = @sources.fetch(Outfit::Platform.names.include?(platform) ? "musl-ruby" : "mobile").fetch("openssl").fetch("version")
     { @patches => ruby_version, File.join(@patches, "openssl") => openssl }.flat_map do |lines, version|
       line = version[/\A\d+\.\d+/] or raise ArgumentError, "#{version} names no line of patches in #{lines}"
@@ -516,15 +531,32 @@ class LicenseAudit
     end
   end
 
-  # Each snippet of another project's code in the patches the ruby's
-  # build applied must be held by a component the ruby holds, which lists
-  # its patch under its license (Report#holder), so that its notice is
-  # among the ruby's, and the audit fails every ruby built with a patch
-  # that adapts another project's code until a person maps that code.
+  # The snippets in the code that builds rubies (BUILD_CODE) that this
+  # ruby's build may have taken: those of a file that no entry of the
+  # map lists, which fails every ruby until a person maps it, and of a
+  # file that an entry lists for this platform. A file whose entries
+  # all list other platforms is code that only their rubies are built
+  # with.
+  private def build_snippets
+    here = LicenseAudit.entries(@map, platform, archive:, opt_in:)
+    Dir.glob(File.join(@root, BUILD_CODE)).flat_map do |file|
+      path = file.delete_prefix("#{@root}/")
+      listing = @map.fetch("components").select { |entry| Array(entry["build_files"]).include?(path) }
+      next [] unless listing.empty? || listing.intersect?(here)
+
+      Snippet.in(File.read(file), path)
+    end
+  end
+
+  # Each snippet of another project's code in what the ruby's build took
+  # must be held by a component the ruby holds, which lists its file under
+  # its license (Report#holder), so that its notice is among the ruby's,
+  # and the audit fails every ruby built with a patch or code that adapts
+  # another project's code until a person maps that code.
   private def check_snippets(report)
     report.snippets.reject { |snippet| report.holder(snippet) }.each do |snippet|
       violate("snippet", snippet.path, "holds code of another project under #{snippet}, which no component of inputs/licenses.yml that the ruby " \
-        "holds lists among its patches under that license")
+        "holds lists, among its patches or build files, under that license")
     end
   end
 

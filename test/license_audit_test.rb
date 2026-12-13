@@ -292,8 +292,9 @@ class LicenseAuditTest < Minitest::Test
   # The audit of a musl ruby whose openssl.rb and openssl extension hold
   # rv-ruby's code, or with +bare+ neither file, against
   # inputs/licenses.yml with the entry rv-ruby-certificates changed by
-  # +change+, and the notices written from it.
-  def audit_musl(bare: false, &change)
+  # +change+, and the notices written from it. +root+ holds the code that
+  # builds the ruby (LicenseAudit::BUILD_CODE).
+  def audit_musl(bare: false, root: LicenseAudit::ROOT, &change)
     Dir.mktmpdir do |directory|
       tree = File.join(directory, "tree")
       files = {
@@ -309,7 +310,7 @@ class LicenseAuditTest < Minitest::Test
       entry = map.fetch("components").find { |component| component.fetch("id") == "rv-ruby-certificates" }
       change&.call(entry)
       File.write(map_path = File.join(directory, "map.yml"), map.to_yaml)
-      run = LicenseAudit.new(platform: "x86_64-linux-musl", tree:, map: map_path, outfit: "0.0.0", readers: TestReaders.all)
+      run = LicenseAudit.new(platform: "x86_64-linux-musl", tree:, map: map_path, outfit: "0.0.0", readers: TestReaders.all, root:)
       report = run.call
       [report, LicenseAudit::Notices.new(report, origin: ORIGIN, map: run.map, version: run.ruby_version, legal: LEGAL)]
     end
@@ -330,7 +331,7 @@ class LicenseAuditTest < Minitest::Test
     assert_empty snippet_rules(listed)
     assert_equal MUSL_SNIPPETS.map { |patch| ["snippet", patch] }, snippet_rules(unlisted)
     assert_includes unlisted.violations.map(&:to_s), "snippet: 4.1/openssl-bundled-cert-file.patch: holds code of another project under " \
-      "BSD-2-Clause (Homebrew contributors), which no component of inputs/licenses.yml that the ruby holds lists among its patches under that license"
+      "BSD-2-Clause (Homebrew contributors), which no component of inputs/licenses.yml that the ruby holds lists, among its patches or build files, under that license"
   end
 
   # An entry that lists the patch accounts for its code only under the
@@ -1573,9 +1574,67 @@ class LicenseAuditTest < Minitest::Test
     report, notices, = audit_ios { |entry| entry["notice"] = "rv-ruby" }
 
     assert_equal [["snippet", "4.1/vm-dump-without-system.patch"]], snippet_rules(unlisted)
-    assert_equal [["snippet", "4.1/vm-dump-without-system.patch"]], snippet_rules(relicensed)
+    assert_includes snippet_rules(relicensed), ["snippet", "4.1/vm-dump-without-system.patch"]
     assert_includes LicenseAudit.problems(report, notices),
       "missing-copyright: 4.1/vm-dump-without-system.patch: the notices of xord-cruby carry no \"2014 xord.org\""
+  end
+
+  # The file of this repository's code that holds the stub sys/vnode.h
+  # that Outfit's build takes from xord/cruby, as a snippet.
+  VNODE_SNIPPET = "tasks/ruby_builder/ios_cross_build.rb"
+
+  # The code that builds a ruby holds code of another project, as its
+  # SPDX snippet says, which only the iOS ruby is compiled against, so
+  # the audit fails an iOS ruby until an entry that lists the file lists
+  # it under the snippet's license, and leaves the other platforms'
+  # rubies to the entries that list the file for them.
+  def test_the_audit_fails_an_ios_ruby_whose_build_code_holds_xord_cruby_s_code_without_its_entry
+    listed, = audit_ios
+    unlisted, = audit_ios { |entry| entry.delete("build_files") }
+    relicensed, = audit_ios { |entry| entry["license"] = "BSD-2-Clause" }
+    musl, = audit_musl
+
+    assert_includes listed.snippets.map(&:path), VNODE_SNIPPET
+    assert_equal [["snippet", VNODE_SNIPPET]], snippet_rules(unlisted)
+    assert_equal [["snippet", "4.1/vm-dump-without-system.patch"], ["snippet", VNODE_SNIPPET]].sort, snippet_rules(relicensed).sort
+    refute_includes musl.snippets.map(&:path), VNODE_SNIPPET
+    assert_empty snippet_rules(musl)
+  end
+
+  # A snippet in the build code that no entry of the map lists, on any
+  # platform, is code of another project that no ruby's notices carry,
+  # so it fails every ruby until a person maps it.
+  def test_the_audit_fails_every_ruby_whose_build_code_holds_a_snippet_no_entry_lists
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, "tasks/ruby_builder"))
+      tag = LicenseAudit::Snippet::SPDX
+      File.write(File.join(root, "tasks/ruby_builder/adapted.rb"), <<~RUBY)
+        # #{tag}SnippetBegin
+        # #{tag}License-Identifier: MIT
+        # #{tag}SnippetCopyrightText: Someone Else
+        ADAPTED = 1
+        # #{tag}SnippetEnd
+      RUBY
+      report, = audit_musl(root:)
+
+      assert_equal [["snippet", "tasks/ruby_builder/adapted.rb"]], snippet_rules(report)
+    end
+  end
+
+  # The code of this repository that reads a ruby, on the computer that
+  # builds it, and puts nothing into it.
+  READS_RUBIES = %w[lib/outfit/ruby_contents.rb].freeze
+
+  # The audit reads the snippets of the files under tasks/ruby_builder/
+  # only, so a snippet in another file of this repository's code would
+  # reach no notice, unless that code puts nothing into a ruby.
+  def test_every_snippet_in_this_repository_s_code_is_in_code_the_audit_reads_or_in_code_that_only_reads_rubies
+    code = Dir.glob("{tasks,lib}/**/*.rb", base: LicenseAudit::ROOT).select do |path|
+      LicenseAudit::Snippet.in(File.read(File.join(LicenseAudit::ROOT, path)), path).any?(&:license)
+    end
+
+    assert_includes code, VNODE_SNIPPET
+    assert_equal READS_RUBIES, code.reject { |path| File.fnmatch?(LicenseAudit::BUILD_CODE, path, File::FNM_PATHNAME) }
   end
 
   # An Android ruby's AAR is a zip; the app ships what it holds, so
