@@ -20,6 +20,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Fixed
+
+- A Ruby that an Android app starts through the Android ruby's program loads Ruby's library, RubyGems, and the extensions from the ruby's `lib/ruby` when started from inside the ruby's `bin/` as `./ruby`, through a link to `bin/ruby` in another folder, or as a `#!` script's interpreter, as it does when started by the path of `bin/ruby` or through `PATH`. Ruby took its prefix from the path the program was executed by, whatever that path was. With outfit-rb/patches' `4.1/ruby-executed-path-prefix.patch`, which replaces `4.1/main-android-executed-path.patch` in this repository's `patches` submodule, Ruby takes it from a path the program was started by only when the prefix from `libruby.so` contains none of Ruby's library, and follows that path through each link to the one beside the library. The glibc and musl Linux rubies take the same patch, and keep their prefix, since their library sits under the prefix from `libruby`.
+
 ## [0.16.1] - 2026-12-13
 
 ### Fixed
