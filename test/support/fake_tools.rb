@@ -14,7 +14,7 @@ class FakeTools
   attr_reader :folder
 
   # A folder holding a program for each of +names+, which ends with the
-  # status +statuses+ gives for its name, or with 0.
+  # status that +statuses+ has for its name, or with 0.
   def initialize(*names, statuses: {})
     @folder = Dir.mktmpdir("fake-tools")
     @log = File.join(@folder, "calls.jsonl")
@@ -41,7 +41,7 @@ class FakeTools
   # Each call so far: the program's name, its arguments, and the folder
   # it ran in. Bundler puts the folder of the gems' programs ahead of
   # PATH, so where the gems are in the checkout, a task that starts
-  # `bundle` starts the bundle's own, a script that has `ruby` run it;
+  # `bundle` starts the bundle's `bundle`, a script that has `ruby` run it;
   # that call counts as one of `bundle`.
   def calls
     return [] unless File.exist?(@log)

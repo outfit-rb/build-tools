@@ -6,7 +6,7 @@ require_relative "support/fake_tools"
 require_relative "support/task_script"
 
 # The lint tasks that `rake lint` and the gate run (tasks/lint.rake), each
-# started as a caller starts it on a repository of a test's own, with
+# started as a caller starts it on a repository that a test builds, with
 # programs that record how they were called in place of the tools a
 # task runs.
 class LintRakeTest < Minitest::Test
@@ -125,7 +125,7 @@ class LintRakeTest < Minitest::Test
 
   # Runs rake on the lint tasks, in the checkout (or +chdir+), with the
   # programs of +tools+ first on PATH. A tool +tools+ lacks stays out of
-  # PATH: PATH holds the folder of the programs and Ruby's own.
+  # PATH: PATH holds the folder of the programs and the folder of Ruby.
   private def rake(*, tools: @tools, chdir: @checkout.root)
     Dir.mktmpdir("rakefile") do |folder|
       rakefile = File.join(folder, "Rakefile")
@@ -133,7 +133,7 @@ class LintRakeTest < Minitest::Test
       env = tools.env.merge("RUBY" => tools.path("ruby"))
       env["PATH"] = [tools.folder, File.dirname(RbConfig.ruby)].join(File::PATH_SEPARATOR) unless tools.equal?(@tools)
       # A program outside the bundle finds the programs the bundle's PATH
-      # was before the bundle: the PATH this test gives, not its own.
+      # was before the bundle: the PATH this test gives, not the run's.
       env["BUNDLER_ORIG_PATH"] = env.fetch("PATH")
       TaskScript.rake(*, rakefile:, env:, chdir:)
     end

@@ -5,11 +5,11 @@ require "open3"
 require "rbconfig"
 
 # Runs one of the tasks as callers do, `ruby tasks/NAME ARGUMENTS`, in a
-# process of its own, and answers what it wrote and how it ended. A run of
+# separate process, and answers what it wrote and how it ended. A run of
 # the tests that measures coverage (.simplecov) has the process measure
 # it too and add what it ran to the run's, so that the lines and branches
 # a file runs only as a script count: a test that loaded the file again in
-# its own process would measure only that second load.
+# the test's process would measure only that second load.
 module TaskScript
   ROOT = File.expand_path("../..", __dir__)
 

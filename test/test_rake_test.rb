@@ -8,7 +8,7 @@ require_relative "support/rake_file"
 
 # The step of bin/check that raises a system's coverage floors to what
 # the unit tests covered (tasks/test.rake, rake coverage:floors), run on
-# floors and a coverage report of a test's own.
+# floors and a coverage report that the test writes.
 class TestRakeTest < Minitest::Test
   def setup
     @dir = Dir.mktmpdir("floors")
@@ -49,7 +49,7 @@ class TestRakeTest < Minitest::Test
   private def measured(files) = File.write(File.join(@dir, "coverage.json"), JSON.generate("coverage" => files))
 
   # Runs the task as bin/check does, with SimpleCov pointed at this
-  # test's floors and report in place of the run's own, which it puts back.
+  # test's floors and report in place of the run's, which it puts back.
   private def run_task
     baseline = SimpleCov.baseline_file
     coverage = SimpleCov.coverage_dir

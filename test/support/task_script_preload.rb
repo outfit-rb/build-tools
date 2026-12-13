@@ -8,7 +8,7 @@
 # the process takes the PATH the test gave it (TaskScript::PATH) back.
 #
 # In a process that a run of the tests which measures coverage started,
-# SimpleCov starts too, and names its result for that task. It leaves the
+# SimpleCov starts too, and gives its result the name of that task. It leaves the
 # merging of every process's results, the report, and the floors to the
 # run, and prints nothing the task's caller would read.
 require "bundler/setup"

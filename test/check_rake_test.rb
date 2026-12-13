@@ -7,8 +7,8 @@ require_relative "support/task_script"
 require_relative "../tasks/lint_files"
 
 # The fast check bin/check runs before a push (tasks/check.rake, rake
-# check), started as bin/check starts it, on a repository of a test's
-# own whose last commit is the change to check. The tasks it hands the
+# check), started as bin/check starts it, on a repository that a test builds, whose
+# last commit is the change to check. The tasks it hands the
 # slow checks to, and the tools a lint runs, are programs and tasks that
 # record how they were called.
 class CheckRakeTest < Minitest::Test
@@ -16,8 +16,8 @@ class CheckRakeTest < Minitest::Test
   RUBOCOP = "AllCops:\n  SuggestExtensions: false\n  NewCops: disable\nStyle/Documentation:\n  Enabled: false\n"
   STEPS = %w[reuse:lint lint:alibi steep rbs:validate rbs:parity lint:safe_rdoc_coverage coverage:floors].freeze
   # The Rakefile of a test: the steps the check hands work to, each of
-  # which writes its name in the file STEP_LOG names and fails when
-  # FAIL_STEP names it, and then the task under test.
+  # which writes its name in the file that STEP_LOG gives and fails when
+  # FAIL_STEP gives its name, and then the task under test.
   RAKEFILE = <<~RUBY
     #{STEPS.inspect}.each do |step|
       task(step) do

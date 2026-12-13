@@ -2,8 +2,8 @@
 
 require "rake"
 
-# A rake file of tasks/ loaded into a Rake::Application of its own, so
-# that a test runs a task without the tasks of this run. A file loads once
+# A rake file of tasks/ loaded into a Rake::Application that holds no other
+# task, so that a test runs a task without the tasks of this run. A file loads once
 # in a process: loading it again would start the coverage of its lines over.
 module RakeFile
   ROOT = File.expand_path("../..", __dir__)

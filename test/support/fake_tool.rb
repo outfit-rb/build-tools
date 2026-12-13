@@ -3,7 +3,7 @@
 require "json"
 
 # What a FakeTools program runs: records the program's name, arguments,
-# and folder as a line of JSON in the file FAKE_TOOLS_LOG names, and ends
+# and folder as a line of JSON in the file that FAKE_TOOLS_LOG gives, and ends
 # with the status it was made with. ARGV is that name, that status, and
 # the arguments.
 name, status, *arguments = ARGV
