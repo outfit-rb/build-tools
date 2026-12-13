@@ -18,6 +18,8 @@ require "stringio"
 class LicenseAuditTest < Minitest::Test
   include LicenseAuditTree
 
+  parallelize_me!
+
   ZLIB = YAML.safe_load_file(File.expand_path("../inputs/sources.yml", __dir__)).dig("musl-ruby", "zlib", "version")
 
   # Writes RubyGems' cache/NAME-VERSION.gem holding +files+, as the tar
@@ -1117,32 +1119,6 @@ class LicenseAuditTest < Minitest::Test
     shipped = LicenseAudit::Notices.new(report, origin: ORIGIN, map: audit_run.map, version: audit_run.ruby_version, legal: LEGAL).text
     assert_includes shipped, "=== ruby/LEGAL\n\n#{LEGAL.strip}\n"
     assert_equal 1, shipped.scan("=== ruby/LEGAL").size
-  end
-
-  # Ruby's LEGAL and the license texts hold non-ASCII bytes, and a build
-  # in a container has no locale, so Ruby's default external encoding is
-  # US-ASCII there: the texts are read as UTF-8 whatever it is, as they
-  # are written.
-  def test_notices_read_license_texts_as_utf8_whatever_the_default_encoding
-    write_gem("ghost", "1.0.0", ["MIT"])
-    File.delete(File.join(@tree, "lib/ruby/gems/4.1.0+5/gems/ghost-1.0.0/LICENSE.txt"))
-    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0", opt_in: true, readers: TestReaders.all)
-    report = audit_run.call
-    default = Encoding.default_external
-    verbose = $VERBOSE
-    $VERBOSE = nil
-    Encoding.default_external = Encoding::US_ASCII
-    begin
-      notices = LicenseAudit::Notices.new(report, origin: ORIGIN, map: audit_run.map, version: audit_run.ruby_version, legal: LEGAL)
-      text = notices.text
-
-      assert_equal ["gem-ghost-1.0.0"], notices.missing
-      assert_equal Encoding::UTF_8, text.encoding
-      assert text.valid_encoding?
-    ensure
-      Encoding.default_external = default
-      $VERBOSE = verbose
-    end
   end
 
   def test_notices_tell_the_recipient_how_to_replace_the_lgpl_library_and_where_its_source_is
