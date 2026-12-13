@@ -310,6 +310,7 @@ class RubyBuilderTest < Minitest::Test
       "bin/ruby" => Binaries.elf(needed: %w[libc.so.6], payload: "GCC: ("),
       "lib/libcrypt.so.2" => (Binaries.elf(needed: %w[libc.so.6], payload: "XCRYPT_4.4\0yescrypt-ROMhash") if libxcrypt),
       "lib/ruby/4.0.0/set.rb" => "class Set; end\n",
+      "lib/ruby/4.0.0/openssl.rb" => "system_certs = %w[#{LicenseEvidence.of('jdx-ruby-certificates')}]\n",
       "libexec/cert.pem" => CaBundles.pinned,
     }.compact.each do |path, bytes|
       FileUtils.mkdir_p(File.dirname(File.join(root, path)))
@@ -332,7 +333,7 @@ class RubyBuilderTest < Minitest::Test
       report = nil
       out, = Dir.mktmpdir { |folder| capture_io { report = pinned_builder("x86_64-linux", folder).license(linux_stage(stage, libxcrypt: false), readers: TestReaders.all) } }
 
-      assert_equal "x86_64-linux: 5 files in 5 components meet the license policy\n", out
+      assert_equal "x86_64-linux: 6 files in 6 components meet the license policy\n", out
       assert_empty report.violations
       assert_equal %w[NOTICES.txt sbom.spdx.json], Dir.children(File.join(stage, "notices")).sort
       refute_includes File.read(File.join(stage, "notices/NOTICES.txt")), "libxcrypt"
@@ -340,7 +341,7 @@ class RubyBuilderTest < Minitest::Test
       commit = LicenseAudit.origin.commit
       assert_equal "ruby-x86_64_linux", sbom.fetch("name")
       assert_equal ["Tool: outfit-license-audit-#{commit}"], sbom.dig("creationInfo", "creators")
-      assert_equal %w[./bin/ruby ./lib/libruby.so.4.1 ./lib/libruby.so.4.1.0 ./lib/ruby/4.0.0/set.rb ./libexec/cert.pem],
+      assert_equal %w[./bin/ruby ./lib/libruby.so.4.1 ./lib/libruby.so.4.1.0 ./lib/ruby/4.0.0/openssl.rb ./lib/ruby/4.0.0/set.rb ./libexec/cert.pem],
         sbom.fetch("files").map { |file| file.fetch("fileName") }
     end
   end

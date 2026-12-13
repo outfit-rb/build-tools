@@ -5,8 +5,11 @@ class LicenseAudit
   # component owns, what each compiled file links and has compiled in,
   # every violation, and the bytes of each file the audit read from
   # inside an archive (LicenseAudit#bytes), by its ARCHIVE!ENTRY name;
-  # +opt_in+ says whether the tree is its platform's opt-in ruby.
-  class Report < Data.define(:platform, :opt_in, :tree, :components, :owners, :binaries, :links, :embeds, :violations, :archived, :wholes, :within)
+  # +opt_in+ says whether the tree is its platform's opt-in ruby, and
+  # +snippets+ are the snippets of other projects' code in the patches
+  # its build applied (LicenseAudit::Snippet).
+  class Report < Data.define(:platform, :opt_in, :tree, :components, :owners, :binaries, :links, :embeds, :violations, :archived, :wholes, :within,
+    :snippets)
     # The bytes of the file at +path+ in the tree, or of the archive
     # entry it names.
     def bytes(path)
@@ -27,6 +30,15 @@ class LicenseAudit
 
     def present
       components.select { |component| !owned(component).empty? || !embedded_in(component).empty? }
+    end
+
+    # The component present that holds the code of +snippet+: one that
+    # lists its patch among its patches, under a license that names every
+    # license the snippet gives. Nil when none does, as when no entry lists
+    # the patch, or the entry's files hold none of its code.
+    def holder(snippet)
+      ids = snippet.license && Outfit::LicensePolicy.ids(snippet.license)
+      ids && present.find { |component| component.patches.include?(snippet.patch) && (ids - Outfit::LicensePolicy.ids(component.license)).empty? }
     end
 
     # The SPDX expression the file at +path+ is distributed under: the

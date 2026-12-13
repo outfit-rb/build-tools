@@ -272,6 +272,116 @@ class LicenseAuditTest < Minitest::Test
     end
   end
 
+  # The patches that x86_64-linux-musl's build applies and that hold
+  # rv-ruby's code as snippets (outfit-rb/patches' 4.1/series.yml and
+  # openssl/3.5/series.yml).
+  MUSL_SNIPPETS = %w[4.1/openssl-bundled-cert-file.patch openssl/3.5/portable-ruby-ssl-cert-file.patch].freeze
+
+  # The audit of a musl ruby whose openssl.rb and openssl extension hold
+  # rv-ruby's code, or with +bare+ neither file, against
+  # inputs/licenses.yml with the entry rv-ruby-certificates changed by
+  # +change+, and the notices written from it.
+  def audit_musl(bare: false, &change)
+    Dir.mktmpdir do |directory|
+      tree = File.join(directory, "tree")
+      files = {
+        "lib/ruby/4.1.0+5/openssl.rb" => %(ENV["PORTABLE_RUBY_SSL_CERT_FILE"] = ENV["SSL_CERT_FILE"]\n),
+        "lib/ruby/4.1.0+5/x86_64-linux-musl/openssl.so" => Binaries.elf(needed: %w[libc.so.6], payload: "OpenSSL #{OPENSSL} PORTABLE_RUBY_SSL_CERT_FILE"),
+      }
+      files = { "lib/ruby/4.1.0+5/set.rb" => "class Set; end\n" } if bare
+      files.each do |path, bytes|
+        FileUtils.mkdir_p(File.dirname(File.join(tree, path)))
+        File.binwrite(File.join(tree, path), bytes)
+      end
+      map = YAML.safe_load_file(LicenseAudit::MAP)
+      entry = map.fetch("components").find { |component| component.fetch("id") == "rv-ruby-certificates" }
+      change&.call(entry)
+      File.write(map_path = File.join(directory, "map.yml"), map.to_yaml)
+      run = LicenseAudit.new(platform: "x86_64-linux-musl", tree:, map: map_path, outfit: "0.0.0", readers: TestReaders.all)
+      report = run.call
+      [report, LicenseAudit::Notices.new(report, origin: ORIGIN, map: run.map, version: run.ruby_version, legal: LEGAL)]
+    end
+  end
+
+  def snippet_rules(report)
+    rules(report).select { |rule, _path| rule == "snippet" }
+  end
+
+  # A ruby holds the code that a patch its build applied adapted from
+  # another project, as the patch's SPDX snippet says, so the audit
+  # fails it until an entry of the map that the ruby holds lists that
+  # patch, and the ruby's notices then carry the entry's.
+  def test_a_patch_that_holds_another_projects_code_fails_the_ruby_until_an_entry_lists_it
+    listed, = audit_musl
+    unlisted, = audit_musl { |entry| entry.delete("patches") }
+
+    assert_empty snippet_rules(listed)
+    assert_equal MUSL_SNIPPETS.map { |patch| ["snippet", patch] }, snippet_rules(unlisted)
+    assert_includes unlisted.violations.map(&:to_s), "snippet: 4.1/openssl-bundled-cert-file.patch: holds code of another project under " \
+      "BSD-2-Clause (Homebrew contributors), which no component of inputs/licenses.yml that the ruby holds lists among its patches under that license"
+  end
+
+  # An entry that lists the patch accounts for its code only under the
+  # snippet's license, and only when the ruby holds it, by its evidence,
+  # so that its notices go with the ruby.
+  def test_an_entry_accounts_for_a_snippet_only_under_its_license_and_in_a_ruby_that_holds_it
+    relicensed, = audit_musl { |entry| entry["license"] = "MIT" }
+    bare, = audit_musl(bare: true)
+
+    assert_equal MUSL_SNIPPETS.map { |patch| ["snippet", patch] }, snippet_rules(relicensed)
+    assert_equal MUSL_SNIPPETS.map { |patch| ["snippet", patch] }, snippet_rules(bare)
+  end
+
+  # BSD-2-Clause asks for the very copyright notice, so the notices of
+  # the entry that holds a snippet's code carry each copyright line the
+  # snippet gives.
+  def test_the_notices_of_the_entry_that_holds_a_snippet_carry_its_copyright
+    report, notices = audit_musl { |entry| entry["notice"] = "openssl" }
+    _report, kept = audit_musl
+
+    assert_empty kept.missing_copyrights
+    assert_equal MUSL_SNIPPETS.map { |patch| [patch, "Homebrew contributors"] }, notices.missing_copyrights.map { |snippet, copyright| [snippet.patch, copyright] }
+    assert_includes LicenseAudit.problems(report, notices),
+      "missing-copyright: 4.1/openssl-bundled-cert-file.patch: the notices of rv-ruby-certificates carry no \"Homebrew contributors\""
+  end
+
+  # The audit reads the series of the lines of patches for the versions
+  # of Ruby and OpenSSL the pins name, and refuses a version that names
+  # no line.
+  def test_the_audit_refuses_pins_whose_version_names_no_line_of_patches
+    Dir.mktmpdir do |directory|
+      sources = YAML.safe_load_file(LicenseAudit::SOURCES)
+      sources.fetch("ruby")["version"] = "master"
+      File.write(path = File.join(directory, "sources.yml"), sources.to_yaml)
+
+      error = assert_raises(ArgumentError) { LicenseAudit.new(platform: "ios", tree: directory, sources: path, outfit: "0.0.0", readers: TestReaders.all).call }
+      assert_equal "master names no line of patches in #{LicenseAudit::PATCHES}", error.message
+    end
+  end
+
+  # REUSE reads a snippet's tags on any line of the block, after a
+  # comment's marker; a block may give several copyright lines, or none,
+  # and a file may hold several blocks, or none.
+  def test_a_snippet_gives_the_license_and_copyright_lines_of_its_block
+    tag = LicenseAudit::Snippet::SPDX
+    text = <<~PATCH
+      Subject: Two snippets
+      #{tag}SnippetBegin
+      #{tag}License-Identifier: BSD-2-Clause
+      #{tag}SnippetCopyrightText: Homebrew contributors
+      #{tag}SnippetCopyrightText: Jeff Dickey
+      #{tag}SnippetEnd
+      +# #{tag}SnippetBegin
+      +# #{tag}SnippetComment: no license
+      +# #{tag}SnippetEnd
+    PATCH
+    snippets = LicenseAudit::Snippet.in(text, "4.1/two.patch")
+
+    assert_equal [["4.1/two.patch", "BSD-2-Clause", ["Homebrew contributors", "Jeff Dickey"]], ["4.1/two.patch", nil, []]], snippets.map { |snippet| snippet.to_h.values }
+    assert_equal ["BSD-2-Clause (Homebrew contributors, Jeff Dickey)", "no license (no copyright)"], snippets.map(&:to_s)
+    assert_empty LicenseAudit::Snippet.in("Subject: None\n", "4.1/none.patch")
+  end
+
   # The ARM64 ruby holds LLVM's C++ runtime beside ruby.exe, as the
   # libraries MSYS2 built from LLVM's source, with LLVM's license texts and
   # MSYS2's notice; the x64 ruby holds none of it.

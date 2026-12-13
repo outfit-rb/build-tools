@@ -17,6 +17,9 @@
 #     except that library's own shared library;
 #   - every text file whose words name a copyleft license is one a person
 #     has reviewed (reviewed);
+#   - every snippet of another project's code in the patches the ruby's
+#     build applied belongs to a component the ruby holds, whose notice
+#     carries the snippet's copyright (patches);
 #   - and every component's license meets the policy, which
 #     lib/outfit/license_policy.rb holds (Outfit::LicensePolicy).
 #
@@ -121,6 +124,13 @@ signatures:
 #              rubies (docs/contributors/licensing.md, "Two rubies"), and
 #              false for one that describes only what their default
 #              rubies hold
+#   patches:   the patches of outfit-rb/patches, by their paths in the
+#              patches submodule, that hold the component's code as
+#              snippets of another project's (SPDX-SnippetBegin): the
+#              audit fails a ruby whose build applied a patch with such a
+#              snippet unless a component it holds lists the patch under
+#              the snippet's license, and its notice carries each of the
+#              snippet's copyright lines
 #   legal:     the code inside the component that its LEGAL lists under
 #              terms of its own, as Ruby's does: for each, the paths LEGAL
 #              names it by (paths), its license, the files that are
@@ -667,6 +677,7 @@ components:
     notice: jdx-ruby
     ships: "lines of lib/ruby/{abi}/openssl.rb, and compiled into lib/ruby/{abi}/{arch}/openssl.{so}"
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
+    patches: [4.1/openssl-bundled-cert-file-fallback.patch, openssl/3.5/system-default-cert-paths.patch]
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/openssl.rb", "{prefix}lib/ruby/{abi}/{arch}/openssl.{so}"]
         evidence: /etc/pki/tls/certs/ca-bundle.crt
@@ -692,6 +703,7 @@ components:
     notice: rv-ruby
     ships: "lines of lib/ruby/{abi}/openssl.rb, and compiled into lib/ruby/{abi}/{arch}/openssl.{so} and, where a ruby keeps it, lib/libcrypto.a"
     platforms: [ios, android, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, aarch64-mingw-ucrt]
+    patches: [4.1/openssl-bundled-cert-file.patch, 4.1/openssl-windows-bundled-cert-file.patch, openssl/3.5/portable-ruby-ssl-cert-file.patch]
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/openssl.rb", "{prefix}lib/ruby/{abi}/{arch}/openssl.{so}", "{prefix}lib/libcrypto.{a,dll.a}"]
         evidence: PORTABLE_RUBY_SSL_CERT_FILE

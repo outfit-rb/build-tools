@@ -9,6 +9,7 @@ Every program that carries a ruby Outfit publishes passes the ruby's licenses on
 | `inputs/licenses.yml` | the license map: each component of every ruby, with its files, its SPDX license expression, its notice text, and how it is linked; plus each platform's system libraries and the byte signatures that find a component compiled into another file |
 | `LicenseAudit` | audits one ruby's folder for a platform, its default ruby or its opt-in ruby: owns every file by its most specific component, reads compiled files' needs, and applies the policy |
 | `LicenseAudit::Inventory`, `::Component`, `::Part`, `::Binaries` | the files and their owners; one component; code inside a component under terms of its own, such as each piece of code Ruby's `LEGAL` lists; what each compiled file needs and what is compiled into it |
+| `LicenseAudit::Snippet` | another project's code inside one of Outfit's patches, as the patch's SPDX snippet marks it |
 | `LicenseAudit::Policy`, `Outfit::LicensePolicy` | categorizes an SPDX expression by `licensing.md`'s rulings, taking the least restrictive alternative of an `OR` and the most restrictive part of an `AND`, and says which rubies each category may be in and what it requires there |
 | `LicenseAudit::CopyleftText` | finds copyleft license text in files, such as inside a cached gem, which must have been reviewed |
 | `LicenseAudit::Notices`, `::Spdx`, `::SourceBundle`, `::Texts` | write the ruby's `NOTICES`, its SPDX SBOM accounting for every file, link, and license, and the bundle of LGPL components' sources and build instructions; find the text of each license |
@@ -51,6 +52,15 @@ Ruby's `LEGAL` lists the code of others in Ruby's source, each path in brackets,
 - **A part only some platforms compile lists those platforms.** configure replaces a function the C library lacks with the file in `missing/`, and digest takes MD5, SHA-1, and SHA-2 from CommonDigest where Apple's SDK has it, so a file's license covers only code it holds. A part may list a path that another part lists too, for another set of rubies, as `missing/crypt.c` does.
 - **The audit checks the paths both ways.** It reads the `LEGAL` of the Ruby source the ruby is built from, as the notices do, and fails when `LEGAL` lists a path no part lists, or a part lists a path `LEGAL` doesn't. A new Ruby that adds code under other terms then fails its build until a person maps that code, where a map checked by hand would go stale with each move of Ruby's pin and each day's build of Ruby's master; and a part listing a path `LEGAL` has dropped describes code the ruby no longer holds. Code no ruby holds, such as Ruby's benchmarks, has a part with `why` in place of a license.
 
+## Code adapted in Outfit's patches
+
+A patch of outfit-rb/patches that adapts another project's code marks it as an SPDX snippet, with the code's license and copyright lines, as that repository's `CONTRIBUTING.md` requires. The code reaches the ruby the patch is applied to, and its license may ask for the very copyright notice, as BSD-2-Clause does, so the ruby's notices have to carry it. An entry of the map describes such code as any component compiled into other files: its `embedded` files, with evidence, and its notice. Its `patches` lists the patches that hold it, and the audit reads the snippets of the series the ruby's build applied, the platform's series of the line of Ruby's patches and of OpenSSL's that the pins' versions name, as `RubyBuilder::Patches` applies them.
+
+- **The audit learns from the snippets, not from the files.** A string in a built file can say that code is still there, as an entry's evidence does, but only someone who knows the patch writes that string. The snippet is already the patch author's statement that the code is another project's, so the audit fails every ruby built with a new patch that has one until a person maps that code, as it fails a Ruby whose `LEGAL` lists a new path. The audit can't see code that a patch adapts without a snippet, as it can't see code that `LEGAL` leaves out.
+- **The entry that lists a patch has to be present.** `NOTICES.txt` lists only the components a ruby holds, and an entry is not among them when none of the ruby's files holds its evidence, even one that lists the patch; so the audit counts such an entry as none, and fails the ruby rather than let it ship without the notice.
+- **The license and the copyright are checked, not only the patch.** The entry has to name each license the snippet gives, and its folder of notices has to hold each of the snippet's copyright lines, the words after `SPDX-SnippetCopyrightText`, so that the audit fails a ruby whose entry borrows another project's notice, such as jdx/ruby's for rv-ruby's code.
+- **One entry for each project the code comes from.** rv-ruby's code reaches each ruby through two patches, one to Ruby's `openssl.rb` and one to OpenSSL, from one commit under one license and notice, so one entry lists both, as one package in the SBOM.
+
 ## What the audit refuses
 
 - A file no component owns, or a compiled file its component doesn't list.
@@ -60,6 +70,7 @@ Ruby's `LEGAL` lists the code of others in Ruby's source, each path in brackets,
 - In a default ruby, a component or gem under a license `licensing.md` rules "opt-in only".
 - A gem in the ruby under a forbidden license, one that declares none, or a cached gem holding copyleft text nobody reviewed.
 - A CA bundle that isn't the one its entry pins, and a component whose version changed from the pin.
+- A snippet of another project's code in a patch its build applied that no component the ruby holds lists under the snippet's license, or whose copyright lines that component's notices don't carry.
 - On macOS, a Mach-O file that needs a newer macOS than the floor, or declares none.
 
 The audit runs inside every ruby's build, so a ruby that breaks the policy is never archived.
@@ -71,6 +82,7 @@ The audit runs inside every ruby's build, so a ruby that breaks the policy is ne
 - **The notices describe the ruby alone.** They say so, and point at the source bundle of each release that publishes the ruby, with VERSION in its name, since a ruby holds no version of Outfit's; the gems installed into it later, and the programs that carry it, are for others to give notices for.
 
 - **A move of Ruby's pin can fail on `LEGAL`.** When the Ruby source a ruby is built from lists a path the map doesn't, or drops one the map lists, every ruby built from it fails the audit until the map's `legal` matches; a caller that builds Ruby's master each day meets that the day `LEGAL` changes.
+- **A caller's map follows its own patches.** The audit reads the series of the patches submodule, which a caller's `patches` input checks out, so the audit fails a caller's rubies whose patches adapt more code than this repository's, or whose map lacks an entry this repository's has, until the caller's map lists that code.
 - **A platform list in a part rests on how that platform builds.** A part of `missing/` lists the rubies whose C library lacks the function, such as glibc before 2.38 for `strlcat`; a new floor or C library changes that list, and nothing in the audit sees it, since the files hold no string that proves the code is there.
 - **The Big5 tables have an entry of their own as well as a part.** The audit makes a package of `big5-tables`, and adds the license of the part to Ruby's package; `enc/trans/big5` gets the same license from each.
 

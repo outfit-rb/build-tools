@@ -64,6 +64,17 @@ class LicenseAudit
       @report.present.flat_map { |component| Outfit::LicensePolicy.ids(@report.license_declared(component)) }.uniq.sort
     end
 
+    # Each copyright line of a snippet in the patches the ruby's build
+    # applied (Report#snippets) that the folders of notices of the
+    # component holding its code (Report#holder) don't carry, with the
+    # snippet: a license such as BSD-2-Clause asks for that very notice.
+    def missing_copyrights
+      @report.snippets.filter_map { |snippet| (holder = @report.holder(snippet)) && [snippet, holder] }.flat_map do |snippet, holder|
+        texts = Array(holder.notice).flat_map { |folder| notice_texts(folder).values }
+        snippet.copyrights.reject { |copyright| texts.any? { |text| text.include?(copyright) } }.map { |copyright| [snippet, copyright] }
+      end
+    end
+
     # The ids of the components present whose license text is nowhere.
     def missing
       @report.present.reject { |component| license_text(component) }.map(&:id)

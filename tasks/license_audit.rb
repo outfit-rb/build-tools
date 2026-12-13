@@ -11,6 +11,7 @@ require "stringio"
 require "yaml"
 require "zlib"
 require_relative "release_name"
+require_relative "../patches/lib/series"
 require_relative "../lib/outfit/license_policy"
 require_relative "../lib/outfit/platform"
 
@@ -46,6 +47,10 @@ class LicenseAudit
   MAP = File.join(ROOT, "inputs", "licenses.yml")
   SOURCES = File.join(ROOT, "inputs", "sources.yml")
 
+  # Outfit's patches, which every ruby's build applies
+  # (RubyBuilder::Patches): the patches submodule.
+  PATCHES = File.join(ROOT, "patches")
+
   # Words that name a copyleft license in a text file.
   COPYLEFT_WORDS = /GNU (?:Lesser |Library |Affero )?General Public License|\b(?:[AL]?GPL)(?:-?v?[123](?:\.[01])?)?\b|Eclipse Public License|Mozilla Public License|European Union Public Licen[cs]e|Common Development and Distribution License/
 
@@ -73,9 +78,14 @@ class LicenseAudit
   # inputs/licenses.yml whose version is {outfit}: by default the commit
   # of LicenseAudit.origin. +legal+ is the text of Ruby's LEGAL in the
   # source the ruby is built from, every path of which the map's legal
-  # parts must name (#check_legal).
-  def initialize(platform:, tree:, map: MAP, sources: SOURCES, outfit: nil, readers: LicenseAudit.readers, archive: false, opt_in: false, legal: nil)
+  # parts must name (#check_legal). +patches+ is the folder of Outfit's
+  # patches, whose series for +platform+ the ruby's build applied
+  # (#snippets).
+  def initialize(platform:, tree:, map: MAP, sources: SOURCES, outfit: nil, readers: LicenseAudit.readers, archive: false, opt_in: false, legal: nil,
+    patches: PATCHES
+  )
     @platform = platform
+    @patches = patches
     @legal = legal
     @archive = archive
     @opt_in = opt_in
@@ -130,7 +140,8 @@ class LicenseAudit
     texts.check_files(files, owners, binaries)
     texts.check_gem_archives(files, owners)
     report = Report.new(platform:, opt_in:, tree:, components: ordered, owners:, binaries:, links:, embeds:, violations: @violations,
-      archived: @archived, wholes:, within:)
+      archived: @archived, wholes:, within:, snippets:)
+    check_snippets(report)
     policy = Policy.new(@sources, method(:violate))
     report.present.each { |component| policy.check(component, report) }
     report
@@ -138,11 +149,14 @@ class LicenseAudit
 
   # Everything that keeps the audited tree from shipping, as lines: each
   # of +report+'s violations, each component whose license text +notices+
-  # cannot find, and each license the ruby holds whose text inputs/licenses.yml's
-  # texts doesn't give, which NOTICES.txt could not carry.
+  # cannot find, each license the ruby holds whose text inputs/licenses.yml's
+  # texts doesn't give, which NOTICES.txt could not carry, and each
+  # copyright line of a patch's snippet that the notices of the component
+  # holding its code don't carry.
   def self.problems(report, notices)
     report.violations.map(&:to_s) + notices.missing.map { |id| "missing-notice: #{id} has no license text in inputs/notices/ or its gem" } +
-      notices.missing_texts.map { |id| "missing-text: #{id} has no text in inputs/licenses.yml's texts" }
+      notices.missing_texts.map { |id| "missing-text: #{id} has no text in inputs/licenses.yml's texts" } +
+      notices.missing_copyrights.map { |snippet, copyright| "missing-copyright: #{snippet.patch}: the notices of #{report.holder(snippet).id} carry no #{copyright.inspect}" }
   end
 
   # The license policy's verdict on an SPDX license expression
@@ -489,6 +503,31 @@ class LicenseAudit
     end
   end
 
+  # The snippets of other projects' code (Snippet) in the patches the
+  # ruby's build applied: +platform+'s series of the line of Ruby's
+  # patches for the version of Ruby the pins name, and of the line of
+  # OpenSSL's patches for the version of OpenSSL its build takes, the
+  # phones' pin or else musl-ruby's (RubyBuilder::Patches).
+  private def snippets
+    openssl = @sources.fetch(Outfit::Platform.names.include?(platform) ? "musl-ruby" : "mobile").fetch("openssl").fetch("version")
+    { @patches => ruby_version, File.join(@patches, "openssl") => openssl }.flat_map do |lines, version|
+      line = version[/\A\d+\.\d+/] or raise ArgumentError, "#{version} names no line of patches in #{lines}"
+      Series.load(File.join(lines, line), platform).patches.flat_map { |path| Snippet.in(File.read(path), path.delete_prefix("#{@patches}/")) }
+    end
+  end
+
+  # Each snippet of another project's code in the patches the ruby's
+  # build applied must be held by a component the ruby holds, which lists
+  # its patch under its license (Report#holder), so that its notice is
+  # among the ruby's, and the audit fails every ruby built with a patch
+  # that adapts another project's code until a person maps that code.
+  private def check_snippets(report)
+    report.snippets.reject { |snippet| report.holder(snippet) }.each do |snippet|
+      violate("snippet", snippet.patch, "holds code of another project under #{snippet}, which no component of inputs/licenses.yml that the ruby " \
+        "holds lists among its patches under that license")
+    end
+  end
+
   # Ruby's LEGAL lists each path of others' code in its own line, in
   # brackets. Each must be one that a legal part of the map names, on any
   # platform or as code no ruby holds, so that a Ruby whose LEGAL lists
@@ -516,6 +555,7 @@ require_relative "license_audit/origin"
 require_relative "license_audit/part"
 require_relative "license_audit/policy"
 require_relative "license_audit/report"
+require_relative "license_audit/snippet"
 require_relative "license_audit/violation"
 require_relative "license_audit/spdx"
 require_relative "license_audit/notices"

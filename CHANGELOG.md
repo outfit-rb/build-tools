@@ -20,6 +20,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** the license audit of every ruby that `rubies.yml` builds fails when a patch of the platform's series holds another project's code, between `SPDX-SnippetBegin` and `SPDX-SnippetEnd`, unless an entry of the caller's `licenses.yml` that the ruby holds lists that patch, by its path in outfit-rb/patches, in its `patches`, under the snippet's license, with notices that carry each of the snippet's copyright lines. A caller's `licenses.yml` lists the `patches` of its entries `jdx-ruby-certificates` and `rv-ruby-certificates` as this repository's does, and maps the code of any other patch of its own that holds a snippet.
+
 ## [0.15.4] - 2026-12-13
 
 ### Added
