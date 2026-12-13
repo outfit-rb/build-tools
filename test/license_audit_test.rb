@@ -1468,36 +1468,39 @@ class LicenseAuditTest < Minitest::Test
   # into Android's libruby.so.
   ANDROID_RUST = "#{LicenseEvidence.of('rust-std-android')}library/core/src/panicking.rs\0".freeze
 
-  # An iOS ruby: an XCFramework whose two slices each carry Ruby's
-  # framework and the Ruby it runs, its extensions files there, as
-  # CPython's iOS XCFramework does, audited as one ruby with a Ruby tree
-  # per slice, each gem one component, and OpenSSL's privacy manifest
-  # OpenSSL's.
+  # An iOS ruby's tree: an XCFramework whose two slices each carry Ruby's
+  # framework, holding +library+, and the Ruby it runs, its extensions
+  # files there, as CPython's iOS XCFramework does.
+  def write_ios_tree(tree, library: "Ruby #{REVISION}\n")
+    put = lambda do |path, bytes|
+      FileUtils.mkdir_p(File.dirname(File.join(tree, path)))
+      File.binwrite(File.join(tree, path), bytes)
+    end
+    put.call("OutfittedRuby.xcframework/Info.plist", "<plist/>\n")
+    %w[ios-arm64 ios-arm64-simulator].each do |slice|
+      root = "OutfittedRuby.xcframework/#{slice}"
+      framework = "#{root}/OutfittedRuby.framework"
+      put.call("#{framework}/OutfittedRuby", library)
+      put.call("#{framework}/Info.plist", "<plist/>\n")
+      put.call("#{framework}/Headers/ruby.h", "/* ruby */\n")
+      put.call("#{framework}/Headers/ruby/internal/ctype.h", "/* not GPL'ed, but ISO C's own */\n")
+      put.call("#{root}/outfit.links", "outfittedrubyext.openssl.bundle\tlib/ruby/4.1.0+5/arm64-darwin/openssl.bundle\n")
+      put.call("#{root}/privacy/outfittedrubyext.openssl.bundle.xcprivacy", "<plist/>\n")
+      put.call("#{root}/lib/ruby/4.1.0+5/arm64-darwin/openssl.bundle", "#{mobile_evidence('openssl-mobile')} #{LicenseEvidence.of('rv-ruby-certificates')}")
+      put.call("#{root}/lib/ruby/4.1.0+5/arm64-darwin/psych.bundle", mobile_evidence("libyaml-mobile"))
+      put.call("#{root}/lib/ruby/4.1.0+5/set.rb", "class Set; end\n")
+      put.call("#{root}/libexec/cert.pem", CaBundles.pinned)
+      put.call("#{root}/lib/ruby/gems/4.1.0+5/specifications/csv-3.3.5.gemspec", File.read(File.join(@tree, "lib/ruby/gems/4.1.0+5/specifications/csv-3.3.5.gemspec")))
+      put.call("#{root}/lib/ruby/gems/4.1.0+5/gems/csv-3.3.5/lib/csv.rb", "module Csv; end\n")
+      put.call("#{root}/lib/ruby/gems/4.1.0+5/gems/csv-3.3.5/LICENSE.txt", "Ruby or BSD-2-Clause\n")
+    end
+  end
+
+  # An iOS ruby, audited as one ruby with a Ruby tree per slice, each gem
+  # one component, and OpenSSL's privacy manifest OpenSSL's.
   def test_an_ios_runtime_accounts_for_the_ruby_of_each_slice
     Dir.mktmpdir do |tree|
-      put = lambda do |path, bytes|
-        FileUtils.mkdir_p(File.dirname(File.join(tree, path)))
-        File.binwrite(File.join(tree, path), bytes)
-      end
-      put.call("OutfittedRuby.xcframework/Info.plist", "<plist/>\n")
-      %w[ios-arm64 ios-arm64-simulator].each do |slice|
-        root = "OutfittedRuby.xcframework/#{slice}"
-        framework = "#{root}/OutfittedRuby.framework"
-        put.call("#{framework}/OutfittedRuby", "Ruby #{REVISION}\n")
-        put.call("#{framework}/Info.plist", "<plist/>\n")
-        put.call("#{framework}/Headers/ruby.h", "/* ruby */\n")
-        put.call("#{framework}/Headers/ruby/internal/ctype.h", "/* not GPL'ed, but ISO C's own */\n")
-        put.call("#{root}/outfit.links", "outfittedrubyext.openssl.bundle\tlib/ruby/4.1.0+5/arm64-darwin/openssl.bundle\n")
-        put.call("#{root}/privacy/outfittedrubyext.openssl.bundle.xcprivacy", "<plist/>\n")
-        put.call("#{root}/lib/ruby/4.1.0+5/arm64-darwin/openssl.bundle", "#{mobile_evidence('openssl-mobile')} #{LicenseEvidence.of('rv-ruby-certificates')}")
-        put.call("#{root}/lib/ruby/4.1.0+5/arm64-darwin/psych.bundle", mobile_evidence("libyaml-mobile"))
-        put.call("#{root}/lib/ruby/4.1.0+5/set.rb", "class Set; end\n")
-        put.call("#{root}/libexec/cert.pem", CaBundles.pinned)
-        put.call("#{root}/lib/ruby/gems/4.1.0+5/specifications/csv-3.3.5.gemspec", File.read(File.join(@tree, "lib/ruby/gems/4.1.0+5/specifications/csv-3.3.5.gemspec")))
-        put.call("#{root}/lib/ruby/gems/4.1.0+5/gems/csv-3.3.5/lib/csv.rb", "module Csv; end\n")
-        put.call("#{root}/lib/ruby/gems/4.1.0+5/gems/csv-3.3.5/LICENSE.txt", "Ruby or BSD-2-Clause\n")
-      end
-
+      write_ios_tree(tree)
       report = LicenseAudit.new(platform: "ios", tree:, outfit: "0.0.0", readers: TestReaders.all).call
 
       assert_empty report.violations.map(&:to_s)
