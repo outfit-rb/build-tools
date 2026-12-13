@@ -108,9 +108,15 @@ module RubySpec
     messages = results.map(&:messages).reduce({}, :merge)
     judged.unexplained.each do |example|
       out.puts "::error::failed on #{platform}, with no reason in RubySpec::FAILING: #{example}"
-      out.puts messages.fetch(example).lines.map { |line| line.strip.empty? ? "\n" : "    #{line.chomp}\n" }.join
+      out.puts indented(messages.fetch(example))
     end
     judged.unexplained.empty? ? 0 : 1
+  end
+
+  # +message+ indented four spaces, as a report gives what MSpec said, with
+  # each blank line empty.
+  def self.indented(message)
+    message.lines.map { |line| line.strip.empty? ? "\n" : "    #{line.chomp}\n" }.join
   end
 
   # Runs every directory of ruby/spec with +platform+'s ruby, or with
