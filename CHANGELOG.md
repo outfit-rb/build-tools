@@ -21,6 +21,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.17.7] - 2026-12-13
+
 ### Changed
 
 - The iOS check of `rubies.yml` fails the platform's job when a launch of ruby/spec's `library` runs out of time and ends without results, as it does for every other directory, where 0.17.5 reported such a launch as a warning. The error still gives the example that was starting and the innermost frames of the app's thread that runs Ruby.
@@ -422,7 +424,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.17.6...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.17.7...HEAD
+[0.17.7]: https://github.com/outfit-rb/build-tools/releases/tag/v0.17.7
 [0.17.6]: https://github.com/outfit-rb/build-tools/releases/tag/v0.17.6
 [0.17.5]: https://github.com/outfit-rb/build-tools/releases/tag/v0.17.5
 [0.17.4]: https://github.com/outfit-rb/build-tools/releases/tag/v0.17.4
