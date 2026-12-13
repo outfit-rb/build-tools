@@ -90,3 +90,22 @@ class LoopbackServer
     OpenSSL::SSL::SSLSocket.new(socket, @tls).tap { |client| client.sync_close = true }.accept
   end
 end
+
+# A server on the loopback interface that hangs up on every connection,
+# so that a download from it fails at once. A port where nothing listens
+# fails too, but Windows takes two seconds to give up on each try of one.
+class HangUpServer
+  def initialize
+    @server = TCPServer.new("127.0.0.1", 0)
+    @thread = Thread.new { loop { @server.accept.close } }
+  end
+
+  def url(path)
+    "http://127.0.0.1:#{@server.addr[1]}#{path}"
+  end
+
+  def stop
+    @thread.kill
+    @server.close
+  end
+end

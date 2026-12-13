@@ -2,7 +2,6 @@
 
 require_relative "test_helper"
 require "digest"
-require "socket"
 require "stringio"
 require_relative "support/loopback_server"
 require_relative "../tasks/download_cache"
@@ -19,18 +18,13 @@ class DownloadCacheTest < Minitest::Test
       "/other/musl-1.2.5.tar.gz" => [200, {}, "#{BODY}, changed"],
       "/mirror/musl_1.2.5.orig.tar.gz" => [200, {}, BODY],
     })
-    # A server that hangs up on every connection, so that a download from
-    # it fails at once. A port that nothing listens on fails too, but
-    # Windows takes two seconds to give up on each try of one.
-    @hang_up = TCPServer.new("127.0.0.1", 0)
-    @hanging_up = Thread.new { loop { @hang_up.accept.close } }
-    @dead = "http://127.0.0.1:#{@hang_up.addr[1]}/musl-1.2.5.tar.gz"
+    @hang_up = HangUpServer.new
+    @dead = @hang_up.url("/musl-1.2.5.tar.gz")
   end
 
   def teardown
     @server.stop
-    @hanging_up.kill
-    @hang_up.close
+    @hang_up.stop
   end
 
   def cache(dir, **)
