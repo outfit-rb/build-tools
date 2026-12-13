@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "digest"
+require "fileutils"
 require "open3"
 require "rbconfig"
 
@@ -38,20 +39,18 @@ module TaskScript
     start(Gem.bin_path("rake", "rake"), ["-f", rakefile], arguments, env:, chdir:)
   end
 
+  # Whether the run of the tests this is in measures coverage. A run that
+  # does forgets the results an earlier run left, which would otherwise
+  # merge into this one's for ten minutes, as this file loads: before any
+  # test starts a process, so that no process's result is forgotten.
+  MEASURING = defined?(Coverage) && Coverage.running?
+  FileUtils.rm_f(File.join(SimpleCov.coverage_path, ".resultset.json")) if MEASURING
+
   def self.start(program, before, arguments, env:, chdir:, stdin: "")
     result = "#{File.basename(program)} #{Digest::SHA1.hexdigest([before, arguments, stdin, env, chdir].inspect)[0, 8]}"
     given = env.slice("PATH").transform_keys { PATH }
-    given[RESULT_NAME] = result if measuring?
+    given[RESULT_NAME] = result if MEASURING
     Open3.capture3(given.merge(env), RbConfig.ruby, "-r#{PRELOAD}", program, *before, *arguments, stdin_data: stdin, chdir:)
   end
   private_class_method :start
-
-  # Whether the run of the tests this is in measures coverage. When it
-  # first does, it forgets the results an earlier run left, which would
-  # otherwise merge into this one's for ten minutes.
-  def self.measuring?
-    return false unless defined?(Coverage) && Coverage.running?
-
-    @forgotten ||= FileUtils.rm_f(File.join(SimpleCov.coverage_path, ".resultset.json")) || true
-  end
 end
