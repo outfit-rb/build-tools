@@ -11,7 +11,7 @@ A ruby is what a release of rubies, such as one of outfit-rb/builds', publishes 
 | Building one platform's ruby on a computer of that platform | `RubyBuilder` (`tasks/ruby_builder.rb`), with a recipe per system: `Darwin`, `Linux`, `Musl`, `Windows`, `IOS`, and `Android` under `tasks/ruby_builder/` |
 | Auditing its licenses, and writing its notices, SBOM, and the source of its LGPL libraries | `LicenseAudit`, against `inputs/licenses.yml` ([License audit](license-audit.md)) |
 | Naming the files a release publishes | `ReleaseName` (`tasks/release_name.rb`) |
-| Checking the ruby with all of ruby/spec | `RubySpec` (`tasks/ruby_spec.rb`) |
+| Checking the ruby with all of ruby/spec | `RubySpec` (`tasks/ruby_spec.rb`), and for a phone's ruby `RubySpec::Phone` (`tasks/ruby_spec/`), with what runs it pinned in `inputs/phones.yml` ([ruby/spec on a phone](#rubyspec-on-a-phone)) |
 | Making Ruby's source from a commit of Ruby's master that a caller records | `.github/workflows/source.yml`, `.github/scripts/ruby-source.sh`, `RubyCommit` (`tasks/ruby_commit.rb`) ([Ruby's source from a commit of master](#rubys-source-from-a-commit-of-master)) |
 | Building every platform in the CI of a repository that releases rubies, and gathering the release's files | `.github/workflows/rubies.yml`, `tasks/release_files.rb` |
 | Releasing the rubies | setdef/Cutter's workflows, from that repository's CI |
@@ -138,6 +138,31 @@ outfit-rb/builds releases nothing until every ruby builds and passes ruby/spec, 
 - Know of a record that neither OSV nor the upstream's GitHub repository publishes, such as one for LLVM's C++ runtime, or for the gems Ruby's source holds (`advisories`' `none` in `inputs/upstreams.yml`).
 - Judge a ruby of a release older than the newest that holds that ruby.
 
+## ruby/spec on a phone
+
+A phone's ruby runs only inside a program that embeds it, so its check builds one: an app (`tasks/ruby_spec/app.c`) made of the ruby as an app's build makes it, which the check installs on the iOS Simulator (`RubySpec::Phone::Simulator`) or on Android's emulator (`RubySpec::Phone::Emulator`) in the same job as the build. The app runs `mspec-run` with the arguments the desktops' `bin/ruby` gets, one directory to a launch, and the check reads MSpec's YAML back, so `RubySpec::FAILING` judges a phone's failures as it judges every other platform's, and a failure fails the platform's job, `report-failures` and all, as the build's does.
+
+- **One launch for each directory, with files for what goes in and comes out.** An app runs Ruby once a launch, and whoever launches it can't hand it Ruby's arguments, so the check writes the launch's `arguments` and `environment` into the app's folder, and the app writes `output.txt`, MSpec's YAML, and its exit status there. A single launch of every directory would need a formatter that names each failure's directory, and would let one directory's state reach the next; the system logs (os_log, logcat) drop lines without telling the app, so nothing is read from them but a crash.
+- **The check reaches the app's folder without the app.** The Simulator keeps an app's data container in a folder of the Mac's, which the check writes and reads in place. On Android, `run-as` reaches the files of a debuggable app, and a tar pushed to `/data/local/tmp` carries the ruby and ruby/spec in.
+- **The app is built from the ruby as an app is.** On iOS each extension becomes a framework under the name `outfit.links` gives, with a link at its path under `lib/ruby`; on Android the AAR's libraries go in the APK, and the app's files get a link for each line of `outfit.links` and `bin/ruby` linked to the ruby's program. A launch of a loose copy would check none of that. The APK asks for the `INTERNET` permission, without which Android refuses an app any socket.
+- **No Xcode project, Gradle, or XcodeGen.** The iOS app is a bundle Xcode's compiler, `plutil`, and `codesign` make, and the APK one that `aapt2`, `zipalign`, and `apksigner` make, with no Java code: the app's library is a `NativeActivity`'s. Gradle would need a pinned set of Maven artifacts, and an Xcode project a generator, for an app of one C file.
+- **The C API specs' extensions are compiled before the app runs.** Each spec compiles its extension as it loads, with mkmf and a compiler, which no phone has, and takes one that is already there and newer than its sources (`RubySpec::Phone::CApi`). The check compiles each with the compiler an app's build uses, against the ruby in the app.
+- **iOS skips what starts a Ruby.** iOS doesn't let an app start a program, and the iOS ruby holds none, so `tasks/ruby_spec/ios.mspec` makes MSpec's `ruby_exe` skip its example, as MSpec skips it on WASI. MSpec looks for the Ruby under test as it loads, and refuses to start without one, so the same file sets `RUBY_EXE` to `RbConfig.ruby` first.
+- **What ends the app is left out; what fails in it is listed.** An example that ends the app's process would take its directory's results with it, so `RubySpec::Phone::LEFT_OUT` keeps it from running, with its reason; every example that runs and fails needs a reason in `RubySpec::FAILING` (`tasks/ruby_spec/phone_failures.rb`), as on the desktops. A file that fails as it loads is named by its path in the app, which differs on each simulator, so it is left out whole.
+- **MSpec stops an example that never ends.** MSpec's `--timeout` ends the launch and prints the example's description, where the check would otherwise wait for the launch's limit.
+- **The phones' tools are pinned in a file of this repository's.** `inputs/phones.yml` holds nothing any ruby is built from, so a caller's `pins` never takes its place and no ruby's key includes it (`RubyBuilder::Key::LEFT_OUT`); the Xcode a ruby is built with stays in `sources.yml`. Apple doesn't publish a download of the Simulator, so its runtime is chosen by version, as Xcode is.
+
+### Traps
+
+- **Nothing moves `inputs/phones.yml`.** The pin watch doesn't read it, and its runtime has to be one the pinned Xcode brings on GitHub's runner. On a Mac without that runtime, a person gives another as `OUTFIT_IOS_RUNTIME`.
+- **A Ruby the Android app starts finds none of its library.** The Android ruby's program takes its prefix from the path of `libruby.so`, which bionic gives as the file in the app's folder of native libraries, beside no `lib/ruby` (`ruby.c`, `runtime_libruby_path`); its examples are listed in `RubySpec::FAILING` for that reason.
+- **The app renames its process.** ruby/spec's examples of `$0=` and `Process.setproctitle` change the name `pidof` finds, so the emulator follows the app by the pid it had at its launch.
+- **An iOS app has no `LANG`.** Ruby's locale there is US-ASCII, which ruby/spec's darwin examples of non-UTF-8 paths don't expect.
+
+### What it doesn't do
+
+- Run on a phone, an arm64 Android emulator, Android's 16 KB pages, or an Android older than the image's API level; the Simulator stands in for every iPhone and iPad.
+
 ## Why a build is shaped this way
 
 - **Each ruby builds on a computer of its platform.** `RubyBuilder#call` refuses any other host, but for Android's ruby, which the NDK builds on x86_64 Linux or on a Mac (`RubyBuilder::Mobile::PLATFORMS`). A cross-built ruby would be checked nowhere it runs.
@@ -172,6 +197,6 @@ Every platform has an opt-in ruby beside its default one (`docs/contributors/lic
 ## What this part doesn't do
 
 - Build a ruby for a platform on a computer of another, but for Android's ruby.
-- Run a phone's ruby: it runs only inside a program that embeds it, on a simulator, an emulator, or a device.
+- Run a phone's ruby in its build: its check runs it, in an app ([ruby/spec on a phone](#rubyspec-on-a-phone)).
 - Release rubies. A repository that calls `rubies.yml` releases them, from the pins and patches it declares, under its changelog.
 - Change a released ruby. A fix is a new release.

@@ -258,11 +258,22 @@ jobs:
             esac
           } 2>&1 | tee "$RUNNER_TEMP/build.log"
 
+      # KVM, which Android's emulator runs the Android ruby's check on:
+      # GitHub's Linux runners have it, for the runner's user once a udev
+      # rule gives it to everyone (GitHub's changelog of 2024-04-02, "GitHub
+      # Actions: Hardware accelerated Android virtualization now available").
+      - name: Let the job use KVM
+        if: matrix.platform == 'android' && steps.build.outcome == 'success'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
       # All of ruby/spec, from the tarball of the Ruby the ruby is built
       # from, on the ruby as a person who takes it runs it
       # (tasks/ruby_spec.rb): on musl Linux in the Alpine image the ruby
-      # was built in. A phone's ruby runs only inside a program that
-      # embeds it, on a simulator, an emulator, or a device (#4). On
+      # was built in, and a phone's ruby in an app, on the iOS Simulator
+      # or Android's emulator (RubySpec::Phone, inputs/phones.yml). On
       # Windows the check runs without mise x, which drops from PATH the
       # folders inside mise's installs, the MSYS2 usr/bin that
       # windows-ruby-env.sh put first among them: the C API specs then
@@ -274,7 +285,7 @@ jobs:
       # (RubyBuilder::DefaultCopy), which the default ruby's check covers.
       - name: Check the ${{ matrix.platform }} rubies with all of ruby/spec
         id: check
-        if: matrix.platform != 'ios' && matrix.platform != 'android' && steps.build.outcome == 'success'
+        if: steps.build.outcome == 'success'
         continue-on-error: ${{ inputs.report-failures }}
         env:
           KIND: ${{ matrix.kind }}
