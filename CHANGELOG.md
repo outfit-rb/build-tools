@@ -21,6 +21,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-13
+
 ### Changed
 
 - **Breaking:** the build of each macOS, Linux, and Windows ruby in `rubies.yml` runs the ruby's `bin/ruby` three times, with `SSL_CERT_FILE` set, with `SSL_CERT_DIR` set, and with neither, and the iOS and Android checks run the same in the app before ruby/spec. Each fails unless the ruby's OpenSSL trusts by default the file or folder that the variable names, or else, on every platform but iOS and Windows, the first of the computer's CA certificate files that the process can read, or else the ruby's own file. The iOS check also fails when the app trusts a certificate of the computer's files that the ruby's file lacks, since an app in the Simulator can read the Mac's files and an app on an iPhone can't. A caller's `patches` needs outfit-rb/patches at 15d4018 or a later commit, whose series follow that order; at an earlier commit the musl Linux, Android, iOS, and Windows rubies fail.
@@ -436,7 +438,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.17.8...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.18.0
 [0.17.8]: https://github.com/outfit-rb/build-tools/releases/tag/v0.17.8
 [0.17.7]: https://github.com/outfit-rb/build-tools/releases/tag/v0.17.7
 [0.17.6]: https://github.com/outfit-rb/build-tools/releases/tag/v0.17.6
