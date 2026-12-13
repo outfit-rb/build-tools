@@ -709,6 +709,26 @@ components:
       - files: ["{prefix}lib/ruby/{abi}/openssl.rb", "{prefix}lib/ruby/{abi}/{arch}/openssl.{so}", "{prefix}lib/libcrypto.{a,dll.a}"]
         evidence: PORTABLE_RUBY_SSL_CERT_FILE
 
+  # xord/cruby's change to vm_dump.c, which Outfit's patch for iOS takes
+  # (patches/4.1/vm-dump-without-system.patch): Ruby's report of a crash
+  # calls system() only where configure found it. It is compiled into
+  # the library of each slice of the iOS ruby, whose vm_dump.o holds the
+  # message the evidence quotes. Its version is the commit of xord/cruby
+  # the code was taken from, which no release of xord/cruby names.
+  - id: xord-cruby
+    name: xord/cruby's change to Ruby's vm_dump.c
+    version: 11d62c4
+    license: MIT
+    kind: files
+    download: https://github.com/xord/cruby/tree/11d62c4089c37d7ebc5cfd16cca0efd09cab3bcd
+    notice: xord-cruby
+    ships: compiled into OutfittedRuby.framework's library, in each slice of OutfittedRuby.xcframework
+    platforms: [ios]
+    patches: [4.1/vm-dump-without-system.patch]
+    embedded:
+      - files: [OutfittedRuby.xcframework/*/OutfittedRuby.framework/OutfittedRuby]
+        evidence: "Launching RUBY_ON_BUG command failed."
+
   # The source of each component above whose license asks for it, which
   # each ruby carries in notices/sources/ and so every app that copies
   # its notices/: the pinned archive exactly as

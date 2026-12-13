@@ -21,6 +21,14 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Added
+
+- The notices and SBOM of the iOS ruby that `rubies.yml` builds list the code that outfit-rb/patches' `4.1/vm-dump-without-system.patch` adapted from xord/cruby, under MIT, with xord/cruby's license text: the guard that has Ruby's report of a crash call `system()` only where the C library has it, in the library of `OutfittedRuby.framework`. A caller's `pins` declares it, as this repository's do: the entry `xord-cruby` in `licenses.yml`, with xord/cruby's `LICENSE` in `notices/xord-cruby/`.
+
+### Changed
+
+- **Breaking:** the license audit of the iOS ruby that `rubies.yml` builds fails unless an entry of the caller's `licenses.yml` that the ruby holds lists outfit-rb/patches' `4.1/vm-dump-without-system.patch` in its `patches`, under MIT, with notices that carry the line `2014 xord.org`. A caller whose `patches` submodule holds that patch lists it as this repository's `licenses.yml` does, in its entry `xord-cruby`.
+
 ## [0.16.3] - 2026-12-13
 
 ### Added

@@ -1469,9 +1469,11 @@ class LicenseAuditTest < Minitest::Test
   ANDROID_RUST = "#{LicenseEvidence.of('rust-std-android')}library/core/src/panicking.rs\0".freeze
 
   # An iOS ruby's tree: an XCFramework whose two slices each carry Ruby's
-  # framework, holding +library+, and the Ruby it runs, its extensions
-  # files there, as CPython's iOS XCFramework does.
-  def write_ios_tree(tree, library: "Ruby #{REVISION}\n")
+  # framework, holding +library+ (Ruby's revision and the change to
+  # vm_dump.c that Outfit's patch adapted from xord/cruby), and the Ruby
+  # it runs, its extensions files there, as CPython's iOS XCFramework
+  # does.
+  def write_ios_tree(tree, library: "Ruby #{REVISION}\n#{LicenseEvidence.of('xord-cruby')}\n")
     put = lambda do |path, bytes|
       FileUtils.mkdir_p(File.dirname(File.join(tree, path)))
       File.binwrite(File.join(tree, path), bytes)
@@ -1512,8 +1514,68 @@ class LicenseAuditTest < Minitest::Test
       assert_equal "ruby", owners.fetch("OutfittedRuby.xcframework/ios-arm64/OutfittedRuby.framework/Headers/ruby.h")
       assert_equal "openssl-mobile", owners.fetch("OutfittedRuby.xcframework/ios-arm64/privacy/outfittedrubyext.openssl.bundle.xcprivacy")
       assert_includes report.embeds.fetch("OutfittedRuby.xcframework/ios-arm64/lib/ruby/4.1.0+5/arm64-darwin/openssl.bundle"), "openssl-mobile"
-      %w[ruby openssl-mobile libyaml-mobile ca-certificates].each { |id| assert_includes report.present.map(&:id), id }
+      %w[ruby openssl-mobile libyaml-mobile ca-certificates xord-cruby].each { |id| assert_includes report.present.map(&:id), id }
     end
+  end
+
+  # The framework of an iOS ruby whose library holds the change to
+  # vm_dump.c that Outfit's patch adapted from xord/cruby.
+  XORD_FRAMEWORK = "OutfittedRuby.xcframework/ios-arm64/OutfittedRuby.framework/OutfittedRuby"
+
+  # The audit of an iOS ruby whose library holds xord/cruby's code,
+  # against inputs/licenses.yml with the entry xord-cruby changed by
+  # +change+, and the notices and SBOM written from it.
+  def audit_ios(&change)
+    Dir.mktmpdir do |directory|
+      tree = File.join(directory, "tree")
+      write_ios_tree(tree)
+      map = YAML.safe_load_file(LicenseAudit::MAP)
+      change&.call(map.fetch("components").find { |component| component.fetch("id") == "xord-cruby" })
+      File.write(map_path = File.join(directory, "map.yml"), map.to_yaml)
+      run = LicenseAudit.new(platform: "ios", tree:, map: map_path, outfit: "0.0.0", readers: TestReaders.all)
+      report = run.call
+      notices = LicenseAudit::Notices.new(report, origin: ORIGIN, map: run.map, version: run.ruby_version, legal: LEGAL)
+      [report, notices, LicenseAudit::Spdx.new(report, origin: ORIGIN, created: Time.utc(2026, 12, 13)).to_h]
+    end
+  end
+
+  def relationships(sbom)
+    sbom.fetch("relationships").map { |relationship| relationship.values_at("spdxElementId", "relationshipType", "relatedSpdxElement") }
+  end
+
+  def file_id(sbom, path)
+    sbom.fetch("files").find { |file| file.fetch("fileName") == "./#{path}" }.fetch("SPDXID")
+  end
+
+  # The library of an iOS ruby holds code that Outfit's patch for
+  # vm_dump.c adapted from xord/cruby, under MIT, whose notice its
+  # NOTICES carries, and whose license its SBOM gives that file.
+  def test_an_ios_ruby_lists_the_code_adapted_from_xord_cruby_with_its_notice
+    report, notices, sbom = audit_ios
+    adapted = report.present.find { |component| component.id == "xord-cruby" }
+
+    assert_empty report.violations.map(&:to_s)
+    assert adapted, "the iOS ruby lists xord/cruby's code"
+    assert_equal ["OutfittedRuby.xcframework/ios-arm64-simulator/OutfittedRuby.framework/OutfittedRuby", XORD_FRAMEWORK], report.embedded_in(adapted)
+    assert_equal "MIT", sbom.fetch("packages").find { |package| package["name"] == adapted.name }.fetch("licenseConcluded")
+    assert_includes relationships(sbom), [file_id(sbom, XORD_FRAMEWORK), "STATIC_LINK", "SPDXRef-Package-xord-cruby"]
+    assert_includes notices.text, "License text: xord-cruby/, below"
+    assert_includes notices.text, "=== xord-cruby/LICENSE\n\nCRuby CocoaPod\n\nCopyright (c) 2014 xord.org\n"
+    assert_empty notices.missing_copyrights
+  end
+
+  # The audit fails an iOS ruby built with the patch until an entry the
+  # ruby holds lists it under MIT, with a notice that carries xord.org's
+  # copyright line.
+  def test_the_audit_fails_an_ios_ruby_that_holds_xord_cruby_s_code_without_its_entry
+    unlisted, = audit_ios { |entry| entry.delete("patches") }
+    relicensed, = audit_ios { |entry| entry["license"] = "BSD-2-Clause" }
+    report, notices, = audit_ios { |entry| entry["notice"] = "rv-ruby" }
+
+    assert_equal [["snippet", "4.1/vm-dump-without-system.patch"]], snippet_rules(unlisted)
+    assert_equal [["snippet", "4.1/vm-dump-without-system.patch"]], snippet_rules(relicensed)
+    assert_includes LicenseAudit.problems(report, notices),
+      "missing-copyright: 4.1/vm-dump-without-system.patch: the notices of xord-cruby carry no \"2014 xord.org\""
   end
 
   # An Android ruby's AAR is a zip; the app ships what it holds, so

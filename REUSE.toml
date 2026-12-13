@@ -66,6 +66,15 @@ precedence = "override"
 SPDX-FileCopyrightText = "Homebrew contributors"
 SPDX-License-Identifier = "BSD-2-Clause"
 
+# xord/cruby's LICENSE at the commit given as the download of the xord-cruby
+# entry of inputs/licenses.yml: its own MIT license, and Ruby's, which it
+# repeats.
+[[annotations]]
+path = "inputs/notices/xord-cruby/**"
+precedence = "override"
+SPDX-FileCopyrightText = ["2014 xord.org", "1993-2013 Yukihiro Matsumoto"]
+SPDX-License-Identifier = "MIT AND BSD-2-Clause"
+
 [[annotations]]
 path = "inputs/notices/libffi/**"
 precedence = "override"
