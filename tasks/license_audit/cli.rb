@@ -105,6 +105,7 @@ class LicenseAudit
       @out.puts "#{report.platform}: #{report.owners.size} files, #{report.binaries.size} compiled, #{present.size} components " \
         "(#{present.count(&:gem_dir)} gems)"
       present.reject(&:gem_dir).each { |component| @out.puts "  #{component.id} #{component.version}: #{component.license}" }
+      report.unmapped.each { |found| @out.puts "TO MAP: #{found}" }
     end
 
     private def verdict(violations)

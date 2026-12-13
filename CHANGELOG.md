@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Added
+
+- The license audit of every ruby that `rubies.yml` builds passes a path that the `LEGAL` of the Ruby source lists and the `legal` of the caller's `licenses.yml` doesn't name, when its terms in `LEGAL` are those of a path that `legal` names under one license, and the license policy allows that license in every ruby; the build prints the path for a person to map. Two paths' terms are the same when their words are, apart from whitespace, the name a sentence of `LEGAL` gives the code of its own paths (as in "Thor is under the following license."), a link's label, and, where the terms are a section at the end of `LEGAL`, whether they refer to the section or quote it, and the copyright lines over it. Terms that refer to a section count only when the entry of the caller's `licenses.yml` whose `legal` lists the code pins the section's words in `legal_sections`, as this repository's entry `ruby` does. Under a license that the policy allows only in the opt-in ruby, the default ruby's audit fails.
+
 ### Changed
 
 - The license audit of every ruby that `rubies.yml` builds fails with one violation, `the audit can't read Ruby's LEGAL`, when the `LEGAL` of the Ruby source the ruby is built from lists no path in brackets, lists paths with no terms after them, or gives terms that refer to a section at its end that it doesn't have, rather than with a violation for each path of the caller's `licenses.yml` that it no longer finds.

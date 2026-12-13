@@ -36,7 +36,7 @@ class LicenseAudit
       return check_source(component, report, where) if component.kind == "source"
 
       category = LicenseAudit.category(component.license)
-      if !report.opt_in && opt_in_only?(category)
+      if !report.opt_in && Policy.opt_in_only?(category)
         return @violate.call("policy", where, "#{component.id} is #{component.license}, which the policy allows only in the opt-in ruby")
       end
 
@@ -63,17 +63,26 @@ class LicenseAudit
     # may cover it: one that asks for a form to ship in, or for source,
     # would ask it of the component's files too.
     private def check_part(component, part, report)
-      category = LicenseAudit.category(part.license)
-      where = report.reached(part).first.to_s
-      return if category == :notice_only || (report.opt_in && category == :attribution)
+      refusal = Policy.refusal(part.license, opt_in: report.opt_in) or return
 
-      allowed = (report.opt_in || !opt_in_only?(category)) ? "does not allow in an app" : "allows only in the opt-in ruby"
-      @violate.call("policy", where, "#{component.id} holds #{part.name} under #{part.license}, which the policy #{allowed}")
+      @violate.call("policy", report.reached(part).first.to_s, "#{component.id} holds #{part.name} under #{part.license}, which the policy #{refusal}")
+    end
+
+    # Why the policy refuses a part (LicenseAudit::Part) under +license+
+    # in a ruby, the platform's opt-in ruby with +opt_in+, as the words
+    # after "the policy", or nil when it allows it: a part may be under a
+    # license that asks for notices at most, and in an opt-in ruby for a
+    # credit.
+    def self.refusal(license, opt_in:)
+      category = LicenseAudit.category(license)
+      return nil if category == :notice_only || (opt_in && category == :attribution)
+
+      (opt_in || !opt_in_only?(category)) ? "does not allow in an app" : "allows only in the opt-in ruby"
     end
 
     # Whether a license of +category+ may be in an opt-in ruby and not in a
     # default ruby.
-    private def opt_in_only?(category)
+    def self.opt_in_only?(category)
       Outfit::LicensePolicy::OPT_IN.include?(category) && !Outfit::LicensePolicy::DEFAULT.include?(category)
     end
 

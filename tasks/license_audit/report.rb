@@ -7,9 +7,12 @@ class LicenseAudit
   # inside an archive (LicenseAudit#bytes), by its ARCHIVE!ENTRY name;
   # +opt_in+ says whether the tree is its platform's opt-in ruby, and
   # +snippets+ are the snippets of other projects' code in the patches
-  # its build applied and the code that builds it (LicenseAudit::Snippet).
+  # its build applied and the code that builds it (LicenseAudit::Snippet);
+  # +unmapped+ are the paths Ruby's LEGAL lists that inputs/licenses.yml
+  # doesn't name, under terms the audit recognized
+  # (LegalMap::Recognized), for a person to map.
   class Report < Data.define(:platform, :opt_in, :tree, :components, :owners, :binaries, :links, :embeds, :violations, :archived, :wholes, :within,
-    :snippets)
+    :snippets, :unmapped)
     # The bytes of the file at +path+ in the tree, or of the archive
     # entry it names.
     def bytes(path)

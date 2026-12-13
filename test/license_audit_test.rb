@@ -976,12 +976,38 @@ class LicenseAuditTest < Minitest::Test
     text = "= LEGAL\n\n[regcomp.c]\n[win32/win32.c]\n\n  Terms.\n\n[benchmark/so_array.rb]\n\n  Unclear.\n\n[ext/new/new.c]\n\n  New terms.\n"
 
     expected = [
-      "legal: LEGAL: Ruby's LEGAL lists ext/new/new.c, which no entry's legal in inputs/licenses.yml names",
+      "legal: LEGAL: Ruby's LEGAL lists ext/new/new.c, which no entry's legal in inputs/licenses.yml names, under terms no path it names comes with",
       "legal: LEGAL: an entry's legal in inputs/licenses.yml names regexec.c, which Ruby's LEGAL doesn't list",
     ]
 
     assert_equal expected, audit_with_legal([ONIGMO, WIN32, BENCHMARKS], text:).violations.map(&:to_s)
     assert_empty audit_with_legal([ONIGMO, WIN32, BENCHMARKS]).violations.map(&:to_s)
+  end
+
+  # A path Ruby's LEGAL lists anew, with the terms a path the map names
+  # comes with, has that path's license: under a license the policy
+  # allows in both rubies, the audit passes, and lists the path for a
+  # person to map; under one the policy allows only in the opt-in ruby,
+  # the audit of the default ruby fails, where code compiled into Ruby
+  # can't be left out, and the opt-in ruby's passes for a license that
+  # asks only for a credit.
+  def test_a_path_legal_lists_anew_with_terms_the_map_knows_has_their_license
+    cc0 = { "paths" => ["ccan/str/str.h"], "license" => "CC0-1.0", "compiled_into" => ["library"] }
+    credit = { "paths" => ["lib/rdoc/icons"], "license" => "CC-BY-2.5" }
+    text = "= LEGAL\n\n[ccan/str/str.h]\n\n  Under the {CC0}[https://creativecommons.org/choose/zero/].\n\n" \
+      "[ccan/new/new.h]\n\n  Under the {CC0 1.0}[https://creativecommons.org/choose/zero/].\n\n" \
+      "[lib/rdoc/icons]\n[lib/new/icons]\n\n  Under the {CC-BY}[https://creativecommons.org/licenses/by/2.5/].\n"
+    both = audit_with_legal([cc0, credit], opt_in: false, text: text.sub("[lib/new/icons]\n", ""))
+
+    assert_empty both.violations.map(&:to_s).grep(/LEGAL/)
+    assert_equal [LicenseAudit::LegalMap::Recognized.new(path: "ccan/new/new.h", license: "CC0-1.0", like: "ccan/str/str.h")], both.unmapped
+    assert_equal [
+"policy: LEGAL: Ruby's LEGAL lists lib/new/icons under the terms of lib/rdoc/icons, CC-BY-2.5, and inputs/licenses.yml's legal doesn't name it, " \
+  "and the policy allows only in the opt-in ruby",
+], audit_with_legal([cc0, credit], opt_in: false, text:).violations.map(&:to_s).grep(/LEGAL/)
+    assert_equal %w[ccan/new/new.h lib/new/icons], audit_with_legal([cc0, credit], text:).unmapped.map(&:path)
+    assert_equal ["legal: LEGAL: Ruby's LEGAL lists lib/new/icons, which no entry's legal in inputs/licenses.yml names, under terms no path it names comes with"],
+      audit_with_legal([cc0, { "paths" => ["lib/rdoc/icons"], "why" => "Not in a ruby." }], text:).violations.map(&:to_s)
   end
 
   # A LEGAL in a form the audit can't read fails the audit whole, rather

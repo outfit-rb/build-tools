@@ -72,4 +72,102 @@ class LicenseAuditLegalTest < Minitest::Test
     renamed = LEGAL.sub("== MIT License", "== The MIT License").sub("{MIT License}[rdoc-ref:@MIT+License]", "{MIT}[rdoc-label:label-MIT+License]")
     assert_equal "its terms refer to the section MIT License, which it doesn't have", LicenseAudit::Legal.new(renamed).unreadable
   end
+
+  # Entries with the terms of the excerpts' MIT License, each in a form
+  # LEGAL has given them: a sentence that refers to the section, a library
+  # under the following license with its copyright, the section's words
+  # quoted under a copyright, and a link for a license.
+  TERMS = <<~LEGAL
+    #{LEGAL.split('== MIT License').first}
+    [lib/bundler/vendor/thor]
+
+      Thor is under the following license.
+
+      >>>
+        Copyright (c) 2008 Yehuda Katz, Eric Hodel, et al.
+
+        {MIT License}[rdoc-ref:@MIT+License]
+
+    [lib/bundler/vendor/pub_grub]
+
+      pub_grub is under the following license.
+
+      >>>
+        Copyright (c) 2018 John Hawthorn
+
+        {MIT License}[rdoc-label:label-MIT+License]
+
+    [spec/mspec]
+
+      mspec is under the following license.
+
+      >>>
+        Copyright (c) 2008:: Engine Yard, Inc. All rights reserved.
+
+        Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+        documentation files (the "Software"), to deal in the Software without restriction.
+        Copyright [yyyy] [name of copyright owner]
+
+    [enc/trans/ucm/windows-950-2000.ucm]
+
+      >>>
+        Copyright (C) 2001-2002:: International Business Machines
+                                  Corporation and others.  All Rights Reserved.
+
+    [enc/trans/ucm/glibc-BIG5-2.3.3.ucm]
+
+      >>>
+        Copyright (C) 2001-2005:: International Business Machines
+                                  Corporation and others.  All Rights Reserved.
+
+    [ccan/str/str.h]
+
+      These files are licensed under the {CC0}[https://creativecommons.org/choose/zero/].
+
+    [ccan/check_type/check_type.h]
+
+      These files are licensed under the {Creative Commons Zero}[https://creativecommons.org/choose/zero/].
+
+    == MIT License
+    #{LEGAL.split('== MIT License').last}
+  LEGAL
+
+  def terms(legal, path, pins)
+    legal.terms(legal.entries.find { |entry| entry.paths.include?(path) }, pins)
+  end
+
+  # Terms are the same when they differ only in their whitespace, in the
+  # name a sentence gives the entry's own code, in the copyright lines
+  # over a pinned section, whether referred to or quoted, and in a link's
+  # label; any other word counts, a copyright over other terms among them.
+  def test_two_entries_have_the_same_terms_exactly_when_their_words_are_the_same
+    legal = LicenseAudit::Legal.new(TERMS)
+    pins = { "MIT License" => legal.section_digest("MIT License") }
+
+    assert_equal "<own> is under the following license. | §MIT License", terms(legal, "lib/bundler/vendor/thor", pins)
+    assert_equal terms(legal, "lib/bundler/vendor/thor", pins), terms(legal, "lib/bundler/vendor/pub_grub", pins)
+    assert_equal terms(legal, "lib/bundler/vendor/thor", pins), terms(legal, "spec/mspec", pins)
+    assert_equal "This file is licensed under the §MIT License.", terms(legal, "ccan/list/list.h", pins)
+    assert_equal "This file is adapted from the Fast Float C++ library by The fast_float authors https://github.com/fastfloat/fast_float " \
+      "It is licensed under the MIT License", terms(legal, "ext/json/vendor/fast_float_parser.h", pins)
+    refute_equal terms(legal, "enc/trans/ucm/windows-950-2000.ucm", pins), terms(legal, "enc/trans/ucm/glibc-BIG5-2.3.3.ucm", pins)
+    assert_equal "These files are licensed under the <https://creativecommons.org/choose/zero/>.", terms(legal, "ccan/str/str.h", pins)
+    assert_equal terms(legal, "ccan/str/str.h", pins), terms(legal, "ccan/check_type/check_type.h", pins)
+  end
+
+  # Terms that refer to a section count only while its words are the
+  # ones pinned: a section a person hasn't read could say anything.
+  def test_terms_that_refer_to_a_section_whose_words_are_not_pinned_are_none
+    legal = LicenseAudit::Legal.new(TERMS)
+    changed = LicenseAudit::Legal.new(TERMS.sub("to deal in the Software without restriction.\n\n", "to deal in the Software.\n\n"))
+    pins = { "MIT License" => legal.section_digest("MIT License") }
+
+    assert_nil terms(legal, "ccan/list/list.h", {})
+    assert_nil terms(changed, "ccan/list/list.h", pins)
+    assert_nil terms(changed, "lib/bundler/vendor/thor", pins)
+    assert_equal "<own> is under the following license. | > Copyright (c) 2008:: Engine Yard, Inc. All rights reserved. " \
+      "Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files " \
+      "(the \"Software\"), to deal in the Software without restriction. Copyright [yyyy] [name of copyright owner]",
+      terms(changed, "spec/mspec", pins)
+  end
 end

@@ -143,12 +143,12 @@ class LicenseAudit
     check_macos_floor(binaries)
     check_signatures(binaries, owners, embeds)
     check_pins(components, files)
-    check_legal if @legal
+    unmapped = @legal ? check_legal : []
     texts = CopyleftText.new(self, method(:violate))
     texts.check_files(files, owners, binaries)
     texts.check_gem_archives(files, owners)
     report = Report.new(platform:, opt_in:, tree:, components: ordered, owners:, binaries:, links:, embeds:, violations: @violations,
-      archived: @archived, wholes:, within:, snippets:)
+      archived: @archived, wholes:, within:, snippets:, unmapped:)
     check_snippets(report)
     policy = Policy.new(@sources, method(:violate))
     report.present.each { |component| policy.check(component, report) }
@@ -562,20 +562,29 @@ class LicenseAudit
 
   # Ruby's LEGAL lists each path of others' code in its own line, in
   # brackets. Each must be one that a legal part of the map names, on any
-  # platform or as code no ruby holds, so that a Ruby whose LEGAL lists
-  # new code fails until a person maps its license; and the map may name
-  # no path LEGAL doesn't list, which would describe another Ruby. A
-  # LEGAL the audit can't read (Legal#unreadable) fails whole, since its
-  # paths and terms may be other than they read.
+  # platform or as code no ruby holds, or one whose terms are those the
+  # map gives a license for another path (LegalMap#recognize), under a
+  # license the policy allows for a part of this ruby (Policy.refusal),
+  # so that a Ruby whose LEGAL lists new code under other terms fails
+  # until a person maps its license. Returns the Recognized of each path
+  # the map doesn't name, for a person to map. The map may name no path
+  # LEGAL doesn't list, which would describe another Ruby. A LEGAL the
+  # audit can't read (Legal#unreadable) fails whole, since its paths and
+  # terms may be other than they read.
   private def check_legal
     legal = Legal.new(@legal)
     reason = legal.unreadable
-    return violate("legal", "LEGAL", "the audit can't read Ruby's LEGAL: #{reason}") if reason
+    return [violate("legal", "LEGAL", "the audit can't read Ruby's LEGAL: #{reason}")].compact if reason
 
-    listed = legal.paths
-    named = @map.fetch("components").flat_map { |entry| entry.fetch("legal", []).flat_map { |part| part.fetch("paths") } }.uniq
-    (listed - named).each { |path| violate("legal", "LEGAL", "Ruby's LEGAL lists #{path}, which no entry's legal in inputs/licenses.yml names") }
-    (named - listed).each { |path| violate("legal", "LEGAL", "an entry's legal in inputs/licenses.yml names #{path}, which Ruby's LEGAL doesn't list") }
+    mapped = LegalMap.new(legal, @map)
+    recognized = mapped.unnamed.filter_map do |path|
+      found = mapped.recognize(path) or
+        next violate("legal", "LEGAL", "Ruby's LEGAL lists #{path}, which no entry's legal in inputs/licenses.yml names, under terms no path it names comes with")
+      refusal = Policy.refusal(found.license, opt_in:)
+      refusal ? violate("policy", "LEGAL", "#{found}, and the policy #{refusal}") : found
+    end
+    (mapped.named - legal.paths).each { |path| violate("legal", "LEGAL", "an entry's legal in inputs/licenses.yml names #{path}, which Ruby's LEGAL doesn't list") }
+    recognized
   end
 
   private def violate(rule, path, message)
@@ -590,6 +599,7 @@ require_relative "license_audit/copyleft_text"
 require_relative "license_audit/failure"
 require_relative "license_audit/inventory"
 require_relative "license_audit/legal"
+require_relative "license_audit/legal_map"
 require_relative "license_audit/origin"
 require_relative "license_audit/part"
 require_relative "license_audit/policy"

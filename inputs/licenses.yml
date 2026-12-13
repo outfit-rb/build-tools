@@ -148,6 +148,12 @@ signatures:
 #              files the component is compiled into), which take its
 #              license beside the others; platforms and opt_in as for an
 #              entry; and for code no ruby holds, why
+#   legal_sections: the sections at the end of the component's LEGAL
+#              that the terms of its code refer to, each by its name with
+#              the SHA-256 of its words (LicenseAudit::Legal#section_digest)
+#              as a person read them: the audit gives a path LEGAL lists
+#              anew the license of the terms of a path legal names only
+#              when the sections those terms refer to are the ones pinned
 components:
 
 
@@ -856,6 +862,11 @@ components:
       - "{prefix}lib/ruby/{abi}/{arch}/{digest/{blake3,bubblebabble,crc32,md5,rmd160,sha1,sha2},erb/escape,io/{console,nonblock,wait},json/ext/{generator,parser},rbconfig/sizeof,win32/{dll_directory,resolv}}.{so}"
       - "{prefix}lib/ruby/{abi}/{arch}/enc/{big5,cesu_8,cp949,emacs_mule,encdb,euc_jp,euc_kr,euc_tw,gb18030,gb2312,gbk,iso_8859_1,iso_8859_10,iso_8859_11,iso_8859_13,iso_8859_14,iso_8859_15,iso_8859_16,iso_8859_2,iso_8859_3,iso_8859_4,iso_8859_5,iso_8859_6,iso_8859_7,iso_8859_8,iso_8859_9,koi8_r,koi8_u,shift_jis,utf_16be,utf_16le,utf_32be,utf_32le,windows_1250,windows_1251,windows_1252,windows_1253,windows_1254,windows_1257,windows_31j}.{so}"
       - "{prefix}lib/ruby/{abi}/{arch}/enc/trans/{big5,cesu_8,chinese,ebcdic,emoji,emoji_iso2022_kddi,emoji_sjis_docomo,emoji_sjis_kddi,emoji_sjis_softbank,escape,gb18030,gbk,iso2022,japanese,japanese_euc,japanese_sjis,korean,single_byte,transdb,utf8_mac,utf_16_32}.{so}"
+    legal_sections:
+      MIT License: fe2a9817987f862eaced948f0468c7f51d2fedfc48c5c505b246a49a3870e9a5
+      Old-style BSD license: 87a0d6fab148239fb339d7f0f04dcffb7ae5199fa739e681dd9d3258057614c7
+      Boost Software License 1.0: a796d5730b60337084397744dbaaad751d2995d421f96e8842e4a22007ee284f
+      Apache License 2.0: f9e5c54dd066c4df069229fdaa76dfce9d8ae6130eacab38d23443cf01c1965d
     # The code of others that Ruby's LEGAL lists, in the source of the
     # release above, under each license LEGAL gives it, with the files of
     # a ruby it reaches (license_audit.md, "Ruby's LEGAL"). Where LEGAL
