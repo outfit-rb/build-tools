@@ -24,12 +24,14 @@ module RubySpec
       end
 
       # Runs +command+, with +env+ added to its environment, in +chdir+,
-      # and raises Failure unless it succeeds.
-      def run(*command, env: {}, chdir: Dir.pwd)
+      # and raises Failure unless it succeeds or exits with one of the
+      # statuses in +accepting+, for a command whose status says that
+      # there was nothing for it to do.
+      def run(*command, env: {}, chdir: Dir.pwd, accepting: [])
         @out.puts "+ #{command.join(' ')}"
         pid = @process.spawn(env, *command, chdir:, in: File::NULL)
         _, status = @process.wait2(pid)
-        raise Failure, "#{command.join(' ')} failed (#{status})" unless status.success?
+        raise Failure, "#{command.join(' ')} failed (#{status})" unless status.success? || accepting.include?(status.exitstatus)
       rescue SystemCallError => e
         raise Failure, "could not run #{command.first}: #{e.message}"
       end
@@ -74,9 +76,16 @@ module RubySpec
         end
       end
 
-      # Ends the process +pid+, which start started, with its group.
+      # Ends the process +pid+, which start started, with its group, and
+      # waits for it. One that has already ended is no failure: kill
+      # answers ESRCH for a group with no process, and on macOS EPERM for
+      # the group of a process that ended and wasn't waited for yet.
       def stop(pid)
-        @process.kill(:KILL, -pid)
+        begin
+          @process.kill(:KILL, -pid)
+        rescue Errno::ESRCH, Errno::EPERM
+          nil
+        end
         @process.wait(pid)
       end
     end

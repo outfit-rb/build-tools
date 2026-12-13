@@ -7,7 +7,7 @@ require_relative "../tasks/ruby_spec"
 # How a phone's device starts the tools it drives, against stand-ins for
 # Process and Open3, so no process starts.
 class RubySpecShellTest < Minitest::Test
-  Status = Struct.new(:success, :text) do
+  Status = Struct.new(:success, :text, :exitstatus) do
     def success? = success
     def to_s = text
   end
@@ -17,10 +17,11 @@ class RubySpecShellTest < Minitest::Test
   class FakeProcess
     attr_reader :spawned, :killed
 
-    def initialize(status: Status.new(true, "exit 0"), ends: [], raises: nil)
+    def initialize(status: Status.new(true, "exit 0"), ends: [], raises: nil, kill_raises: nil)
       @status = status
       @ends = ends
       @raises = raises
+      @kill_raises = kill_raises
       @spawned = []
       @killed = []
     end
@@ -36,6 +37,8 @@ class RubySpecShellTest < Minitest::Test
     def wait(pid, _flags = 0) = @ends.empty? ? pid : @ends.shift
 
     def kill(signal, pid)
+      raise @kill_raises if @kill_raises
+
       @killed << [signal, pid]
     end
   end
@@ -71,6 +74,21 @@ class RubySpecShellTest < Minitest::Test
     error = assert_raises(RubySpec::Phone::Shell::Failure) { shell(process: FakeProcess.new(status: Status.new(false, "exit 3"))).run("adb", "install") }
 
     assert_equal "adb install failed (exit 3)", error.message
+  end
+
+  def test_a_command_that_exits_with_a_status_it_accepts_doesnt_raise
+    process = FakeProcess.new(status: Status.new(false, "exit 3", 3))
+
+    shell(process:).run("xcrun", "simctl", "terminate", accepting: [3])
+
+    assert_equal 1, process.spawned.size
+  end
+
+  def test_a_command_that_exits_with_a_status_it_doesnt_accept_raises
+    process = FakeProcess.new(status: Status.new(false, "exit 148", 148))
+    error = assert_raises(RubySpec::Phone::Shell::Failure) { shell(process:).run("xcrun", "simctl", "terminate", accepting: [3]) }
+
+    assert_equal "xcrun simctl terminate failed (exit 148)", error.message
   end
 
   def test_a_command_that_cant_start_raises
@@ -136,5 +154,20 @@ class RubySpecShellTest < Minitest::Test
     shell(process:).stop(42)
 
     assert_equal [[:KILL, -42]], process.killed
+  end
+
+  # macOS answers EPERM for the group of a program that has ended and wasn't
+  # waited for yet, as an app's launch is when the app ends while the check
+  # samples it.
+  def test_stopping_a_program_that_has_already_ended_is_no_failure_and_waits_for_it
+    [Errno::EPERM, Errno::ESRCH].each do |error|
+      waited = []
+      process = FakeProcess.new(kill_raises: error)
+      process.define_singleton_method(:wait) { |pid, *| waited << pid }
+
+      shell(process:).stop(42)
+
+      assert_equal [42], waited
+    end
   end
 end

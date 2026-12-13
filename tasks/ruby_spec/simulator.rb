@@ -113,9 +113,15 @@ module RubySpec
       # the stack of the thread that runs Ruby is what says where it is.
       attr_reader :log
 
+      # What simctl terminate exits with (ESRCH) for an app that isn't
+      # running: "found nothing to terminate".
+      NOTHING_TO_TERMINATE = 3
+
       # Launches the app, and waits for it with simctl, which returns once
       # the app's process ends. An app still running at the deadline is
-      # sampled before it is ended.
+      # sampled before it is ended. An app that ended while the check
+      # sampled it, or after the wait ran out, has nothing to end, which
+      # isn't a failure: the launch is judged by what it left.
       def launch(seconds)
         File.delete(File.join(@folder, "status")) if File.file?(File.join(@folder, "status"))
         @log = nil
@@ -123,7 +129,7 @@ module RubySpec
         unless @shell.wait(pid, seconds)
           @log = sample
           @shell.stop(pid)
-          @shell.run("xcrun", "simctl", "terminate", @udid, IDENTIFIER)
+          @shell.run("xcrun", "simctl", "terminate", @udid, IDENTIFIER, accepting: [NOTHING_TO_TERMINATE])
         end
         status = read("status")
         status && Integer(status)

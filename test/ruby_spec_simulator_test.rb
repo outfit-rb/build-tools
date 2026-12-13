@@ -151,6 +151,25 @@ class RubySpecSimulatorTest < Minitest::Test
     assert shell.ran?("xcrun", "simctl", "terminate", "UDID", "org.setdef.outfit.RubySpec")
   end
 
+  def test_a_launch_whose_app_ended_as_the_wait_ran_out_has_nothing_to_end_and_is_judged_by_what_it_left
+    ended = shell(finishes: false, on_start: -> (_) { File.write(File.join(@data, "status"), "0\n") },
+      answers: { %w[xcrun simctl terminate] => ShellRecorder::Exits.new(3) })
+
+    assert_equal 0, opened(ended).launch(60)
+  end
+
+  def test_a_launch_whose_app_ended_without_a_status_as_the_wait_ran_out_has_none
+    assert_nil opened(shell(finishes: false, answers: { %w[xcrun simctl terminate] => ShellRecorder::Exits.new(3) })).launch(60)
+  end
+
+  def test_a_launch_the_simulator_cant_end_for_another_reason_fails_the_check
+    device = opened(shell(finishes: false, answers: { %w[xcrun simctl terminate] => ShellRecorder::Exits.new(148) }))
+
+    error = assert_raises(RubySpec::Phone::Shell::Failure) { device.launch(60) }
+
+    assert_equal "xcrun simctl terminate UDID org.setdef.outfit.RubySpec failed (exit 148)", error.message
+  end
+
   # sample's report of an app whose Ruby waits in sleep(3) with the lock
   # on its VM held, as sample wrote it of the app on the Simulator, with
   # the frames between ruby_run_node and the C call cut.

@@ -3,9 +3,14 @@
 # Stands in for RubySpec::Phone::Shell in the tests of a phone's device:
 # records each command, answers each captured one from +answers+, whose
 # keys are the first words of a command and whose values are its output,
-# a block that gives it, or :fail for a command that fails, and calls
-# +on_start+ with each command it starts. No process starts.
+# a block that gives it, :fail for a command that fails, or an Exits for
+# one that exits with its status (a failure unless the command accepts
+# it), and calls +on_start+ with each command it starts. No process
+# starts.
 class ShellRecorder
+  # The answer of a command that exits with +status+.
+  Exits = Data.define(:status)
+
   attr_reader :commands, :environments
 
   def initialize(answers = {}, finishes: true, on_start: -> (_command) {})
@@ -16,11 +21,14 @@ class ShellRecorder
     @environments = []
   end
 
-  def run(*command, env: {}, chdir: nil)
+  def run(*command, env: {}, chdir: nil, accepting: [])
     @commands << command
     @environments << env
     _ = chdir
-    answer(command) if @answers.key?(prefix(command))
+    exited = answer(command) if @answers.key?(prefix(command))
+    return unless exited.is_a?(Exits) && !accepting.include?(exited.status)
+
+    raise RubySpec::Phone::Shell::Failure, "#{command.join(' ')} failed (exit #{exited.status})"
   end
 
   def capture(*command, env: {})

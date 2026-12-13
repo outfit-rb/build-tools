@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Fixed
+
+- The iOS check of `rubies.yml` no longer fails the platform's job when the app that ruby/spec runs in ends just as the check's wait for a launch runs out. The check judges the launch by what it left, as it does when it ends the app itself.
+
 ## [0.17.5] - 2026-12-13
 
 ### Changed
