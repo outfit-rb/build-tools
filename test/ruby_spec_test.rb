@@ -10,6 +10,8 @@ class RubySpecTest < Minitest::Test
   # What MSpec's YAML formatter (-f yaml) writes, as the spec/mspec of a
   # Ruby tarball writes it, for two examples that failed, one of them
   # again in its after :each, and one that raised.
+  NOTHING_FAILED = "---\nexceptions:\ntime: 1.5\nfiles: 13\nexamples: 34\nexpectations: 35\nfailures: 0\nerrors: 0\ntagged: 0\n"
+
   YAML_RESULTS = <<~YAML
     ---
     exceptions:
@@ -53,8 +55,17 @@ class RubySpecTest < Minitest::Test
   end
 
   def test_no_results_is_an_error
-    assert_raises(RubySpec::Error) { RubySpec::Result.parse("core", "") }
-    assert_raises(RubySpec::Error) { RubySpec::Result.parse("core", "--- {}\n") }
+    assert_raises(RubySpec::NoResults) { RubySpec::Result.parse("core", "") }
+    assert_raises(RubySpec::NoResults) { RubySpec::Result.parse("core", "--- {}\n") }
+  end
+
+  # Results that are no YAML are a different outcome from none: MSpec
+  # wrote something, and a quarantine of a launch that wrote none
+  # (RubySpec::PhoneFailures::QUARANTINED) must not reach them.
+  def test_results_that_are_no_yaml_are_not_no_results
+    error = assert_raises(RubySpec::Error) { RubySpec::Result.parse("core", "---\nexceptions:\n- \"unterminated\n") }
+
+    refute_kind_of RubySpec::NoResults, error
   end
 
   # Every failure needs a reason in the platform's list; a listed
@@ -101,6 +112,33 @@ class RubySpecTest < Minitest::Test
       ::error::failed on x64-mingw-ucrt, with no reason in RubySpec::FAILING: optional: MSpec's run
           MSpec wrote no results for optional
     TEXT
+  end
+
+  # A quarantined directory is a warning that names its issue, and gives
+  # what the launch left, as a failure does; the job passes when nothing
+  # else failed.
+  def test_the_report_warns_of_a_quarantined_directory_with_its_issue_and_passes
+    quarantine = RubySpec::PhoneFailures::Quarantine.new(issue: "outfit-rb/build-tools#76", reason: "the cause isn't known")
+    result = RubySpec::Result.quarantined("library", RubySpec::NoResults.new("MSpec wrote no results for library\n\nits output ended"), quarantine)
+    out = StringIO.new
+
+    assert_equal 0, RubySpec.report("ios", [result, RubySpec::Result.parse("core", NOTHING_FAILED)], {}, out:)
+    assert_equal <<~TEXT, out.string
+      ruby/spec on the ios ruby:
+        library: 0 files, 0 examples, 0 failures, 0 errors
+        core: 13 files, 34 examples, 0 failures, 0 errors
+      ::warning::library ended without results on ios, and wasn't judged (outfit-rb/build-tools#76): the cause isn't known
+          MSpec wrote no results for library
+
+          its output ended
+    TEXT
+  end
+
+  def test_a_failure_beside_a_quarantined_directory_still_fails
+    quarantine = RubySpec::PhoneFailures::Quarantine.new(issue: "outfit-rb/build-tools#76", reason: "unknown")
+    quarantined = RubySpec::Result.quarantined("library", RubySpec::NoResults.new("none"), quarantine)
+
+    assert_equal 1, RubySpec.report("ios", [quarantined, RubySpec::Result.parse("core", YAML_RESULTS)], {}, out: StringIO.new)
   end
 
   def test_a_report_with_every_failure_explained_passes

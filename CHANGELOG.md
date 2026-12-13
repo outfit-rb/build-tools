@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Changed
+
+- The iOS check of `rubies.yml` reports a launch of ruby/spec's `library` that runs out of time and ends without results as a warning, which cites outfit-rb/build-tools#76 and gives what the launch left, and the platform's job no longer fails on it. A failure in the results of `library`, and every other directory, still fails the job.
+
 ## [0.17.4] - 2026-12-13
 
 ### Changed

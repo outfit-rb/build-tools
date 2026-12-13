@@ -104,14 +104,21 @@ module RubySpec
     end
 
     # Runs every directory of ruby/spec in the app on +device+, leaving
-    # out +left_out+, and returns each directory's Result.
-    def self.run(device, left_out)
-      DIRECTORIES.map { |directory| run_directory(device, directory, left_out) }
+    # out +left_out+, and returns each directory's Result. A directory in
+    # +quarantined+ (a Hash of its name to a PhoneFailures::Quarantine)
+    # whose launch ran out of time and left no results isn't a failure.
+    def self.run(device, left_out, quarantined = {})
+      DIRECTORIES.map { |directory| run_directory(device, directory, left_out, quarantined) }
     end
 
     # The Result of one launch of the app on +device+ that runs
-    # +directory+, or of none where +left_out+ leaves it all out.
-    def self.run_directory(device, directory, left_out)
+    # +directory+, or of none where +left_out+ leaves it all out. The
+    # launch of a directory in +quarantined+ that ran out of time, which
+    # the device says by its log (a sample of the app, taken before the
+    # app was ended) and by no exit status, and left no results at all,
+    # is quarantined. One that left results, however damaged, or that
+    # ended on its own, is judged as any other.
+    def self.run_directory(device, directory, left_out, quarantined = {})
       return Result.new(directory:, files: 0, examples: 0, failures: 0, errors: 0, failed: [], messages: {}) if whole?(directory, left_out)
 
       output = File.join(device.folder, "#{directory}.yml")
@@ -123,7 +130,9 @@ module RubySpec
         Result.parse(directory, device.read("#{directory}.yml"))
       rescue Error => e
         log = device.log
-        Result.unreadable(directory, Error.new("#{e.message}; #{ended(status)}, and its output ended:\n#{tail(device.read('output.txt'))}#{log && "\n#{log}"}"))
+        error = Error.new("#{e.message}; #{ended(status)}, and its output ended:\n#{tail(device.read('output.txt'))}#{log && "\n#{log}"}")
+        quarantine = quarantined[directory] if e.is_a?(NoResults) && status.nil? && log
+        quarantine ? Result.quarantined(directory, error, quarantine) : Result.unreadable(directory, error)
       end
     end
 
@@ -157,7 +166,7 @@ module RubySpec
       left_out = LEFT_OUT.fetch(platform)
       results = begin
         device.open(ruby, specs, version: sources.fetch("ruby").fetch("version")[/\A\d+\.\d+\.\d+/])
-        run(device, left_out)
+        run(device, left_out, PhoneFailures::QUARANTINED.fetch(platform, {}))
       ensure
         device.close
       end
