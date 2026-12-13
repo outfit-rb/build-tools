@@ -20,6 +20,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Added
+
+- The notices and SBOM of the iOS, Android, musl Linux, and Windows rubies that `rubies.yml` builds list the code that outfit-rb/patches' `4.1/openssl-bundled-cert-file.patch`, `4.1/openssl-windows-bundled-cert-file.patch`, and `openssl/3.5/portable-ruby-ssl-cert-file.patch` adapted from rv-ruby, under BSD-2-Clause, with rv-ruby's copyright notice: the line of `openssl.rb` that sets `PORTABLE_RUBY_SSL_CERT_FILE`, and OpenSSL's reading of its default CA certificate file from that variable, in the openssl extension and in `libcrypto.a`. A caller's `pins` declares it, as this repository's do: the entry `rv-ruby-certificates` in `licenses.yml`, with rv-ruby's `LICENSE.txt` in `notices/rv-ruby/`.
+
 ## [0.15.3] - 2026-12-13
 
 ### Fixed

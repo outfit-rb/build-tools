@@ -61,6 +61,12 @@ SPDX-FileCopyrightText = ["Homebrew contributors", "Jeff Dickey"]
 SPDX-License-Identifier = "BSD-2-Clause"
 
 [[annotations]]
+path = "inputs/notices/rv-ruby/**"
+precedence = "override"
+SPDX-FileCopyrightText = "Homebrew contributors"
+SPDX-License-Identifier = "BSD-2-Clause"
+
+[[annotations]]
 path = "inputs/notices/libffi/**"
 precedence = "override"
 SPDX-FileCopyrightText = "1996-2025 Anthony Green, Red Hat, Inc and others"

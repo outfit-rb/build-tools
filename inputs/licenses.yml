@@ -671,6 +671,31 @@ components:
       - files: ["{prefix}lib/ruby/{abi}/openssl.rb", "{prefix}lib/ruby/{abi}/{arch}/openssl.{so}"]
         evidence: /etc/pki/tls/certs/ca-bundle.crt
 
+  # rv-ruby's PORTABLE_RUBY_SSL_CERT_FILE, which Outfit's patches for
+  # iOS, Android, musl Linux, and Windows take: its line of openssl.rb,
+  # which sets that variable to the ruby's CA certificate file
+  # (patches/4.1/openssl-bundled-cert-file.patch, and
+  # patches/4.1/openssl-windows-bundled-cert-file.patch with the file a
+  # Windows ruby keeps), and its rename of the variable OpenSSL reads its
+  # default CA certificate file from
+  # (patches/openssl/3.5/portable-ruby-ssl-cert-file.patch), compiled
+  # into the openssl extension, and into the libcrypto.a that the musl
+  # and Windows rubies keep for compiling gems, which a Windows ruby
+  # keeps again as libcrypto.dll.a. Its version is the commit of rv-ruby
+  # the code was taken from, which no release of rv-ruby names.
+  - id: rv-ruby-certificates
+    name: rv-ruby's PORTABLE_RUBY_SSL_CERT_FILE, in Ruby's openssl.rb and its OpenSSL
+    version: 7a0e584a71
+    license: BSD-2-Clause
+    kind: files
+    download: https://github.com/spinel-coop/rv-ruby/tree/7a0e584a71246aaaf5572547b53670267935aaed
+    notice: rv-ruby
+    ships: "lines of lib/ruby/{abi}/openssl.rb, and compiled into lib/ruby/{abi}/{arch}/openssl.{so} and, where a ruby keeps it, lib/libcrypto.a"
+    platforms: [ios, android, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, aarch64-mingw-ucrt]
+    embedded:
+      - files: ["{prefix}lib/ruby/{abi}/openssl.rb", "{prefix}lib/ruby/{abi}/{arch}/openssl.{so}", "{prefix}lib/libcrypto.{a,dll.a}"]
+        evidence: PORTABLE_RUBY_SSL_CERT_FILE
+
   # The source of each component above whose license asks for it, which
   # each ruby carries in notices/sources/ and so every app that copies
   # its notices/: the pinned archive exactly as

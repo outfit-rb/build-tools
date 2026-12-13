@@ -245,6 +245,33 @@ class LicenseAuditTest < Minitest::Test
     FileUtils.rm_rf(tree) if tree
   end
 
+  # A musl ruby's openssl.rb, and the OpenSSL compiled into its openssl
+  # extension, hold code that Outfit's patches adapted from rv-ruby,
+  # under BSD-2-Clause, whose notice its NOTICES carries, and whose
+  # license its SBOM gives each of those files.
+  def test_a_musl_ruby_lists_the_code_adapted_from_rv_ruby_with_its_notice
+    Dir.mktmpdir do |tree|
+      arch = "lib/ruby/4.1.0+5/x86_64-linux-musl"
+      {
+        "lib/ruby/4.1.0+5/openssl.rb" => %(ENV["PORTABLE_RUBY_SSL_CERT_FILE"] = ENV["SSL_CERT_FILE"]\nrequire 'openssl.so'\n),
+        "#{arch}/openssl.so" => Binaries.elf(needed: %w[libc.so.6], payload: "OpenSSL #{OPENSSL} PORTABLE_RUBY_SSL_CERT_FILE"),
+      }.each do |path, bytes|
+        FileUtils.mkdir_p(File.dirname(File.join(tree, path)))
+        File.binwrite(File.join(tree, path), bytes)
+      end
+      run = LicenseAudit.new(platform: "x86_64-linux-musl", tree:, outfit: "0.0.0", readers: TestReaders.all)
+      report = run.call
+      text = LicenseAudit::Notices.new(report, origin: ORIGIN, map: run.map, version: run.ruby_version, legal: LEGAL).text
+      adapted = report.present.find { |component| component.id == "rv-ruby-certificates" }
+
+      assert adapted, "the musl ruby lists rv-ruby's code"
+      assert_equal ["lib/ruby/4.1.0+5/openssl.rb", "#{arch}/openssl.so"], report.embedded_in(adapted)
+      assert_equal "(Ruby OR BSD-2-Clause) AND BSD-2-Clause", report.license_of("lib/ruby/4.1.0+5/openssl.rb")
+      assert_includes text, "License text: rv-ruby/, below"
+      assert_includes text, "=== rv-ruby/LICENSE.txt\n\nCopyright Homebrew contributors.\n"
+    end
+  end
+
   # The ARM64 ruby holds LLVM's C++ runtime beside ruby.exe, as the
   # libraries MSYS2 built from LLVM's source, with LLVM's license texts and
   # MSYS2's notice; the x64 ruby holds none of it.
@@ -1340,7 +1367,7 @@ class LicenseAuditTest < Minitest::Test
         put.call("#{framework}/Headers/ruby/internal/ctype.h", "/* not GPL'ed, but ISO C's own */\n")
         put.call("#{root}/outfit.links", "outfittedrubyext.openssl.bundle\tlib/ruby/4.1.0+5/arm64-darwin/openssl.bundle\n")
         put.call("#{root}/privacy/outfittedrubyext.openssl.bundle.xcprivacy", "<plist/>\n")
-        put.call("#{root}/lib/ruby/4.1.0+5/arm64-darwin/openssl.bundle", mobile_evidence("openssl-mobile"))
+        put.call("#{root}/lib/ruby/4.1.0+5/arm64-darwin/openssl.bundle", "#{mobile_evidence('openssl-mobile')} #{LicenseEvidence.of('rv-ruby-certificates')}")
         put.call("#{root}/lib/ruby/4.1.0+5/arm64-darwin/psych.bundle", mobile_evidence("libyaml-mobile"))
         put.call("#{root}/lib/ruby/4.1.0+5/set.rb", "class Set; end\n")
         put.call("#{root}/libexec/cert.pem", CaBundles.pinned)
@@ -1380,7 +1407,7 @@ class LicenseAuditTest < Minitest::Test
       entries = {
         "AndroidManifest.xml" => "<manifest/>\n",
         "jni/x86_64/libruby.so" => library,
-        "jni/x86_64/#{openssl}" => extension.call(mobile_evidence("openssl-mobile")),
+        "jni/x86_64/#{openssl}" => extension.call("#{mobile_evidence('openssl-mobile')} #{LicenseEvidence.of('rv-ruby-certificates')}"),
         "jni/x86_64/#{psych}" => extension.call(mobile_evidence("libyaml-mobile")),
       }
       File.binwrite(aar, ZipArchive.bytes(entries))
