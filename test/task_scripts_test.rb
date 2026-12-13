@@ -123,6 +123,16 @@ class TaskScriptsTest < Minitest::Test
     assert_equal "ruby tasks/vulnerability_watch.rb: no GitHub token on standard input\n", err
   end
 
+  def test_ruby_spec_says_how_it_is_called_when_it_is_given_no_platform_or_a_kind_it_does_not_know
+    ["", "x86_64-linux bogus"].each do |arguments|
+      out, err, status = TaskScript.run("ruby_spec.rb", *arguments.split)
+
+      assert_equal 1, status.exitstatus
+      assert_equal "", out
+      assert_equal "usage: ruby tasks/ruby_spec.rb PLATFORM [optin]\n", err
+    end
+  end
+
   def test_the_ruby_snapshot_says_how_it_is_called_when_it_is_given_no_folder
     _out, err, status = TaskScript.run("ruby_snapshot.rb")
 
