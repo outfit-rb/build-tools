@@ -161,4 +161,51 @@ class RubyIssuesTest < Minitest::Test
     File.write(File.join(path, "step"), step)
     File.write(File.join(path, "output.txt"), output)
   end
+
+  MAPPING = [
+    "Ruby's LEGAL lists lib/new under the terms of lib/bundler/vendor/thor, MIT, and inputs/licenses.yml's legal doesn't name it",
+  ].freeze
+
+  # The paths to map come in a record of each build job, most of them the
+  # same, and the issue lists each once.
+  def test_the_paths_to_map_are_each_record_s_lines_each_once
+    Dir.mktmpdir do |folder|
+      File.write(File.join(folder, "android.txt"), "#{MAPPING.first}\nb\n")
+      File.write(File.join(folder, "ios.txt"), "b\n#{MAPPING.first}\n")
+      File.binwrite(File.join(folder, "legal-source.tar.gz"), "\x1f\x8b".b)
+
+      assert_equal [MAPPING.first, "b"], RubyIssues.to_map(folder)
+    end
+    assert_empty RubyIssues.to_map(File.join(Dir.tmpdir, "no-such-folder"))
+  end
+
+  # The issue of the paths to map opens with them, follows them while it
+  # is open, and closes once a release's builds find none.
+  def test_the_paths_to_map_keep_one_issue_until_a_releases_builds_find_none
+    opened = Repository.new([])
+    RubyIssues.new(opened, StringIO.new).map(MAPPING, "")
+    body = opened.changes.first.last.fetch(:body)
+
+    assert_equal [:post, "issues", RubyIssues::TO_MAP], [*opened.changes.first.first(2), opened.changes.first.last.fetch(:title)]
+    assert_includes body, "- #{MAPPING.first}\n"
+    open = { "number" => 9, "title" => RubyIssues::TO_MAP, "body" => body }
+    same = Repository.new([open])
+    RubyIssues.new(same, StringIO.new).map(MAPPING, "")
+    assert_empty same.changes
+    changed = Repository.new([open])
+    RubyIssues.new(changed, StringIO.new).map(["another"], "")
+    assert_equal [:patch, "issues/9"], changed.changes.first.first(2)
+    kept = Repository.new([open])
+    RubyIssues.new(kept, StringIO.new).map([], "")
+    assert_empty kept.changes
+    closed = Repository.new([open])
+    out = StringIO.new
+    RubyIssues.new(closed, out).map([], "v4.1.0")
+    comment = [:post, "issues/9/comments", { body: "The builds of the release v4.1.0 found nothing to map." }]
+    assert_equal [comment, [:patch, "issues/9", { state: "closed", state_reason: "completed" }]], closed.changes
+    assert_includes out.string, "Closing issue 9: #{RubyIssues::TO_MAP}"
+    none = Repository.new([])
+    RubyIssues.new(none, StringIO.new).map([], "v4.1.0")
+    assert_empty none.changes
+  end
 end

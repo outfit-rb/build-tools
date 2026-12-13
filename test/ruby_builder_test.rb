@@ -386,6 +386,31 @@ class RubyBuilderTest < Minitest::Test
     end
   end
 
+  # The paths of Ruby's LEGAL that the audit placed by itself go in a
+  # record for ruby-issues.yml, which a ruby with none leaves out.
+  def test_license_records_the_paths_of_legal_to_map
+    cc0 = "[ccan/str/str.h]\n[ccan/new.h]\n\n  Under the {CC0}[https://creativecommons.org/choose/zero/].\n"
+    legal = "#{RubySourceTarball::LEGAL.sub("[ccan/str/str.h]\n", '')}\n#{cc0}"
+    Dir.mktmpdir do |directory|
+      sources, downloads = RubySourceTarball.write(directory, { "LEGAL" => legal })
+      builder = RubyBuilder.new(platform: Outfit::Platform.find("x86_64-linux"), sources:, downloads:, work: File.join(directory, "work"))
+      stage = linux_stage(File.join(directory, "stage"), libxcrypt: false)
+
+      out, = capture_io { builder.license(stage, readers: TestReaders.all) }
+
+      found = "Ruby's LEGAL lists ccan/new.h under the terms of ccan/str/str.h, CC0-1.0, and inputs/licenses.yml's legal doesn't name it"
+      assert_includes out, "x86_64-linux: to map: #{found}\n"
+      assert_equal "#{found}\n", File.read(builder.unmapped_path)
+
+      mapped = File.join(directory, "mapped")
+      FileUtils.mkdir_p(mapped)
+      sources, downloads = RubySourceTarball.write(mapped)
+      FileUtils.rm_rf(File.join(stage, "notices"))
+      capture_io { RubyBuilder.new(platform: Outfit::Platform.find("x86_64-linux"), sources:, downloads:, work: File.join(directory, "work")).license(stage, readers: TestReaders.all) }
+      refute_path_exists builder.unmapped_path
+    end
+  end
+
   # An opt-in ruby's notices send its recipient to its own source
   # bundle, and its SBOM names it, not the default ruby beside it.
   def test_license_names_the_opt_in_ruby_in_its_notices_and_sbom

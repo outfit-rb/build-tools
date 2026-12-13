@@ -277,8 +277,27 @@ class RubyBuilder
     File.write(File.join(stage, "notices", "NOTICES.txt"), notices.text)
     File.write(File.join(stage, "notices", "sbom.spdx.json"), "#{JSON.pretty_generate(LicenseAudit::Spdx.new(report, origin:, texts: LicenseAudit::Texts.new(audit.map, legal:)).to_h)}\n")
     puts "#{platform}: #{report.owners.size} files in #{report.present.size} components meet the license policy"
-    report.unmapped.each { |found| puts "#{platform}: to map: #{found}" }
+    record_unmapped(report.unmapped)
     report
+  end
+
+  # The record of the paths of Ruby's LEGAL that the license map should
+  # name, or no longer name, which the audit of this platform's rubies
+  # found, for ruby-issues.yml (RubyIssues#map): a line for each.
+  def unmapped_path
+    File.join(@work, "legal", "#{platform.name}.txt")
+  end
+
+  # Says each of +unmapped+ (LicenseAudit::Report#unmapped), and writes
+  # them in the record at unmapped_path, which holds none when there are
+  # none.
+  private def record_unmapped(unmapped)
+    FileUtils.rm_f(unmapped_path)
+    return if unmapped.empty?
+
+    unmapped.each { |found| puts "#{platform}: to map: #{found}" }
+    FileUtils.mkdir_p(File.dirname(unmapped_path))
+    File.write(unmapped_path, unmapped.map { |found| "#{found}\n" }.join)
   end
 
   # What a default ruby's notices say of the files it leaves out

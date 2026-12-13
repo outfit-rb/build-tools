@@ -15,7 +15,15 @@ require_relative "release_name"
 # closed while the ruby still fails is no longer open, so the next
 # failure opens another.
 #
-#   ruby tasks/ruby_issues.rb RECORDS RUN [TAG] < TOKEN
+# It keeps one more issue, for the paths of Ruby's LEGAL that the license
+# map the rubies are built with should name, or no longer name, whose
+# code the build placed by itself (LicenseAudit::LegalMap): each build
+# job writes them in a record of its own (RubyBuilder#license), and this
+# opens the issue with them, or writes them into the one that is open,
+# and closes it once the caller publishes a release whose builds found
+# none.
+#
+#   ruby tasks/ruby_issues.rb RECORDS RUN [TAG [MAPPING]] < TOKEN
 class RubyIssues
   # A record that a build job didn't write.
   class Error < StandardError; end
@@ -118,6 +126,49 @@ class RubyIssues
     end
   end
 
+  # The title of the issue of the paths of Ruby's LEGAL to map.
+  TO_MAP = "Map the code Ruby's LEGAL lists anew"
+
+  # What the issue of the paths to map says before them.
+  TO_MAP_TEXT = <<~MARKDOWN
+    The license audit of the rubies found that Ruby's LEGAL, in the Ruby source they are built from, lists code that the `legal` of the `licenses.yml` they are built with doesn't name, under the same terms as code it names, or no longer lists code that `legal` names, which Ruby's source no longer holds. The build placed that code by the license of those terms. Name in `legal` the files of each ruby that each new path's code reaches, as `files` or `compiled_into`, and remove each path that LEGAL no longer lists:
+
+  MARKDOWN
+
+  # The paths to map that the records in +folder+ list, a line of each
+  # .txt file a path, each once, sorted; none when +folder+ doesn't
+  # exist. Only .txt files are records, since the artifacts of the run
+  # whose names begin legal- may include the caller's own.
+  def self.to_map(folder)
+    Dir.glob(File.join(folder, "*.txt")).flat_map { |path| File.readlines(path, chomp: true) }.reject(&:empty?).uniq.sort
+  end
+
+  # Opens the issue of the paths to map, +paths+, with them, or writes
+  # them into the one that is open; with none, closes the open one when
+  # +tag+ names a published release, whose builds then found none.
+  def map(paths, tag)
+    issue = open_issues.find { |each| each.fetch("title") == TO_MAP }
+    body = "#{TO_MAP_TEXT}#{paths.map { |path| "- #{path}\n" }.join}\n#{FOOTER_TO_MAP}\n"
+    return close_mapped(issue, tag) if paths.empty?
+    return if issue && issue["body"] == body
+
+    @out.puts(issue ? "Updating issue #{issue.fetch('number')}: #{TO_MAP}" : "Opening an issue: #{TO_MAP}")
+    issue ? @github.patch("issues/#{issue.fetch('number')}", body:) : @github.post("issues", title: TO_MAP, body:)
+  end
+
+  # What the issue of the paths to map says after them.
+  FOOTER_TO_MAP = "outfit-rb/build-tools' `ruby-issues.yml` keeps this list as each run's builds find it, and closes this issue once a release's builds find none."
+  private_constant :FOOTER_TO_MAP
+
+  private def close_mapped(issue, tag)
+    return unless issue && !tag.to_s.empty?
+
+    number = issue.fetch("number")
+    @out.puts("Closing issue #{number}: #{TO_MAP}")
+    @github.post("issues/#{number}/comments", body: "The builds of the release #{tag} found nothing to map.")
+    @github.patch("issues/#{number}", state: "closed", state_reason: "completed")
+  end
+
   private def open_issues
     @out.puts("Listing the repository's open issues")
     @github.list("issues", state: "open").reject { |issue| issue.key?("pull_request") }
@@ -125,8 +176,8 @@ class RubyIssues
 end
 
 if $PROGRAM_NAME == __FILE__
-  records, run, tag, *rest = ARGV
-  abort "usage: ruby tasks/ruby_issues.rb RECORDS RUN [TAG] < TOKEN" unless run && rest.empty?
+  records, run, tag, mapping, *rest = ARGV
+  abort "usage: ruby tasks/ruby_issues.rb RECORDS RUN [TAG [MAPPING]] < TOKEN" unless run && rest.empty?
 
   require_relative "github_api"
   token = $stdin.read.strip
@@ -135,4 +186,5 @@ if $PROGRAM_NAME == __FILE__
   issues = RubyIssues.new(GitHubAPI.new(repository: ENV.fetch("GITHUB_REPOSITORY"), token:), $stderr)
   issues.report(RubyIssues::Failure.all(records), run)
   issues.close(tag) unless tag.to_s.empty?
+  issues.map(RubyIssues.to_map(mapping), tag) if mapping
 end

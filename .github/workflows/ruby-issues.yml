@@ -3,7 +3,9 @@
 # (tasks/ruby_issues.rb): it opens the issue with what failed and a link
 # to the run, writes each later failure into it while it is open, and
 # closes it once a release that the caller published holds that
-# platform's ruby. The caller calls it after setdef/Cutter's release
+# platform's ruby. It keeps one more issue, of the paths of Ruby's LEGAL
+# that the license map should name, or no longer name, whose code the
+# builds placed by themselves (RubyIssues#map). The caller calls it after setdef/Cutter's release
 # job, with the tag that job published, since only then is a ruby
 # released.
 #
@@ -78,6 +80,14 @@ jobs:
           merge-multiple: true
           path: ${{ runner.temp }}/unreleased
 
+      # What each build job of rubies.yml found of Ruby's LEGAL to map; a
+      # run whose builds found none has none.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: legal-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/legal
+
       # The token goes in on standard input, so that the task's environment
       # holds none.
       - name: Keep the issues
@@ -85,4 +95,4 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           RELEASED: ${{ inputs.released }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: printf '%s' "$GITHUB_TOKEN" | env -u GITHUB_TOKEN ruby tasks/ruby_issues.rb "$RUNNER_TEMP/unreleased" "$RUN" "$RELEASED"
+        run: printf '%s' "$GITHUB_TOKEN" | env -u GITHUB_TOKEN ruby tasks/ruby_issues.rb "$RUNNER_TEMP/unreleased" "$RUN" "$RELEASED" "$RUNNER_TEMP/legal"
