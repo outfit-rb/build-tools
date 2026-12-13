@@ -113,9 +113,9 @@ class LicenseAudit
   end
 
   # The tools the audit reads compiled files with
-  # (Outfit::Binary::Readers): LLVM's, in the folder +env+'s OUTFIT_LLVM
-  # names, or else the computer's own, which +windows+ and +ruby_platform+
-  # (RUBY_PLATFORM) say it is.
+  # (Outfit::Binary::Readers): LLVM's, in the folder that +env+ gives as
+  # OUTFIT_LLVM, or else those of the computer's system, which +windows+
+  # and +ruby_platform+ (RUBY_PLATFORM) say it is.
   def self.readers(env: ENV, windows: Gem.win_platform?, ruby_platform: RUBY_PLATFORM)
     llvm = env.fetch("OUTFIT_LLVM", "")
     return Outfit::Binary::Readers.llvm(llvm) unless llvm.empty?

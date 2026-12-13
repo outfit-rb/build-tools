@@ -1541,7 +1541,7 @@ class LicenseAuditTest < Minitest::Test
     end
   end
 
-  # A platform that holds no LGPL code has no bundle, and a ruby of it no
+  # A platform without LGPL code has no bundle, and its ruby has no
   # sources folder.
   def test_a_platform_that_ships_no_lgpl_library_has_no_source_bundle
     Dir.mktmpdir do |directory|
@@ -1554,8 +1554,8 @@ class LicenseAuditTest < Minitest::Test
     end
   end
 
-  # The bundle tells how each component's source was built into the ruby,
-  # which only the build's own recipes know.
+  # The bundle says how each component's source was built into the ruby,
+  # and only the build's recipes say that.
   def test_a_component_with_source_the_bundle_has_no_build_instructions_for_stops_it
     Dir.mktmpdir do |directory|
       downloads = File.join(directory, "downloads")
@@ -1829,8 +1829,8 @@ class LicenseAuditTest < Minitest::Test
     end
   end
 
-  # Which tools read compiled files: LLVM's, where OUTFIT_LLVM names
-  # them, and otherwise the ones the computer's own system has.
+  # The tools that read compiled files are LLVM's, in the folder
+  # OUTFIT_LLVM gives, and otherwise those of the computer's system.
   def test_the_audit_reads_compiled_files_with_llvms_tools_where_outfit_llvm_names_them
     llvm = LicenseAudit.readers(env: { "OUTFIT_LLVM" => "llvm/bin" }, windows: true, ruby_platform: "x64-mingw-ucrt")
 
@@ -1892,7 +1892,7 @@ class LicenseAuditTest < Minitest::Test
     end
   end
 
-  # Without an outfit.links, an AAR's entries have the names they hold in
+  # Without an outfit.links, an AAR's entries keep the names they have in
   # it, and Ruby's library is still Ruby's.
   def test_an_aar_with_no_list_of_links_is_audited_by_the_names_of_its_entries
     Dir.mktmpdir do |tree|
@@ -1905,7 +1905,7 @@ class LicenseAuditTest < Minitest::Test
     end
   end
 
-  # A Windows program that names a side-by-side assembly runs only where
+  # A Windows program that refers to a side-by-side assembly runs only where
   # the assembly's manifest is in the ruby, beside it or in a folder
   # of the assembly's name.
   def test_a_program_that_names_a_side_by_side_assembly_needs_its_manifest_in_the_ruby
@@ -2016,7 +2016,7 @@ class LicenseAuditTest < Minitest::Test
     assert_includes out, "EXPECTED BUT NOT FOUND: unaccounted: stray.txt\n"
   end
 
-  # Components no ruby holds, for the rules of the policy that the
+  # Components that no ruby holds, for the rules of the policy that the
   # entries of the license map don't reach: files under MPL-2.0, a
   # program, a library, and the source of a library under the LGPL.
   MPL = {
@@ -2062,7 +2062,7 @@ class LicenseAuditTest < Minitest::Test
     assert_equal ["policy: tools/mpl/LICENSE: mpl-files is MPL-2.0, which the policy allows only in the opt-in ruby"], policy_violations([MPL], opt_in: false)
   end
 
-  # An LGPL library ships as a shared library of its own, or linked into
+  # An LGPL library ships as a separate shared library, or linked into
   # a program whose source Outfit publishes.
   def test_a_program_under_the_lgpl_that_nothing_is_linked_into_fails
     write("tools/lgpl-program", Binaries.elf(needed: %w[libc.so.6]))
@@ -2109,7 +2109,7 @@ class LicenseAuditTest < Minitest::Test
   end
 
   # A bundled gem owns the files RubyGems installs for it, and a default
-  # gem, which Ruby's own library holds the code of, its specification.
+  # gem, which Ruby's library holds the code of, its specification.
   def test_a_default_gem_owns_its_specification_and_a_bundled_gem_its_folder
     write_gem("ostruct", "0.6.1", ["Ruby", "BSD-2-Clause"], default: true)
     report = audit
@@ -2128,7 +2128,7 @@ class LicenseAuditTest < Minitest::Test
   end
 
   # A gem that ships no license file has its text where inputs/licenses.yml
-  # says, or in Ruby's own COPYING or LEGAL when its license is Ruby's or
+  # says, or in Ruby's COPYING or LEGAL when its license is Ruby's or
   # its code is among what LEGAL lists.
   def test_the_notices_find_the_license_text_of_a_gem_that_ships_none
     write_gem("minitest", "5.25.5", ["MIT"], license_file: false)
@@ -2174,7 +2174,7 @@ class LicenseAuditTest < Minitest::Test
     refute_includes linked.map { |relationship| relationship.fetch("spdxElementId") }, unaccounted
   end
 
-  # A file no component owns that names a copyleft license fails the
+  # A file no component owns that mentions a copyleft license fails the
   # audit twice: it is unaccounted for, and its words ask for review.
   def test_a_file_no_component_owns_that_names_a_copyleft_license_says_that_no_component_owns_it
     write("stray.txt", "Licensed under the GNU General Public License.\n")
@@ -2201,8 +2201,8 @@ class LicenseAuditTest < Minitest::Test
     refute_includes rules(audit), ["copyleft-text", "lib/ruby/gems/4.1.0+5/gems/csv-3.3.5/large.txt"]
   end
 
-  # A cached gem's folders hold no words of their own, so the audit
-  # reads only the files in them.
+  # A cached gem's folders hold no words, so the audit reads only the
+  # files in them.
   def test_a_cached_gem_with_folders_is_read_by_its_files
     write_cached_gem("csv", "3.3.5", "lib/" => nil, "lib/csv.rb" => "class CSV; end\n", "lib/borrowed.rb" => "# GNU General Public License\n")
     names = []
