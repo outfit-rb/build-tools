@@ -115,11 +115,11 @@ lib/outfit/ruby_contents.rb:
     missed: 0
 tasks/check.rake:
   lines:
-    percent: 6.06
-    missed: 31
+    percent: 100.0
+    missed: 0
   branches:
-    percent: 0.0
-    missed: 18
+    percent: 100.0
+    missed: 0
 tasks/fast_check.rb:
   lines:
     percent: 100.0
