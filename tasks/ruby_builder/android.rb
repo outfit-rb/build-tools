@@ -77,6 +77,10 @@ class RubyBuilder
 
     # The ruby's `ruby` program in each ABI's folder of native
     # libraries, named as the package installer extracts only lib*.so.
+    # An app runs it through bin/ruby under the app's Ruby, a link to it,
+    # and the program takes its prefix from the path of that link, since
+    # no lib/ruby sits beside libruby.so in the folder of native libraries
+    # (outfit-rb/patches' main-android-executed-path.patch).
     PROGRAM = "librubyexe.so"
 
     # Ruby's JITs for +target+, with the NDK's tools in +tools+: YJIT and

@@ -155,7 +155,6 @@ A phone's ruby runs only inside a program that embeds it, so its check builds on
 ### Traps
 
 - **Nothing moves `inputs/phones.yml`.** The pin watch doesn't read it, and its runtime has to be one the pinned Xcode brings on GitHub's runner. On a Mac without that runtime, a person gives another as `OUTFIT_IOS_RUNTIME`.
-- **A Ruby the Android app starts finds none of its library.** The Android ruby's program takes its prefix from the path of `libruby.so`, which bionic gives as the file in the app's folder of native libraries, beside no `lib/ruby` (`ruby.c`, `runtime_libruby_path`); its examples are listed in `RubySpec::FAILING` for that reason.
 - **The app renames its process.** ruby/spec's examples of `$0=` and `Process.setproctitle` change the name `pidof` finds, so the emulator follows the app by the pid it had at its launch.
 - **An iOS app has no `LANG`.** Ruby's locale there is US-ASCII, which ruby/spec's darwin examples of non-UTF-8 paths don't expect.
 

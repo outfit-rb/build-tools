@@ -20,6 +20,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Fixed
+
+- A Ruby that an Android app starts through the Android ruby's program, by a link to `librubyexe.so` such as the ruby's `bin/ruby`, loads Ruby's library, RubyGems, and the extensions from the ruby's `lib/ruby`, as the app's embedded Ruby does. The program took its prefix from the app's folder of native libraries, and found none of them; it takes it from the path of the link, with outfit-rb/patches' `4.1/main-android-executed-path.patch`, which this repository's `patches` submodule includes. The Android ruby/spec check expects the examples that start a Ruby to pass, so a caller that declares `patches` needs that patch in its submodule of outfit-rb/patches, where `pins.yml` puts it with its next move of the submodule.
+
 ## [0.15.2] - 2026-12-13
 
 ### Added
