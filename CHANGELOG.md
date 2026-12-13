@@ -20,6 +20,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.15.3] - 2026-12-13
+
 ### Fixed
 
 - A Ruby that an Android app starts through the Android ruby's program, by a link to `librubyexe.so` such as the ruby's `bin/ruby`, loads Ruby's library, RubyGems, and the extensions from the ruby's `lib/ruby`, as the app's embedded Ruby does. The program took its prefix from the app's folder of native libraries, and found none of them; it takes it from the path of the link, with outfit-rb/patches' `4.1/main-android-executed-path.patch`, which this repository's `patches` submodule includes. The Android ruby/spec check expects the examples that start a Ruby to pass, so a caller that declares `patches` needs that patch in its submodule of outfit-rb/patches, where `pins.yml` puts it with its next move of the submodule.
@@ -331,7 +333,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.15.2...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.15.3...HEAD
+[0.15.3]: https://github.com/outfit-rb/build-tools/releases/tag/v0.15.3
 [0.15.2]: https://github.com/outfit-rb/build-tools/releases/tag/v0.15.2
 [0.15.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.15.1
 [0.15.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.15.0
