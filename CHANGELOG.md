@@ -21,6 +21,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.17.8] - 2026-12-13
+
 ### Added
 
 - Each Windows ruby that `rubies.yml` builds carries, in `notices/sources/ruby/`, the files of the Ruby source whose code it holds under `GPL-1.0-or-later OR Artistic-1.0-Perl`, `win32/win32.c` and `include/ruby/win32.h`, as the Ruby source holds them, and its notices and SBOM list them. The release's files hold the same files in a `lgpl-sources.tar.gz` for each Windows ruby. The license audit finds such code by the license of a part in the `legal` of the caller's `licenses.yml`, as this repository's `ruby` entry lists it, so a caller declares nothing new, and fails a ruby that holds such code without those files as the Ruby source holds them, or whose build applied a patch of the caller's `patches` that changes one of them.
@@ -429,7 +431,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.17.7...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.17.8...HEAD
+[0.17.8]: https://github.com/outfit-rb/build-tools/releases/tag/v0.17.8
 [0.17.7]: https://github.com/outfit-rb/build-tools/releases/tag/v0.17.7
 [0.17.6]: https://github.com/outfit-rb/build-tools/releases/tag/v0.17.6
 [0.17.5]: https://github.com/outfit-rb/build-tools/releases/tag/v0.17.5
