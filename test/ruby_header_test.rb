@@ -67,6 +67,31 @@ class RubyHeaderTest < Minitest::Test
     end
   end
 
+  # A comment that mentions SPDX but gives no copyright and license lines
+  # is no header, so it keeps its place.
+  def test_a_comment_that_mentions_spdx_without_a_header_is_left_alone
+    content = "# frozen_string_literal: true\n\n# SPDX-License-Identifier is the line REUSE reads\nputs 1\n"
+    in_tree("a.rb" => content) do |root|
+      assert_equal content, RubyHeader.normalize(content)
+      assert_empty RubyHeader.check(root, %w[a.rb])
+      assert_empty RubyHeader.fix(root, %w[a.rb])
+    end
+  end
+
+  def test_a_file_without_frozen_string_literal_gets_no_such_line_when_its_header_is_wrapped
+    unfrozen = WRAPPED.delete_prefix("# frozen_string_literal: true\n\n")
+    bare = UNWRAPPED.delete_prefix("# frozen_string_literal: true\n\n")
+
+    assert_equal unfrozen, RubyHeader.normalize(bare)
+  end
+
+  def test_fixing_leaves_a_file_whose_header_is_in_shape_as_it_is_and_lists_only_the_files_it_wrote
+    in_tree("a.rb" => UNWRAPPED, "b.rb" => WRAPPED) do |root|
+      assert_equal %w[a.rb], RubyHeader.fix(root, %w[a.rb b.rb])
+      assert_equal WRAPPED, File.read(File.join(root, "b.rb"))
+    end
+  end
+
   def test_only_ruby_files_outside_vendor_tmp_dist_and_dot_folders_are_among_the_files
     paths = %w[a.rb b.rake c.gemspec d.md vendor/e.rb tmp/f.rb dist/g.rb .h/i.rb lib/j.rb]
 

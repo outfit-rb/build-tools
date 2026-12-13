@@ -454,8 +454,8 @@ tasks/ruby_header.rb:
     percent: 100.0
     missed: 0
   branches:
-    percent: 66.66
-    missed: 4
+    percent: 100.0
+    missed: 0
 tasks/ruby_issues.rb:
   lines:
     percent: 88.75
