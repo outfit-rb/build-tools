@@ -178,8 +178,8 @@ tasks/license_audit/notices.rb:
     missed: 0
 tasks/license_audit/origin.rb:
   lines:
-    percent: 95.23
-    missed: 1
+    percent: 100.0
+    missed: 0
   branches:
     percent: 100.0
     missed: 0

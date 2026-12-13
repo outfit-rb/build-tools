@@ -2211,4 +2211,15 @@ class LicenseAuditTest < Minitest::Test
     assert_equal %w[lib/csv.rb lib/borrowed.rb], names
     assert_includes rules(audit), ["copyleft-text", "lib/ruby/gems/4.1.0+5/cache/csv-3.3.5.gem!lib/borrowed.rb"]
   end
+
+  # A computer without Git can't tell the commit, and the error says so,
+  # naming the command that couldn't run.
+  def test_the_origin_says_when_git_cannot_run
+    Dir.mktmpdir do |directory|
+      git = File.join(directory, "no-such-git")
+      error = assert_raises(RuntimeError) { LicenseAudit::Origin.of(env: {}, root: directory, git:) }
+
+      assert_match(/\Acan't tell which commit of Outfit's builds builds: .*#{Regexp.escape(git)}.*, and OUTFIT_COMMIT is not set\z/, error.message)
+    end
+  end
 end
