@@ -21,6 +21,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-13
+
 ### Added
 
 - The license audit of every ruby that `rubies.yml` builds passes a path that the `LEGAL` of the Ruby source lists and the `legal` of the caller's `licenses.yml` doesn't list, when its terms in `LEGAL` are those of a path that `legal` lists under one license, and the license policy allows that license in every ruby; the build prints the path for a person to map. Two paths' terms are the same when their words are, apart from whitespace, the name a sentence of `LEGAL` gives the code of the paths it follows (as in "Thor is under the following license."), a link's label, and, where the terms are a section at the end of `LEGAL`, whether they refer to the section or quote it, and the copyright lines over it. Terms that refer to a section count only when the entry of the caller's `licenses.yml` whose `legal` lists the code pins the section's words in `legal_sections`, as this repository's entry `ruby` does. Each file of a ruby that is a copy, byte for byte, of a file under that path in the Ruby source has that license in the ruby's SBOM.
@@ -386,7 +388,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.17.1...HEAD
+[0.17.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.17.1
 [0.17.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.17.0
 [0.16.3]: https://github.com/outfit-rb/build-tools/releases/tag/v0.16.3
 [0.16.2]: https://github.com/outfit-rb/build-tools/releases/tag/v0.16.2
