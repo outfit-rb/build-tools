@@ -1,0 +1,109 @@
+# Keeps the calling repository's docs showing the newest releases of two
+# repositories that publish rubies, with nobody in the loop unless that
+# fails (.github/scripts/release-docs.sh, tasks/release_docs.rb): their
+# download links, the files they name, and what the rubies print in
+# their examples. A repository whose docs name the files of rubies that
+# such a repository publishes calls this on a schedule, at the commit of
+# this repository it pins.
+#
+# The job reads the releases through GitHub's API with the run's token,
+# downloads only the archives of the rubies whose output the docs show,
+# each checked against the SHA-256 GitHub records for it, and pushes the
+# change to the caller's trunk with the run's token, which reaches the
+# caller alone. GitHub starts no workflow for a push made with a run's
+# token, so the pushed output tells the caller to start whatever builds
+# its docs.
+#
+# The run fails, and GitHub tells the account that owns the caller's
+# schedule, when no recent release of a repository holds every ruby the
+# docs name of it, or when trunk moved under every try to push.
+
+name: Docs
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: >-
+          The commit of outfit-rb/build-tools the caller calls this workflow
+          at, whose code rewrites the docs.
+        type: string
+        required: true
+      releases:
+        description: >-
+          The repository whose releases hold rubies of Ruby's releases, such
+          as outfit-rb/builds.
+        type: string
+        required: true
+      master:
+        description: >-
+          The repository whose releases hold rubies of a commit of Ruby's
+          master, such as outfit-rb/builds-dev.
+        type: string
+        required: true
+      folders:
+        description: >-
+          The folders of the calling repository whose Markdown files show
+          the releases, separated by spaces.
+        type: string
+        default: docs
+    outputs:
+      pushed:
+        description: >-
+          true when the run pushed a commit that changed the docs to the
+          caller's trunk, and false when they needed no change.
+        value: ${{ jobs.docs.outputs.pushed }}
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  docs:
+    name: Show the newest releases in the docs
+    runs-on: ubuntu-24.04
+    # Six archives of some 30 MB each in a run after a release of each
+    # repository, and none in a run whose docs show the newest already.
+    timeout-minutes: 15
+    permissions:
+      # Pushing the change to the caller's trunk.
+      contents: write
+    outputs:
+      pushed: ${{ steps.docs.outputs.pushed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: outfit-rb/build-tools
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Read the Ruby pin
+        id: pin
+        run: echo "ruby=$(.github/scripts/ruby-pin.sh)" >> "$GITHUB_OUTPUT"
+
+      - uses: ruby/setup-ruby@7f797815d8adceb1c412e7abefdd1ab4abc47a5f # v1.335.0
+        with:
+          ruby-version: ${{ steps.pin.outputs.ruby }}
+          bundler: none
+
+      # The calling repository's trunk, in a folder of the checkout's:
+      # actions/checkout puts a repository only under the workspace. git
+      # pushes with the run's token, which actions/checkout keeps in a file
+      # of the runner's, never in a command's arguments.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .caller
+          ref: trunk
+
+      # The token raises GitHub's limit for reading public releases from 60
+      # requests an hour, which runners share, to the token's own.
+      - name: Rewrite the docs, commit, and push
+        id: docs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_DOCS_RELEASES: ${{ inputs.releases }}
+          RELEASE_DOCS_MASTER: ${{ inputs.master }}
+          RELEASE_DOCS_FOLDERS: ${{ inputs.folders }}
+        run: .github/scripts/release-docs.sh

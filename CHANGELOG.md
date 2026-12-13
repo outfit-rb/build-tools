@@ -6,7 +6,8 @@ call its reusable workflows, are in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 for what a caller relies on: the reusable workflows `rubies.yml`,
-`source.yml`, `pins.yml`, `ruby-issues.yml`, and `vulnerabilities.yml`,
+`source.yml`, `pins.yml`, `ruby-issues.yml`, `vulnerabilities.yml`, and
+`docs.yml`,
 their inputs and secrets, the commands of `.github/scripts/ruby-source.sh`,
 the layout of what a caller declares through them, and the versions of
 the libraries, tools, and images that the build code can build a ruby
@@ -19,6 +20,10 @@ which a caller that declares no `pins` builds from, are not part of what
 a caller relies on.
 
 ## [Unreleased]
+
+### Added
+
+- `docs.yml`, a reusable workflow that keeps the Markdown files in the calling repository's `folders` showing the newest releases of two repositories of rubies, `releases`, whose rubies are of Ruby's releases, and `master`, whose rubies are of Ruby's master: the version of Ruby in each file name a release publishes and in a `mise.toml`'s `ruby = "VERSION"`, the tag in each URL of a release's file, and what the rubies print in examples (`ruby -v`, `RUBY_VERSION` in a `console` block, OpenSSL's version, and the folder of Ruby's standard library in a path), read from the archives of the newest release that holds every ruby the docs name. It pushes the change to the caller's trunk with the run's token, which needs `contents: write`, and gives `pushed` as `true` when it pushed, for the caller to start whatever builds its docs. A file name whose version of Ruby ends in `-dev` is `master`'s. A run whose docs already hold the newest release's tag in every URL of that repository's files downloads nothing.
 
 ## [0.16.2] - 2026-12-13
 
