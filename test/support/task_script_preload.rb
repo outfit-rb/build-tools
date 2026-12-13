@@ -22,4 +22,13 @@ if ENV.key?("OUTFIT_TASK_SCRIPT_RESULT")
   SimpleCov.finalize_merge(false)
   SimpleCov.print_errors(false)
   SimpleCov.start
+
+  # A process that starts another in its place ends with no at_exit, so it
+  # hands in its result first.
+  Object.prepend(Module.new do
+    private def exec(...)
+      SimpleCov.result
+      super
+    end
+  end)
 end

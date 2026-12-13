@@ -38,11 +38,11 @@ Rakefile:
     missed: 0
 bin/check:
   lines:
-    percent: 0.0
-    missed: 5
+    percent: 100.0
+    missed: 0
   branches:
-    percent: 0.0
-    missed: 2
+    percent: 100.0
+    missed: 0
 lib/outfit/archive.rb:
   lines:
     percent: 100.0
