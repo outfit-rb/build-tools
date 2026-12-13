@@ -166,6 +166,13 @@ class RubySpecTest < Minitest::Test
     end
   end
 
+  # Each directory runs in an mspec-run of its own, from ruby/spec's
+  # folder, with MSpec beside it, which writes its results as YAML.
+  def test_the_ruby_under_test_runs_mspec_on_one_directory
+    assert_equal ["../mspec/bin/mspec-run", "-B", "default.mspec", "-f", "yaml", "-o", "/w/core.yml", "core"],
+      RubySpec.arguments("core", "/w/core.yml")
+  end
+
   def test_every_directory_of_ruby_spec_runs
     assert_equal %w[command_line core language library optional security], RubySpec::DIRECTORIES.sort
   end

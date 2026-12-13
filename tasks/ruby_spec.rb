@@ -144,12 +144,18 @@ module RubySpec
     { "RUBY_EXE" => ruby, "RUBY_FLAGS" => "", "SPEC_TEMP_DIR" => temporary }
   end
 
+  # What the Ruby under test is given to run +directory+ of ruby/spec,
+  # from ruby/spec's folder, with MSpec's results written as YAML to
+  # +output+.
+  def self.arguments(directory, output)
+    [File.join("..", "mspec", "bin", "mspec-run"), "-B", "default.mspec", "-f", "yaml", "-o", output, directory]
+  end
+
   # The Result of MSpec's run of +directory+ of +specs+ with +ruby+,
   # whose temporary files go in a folder of +temporary+.
   private_class_method def self.run_directory(ruby, directory, specs:, work:, temporary:)
     output = File.join(work, "#{directory}.yml")
-    system(environment(ruby, File.join(temporary, directory)), ruby, File.join("..", "mspec", "bin", "mspec-run"), "-B", "default.mspec", "-f", "yaml", "-o", output, directory,
-      chdir: specs)
+    system(environment(ruby, File.join(temporary, directory)), ruby, *arguments(directory, output), chdir: specs)
     Result.parse(directory, File.exist?(output) ? File.read(output) : "")
   rescue Error => e
     Result.unreadable(directory, e)
