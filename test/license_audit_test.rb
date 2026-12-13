@@ -1881,4 +1881,77 @@ class LicenseAuditTest < Minitest::Test
     unlisted = audit_with([LINKED, LINKED_LGPL.merge("embedded" => [{ "files" => ["tools/other"], "evidence" => "linked-lgpl 2.0" }])], signatures:)
     assert_includes rules(unlisted), ["static-copyleft", "tools/linked-program"]
   end
+
+  # The command's audit of this test's tree, with the pins and Ruby's
+  # source of RubySourceTarball, and with the +expectation+ lines, if
+  # any, as the violations --expect lists. Returns the exit status and what
+  # the command printed.
+  def run_command(*arguments, expectation: nil)
+    Dir.mktmpdir do |folder|
+      pins, downloads = RubySourceTarball.write(folder)
+      arguments += ["--expect", File.join(folder, "expect.yml").tap { |path| File.write(path, expectation.to_yaml) }] if expectation
+      out = StringIO.new
+      status = LicenseAudit::CLI.new(["--platform", "x86_64-linux", "--opt-in", "--tree", @tree, *arguments], out:, pins:, downloads:, readers: TestReaders.all).call
+      [status, out.string]
+    end
+  end
+
+  def test_the_command_needs_a_platform
+    error = assert_raises(OptionParser::MissingArgument) { LicenseAudit::CLI.new(["--tree", @tree], out: StringIO.new).call }
+
+    assert_equal "missing argument: --platform", error.message
+  end
+
+  def test_the_command_says_when_a_platform_ships_no_lgpl_library
+    Dir.mktmpdir do |directory|
+      out = StringIO.new
+
+      assert_equal 0, LicenseAudit::CLI.new(["--platform", "x86_64-linux", "--sources", directory], out:, downloads: File.join(directory, "downloads")).call
+      assert_equal "x86_64-linux ships no LGPL library\n", out.string
+      assert_empty Dir.children(directory)
+    end
+  end
+
+  def test_the_command_writes_the_sbom_and_notices_into_the_tree_it_audits_when_told_to
+    write("stray.txt", "hello\n")
+    status, = run_command("--write")
+
+    assert_equal 1, status
+    assert_path_exists File.join(@tree, "notices/NOTICES.txt")
+    assert_equal "SPDX-2.3", JSON.parse(File.read(File.join(@tree, "notices/sbom.spdx.json"))).fetch("spdxVersion")
+  end
+
+  def test_the_command_leaves_the_tree_as_it_is_unless_told_to_write
+    _status, = run_command
+
+    refute_path_exists File.join(@tree, "notices")
+  end
+
+  # A violation the expectation lists, by the start of its line, is
+  # expected: the command prints it as such and passes.
+  def test_the_command_passes_a_tree_whose_every_violation_was_expected
+    write("stray.txt", "hello\n")
+    status, out = run_command(expectation: ["unaccounted: stray"])
+
+    assert_equal 0, status
+    assert_includes out, "expected: unaccounted: stray.txt: belongs to no component"
+    refute_includes out, "VIOLATION"
+  end
+
+  def test_the_command_fails_a_tree_with_a_violation_nobody_expected
+    write("stray.txt", "hello\n")
+    write("other.txt", "hello\n")
+    status, out = run_command(expectation: ["unaccounted: stray.txt"])
+
+    assert_equal 1, status
+    assert_includes out, "expected: unaccounted: stray.txt: belongs to no component"
+    assert_includes out, "VIOLATION: unaccounted: other.txt: belongs to no component"
+  end
+
+  def test_the_command_fails_a_tree_that_lacks_a_violation_that_was_expected
+    status, out = run_command(expectation: ["unaccounted: stray.txt"])
+
+    assert_equal 1, status
+    assert_includes out, "EXPECTED BUT NOT FOUND: unaccounted: stray.txt\n"
+  end
 end

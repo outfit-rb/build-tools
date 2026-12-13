@@ -146,8 +146,8 @@ tasks/license_audit/cli.rb:
     percent: 100.0
     missed: 0
   branches:
-    percent: 75.0
-    missed: 5
+    percent: 100.0
+    missed: 0
 tasks/license_audit/component.rb:
   lines:
     percent: 100.0
@@ -195,7 +195,7 @@ tasks/license_audit/source_bundle.rb:
     percent: 98.76
     missed: 1
   branches:
-    percent: 61.53
+    percent: 69.23
     missed: 4
 tasks/license_audit/spdx.rb:
   lines:
