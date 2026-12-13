@@ -209,8 +209,8 @@ tasks/license_audit/violation.rb:
     percent: 100.0
     missed: 0
   branches:
-    percent: 50.0
-    missed: 1
+    percent: 100.0
+    missed: 0
 tasks/lint.rake:
   lines:
     percent: 0.0
