@@ -135,9 +135,9 @@ class RbsParity
   # A module is ours when a lib dir defines its constant, or when a native
   # extension defined it (no source location) in one of our native
   # namespaces.
-  private def ours?(mod)
-    file, = Object.const_source_location(mod.name)
-    return @native_namespaces.any? { |prefix| mod.name.start_with?(prefix) } if file.nil? || file.empty?
+  private def ours?(name)
+    file, = Object.const_source_location(name)
+    return @native_namespaces.any? { |prefix| name.start_with?(prefix) } if file.nil? || file.empty?
 
     path = File.expand_path(file)
     @lib_dirs.any? { |dir| path.start_with?("#{dir}/") }
@@ -145,9 +145,11 @@ class RbsParity
     false
   end
 
+  # Each module is asked its name as Module answers it, since a loaded
+  # module may define a different `name`, as a test's helper does.
   private def lib_modules
     @lib_modules ||= ObjectSpace.each_object(Module).select do |mod|
-      mod.name && !mod.singleton_class? && ours?(mod)
+      (name = Module.instance_method(:name).bind_call(mod)) && !mod.singleton_class? && ours?(name)
     end
   end
 
