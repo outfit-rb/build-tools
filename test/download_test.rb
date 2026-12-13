@@ -132,9 +132,10 @@ class DownloadTest < Minitest::Test
 
   def test_read_tries_again_after_a_server_that_cannot_be_reached
     log = Lines.new
+    url = HangUpServer.new.tap { |server| @servers << server }.url("/file")
 
-    assert_raises(Outfit::Download::Unreachable) { Outfit::Download.read("http://127.0.0.1:1/file", waits: [0], log:) }
-    assert_match(%r{\Acould not download http://127\.0\.0\.1:1/file: .*; trying again in 0 seconds \(2 of 2\)\z}, log.to_a.fetch(0))
+    assert_raises(Outfit::Download::Unreachable) { Outfit::Download.read(url, waits: [0], log:) }
+    assert_match(/\Acould not download #{Regexp.escape(url)}: .*; trying again in 0 seconds \(2 of 2\)\z/, log.to_a.fetch(0))
   end
 
   def test_read_gives_up_when_the_waits_are_spent
