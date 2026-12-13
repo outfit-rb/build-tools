@@ -1483,22 +1483,30 @@ class LicenseAuditTest < Minitest::Test
     "embedded" => [{ "files" => ["bin/ruby"] }],
   }.freeze
 
+  # The files a SourceBundle of +platform+ reads for +entry+, glibc's
+  # start code linked into bin/ruby: its map, its pins, its download
+  # cache, and the object code of bin/ruby to relink it from.
+  def glibc_sources(directory, entry)
+    downloads = File.join(directory, "downloads")
+    in_download_cache(downloads, "glibc-2.28-1.src.rpm", "pretend glibc")
+    source = { "url" => "https://example.com/glibc-2.28-1.src.rpm", "sha256" => Digest::SHA256.hexdigest("pretend glibc") }
+    File.write(sources = File.join(directory, "sources.yml"), { "glibc" => { "version" => "2.28-1", "image" => "manylinux", "source" => source } }.to_yaml)
+    File.write(map = File.join(directory, "map.yml"), { "components" => [entry] }.to_yaml)
+    File.write(object = File.join(directory, "main.o"), "object code")
+    relink = {
+      "bin/ruby" => LicenseAudit::SourceBundle::Relink.new(objects: [object], flags: %w[-pie -static-libgcc],
+        libraries: %w[-Llib -lruby -Wl,--disable-new-dtags,-rpath,$ORIGIN/../lib]),
+    }
+    [map, sources, downloads, relink]
+  end
+
   # A ruby that holds LGPL code linked into bin/ruby carries, beside that
   # code's source, the rest of bin/ruby's object code and how to link
   # bin/ruby again from it; the bundle a release publishes holds the
   # ruby's own folder, whose object code no pin gives.
   def test_the_source_bundle_carries_the_object_code_of_a_program_lgpl_code_is_linked_into
     Dir.mktmpdir do |directory|
-      downloads = File.join(directory, "downloads")
-      in_download_cache(downloads, "glibc-2.28-1.src.rpm", "pretend glibc")
-      source = { "url" => "https://example.com/glibc-2.28-1.src.rpm", "sha256" => Digest::SHA256.hexdigest("pretend glibc") }
-      File.write(sources = File.join(directory, "sources.yml"), { "glibc" => { "version" => "2.28-1", "image" => "manylinux", "source" => source } }.to_yaml)
-      File.write(map = File.join(directory, "map.yml"), { "components" => [GLIBC_START] }.to_yaml)
-      File.write(object = File.join(directory, "main.o"), "object code")
-      relink = {
-"bin/ruby" => LicenseAudit::SourceBundle::Relink.new(objects: [object], flags: %w[-pie -static-libgcc],
-  libraries: %w[-Llib -lruby -Wl,--disable-new-dtags,-rpath,$ORIGIN/../lib]),
-}
+      map, sources, downloads, relink = glibc_sources(directory, GLIBC_START)
       bundle = LicenseAudit::SourceBundle.new(platform: "aarch64-linux", map:, sources:, downloads:, opt_in: true, origin: ORIGIN)
       ruby = File.join(directory, "ruby")
       bundle.copy_into(ruby, relink:)
@@ -1509,11 +1517,56 @@ class LicenseAuditTest < Minitest::Test
       assert_equal "object code", File.read(File.join(folder, "relink/bin/ruby/main.o"))
       assert_equal "pretend glibc", File.read(File.join(folder, "glibc-2.28-1.src.rpm"))
       assert_path_exists File.join(folder, "COPYING.LIB")
-      assert_includes File.read(File.join(folder, "BUILD.txt")), "sysdeps/aarch64/start.S of glibc 2.28"
+      assert_includes File.read(File.join(folder, "BUILD.txt")), "bin/ruby in Outfit's aarch64-linux opt-in ruby holds glibc's start code,\nsysdeps/aarch64/start.S of glibc 2.28"
       assert_includes File.read(File.join(folder, "BUILD.txt")),
         "gcc -pie -static-libgcc notices/sources/glibc/relink/bin/ruby/main.o -Llib -lruby -Wl,--disable-new-dtags,-rpath,\\$ORIGIN/../lib -o bin/ruby"
       assert_equal Dir.glob("**/*", base: File.join(ruby, "notices/sources")).sort, Dir.glob("**/*", base: top).sort - ["README.txt"]
       assert_raises(LicenseAudit::SourceBundle::Error) { bundle.write(File.join(directory, "elsewhere"), version: "0.0.0") }
+    end
+  end
+
+  # A default ruby's bundle says it is the default ruby's.
+  def test_a_default_rubys_source_bundle_names_the_default_ruby
+    Dir.mktmpdir do |directory|
+      map, sources, downloads, relink = glibc_sources(directory, GLIBC_START.except("opt_in"))
+      bundle = LicenseAudit::SourceBundle.new(platform: "aarch64-linux", map:, sources:, downloads:, origin: ORIGIN)
+      ruby = File.join(directory, "ruby")
+      bundle.copy_into(ruby, relink:)
+      path = bundle.write(directory, version: "0.0.0", ruby:)
+      top = File.join(Outfit::Archive.unpack(path, into: File.join(directory, "unpacked")), "ruby-arm64_linux-lgpl-sources")
+
+      assert_equal "ruby-0.0.0.arm64_linux.lgpl-sources.tar.gz", File.basename(path)
+      assert_includes File.read(File.join(ruby, "notices/sources/glibc/BUILD.txt")), "bin/ruby in Outfit's aarch64-linux ruby holds glibc's start code,\nsysdeps/aarch64/start.S"
+      assert_includes File.read(File.join(top, "README.txt")), "Outfit's\naarch64-linux ruby ships under a license"
+    end
+  end
+
+  # A platform that holds no LGPL code has no bundle, and a ruby of it no
+  # sources folder.
+  def test_a_platform_that_ships_no_lgpl_library_has_no_source_bundle
+    Dir.mktmpdir do |directory|
+      bundle = LicenseAudit::SourceBundle.new(platform: "x86_64-linux", downloads: File.join(directory, "downloads"), origin: ORIGIN)
+
+      assert_empty bundle.components
+      assert_nil bundle.copy_into(File.join(directory, "ruby"))
+      assert_nil bundle.write(File.join(directory, "bundles"), version: "0.0.0")
+      assert_empty Dir.children(directory)
+    end
+  end
+
+  # The bundle tells how each component's source was built into the ruby,
+  # which only the build's own recipes know.
+  def test_a_component_with_source_the_bundle_has_no_build_instructions_for_stops_it
+    Dir.mktmpdir do |directory|
+      downloads = File.join(directory, "downloads")
+      in_download_cache(downloads, "offer.tar.gz", "pretend offer")
+      pin = { "version" => "3.0", "url" => "https://example.com/offer.tar.gz", "sha256" => Digest::SHA256.hexdigest("pretend offer") }
+      File.write(sources = File.join(directory, "sources.yml"), { "offer" => pin }.to_yaml)
+      File.write(map = File.join(directory, "map.yml"), { "components" => [OFFER.merge("notice" => "zlib")] }.to_yaml)
+      bundle = LicenseAudit::SourceBundle.new(platform: "x86_64-linux", map:, sources:, downloads:, opt_in: true, origin: ORIGIN)
+
+      error = assert_raises(RuntimeError) { bundle.copy_into(File.join(directory, "ruby")) }
+      assert_equal "no build instructions for offer", error.message
     end
   end
 
