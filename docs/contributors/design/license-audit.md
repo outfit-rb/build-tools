@@ -87,6 +87,7 @@ A recipe in `tasks/ruby_builder/` that adapts another project's code marks it as
 - A library a compiled file needs that neither the system nor the ruby provides.
 - LGPL code inside another file, found by its byte signatures (`libxcrypt` linked into libruby, say), or an LGPL library linked into any binary whose source isn't published and whose object code the ruby doesn't carry beside the library's source.
 - A component whose license asks for its source, without the source published.
+- Code of a part under a license that asks the ruby to carry its source, without each file of Ruby's source under the part's paths in `notices/sources/ruby/`, byte for byte as Ruby's source holds it.
 - In a default ruby, a component or gem under a license `licensing.md` rules "opt-in only".
 - A gem in the ruby under a forbidden license, one that declares none, or a cached gem holding copyleft text nobody reviewed.
 - A CA bundle that isn't the one its entry pins, and a component whose version changed from the pin.

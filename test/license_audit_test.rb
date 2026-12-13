@@ -1010,6 +1010,35 @@ class LicenseAuditTest < Minitest::Test
     assert_includes archived, "is in\nthis archive, in\n\n  notices/sources/ruby/\n\nwhich whoever passes this archive on passes on with it, as long as they\nkeep its notices/ folder whole.\n"
   end
 
+  # The policy holds a ruby to its source: without it, the audit fails a
+  # ruby that holds code under a license that asks the ruby to carry it,
+  # a default ruby as much as an opt-in one.
+  def test_a_ruby_that_holds_code_whose_license_asks_for_its_source_fails_without_it
+    held = "ruby holds win32/win32.c, include/ruby/win32.h under GPL-1.0-or-later OR Artistic-1.0-Perl, which asks the ruby to carry its source here, and the ruby holds none"
+    expected = ["policy: notices/sources/ruby/win32/win32.c: #{held}", "policy: notices/sources/ruby/include/ruby/win32.h: #{held}"]
+
+    assert_equal expected, audit_with_legal([ONIGMO, CARRIED]).violations.map(&:to_s)
+    Dir.mktmpdir { |folder| ruby_source_bundle(folder, [ONIGMO, CARRIED]).copy_into(@tree) }
+    assert_empty audit_with_legal([ONIGMO, CARRIED]).violations.map(&:to_s)
+  end
+
+  # With the Ruby source the ruby is built from, each file the ruby
+  # carries has to be Ruby's, byte for byte, and Ruby's source has to
+  # hold a file at each path of the code.
+  def test_the_source_a_ruby_carries_is_the_ruby_sources_byte_for_byte
+    text = "= LEGAL\n\n[win32/win32.c]\n[include/ruby/win32.h]\n\n  You can apply the Artistic License to these files.\n"
+    write("notices/sources/ruby/win32/win32.c", "/* win32.c, changed */\n")
+    write("notices/sources/ruby/include/ruby/win32.h", "/* win32.h */\n")
+    held = "ruby holds win32/win32.c, include/ruby/win32.h under GPL-1.0-or-later OR Artistic-1.0-Perl, which asks the ruby to carry"
+
+    assert_equal ["policy: notices/sources/ruby/win32/win32.c: #{held} this file as Ruby's source holds it, and the ruby doesn't"],
+      audit_with_source([CARRIED], text, CARRIED_SOURCE).violations.map(&:to_s)
+    assert_equal ["policy: notices/sources/ruby/win32/win32.c: #{held} its source, and Ruby's source holds no file at win32/win32.c"],
+      audit_with_source([CARRIED], text, CARRIED_SOURCE.except("win32/win32.c")).violations.map(&:to_s)
+    write("notices/sources/ruby/win32/win32.c", CARRIED_SOURCE.fetch("win32/win32.c"))
+    assert_empty audit_with_source([CARRIED], text, CARRIED_SOURCE).violations.map(&:to_s)
+  end
+
   # A file of Ruby's source whose path leads out of its folder is never
   # written outside the folder of the ruby's sources.
   def test_a_file_of_rubys_source_that_leads_out_of_its_folder_stops_the_bundle

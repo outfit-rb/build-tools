@@ -18,14 +18,21 @@ class LicenseAudit
   # binary for its source (GPL-2.0-or-later, section 3) is allowed when
   # Outfit publishes the component's source. That source itself, which
   # the ruby carries in notices/sources/, is allowed under its own
-  # license, since carrying source asks nothing of the app.
+  # license, since carrying source asks nothing of the app. Code of a
+  # part under a license that asks the ruby to carry its source
+  # (Artistic-1.0-Perl) is allowed in either ruby when the ruby carries
+  # each file of Ruby's source it comes from, as Ruby's source holds it
+  # (SourceBundle::RUBY).
   class Policy
     # A policy that reads source pins from +sources+ (inputs/sources.yml)
     # and reports each violation to +violate+, with its rule, path, and
-    # message.
-    def initialize(sources, violate)
+    # message. +source+ is the RubySource::Tarball of the Ruby source the
+    # ruby is built from, which the files it carries must match; without
+    # it, they need only be there.
+    def initialize(sources, violate, source: nil)
       @sources = sources
       @violate = violate
+      @source = source
     end
 
     # Reports each way +component+, which +report+ found in the tree,
@@ -65,9 +72,40 @@ class LicenseAudit
     # the source of whatever holds it, would ask it of the component's
     # files too.
     private def check_part(component, part, report)
-      refusal = Policy.refusal(part.license, opt_in: report.opt_in) or return
+      refusal = Policy.refusal(part.license, opt_in: report.opt_in)
+      return @violate.call("policy", report.reached(part).first.to_s, "#{component.id} holds #{part.name} under #{part.license}, which the policy #{refusal}") if refusal
 
-      @violate.call("policy", report.reached(part).first.to_s, "#{component.id} holds #{part.name} under #{part.license}, which the policy #{refusal}")
+      check_carried(component, part, report) if LicenseAudit.category(part.license) == :source_in_ruby
+    end
+
+    # A part under a license that asks the ruby to carry its source
+    # (licensing.md, Artistic-1.0-Perl) needs each file of Ruby's source
+    # under its paths in SourceBundle::RUBY, byte for byte as Ruby's
+    # source holds it, since Outfit's patches change none of them.
+    private def check_carried(component, part, report)
+      held = "#{component.id} holds #{part.name} under #{part.license}, which asks the ruby to carry"
+      uncarried(part, report).each do |name, bytes|
+        message = if @source.nil? then "#{held} its source here, and the ruby holds none"
+        elsif bytes then "#{held} this file as Ruby's source holds it, and the ruby doesn't"
+        else "#{held} its source, and Ruby's source holds no file at #{name}"
+        end
+        @violate.call("policy", "#{SourceBundle::RUBY}/#{name}", message)
+      end
+    end
+
+    # Each file of Ruby's source under +part+'s paths that the ruby doesn't
+    # carry in SourceBundle::RUBY as Ruby's source holds it, by its path
+    # there, with its bytes in Ruby's source, or nil where Ruby's source
+    # holds no file at that path. Without Ruby's source, each of the
+    # part's paths that the ruby carries no file at or under.
+    private def uncarried(part, report)
+      folder = "#{SourceBundle::RUBY}/"
+      carried = report.owners.keys.filter_map { |path| path.delete_prefix(folder) if path.start_with?(folder) }
+      return part.paths.reject { |path| carried.any? { |name| part.with(paths: [path]).covers?(name) } }.to_h { |path| [path, nil] } unless @source
+
+      names = part.paths.flat_map { |path| @source.listed(path).then { |listed| listed.empty? ? [path] : listed } }
+      held = RubySource.read(@source.path, names)
+      names.to_h { |name| [name, held[name]] }.reject { |name, bytes| bytes && carried.include?(name) && report.bytes("#{folder}#{name}") == bytes }
     end
 
     # Why the policy refuses a part (LicenseAudit::Part) under +license+

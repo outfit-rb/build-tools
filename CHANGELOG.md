@@ -23,7 +23,7 @@ a caller relies on.
 
 ### Added
 
-- Each Windows ruby that `rubies.yml` builds carries, in `notices/sources/ruby/`, the files of the Ruby source whose code it holds under `GPL-1.0-or-later OR Artistic-1.0-Perl`, `win32/win32.c` and `include/ruby/win32.h`, as the Ruby source holds them, and its notices and SBOM name them. The release's files hold the same files in a `lgpl-sources.tar.gz` for each Windows ruby. The license audit finds such code by the license of a part in the `legal` of the caller's `licenses.yml`, as this repository's `ruby` entry lists it, so a caller declares nothing new.
+- Each Windows ruby that `rubies.yml` builds carries, in `notices/sources/ruby/`, the files of the Ruby source whose code it holds under `GPL-1.0-or-later OR Artistic-1.0-Perl`, `win32/win32.c` and `include/ruby/win32.h`, as the Ruby source holds them, and its notices and SBOM name them. The release's files hold the same files in a `lgpl-sources.tar.gz` for each Windows ruby. The license audit finds such code by the license of a part in the `legal` of the caller's `licenses.yml`, as this repository's `ruby` entry lists it, so a caller declares nothing new, and fails a ruby that holds such code without those files as the Ruby source holds them.
 
 ## [0.17.7] - 2026-12-13
 

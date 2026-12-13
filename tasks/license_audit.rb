@@ -156,7 +156,7 @@ class LicenseAudit
     report = Report.new(platform:, opt_in:, tree:, components: ordered, owners:, binaries:, links:, embeds:, violations: @violations,
       archived: @archived, wholes:, within:, snippets:, unmapped:)
     check_snippets(report)
-    policy = Policy.new(@sources, method(:violate))
+    policy = Policy.new(@sources, method(:violate), source: @source)
     report.present.each { |component| policy.check(component, report) }
     report
   end
