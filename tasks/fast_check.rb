@@ -89,12 +89,12 @@ class FastCheck
     git?("merge-base", ref, "HEAD")&.strip
   end
 
-  private def git(*, stdin: nil)
-    git?(*, stdin:) or raise Error, "git #{[*].join(' ')} failed in #{@root}"
+  private def git(*)
+    git?(*) or raise Error, "git #{[*].join(' ')} failed in #{@root}"
   end
 
-  private def git?(*, stdin: nil)
-    out, _err, status = Open3.capture3("git", *, chdir: @root, stdin_data: stdin.to_s)
+  private def git?(*)
+    out, _err, status = Open3.capture3("git", *, chdir: @root)
     out if status.success?
   end
 end
