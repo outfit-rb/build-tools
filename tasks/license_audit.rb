@@ -145,7 +145,7 @@ class LicenseAudit
     binaries = read_binaries(files)
     links = check_links(binaries, files)
     embeds = check_embedded(components, files)
-    wholes, within = attribute_legal(components, owners, embeds)
+    wholes, within = attribute_legal(ordered, owners, embeds)
     check_binary_ownership(binaries, owners)
     check_macos_floor(binaries)
     check_signatures(binaries, owners, embeds)
@@ -471,7 +471,8 @@ class LicenseAudit
     embeds
   end
 
-  # The files each component's legal parts (LicenseAudit::Part) reach:
+  # The files each component's legal parts (LicenseAudit::Part), a gem's
+  # among them (Inventory#carried), reach:
   # by path, the part each file is wholly the code of, and the parts
   # compiled into each file with other code. A part reaches only files
   # its component owns or is compiled into, so that a pattern can't give
@@ -479,7 +480,7 @@ class LicenseAudit
   private def attribute_legal(components, owners, embeds)
     wholes = {}
     within = Hash.new { |hash, key| hash[key] = [] }
-    components.each do |component|
+    components.reject { |component| component.legal.empty? }.each do |component|
       library = component.embedded.flat_map { |entry| entry.fetch("files") }
       reach = owners.select { |path, owner| owner.equal?(component) || embeds.fetch(path, []).include?(component.id) }.keys
       component.legal.each do |part|

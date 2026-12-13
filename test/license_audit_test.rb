@@ -1072,6 +1072,58 @@ class LicenseAuditTest < Minitest::Test
     end
   end
 
+  # The map's gems with win32ole's, which Ruby's source bundles, as this
+  # Linux ruby's: its specification gives Ruby's license, and its
+  # win32ole.c keeps the terms of the Perl code it was ported from.
+  WIN32OLE = {
+    "license" => "(Ruby OR BSD-2-Clause) AND (GPL-1.0-or-later OR Artistic-1.0-Perl)",
+    "platforms" => ["x86_64-linux"],
+    "why" => "win32ole.c's terms.",
+  }.freeze
+
+  def map_with_gems(gems)
+    map = YAML.safe_load_file(LicenseAudit::MAP)
+    map["gems"] = map.fetch("gems").merge(gems)
+    "#{@tree}-licenses.yml".tap { |path| File.write(path, YAML.dump(map)) }
+  end
+
+  # A bundled gem whose license asks the ruby to carry its source carries
+  # the .gem that Ruby's source bundles it as, and fails the audit
+  # without it; the gem's notices say where it is.
+  def test_a_bundled_gem_whose_license_asks_for_its_source_carries_its_gem
+    write_gem("win32ole", "1.9.3", %w[Ruby BSD-2-Clause])
+    map = map_with_gems("win32ole" => WIN32OLE)
+    run = -> { LicenseAudit.new(platform: "x86_64-linux", tree: @tree, map:, outfit: "0.0.0", opt_in: true, readers: TestReaders.all) }
+    held = "gem-win32ole-1.9.3 holds gems/win32ole-1.9.3.gem under #{WIN32OLE.fetch('license')}, which asks the ruby to carry its source here, and the ruby holds none"
+
+    assert_equal ["policy: notices/sources/ruby/gems/win32ole-1.9.3.gem: #{held}"], run.call.call.violations.map(&:to_s)
+    Dir.mktmpdir do |folder|
+      sources, downloads = RubySourceTarball.write(folder, { "LEGAL" => LEGAL, "gems/win32ole-1.9.3.gem" => "pretend win32ole\n", "gems/win32ole-extra-1.0.gem" => "other\n" })
+      LicenseAudit::SourceBundle.new(platform: "x86_64-linux", map:, sources:, downloads:, origin: ORIGIN).copy_into(@tree)
+    end
+    audit_run = run.call
+    report = audit_run.call
+    text = LicenseAudit::Notices.new(report, origin: ORIGIN, map: audit_run.map, version: "0.0.0", legal: LEGAL).text
+
+    assert_empty report.violations.map(&:to_s)
+    assert_equal({ "ruby/gems/win32ole-1.9.3.gem" => "pretend win32ole\n" }, files_in(File.join(@tree, "notices/sources")))
+    assert_equal "gem-win32ole-1.9.3", report.owners.fetch("notices/sources/ruby/gems/win32ole-1.9.3.gem").id
+    assert_includes text, "The code of Ruby's gems/win32ole-1.9.3.gem is licensed under\n#{WIN32OLE.fetch('license')}."
+  end
+
+  # A component under a license that asks the ruby to carry its source
+  # needs its source pinned, unless a part of it carries its source.
+  def test_a_component_whose_license_asks_the_ruby_to_carry_its_source_needs_a_pin
+    perl = OFFER.merge("id" => "perl", "license" => "Artistic-1.0-Perl", "source" => nil, "files" => ["tools/perl"], "binaries" => [])
+    write("tools/perl", "#!/usr/bin/perl\n")
+    map = YAML.safe_load_file(LicenseAudit::MAP).tap { |each| each.fetch("components") << perl }
+    File.write(path = "#{@tree}-licenses.yml", YAML.dump(map))
+    report = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, map: path, outfit: "0.0.0", opt_in: true, readers: TestReaders.all).call
+
+    assert_equal ["policy: tools/perl: perl is Artistic-1.0-Perl, which asks the ruby to carry its source, and needs a source pin in inputs/sources.yml"],
+      report.violations.map(&:to_s)
+  end
+
   # A file of Ruby's source whose path leads out of its folder is never
   # written outside the folder of the ruby's sources.
   def test_a_file_of_rubys_source_that_leads_out_of_its_folder_stops_the_bundle

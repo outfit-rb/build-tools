@@ -56,7 +56,11 @@ class LicenseAudit
         return if component.kind == "files"
 
         @violate.call("policy", where, "#{component.id} is #{component.license}, allowed only for unmodified files, but ships as #{component.kind}")
-      when :source_offer, :source_in_ruby
+      when :source_in_ruby
+        return if published?(component) || report.legal(component).any? { |part| LicenseAudit.category(part.license) == :source_in_ruby }
+
+        @violate.call("policy", where, "#{component.id} is #{component.license}, which asks the ruby to carry its source, and needs a source pin in inputs/sources.yml")
+      when :source_offer
         return if published?(component)
 
         @violate.call("policy", where, "#{component.id} is #{component.license}, which asks for its source, and needs a source pin in inputs/sources.yml")

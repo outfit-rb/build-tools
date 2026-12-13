@@ -47,12 +47,24 @@ class LicenseAudit
       override = @audit.map.fetch("gems", {}).fetch(spec.name, {})
       default = path.include?("/specifications/default/")
       gems = File.dirname(path, default ? 3 : 2).delete_prefix("#{@audit.tree}/")
+      license = override.fetch("license") { Outfit::LicensePolicy.gem_license(spec.licenses) }
+      files = gem_files(root, spec)
       Component.new(id: "gem-#{full}", name: "#{spec.name} (#{default ? 'default' : 'bundled'} gem)", version: spec.version.to_s,
-        license: override.fetch("license") { Outfit::LicensePolicy.gem_license(spec.licenses) }, kind: "program",
+        license:, kind: "program",
         first_party: false, download: "https://rubygems.org/gems/#{spec.name}/versions/#{spec.version}", notice: nil, source: nil,
         ships: default ? "Ruby's default gem; its code is in lib/ruby/#{@audit.abi}" : "files under lib/ruby/gems/#{@audit.abi}/gems/#{full}",
-        supplier: nil, files: gem_files(root, spec), binaries: gem_binaries(root, full), embedded: [], sha256: {},
-        fallback: false, gem_dir: "#{gems}/gems/#{full}", legal: [], patches: [], build_files: [])
+        supplier: nil, files:, binaries: gem_binaries(root, full), embedded: [], sha256: {},
+        fallback: false, gem_dir: "#{gems}/gems/#{full}", legal: carried(full, license, files), patches: [], build_files: [])
+    end
+
+    # A gem under a license that asks the ruby to carry its source
+    # (Outfit::LicensePolicy::SOURCE_IN_RUBY) carries the .gem that Ruby's
+    # source bundles it as, gems/FULL.gem, as a part of the gem whose
+    # files are all of the gem's (LicenseAudit::SourceBundle#parts).
+    private def carried(full, license, files)
+      return [] unless LicenseAudit.category(license) == :source_in_ruby
+
+      [Part.new(paths: ["gems/#{full}.gem"], license:, files:, compiled_into: [], why: nil)]
     end
 
     private def gem_files(root, spec)

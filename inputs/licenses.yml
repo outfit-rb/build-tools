@@ -1258,6 +1258,8 @@ texts:
 # Gems whose files hold more than their specification says: another
 # license, or a license text the gem's own files do not carry (a
 # default gem's code is in lib/ruby/{abi}, and its license file is not).
+# platforms, where given, lists the platforms whose rubies hold the gem,
+# for a license that asks the ruby to carry its source.
 gems:
   minitest:
     text: README.rdoc
@@ -1280,6 +1282,19 @@ gems:
   reline:
     license: Ruby AND BSD-3-Clause
     why: reline's license_of_rb-readline (rb-readline, Park Heesob, BSD-3-Clause).
+  # Only the Windows rubies hold win32ole, whose license asks each ruby to
+  # carry its source (licensing.md, Artistic-1.0-Perl): the build copies
+  # the .gem Ruby's source bundles it as into notices/sources/ruby/gems/
+  # (LicenseAudit::SourceBundle#parts).
+  win32ole:
+    license: (Ruby OR BSD-2-Clause) AND (GPL-1.0-or-later OR Artistic-1.0-Perl)
+    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
+    why: >-
+      Its specification gives Ruby's license, but its ext/win32ole/win32ole.c,
+      which its extension is compiled from, keeps the terms of the Perl code
+      it was ported from, "either the GNU General Public License or the
+      Artistic License, as specified in the README file of the Perl
+      distribution", as Ruby's LEGAL lists it.
 
 # Text files whose words name a copyleft license, reviewed by a person.
 # Each names why the file meets the policy anyway.

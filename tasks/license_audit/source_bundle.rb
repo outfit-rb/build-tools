@@ -78,10 +78,14 @@ class LicenseAudit
     end
 
     # The parts of the components that ship on the platform
-    # (LicenseAudit::Part), such as code Ruby's LEGAL lists, under a
-    # license that asks the ruby to carry their source, which RUBY holds.
+    # (LicenseAudit::Part), such as code Ruby's LEGAL lists, and the
+    # bundled gems the map's gems give a license, as the .gem Ruby's
+    # source bundles each as, under a license that asks the ruby to carry
+    # their source, which RUBY holds. A gem the map lists for some
+    # platforms is the rubies' of those platforms.
     def parts
-      entries.flat_map { |entry| entry.fetch("legal", []) }
+      gems = @map.fetch("gems", {}).map { |name, gem| gem.merge("paths" => ["gems/#{name}-[0-9]*.gem"]) }
+      [*entries.flat_map { |entry| entry.fetch("legal", []) }, *gems]
         .select { |part| Part.describes?(part, @platform, opt_in: @opt_in) && LicenseAudit.category(part.fetch("license", "NONE")) == :source_in_ruby }
         .map { |part| Part.from_map(part) }
     end
