@@ -65,7 +65,7 @@ class RbsParity
   # Struct.new generated on its anonymous superclass.
   private def public_methods_of(mod)
     owners = [mod]
-    owners << owners.last.superclass while owners.last.is_a?(Class) && owners.last.superclass&.name.nil?
+    owners << owners.last.superclass while owners.last.is_a?(Class) && owners.last.superclass.name.nil?
     owners.flat_map do |owner|
       owner.public_instance_methods(false).map { |name| [:instance, name] } +
         owner.singleton_class.public_instance_methods(false).map { |name| [:singleton, name] }
@@ -168,18 +168,11 @@ class RbsParity
 
   # {"Outfit::CLI" => {[:instance, :call] => :public, ...}}
   private def declared
-    @declared ||= environment.class_decls.each_with_object({}) do |(type_name, entry), result|
-      decls = entry.each_decl.select { |decl| ours_rbs?(decl) }
-      next if decls.empty?
-
-      methods = result[type_name.to_s.delete_prefix("::")] = {}
-      decls.each { |decl| collect_members(decl.members, methods) }
+    @declared ||= environment.class_decls.to_h do |type_name, entry|
+      methods = {}
+      entry.each_decl { |decl| collect_members(decl.members, methods) }
+      [type_name.to_s.delete_prefix("::"), methods]
     end
-  end
-
-  private def ours_rbs?(decl)
-    path = File.expand_path(decl.location.buffer.name.to_s)
-    @sig_dirs.any? { |dir| path.start_with?("#{dir}/") }
   end
 
   private def collect_members(members, methods)
