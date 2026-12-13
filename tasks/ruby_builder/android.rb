@@ -152,6 +152,13 @@ class RubyBuilder
       File.join(prebuilt, "bin")
     end
 
+    # The NDK's C compiler for +target+, for the oldest Android the ruby
+    # runs on (ANDROID_API): the one Ruby is built with, and that an app's
+    # native code which links the ruby compiles with.
+    def compiler(target)
+      environment(target).fetch("CC")
+    end
+
     private def environment(target)
       {
         "CC" => File.join(tools, "#{target.triple}#{ANDROID_API}-clang"),
@@ -225,7 +232,7 @@ class RubyBuilder
     # C (Embedder).
     def check_embedder(target, root, library, extensions)
       embedder = Embedder.new(File.join(@build_dir, target.name, "embedder"))
-      @builder.run(environment(target).fetch("CC"), "-fPIE", "-pie", *Embedder.include_options(root), embedder.write,
+      @builder.run(compiler(target), "-fPIE", "-pie", *Embedder.include_options(root), embedder.write,
         "-L#{File.dirname(library)}", "-l#{SONAME}", "-o", embedder.program)
       openssl = extensions.find { |path| path.end_with?(".openssl.so") } or raise "the Android ruby for #{target.name} has no openssl extension"
       imported = @builder.capture(File.join(tools, "llvm-nm"), "-D", "--undefined-only", openssl).split
@@ -295,7 +302,7 @@ class RubyBuilder
     # which bionic expands), so that it carries no second copy of Ruby.
     private def program(target, folder)
       executable = File.join(folder, PROGRAM)
-      @builder.run(environment(target).fetch("CC"), "-fPIE", "-pie", File.join(ruby_build(target), "main.o"), "-L#{folder}",
+      @builder.run(compiler(target), "-fPIE", "-pie", File.join(ruby_build(target), "main.o"), "-L#{folder}",
         "-l#{SONAME}", "-Wl,-rpath,$ORIGIN", "-Wl,-z,max-page-size=#{PAGE}", "-o", executable)
       @builder.run(File.join(tools, "llvm-strip"), "--strip-unneeded", executable)
       check(executable, also: LIBRARY)

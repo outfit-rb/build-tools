@@ -318,7 +318,7 @@ tasks/ruby_builder.rb:
     missed: 22
 tasks/ruby_builder/android.rb:
   lines:
-    percent: 48.9
+    percent: 49.64
     missed: 70
   branches:
     percent: 31.81
