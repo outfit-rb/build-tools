@@ -136,11 +136,11 @@ tasks/github_api.rb:
     missed: 0
 tasks/license_audit.rb:
   lines:
-    percent: 98.63
+    percent: 98.64
     missed: 4
   branches:
-    percent: 88.88
-    missed: 12
+    percent: 90.74
+    missed: 10
 tasks/license_audit/cli.rb:
   lines:
     percent: 100.0

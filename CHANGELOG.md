@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Changed
+
+- The license audit of a ruby for Android adds what `unzip` printed to its error when it can't list or read the ruby's `.aar`.
+
 ## [0.17.1] - 2026-12-13
 
 ### Added

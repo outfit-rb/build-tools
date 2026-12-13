@@ -335,15 +335,20 @@ class LicenseAudit
   # bytes #bytes then returns.
   private def open_archive(relative)
     archive = File.join(tree, relative)
-    names, status = Open3.capture2("unzip", "-Z1", archive)
-    raise "unzip could not list #{archive}" unless status.success?
+    names, error, status = Open3.capture3("unzip", "-Z1", archive)
+    raise "unzip could not list #{archive}: #{reason(error)}" unless status.success?
 
     names.lines.map(&:chomp).reject { |name| name.end_with?("/") }.map do |name|
-      entry, status = Open3.capture2("unzip", "-p", archive, name, binmode: true)
-      raise "unzip could not read #{name} from #{archive}" unless status.success?
+      entry, error, status = Open3.capture3("unzip", "-p", archive, name, binmode: true)
+      raise "unzip could not read #{name} from #{archive}: #{reason(error)}" unless status.success?
 
       linked.fetch(name) { "#{relative}!#{name}" }.tap { |label| @archived[label] = entry.b }
     end
+  end
+
+  # What unzip said on its standard error, as text.
+  private def reason(error)
+    error.dup.force_encoding(Encoding::UTF_8).scrub.strip
   end
 
   # Each native library the Android ruby's outfit.links lists, by its

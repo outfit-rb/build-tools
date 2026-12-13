@@ -1762,4 +1762,24 @@ class LicenseAuditTest < Minitest::Test
       assert_includes rules(tampered), ["static-copyleft", "OutfittedRuby.aar!jni/x86_64/libruby.so"]
     end
   end
+
+  # An Android library is a zip that unzip lists and reads, and the
+  # audit says what unzip said when it can't.
+  def test_an_aar_that_unzip_cannot_list_stops_the_audit_with_unzips_reason
+    Dir.mktmpdir do |tree|
+      File.binwrite(File.join(tree, "OutfittedRuby.aar"), "not a zip\n")
+
+      error = assert_raises(RuntimeError) { LicenseAudit.new(platform: "android", tree:, outfit: "0.0.0", readers: TestReaders.all).call }
+      assert_match(/\Aunzip could not list #{Regexp.escape(File.join(File.expand_path(tree), 'OutfittedRuby.aar'))}: \S/, error.message)
+    end
+  end
+
+  def test_an_aar_with_an_entry_that_unzip_cannot_read_stops_the_audit_with_unzips_reason
+    Dir.mktmpdir do |tree|
+      File.binwrite(File.join(tree, "OutfittedRuby.aar"), ZipArchive.bytes("AndroidManifest.xml" => "<manifest/>\n").sub("<manifest/>", "<MANIFEST/>"))
+
+      error = assert_raises(RuntimeError) { LicenseAudit.new(platform: "android", tree:, outfit: "0.0.0", readers: TestReaders.all).call }
+      assert_match(/\Aunzip could not read AndroidManifest\.xml from #{Regexp.escape(File.join(File.expand_path(tree), 'OutfittedRuby.aar'))}: \S/, error.message)
+    end
+  end
 end
