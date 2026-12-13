@@ -33,11 +33,11 @@ check() {
   # platform whose source a release publishes, and tasks/release_files.rb
   # has checked that RUBIES holds the bundle exactly when the map lists
   # some for this platform.
-  sources=$(echo "$rubies"/ruby-*."$name".lgpl-sources.tar.gz)
+  sources=$(echo "$rubies"/ruby-*."$name".sources.tar.gz)
   if [ -e "$sources" ]; then
     mkdir -p "$work-bundle"
     tar -xzf "$sources" -C "$work-bundle"
-    bundle=$(echo "$work-bundle"/ruby-*-lgpl-sources)
+    bundle=$(echo "$work-bundle"/ruby-*-sources)
     rm "$bundle/README.txt"
     diff -r "$bundle" "$tree/notices/sources"
   elif [ -e "$tree/notices/sources" ]; then

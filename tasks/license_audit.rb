@@ -34,7 +34,7 @@ require_relative "../lib/outfit/platform"
 #
 # Then it writes what the ruby ships with: an SPDX 2.3 SBOM
 # (LicenseAudit::Spdx) and a NOTICES file (LicenseAudit::Notices), and,
-# for the LGPL libraries, a source bundle (LicenseAudit::SourceBundle).
+# for the source its licenses ask for, a source bundle (LicenseAudit::SourceBundle).
 #
 # Run it as
 #   ruby tasks/license_audit.rb --platform x86_64-linux --tree DIR

@@ -74,7 +74,7 @@ class ReleaseDocsTest < Minitest::Test
 
     ```text
     https://github.com/outfit-rb/builds/releases/download/v0.2.2/ruby-5.0.0-preview2.x86_64_linux.tar.gz
-    ruby-5.0.0-preview2.x86_64_linux_optin.lgpl-sources.tar.gz
+    ruby-5.0.0-preview2.x86_64_linux_optin.sources.tar.gz
     ```
 
     ```toml
@@ -140,7 +140,7 @@ class ReleaseDocsTest < Minitest::Test
 
       ```text
       https://github.com/outfit-rb/builds/releases/download/v0.3.0/ruby-5.0.0.x86_64_linux.tar.gz
-      ruby-5.0.0.x86_64_linux_optin.lgpl-sources.tar.gz
+      ruby-5.0.0.x86_64_linux_optin.sources.tar.gz
       ```
 
       ```toml
@@ -361,7 +361,7 @@ class ReleaseDocsTest < Minitest::Test
       url = "https://github.com/#{repository}/releases/download/#{tag}/ruby-#{version}.#{word}.tar.gz"
       digest = Digest::SHA256.file(path).hexdigest
       @archives[url] = [path, digest]
-      others = %w[_optin.lgpl-sources.tar.gz .notices.txt].map { |rest| { "name" => "ruby-#{version}.#{word}#{rest}", "browser_download_url" => "#{url}#{rest}" } }
+      others = %w[_optin.sources.tar.gz .notices.txt].map { |rest| { "name" => "ruby-#{version}.#{word}#{rest}", "browser_download_url" => "#{url}#{rest}" } }
       [{ "name" => File.basename(url), "browser_download_url" => url, "digest" => "sha256:#{digest}" }, *others]
     end
     { "tag_name" => tag, "draft" => false, "prerelease" => false, "assets" => assets }

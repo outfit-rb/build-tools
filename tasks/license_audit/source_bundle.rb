@@ -125,7 +125,7 @@ class LicenseAudit
       return nil if empty?
 
       name = ReleaseName.assets(version, @platform, opt_in: @opt_in).fetch(:sources)
-      top = "#{ReleaseName.folder(@platform, opt_in: @opt_in)}-lgpl-sources"
+      top = "#{ReleaseName.folder(@platform, opt_in: @opt_in)}-sources"
       path = File.join(directory, name)
       FileUtils.mkdir_p(directory)
       Dir.mktmpdir("source-bundle") do |stage|

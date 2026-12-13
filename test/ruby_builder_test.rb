@@ -157,7 +157,7 @@ class RubyBuilderTest < Minitest::Test
     default = builder("x86_64-linux")
 
     refute default.assets.key?(:sources)
-    assert_includes default.replaced_files, File.join(File.dirname(default.archive_path), "ruby-#{default.ruby_version}.x86_64_linux.lgpl-sources.tar.gz")
+    assert_includes default.replaced_files, File.join(File.dirname(default.archive_path), "ruby-#{default.ruby_version}.x86_64_linux.sources.tar.gz")
     assert_includes default.replaced_files, default.key_path
   end
 
@@ -173,7 +173,7 @@ class RubyBuilderTest < Minitest::Test
       archive: "ruby-1.2.3.x86_64_linux_optin.tar.gz",
       sbom: "ruby-1.2.3.x86_64_linux_optin.spdx.json",
       notices: "ruby-1.2.3.x86_64_linux_optin.notices.txt",
-      sources: "ruby-1.2.3.x86_64_linux_optin.lgpl-sources.tar.gz",
+      sources: "ruby-1.2.3.x86_64_linux_optin.sources.tar.gz",
     }, opt_in.assets(version: "1.2.3"))
     assert_equal opt_in.assets.fetch(:archive), File.basename(opt_in.archive_path)
     assert_equal ["ruby-x86_64_linux_optin", "ruby-x86_64_linux"], [opt_in.top, default.top]
@@ -316,19 +316,19 @@ class RubyBuilderTest < Minitest::Test
 
     assert_equal 60, assets.size
     assert_equal assets.sort, assets
-    refute_includes assets, "#{ruby}.arm64_linux.lgpl-sources.tar.gz"
-    %w[x86_64_windows x86_64_windows_optin arm64_windows arm64_windows_optin].each { |word| assert_includes assets, "#{ruby}.#{word}.lgpl-sources.tar.gz" }
-    refute_includes assets, "#{ruby}.x86_64_linux_musl.lgpl-sources.tar.gz"
-    refute_includes assets, "#{ruby}.macos.lgpl-sources.tar.gz"
+    refute_includes assets, "#{ruby}.arm64_linux.sources.tar.gz"
+    %w[x86_64_windows x86_64_windows_optin arm64_windows arm64_windows_optin].each { |word| assert_includes assets, "#{ruby}.#{word}.sources.tar.gz" }
+    refute_includes assets, "#{ruby}.x86_64_linux_musl.sources.tar.gz"
+    refute_includes assets, "#{ruby}.macos.sources.tar.gz"
     assert_includes assets, "#{ruby}.macos.spdx.json"
     %w[x86_64_linux arm64_linux].each do |word|
       assert_includes assets, "#{ruby}.#{word}_optin.tar.gz"
-      assert_includes assets, "#{ruby}.#{word}_optin.lgpl-sources.tar.gz"
+      assert_includes assets, "#{ruby}.#{word}_optin.sources.tar.gz"
     end
     assert_includes assets, "#{ruby}.x86_64_linux_musl_optin.tar.gz"
     assert_includes assets, "#{ruby}.x86_64_windows_optin.notices.txt"
     assert_includes assets, "#{ruby}.android_optin.spdx.json"
-    refute_includes assets, "#{ruby}.macos_optin.lgpl-sources.tar.gz"
+    refute_includes assets, "#{ruby}.macos_optin.sources.tar.gz"
   end
 
   # Every platform's opt-in ruby is published beside its default ruby,
@@ -426,9 +426,9 @@ class RubyBuilderTest < Minitest::Test
       notices = File.read(File.join(stage, "notices/NOTICES.txt"))
       libxcrypt = YAML.safe_load_file(File.expand_path("../inputs/sources.yml", __dir__)).dig("libxcrypt", "version")
       assert_includes notices, "libxcrypt, which backs String#crypt\n  Version: #{libxcrypt}\n  License: LGPL-2.1-or-later"
-      assert_includes notices, "/releases/download/TAG/ruby-#{opt_in.ruby_version}.x86_64_linux_optin.lgpl-sources.tar.gz"
+      assert_includes notices, "/releases/download/TAG/ruby-#{opt_in.ruby_version}.x86_64_linux_optin.sources.tar.gz"
       assert_includes notices, "=== libxcrypt/COPYING.LIB"
-      refute_includes notices, ".x86_64_linux.lgpl-sources.tar.gz"
+      refute_includes notices, ".x86_64_linux.sources.tar.gz"
       assert_equal "ruby-x86_64_linux_optin", JSON.parse(File.read(File.join(stage, "notices/sbom.spdx.json"))).fetch("name")
     end
   end

@@ -17,7 +17,7 @@ class RubyBuilder
     # glibc's strchr keeps its argument's const (glibc 2.43): its
     # crypt-sm3-yescrypt.c and crypt-gost-yescrypt.c assign that result
     # to a char *, which libxcrypt fixed after 4.5.2, in commit
-    # 174c24d6e8. The LGPL source bundle
+    # 174c24d6e8. The source bundle
     # (tasks/license_audit/source_bundle.rb) prints these options as the
     # way the ruby's copy was built.
     LIBXCRYPT_CONFIGURE = %w[

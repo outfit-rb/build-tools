@@ -42,14 +42,14 @@ module ReleaseName
 
   # The file names of what a release publishes for +platform+'s ruby of
   # Ruby +version+, by kind: the ruby's archive, its SPDX SBOM, its
-  # NOTICES, and the source bundle of its LGPL libraries.
+  # NOTICES, and the bundle of the sources its licenses ask for.
   def self.assets(version, platform, opt_in: false)
     base = "ruby-#{version}.#{platform(platform, opt_in:)}"
     {
       archive: "#{base}.tar.gz",
       sbom: "#{base}.spdx.json",
       notices: "#{base}.notices.txt",
-      sources: "#{base}.lgpl-sources.tar.gz",
+      sources: "#{base}.sources.tar.gz",
     }
   end
 

@@ -657,7 +657,7 @@ class LicenseAuditTest < Minitest::Test
     assert_includes text, "in this archive, in\n\n  notices/sources/libxcrypt/\n"
     assert_includes text, "=== libxcrypt/COPYING.LIB"
     refute_includes text, "This app"
-    refute_includes text, "lgpl-sources.tar.gz"
+    refute_includes text, "sources.tar.gz"
     assert_equal %w[libxcrypt], Dir.children(File.join(@tree, "notices/sources"))
   end
 
@@ -963,7 +963,7 @@ class LicenseAuditTest < Minitest::Test
       copied = bundle.write(File.join(folder, "copied"), version: "0.0.0", ruby: @tree)
       pinned = bundle.write(File.join(folder, "pinned"), version: "0.0.0")
       tops = { copied => "copied", pinned => "pinned" }.map do |path, name|
-        File.join(Outfit::Archive.unpack(path, into: File.join(folder, "unpacked-#{name}")), "ruby-x86_64_linux-lgpl-sources")
+        File.join(Outfit::Archive.unpack(path, into: File.join(folder, "unpacked-#{name}")), "ruby-x86_64_linux-sources")
       end
 
       assert_empty bundle.components
@@ -1002,7 +1002,7 @@ class LicenseAuditTest < Minitest::Test
     assert_includes sbom.fetch("files").map { |file| file.fetch("fileName") }, "./notices/sources/ruby/win32/win32.c"
     assert_includes published, "The code of Ruby's win32/win32.c, include/ruby/win32.h is licensed under\nGPL-1.0-or-later OR Artistic-1.0-Perl."
     assert_includes published, "in\n\n  notices/sources/ruby/\n"
-    assert_includes published, "\n  #{ORIGIN.repository}/releases/download/TAG/ruby-0.0.0.x86_64_linux_optin.lgpl-sources.tar.gz\n"
+    assert_includes published, "\n  #{ORIGIN.repository}/releases/download/TAG/ruby-0.0.0.x86_64_linux_optin.sources.tar.gz\n"
     assert Outfit::LicensePolicy.allowed?(CARRIED.fetch("license"), opt_in: false)
     archived = LicenseAudit::Notices.new(report, origin: ORIGIN, map: run.map, version: "0.0.0", legal: LEGAL, archive: true).text
     assert_includes archived, "is in\nthis archive, in\n\n  notices/sources/ruby/\n\nwhich whoever passes this archive on passes on with it, as long as they\nkeep its notices/ folder whole.\n"
@@ -1321,7 +1321,7 @@ class LicenseAuditTest < Minitest::Test
 
     assert_includes text, "LIBRARIES UNDER THE GNU LESSER GENERAL PUBLIC LICENSE"
     assert_includes text, "  lib/libcrypt.so.2"
-    assert_includes text, "#{ORIGIN.repository}/releases/download/TAG/ruby-#{audit_run.ruby_version}.x86_64_linux_optin.lgpl-sources.tar.gz"
+    assert_includes text, "#{ORIGIN.repository}/releases/download/TAG/ruby-#{audit_run.ruby_version}.x86_64_linux_optin.sources.tar.gz"
     assert_includes text, "=== libxcrypt/COPYING.LIB"
     refute_includes text, "AGPL"
     assert_includes text, "License text: lib/ruby/gems/4.1.0+5/gems/csv-3.3.5/LICENSE.txt"
@@ -1400,7 +1400,7 @@ class LicenseAuditTest < Minitest::Test
     assert_equal "https://github.com/outfit-rb/builds-dev/releases", origin.releases
     assert_equal "https://github.com/outfit-rb/builds-dev/releases", ruby.fetch("downloadLocation")
     assert_match %r{\Ahttps://github.com/outfit-rb/builds-dev/spdx/#{Regexp.escape(ruby.fetch('name'))}-45fde2e-\h{16}\z}, sbom.fetch("documentNamespace")
-    assert_includes text, "https://github.com/outfit-rb/builds-dev/releases/download/TAG/ruby-#{audit_run.ruby_version}.x86_64_linux_optin.lgpl-sources.tar.gz"
+    assert_includes text, "https://github.com/outfit-rb/builds-dev/releases/download/TAG/ruby-#{audit_run.ruby_version}.x86_64_linux_optin.sources.tar.gz"
     refute_includes text, "outfit-rb/builds/"
     assert_equal "#{LicenseAudit::Origin::OUTFIT}/releases", LicenseAudit.origin(env: { "OUTFIT_COMMIT" => "5d14416a" }).releases
   end
@@ -1424,10 +1424,10 @@ class LicenseAuditTest < Minitest::Test
     Dir.mktmpdir do |directory|
       path = linux_bundle(directory).write(directory, version: "0.0.0")
 
-      assert_equal "ruby-0.0.0.x86_64_linux_optin.lgpl-sources.tar.gz", File.basename(path)
+      assert_equal "ruby-0.0.0.x86_64_linux_optin.sources.tar.gz", File.basename(path)
       unpacked = Outfit::Archive.unpack(path, into: File.join(directory, "unpacked"))
-      assert_equal ["ruby-x86_64_linux_optin-lgpl-sources"], Dir.children(unpacked)
-      readme = File.read(File.join(unpacked, "ruby-x86_64_linux_optin-lgpl-sources", "README.txt"))
+      assert_equal ["ruby-x86_64_linux_optin-sources"], Dir.children(unpacked)
+      readme = File.read(File.join(unpacked, "ruby-x86_64_linux_optin-sources", "README.txt"))
       assert_includes readme, "Outfit's\nx86_64-linux opt-in ruby ships"
     end
   end
@@ -1442,10 +1442,10 @@ class LicenseAuditTest < Minitest::Test
       arguments = ["--platform", "x86_64-linux", "--opt-in", "--sources", File.join(directory, "bundles"), "--version", "0.0.0"]
 
       assert_equal 0, LicenseAudit::CLI.new(arguments, out:, pins: File.join(directory, "sources.yml"), downloads: File.join(directory, "downloads")).call
-      path = File.join(directory, "bundles", "ruby-0.0.0.x86_64_linux_optin.lgpl-sources.tar.gz")
+      path = File.join(directory, "bundles", "ruby-0.0.0.x86_64_linux_optin.sources.tar.gz")
       assert_equal "Wrote #{path}\n", out.string
       unpacked = Outfit::Archive.unpack(path, into: File.join(directory, "unpacked"))
-      assert_equal "pretend libxcrypt-4.5.2.tar.xz", File.read(File.join(unpacked, "ruby-x86_64_linux_optin-lgpl-sources", "libxcrypt", "libxcrypt-4.5.2.tar.xz"))
+      assert_equal "pretend libxcrypt-4.5.2.tar.xz", File.read(File.join(unpacked, "ruby-x86_64_linux_optin-sources", "libxcrypt", "libxcrypt-4.5.2.tar.xz"))
     end
   end
 
@@ -1459,7 +1459,7 @@ class LicenseAuditTest < Minitest::Test
       arguments = ["--platform", "x86_64-linux", "--opt-in", "--sources", File.join(directory, "bundles")]
 
       assert_equal 0, LicenseAudit::CLI.new(arguments, out: StringIO.new, pins:, downloads: File.join(directory, "downloads")).call
-      assert_equal ["ruby-4.1.0-test.x86_64_linux_optin.lgpl-sources.tar.gz"], Dir.children(File.join(directory, "bundles"))
+      assert_equal ["ruby-4.1.0-test.x86_64_linux_optin.sources.tar.gz"], Dir.children(File.join(directory, "bundles"))
     end
   end
 
@@ -1497,7 +1497,7 @@ class LicenseAuditTest < Minitest::Test
     text = LicenseAudit::Notices.new(report, origin: ORIGIN, map: run.map, version: run.ruby_version, legal: LEGAL).text
     lgpl = text[/^LIBRARIES UNDER THE GNU LESSER.*?(?=^LICENSE TEXTS)/m].to_s
     assert_includes lgpl, "in this ruby, in\n\n  notices/sources/libxcrypt/\n"
-    assert_includes lgpl, "\n  #{ORIGIN.repository}/releases/download/TAG/ruby-#{run.ruby_version}.x86_64_linux_optin.lgpl-sources.tar.gz\n"
+    assert_includes lgpl, "\n  #{ORIGIN.repository}/releases/download/TAG/ruby-#{run.ruby_version}.x86_64_linux_optin.sources.tar.gz\n"
     refute_includes lgpl, "  notices/sources/libxcrypt/BUILD.txt"
   end
 
@@ -1569,7 +1569,7 @@ class LicenseAuditTest < Minitest::Test
     Dir.mktmpdir do |directory|
       bundle = linux_bundle(directory)
       path = bundle.write(directory, version: "0.0.0")
-      top = File.join(Outfit::Archive.unpack(path, into: File.join(directory, "unpacked")), "ruby-x86_64_linux_optin-lgpl-sources")
+      top = File.join(Outfit::Archive.unpack(path, into: File.join(directory, "unpacked")), "ruby-x86_64_linux_optin-sources")
       runtime = File.join(directory, "runtime")
       bundle.copy_into(runtime)
       assert_equal Dir.glob("**/*", base: top).sort - ["README.txt"], Dir.glob("**/*", base: File.join(runtime, "notices/sources")).sort
@@ -1630,7 +1630,7 @@ class LicenseAuditTest < Minitest::Test
       bundle.copy_into(ruby, relink:)
       folder = File.join(ruby, "notices/sources/glibc")
       path = bundle.write(directory, version: "0.0.0", ruby:)
-      top = File.join(Outfit::Archive.unpack(path, into: File.join(directory, "unpacked")), "ruby-arm64_linux_optin-lgpl-sources")
+      top = File.join(Outfit::Archive.unpack(path, into: File.join(directory, "unpacked")), "ruby-arm64_linux_optin-sources")
 
       assert_equal "object code", File.read(File.join(folder, "relink/bin/ruby/main.o"))
       assert_equal "pretend glibc", File.read(File.join(folder, "glibc-2.28-1.src.rpm"))
@@ -1651,9 +1651,9 @@ class LicenseAuditTest < Minitest::Test
       ruby = File.join(directory, "ruby")
       bundle.copy_into(ruby, relink:)
       path = bundle.write(directory, version: "0.0.0", ruby:)
-      top = File.join(Outfit::Archive.unpack(path, into: File.join(directory, "unpacked")), "ruby-arm64_linux-lgpl-sources")
+      top = File.join(Outfit::Archive.unpack(path, into: File.join(directory, "unpacked")), "ruby-arm64_linux-sources")
 
-      assert_equal "ruby-0.0.0.arm64_linux.lgpl-sources.tar.gz", File.basename(path)
+      assert_equal "ruby-0.0.0.arm64_linux.sources.tar.gz", File.basename(path)
       assert_includes File.read(File.join(ruby, "notices/sources/glibc/BUILD.txt")), "bin/ruby in Outfit's aarch64-linux ruby holds glibc's start code,\nsysdeps/aarch64/start.S"
       assert_includes File.read(File.join(top, "README.txt")), "Outfit's\naarch64-linux ruby ships under a license"
     end
@@ -2272,7 +2272,7 @@ class LicenseAuditTest < Minitest::Test
     published = notices_for(audit_with([OFFER])).text
 
     assert_includes published, "SOURCE THAT OUTFIT PUBLISHES\n\nFiles under the GPL, version 3.0, is licensed under\nZlib AND GPL-2.0-or-later. It ships as tools/offer/.\n"
-    assert_includes published, "#{ORIGIN.releases}/download/TAG/ruby-0.0.0.x86_64_linux_optin.lgpl-sources.tar.gz\n"
+    assert_includes published, "#{ORIGIN.releases}/download/TAG/ruby-0.0.0.x86_64_linux_optin.sources.tar.gz\n"
     assert_includes published, "and its authors publish it at https://example.com/offer.\n"
     refute_includes notices_for.text, "SOURCE THAT OUTFIT PUBLISHES"
   end

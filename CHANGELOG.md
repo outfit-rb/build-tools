@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** the files of a release that `rubies.yml` makes hold a ruby's bundle of sources as `ruby-VERSION.WORD.sources.tar.gz`, which `ruby-VERSION.WORD.lgpl-sources.tar.gz` named before, and the bundle's top folder is `ruby-WORD-sources`, not `ruby-WORD-lgpl-sources`. The bundle holds the source of code under other licenses than the LGPL too, such as the files of Ruby's source under `GPL-1.0-or-later OR Artistic-1.0-Perl` in each Windows ruby. The notices and SBOM of each ruby give the new name. A caller or a reader that downloads the bundle by its old name has to use the new one, and a caller's docs that name the old one change, as `docs.yml` changes them when its docs show the newest release.
+
 ## [0.18.0] - 2026-12-13
 
 ### Changed

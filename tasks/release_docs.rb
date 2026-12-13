@@ -180,7 +180,7 @@ class ReleaseDocs
   # Facts, which answers it. A place whose answer is nil stays as it is.
   module Rules
     # A file a release publishes (ReleaseName.assets).
-    FILE = /ruby-(?<version>\d+\.\d+\.\d+(?:-[0-9a-z]+)?)\.(?<word>#{WORDS})(?<extension>\.tar\.gz|\.notices\.txt|\.spdx\.json|\.lgpl-sources\.tar\.gz)\b/
+    FILE = /ruby-(?<version>\d+\.\d+\.\d+(?:-[0-9a-z]+)?)\.(?<word>#{WORDS})(?<extension>\.tar\.gz|\.notices\.txt|\.spdx\.json|\.sources\.tar\.gz)\b/
 
     # A URL of a file of a repository's release, by the release's tag.
     TAG = %r{(?<=github\.com/)(?<repository>[\w.-]+/[\w.-]+)/releases/download/(?<tag>[^/\s]+)/}

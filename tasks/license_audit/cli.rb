@@ -18,7 +18,7 @@ class LicenseAudit
   # The first audits the tree, prints what it found, writes the SBOM and
   # NOTICES into --out (and with --write into the tree's notices/), and
   # exits 1 on any violation, or, with --expect, on any difference from
-  # the violations that file lists. The second writes the platform's LGPL
+  # the violations that file lists. The second writes the platform's
   # source bundle into DIR: with --tree, the tree's notices/sources/, and
   # without, the sources the pins name, which a ruby that holds LGPL code
   # linked into a program can't do without (SourceBundle#write). With

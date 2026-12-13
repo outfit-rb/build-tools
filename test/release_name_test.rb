@@ -14,7 +14,7 @@ class ReleaseNameTest < Minitest::Test
       archive: "ruby-4.1.0.x86_64_linux.tar.gz",
       sbom: "ruby-4.1.0.x86_64_linux.spdx.json",
       notices: "ruby-4.1.0.x86_64_linux.notices.txt",
-      sources: "ruby-4.1.0.x86_64_linux.lgpl-sources.tar.gz",
+      sources: "ruby-4.1.0.x86_64_linux.sources.tar.gz",
     }, ReleaseName.assets("4.1.0", "x86_64-linux"))
     assert_equal "ruby-4.1.0.macos.tar.gz", ReleaseName.assets("4.1.0", "arm64-darwin").fetch(:archive)
     assert_equal "ruby-4.1.0.arm64_linux.tar.gz", ReleaseName.assets("4.1.0", "aarch64-linux").fetch(:archive)

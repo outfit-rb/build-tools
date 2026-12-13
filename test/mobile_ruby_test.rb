@@ -150,7 +150,7 @@ class MobileRubyTest < Minitest::Test
       assert_includes assets, "#{ruby}.tar.gz"
       assert_includes assets, "#{ruby}.spdx.json"
       assert_includes assets, "#{ruby}.notices.txt"
-      refute_includes assets, "#{ruby}.lgpl-sources.tar.gz"
+      refute_includes assets, "#{ruby}.sources.tar.gz"
     end
     ios = { archive: "ruby-1.2.3.ios.tar.gz", sbom: "ruby-1.2.3.ios.spdx.json", notices: "ruby-1.2.3.ios.notices.txt" }
     assert_equal ios, RubyBuilder.new(platform: mobile("ios")).assets(version: "1.2.3")
