@@ -984,6 +984,15 @@ class LicenseAuditTest < Minitest::Test
     assert_empty audit_with_legal([ONIGMO, WIN32, BENCHMARKS]).violations.map(&:to_s)
   end
 
+  # A LEGAL in a form the audit can't read fails the audit whole, rather
+  # than each path it no longer finds.
+  def test_a_legal_the_audit_cant_read_fails_the_audit
+    text = "= LEGAL NOTICE INFORMATION\n\nregcomp.c:\n\n  Terms.\n"
+
+    assert_equal ["legal: LEGAL: the audit can't read Ruby's LEGAL: it lists no path in brackets"],
+      audit_with_legal([ONIGMO, WIN32, BENCHMARKS], text:).violations.map(&:to_s)
+  end
+
   # NOTICES.txt carries the text of every license and exception the SBOM
   # names, from the file inputs/licenses.yml's texts gives it; a license
   # with none keeps the ruby from shipping.

@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Changed
+
+- The license audit of every ruby that `rubies.yml` builds fails with one violation, `the audit can't read Ruby's LEGAL`, when the `LEGAL` of the Ruby source the ruby is built from lists no path in brackets, lists paths with no terms after them, or gives terms that refer to a section at its end that it doesn't have, rather than with a violation for each path of the caller's `licenses.yml` that it no longer finds.
+
 ## [0.17.0] - 2026-12-13
 
 ### Added

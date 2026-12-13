@@ -564,9 +564,15 @@ class LicenseAudit
   # brackets. Each must be one that a legal part of the map names, on any
   # platform or as code no ruby holds, so that a Ruby whose LEGAL lists
   # new code fails until a person maps its license; and the map may name
-  # no path LEGAL doesn't list, which would describe another Ruby.
+  # no path LEGAL doesn't list, which would describe another Ruby. A
+  # LEGAL the audit can't read (Legal#unreadable) fails whole, since its
+  # paths and terms may be other than they read.
   private def check_legal
-    listed = Legal.new(@legal).paths
+    legal = Legal.new(@legal)
+    reason = legal.unreadable
+    return violate("legal", "LEGAL", "the audit can't read Ruby's LEGAL: #{reason}") if reason
+
+    listed = legal.paths
     named = @map.fetch("components").flat_map { |entry| entry.fetch("legal", []).flat_map { |part| part.fetch("paths") } }.uniq
     (listed - named).each { |path| violate("legal", "LEGAL", "Ruby's LEGAL lists #{path}, which no entry's legal in inputs/licenses.yml names") }
     (named - listed).each { |path| violate("legal", "LEGAL", "an entry's legal in inputs/licenses.yml names #{path}, which Ruby's LEGAL doesn't list") }

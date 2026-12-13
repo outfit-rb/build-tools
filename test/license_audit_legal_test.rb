@@ -59,4 +59,17 @@ class LicenseAuditLegalTest < Minitest::Test
     assert_equal ["a.c"], legal.paths
     assert_equal 2, legal.entries.size
   end
+
+  # LEGAL is readable in the form it has had since 2020, and not once
+  # its paths aren't in brackets, as before 2020, once paths come with
+  # no terms, or once terms refer to a section it doesn't have.
+  def test_legal_is_unreadable_once_its_form_changes
+    assert_nil LicenseAudit::Legal.new(LEGAL).unreadable
+
+    before = "= LEGAL NOTICE INFORMATION\n\nregex.c:\n\n  Onigmo (Oniguruma-mod) LICENSE\n"
+    assert_equal "it lists no path in brackets", LicenseAudit::Legal.new(before).unreadable
+    assert_equal "ext/a.c, ext/b.c come with no terms", LicenseAudit::Legal.new("[ext/a.c]\n\n[ext/b.c]\n\n== MIT License\n").unreadable
+    renamed = LEGAL.sub("== MIT License", "== The MIT License").sub("{MIT License}[rdoc-ref:@MIT+License]", "{MIT}[rdoc-label:label-MIT+License]")
+    assert_equal "its terms refer to the section MIT License, which it doesn't have", LicenseAudit::Legal.new(renamed).unreadable
+  end
 end
