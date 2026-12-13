@@ -17,8 +17,6 @@ require "stringio"
 # and checked against the real inputs/licenses.yml. CI runs it against
 # the four real rubies and the whole trees they come from.
 class LicenseAuditTest < Minitest::Test
-  parallelize_me!
-
   # The Rust and the OpenSSL that Outfit's build of Ruby, which the glibc
   # Linux rubies take, compiles in.
   RUST = LicenseEvidence.of("rust-std-macos-linux")
