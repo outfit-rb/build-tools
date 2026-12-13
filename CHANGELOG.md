@@ -21,6 +21,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-13
+
 ### Changed
 
 - **Breaking:** the files of a release that `rubies.yml` makes hold a ruby's bundle of sources as `ruby-VERSION.WORD.sources.tar.gz`, which `ruby-VERSION.WORD.lgpl-sources.tar.gz` named before, and the bundle's top folder is `ruby-WORD-sources`, not `ruby-WORD-lgpl-sources`. The bundle holds the source of code under other licenses than the LGPL too, such as the files of Ruby's source under `GPL-1.0-or-later OR Artistic-1.0-Perl` in each Windows ruby. The notices and SBOM of each ruby give the new name. A caller or a reader that downloads the bundle by its old name has to use the new one, and a caller's docs that name the old one change, as `docs.yml` changes them when its docs show the newest release.
@@ -442,7 +444,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.19.0
 [0.18.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.18.0
 [0.17.8]: https://github.com/outfit-rb/build-tools/releases/tag/v0.17.8
 [0.17.7]: https://github.com/outfit-rb/build-tools/releases/tag/v0.17.7
