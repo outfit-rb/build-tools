@@ -264,8 +264,9 @@ class RubyBuilder
   # (RubyArchive), audited and described as that.
   def license(stage, readers: LicenseAudit.readers, archive: false)
     origin = LicenseAudit.origin
-    legal = RubySource.legal(fetch_pin(sources.fetch("ruby")))
-    audit = LicenseAudit.new(platform: platform.name, tree: stage, outfit: origin.commit, readers:, archive:, opt_in: @opt_in, legal:)
+    source = fetch_pin(sources.fetch("ruby"))
+    legal = RubySource.legal(source)
+    audit = LicenseAudit.new(platform: platform.name, tree: stage, outfit: origin.commit, readers:, archive:, opt_in: @opt_in, legal:, source:)
     report = audit.call
     notices = LicenseAudit::Notices.new(report, origin:, map: audit.map, version: audit.ruby_version, legal:, archive:)
     problems = LicenseAudit.problems(report, notices)

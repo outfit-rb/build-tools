@@ -913,9 +913,18 @@ class LicenseAuditTest < Minitest::Test
     "#{@tree}-licenses.yml".tap { |path| File.write(path, YAML.dump(map)) }
   end
 
-  def audit_with_legal(legal, opt_in: true, text: nil)
+  def audit_with_legal(legal, opt_in: true, text: nil, source: nil)
     LicenseAudit.new(platform: "x86_64-linux", tree: @tree, map: map_with_legal(legal), outfit: "0.0.0", opt_in:, readers: TestReaders.all,
-      legal: text).call
+      legal: text, source:).call
+  end
+
+  # The audit of a ruby built from a tarball of Ruby's source holding
+  # +files+, by path, whose LEGAL is +text+, with +legal+ as the map's.
+  def audit_with_source(legal, text, files, opt_in: true)
+    Dir.mktmpdir do |folder|
+      RubySourceTarball.write(folder, files.merge("LEGAL" => text))
+      audit_with_legal(legal, opt_in:, text:, source: File.join(folder, "ruby.tar.gz"))
+    end
   end
 
   ONIGMO = { "paths" => ["regcomp.c", "regexec.c"], "license" => "BSD-2-Clause", "compiled_into" => ["library"] }.freeze
@@ -1008,6 +1017,20 @@ class LicenseAuditTest < Minitest::Test
     assert_equal %w[ccan/new/new.h lib/new/icons], audit_with_legal([cc0, credit], text:).unmapped.map(&:path)
     assert_equal ["legal: LEGAL: Ruby's LEGAL lists lib/new/icons, which no entry's legal in inputs/licenses.yml names, under terms no path it names comes with"],
       audit_with_legal([cc0, { "paths" => ["lib/rdoc/icons"], "why" => "Not in a ruby." }], text:).violations.map(&:to_s)
+  end
+
+  # The map may name a path LEGAL no longer lists once Ruby's source no
+  # longer holds it, as when Ruby moves code, and lists it for a person
+  # to drop; while the source holds it, it could be under any terms.
+  def test_the_map_names_a_path_legal_drops_only_once_rubys_source_drops_it
+    text = "= LEGAL\n\n[regcomp.c]\n[win32/win32.c]\n\n  Terms.\n\n[benchmark/so_array.rb]\n\n  Unclear.\n"
+    moved = audit_with_source([ONIGMO, WIN32, BENCHMARKS], text, { "regcomp.c" => "regcomp\n", "regexec/regexec.c" => "regexec\n" })
+
+    assert_empty moved.violations.map(&:to_s)
+    assert_equal [LicenseAudit::LegalMap::Dropped.new(path: "regexec.c")], moved.unmapped
+    assert_equal "inputs/licenses.yml's legal names regexec.c, which Ruby's LEGAL no longer lists and Ruby's source no longer holds", moved.unmapped.first.to_s
+    assert_equal ["legal: LEGAL: an entry's legal in inputs/licenses.yml names regexec.c, which Ruby's LEGAL doesn't list, and Ruby's source holds"],
+      audit_with_source([ONIGMO, WIN32, BENCHMARKS], text, { "regexec.c" => "regexec\n" }).violations.map(&:to_s)
   end
 
   # A LEGAL in a form the audit can't read fails the audit whole, rather

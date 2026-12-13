@@ -32,4 +32,29 @@ module RubySource
   def self.legal(path)
     read(path, ["LEGAL"]).fetch("LEGAL") { raise Error, "#{path} holds no LEGAL" }.force_encoding(Encoding::UTF_8)
   end
+
+  # The tarball at +path+, whose files the license audit looks up by the
+  # paths Ruby's LEGAL lists.
+  class Tarball
+    attr_reader :path
+
+    def initialize(path)
+      @path = path
+    end
+
+    # The files the tarball holds, by their paths under the top folder.
+    def names
+      @names ||= Zlib::GzipReader.open(path) do |gz|
+        Gem::Package::TarReader.new(gz).each.select(&:file?).map { |entry| entry.full_name.sub(%r{\A[^/]+/}, "") }
+      end
+    end
+
+    # The files of the tarball that +listed+, a path as Ruby's LEGAL lists
+    # it, names: that file, each file under that folder, or each file its
+    # glob matches. LEGAL writes an @ as \@, as RDoc reads it.
+    def listed(listed)
+      path = listed.gsub("\\@", "@")
+      names.select { |name| name == path || name.start_with?("#{path}/") || (path.include?("*") && File.fnmatch(path, name)) }
+    end
+  end
 end

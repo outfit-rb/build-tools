@@ -18,6 +18,14 @@ class LicenseAudit
       end
     end
 
+    # A path the map names that LEGAL no longer lists, and Ruby's source
+    # no longer holds, as when Ruby moves code to another path.
+    Dropped = Data.define(:path) do
+      def to_s
+        "inputs/licenses.yml's legal names #{path}, which Ruby's LEGAL no longer lists and Ruby's source no longer holds"
+      end
+    end
+
     # +legal+ is Ruby's LEGAL; +map+ is the license map, parsed.
     def initialize(legal, map)
       @legal = legal

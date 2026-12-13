@@ -26,4 +26,20 @@ class RubySourceTest < Minitest::Test
       assert_includes error.message, "holds no LEGAL"
     end
   end
+
+  # A path Ruby's LEGAL lists names a file, every file under a folder,
+  # or every file a glob matches, with LEGAL's \\@ for an @.
+  def test_the_tarballs_files_are_found_by_the_paths_legal_lists
+    Dir.mktmpdir do |folder|
+      files = %w[regcomp.c coroutine/amd64/Context.S coroutine/arm64/Context.S tool/lib/test/unit.rb enc/trans/JIS/JISX0208@1990%UCS.src coroutines.c]
+      RubySourceTarball.write(folder, files.to_h { |name| [name, "#{name}\n"] })
+      tarball = RubySource::Tarball.new(File.join(folder, "ruby.tar.gz"))
+
+      assert_equal %w[regcomp.c], tarball.listed("regcomp.c")
+      assert_equal %w[coroutine/amd64/Context.S coroutine/arm64/Context.S], tarball.listed("coroutine")
+      assert_equal %w[tool/lib/test/unit.rb], tarball.listed("tool/lib/test/*")
+      assert_equal %w[enc/trans/JIS/JISX0208@1990%UCS.src], tarball.listed("enc/trans/JIS/JISX0208\\@1990%UCS.src")
+      assert_empty tarball.listed("lib/rubygems/vendor/molinillo")
+    end
+  end
 end

@@ -11,6 +11,7 @@ require "stringio"
 require "yaml"
 require "zlib"
 require_relative "release_name"
+require_relative "ruby_source"
 require_relative "../patches/lib/series"
 require_relative "../lib/outfit/license_policy"
 require_relative "../lib/outfit/platform"
@@ -84,17 +85,20 @@ class LicenseAudit
   # inputs/licenses.yml whose version is {outfit}: by default the commit
   # of LicenseAudit.origin. +legal+ is the text of Ruby's LEGAL in the
   # source the ruby is built from, every path of which the map's legal
-  # parts must name (#check_legal). +patches+ is the folder of Outfit's
+  # parts must name (#check_legal), and +source+ the path of the tarball
+  # of that source, whose files tell the code LEGAL lists from code it has
+  # dropped. +patches+ is the folder of Outfit's
   # patches, whose series for +platform+ the ruby's build applied, and
   # +root+ the folder of the code that builds it (BUILD_CODE)
   # (#snippets).
   def initialize(platform:, tree:, map: MAP, sources: SOURCES, outfit: nil, readers: LicenseAudit.readers, archive: false, opt_in: false, legal: nil,
-    patches: PATCHES, root: ROOT
+    source: nil, patches: PATCHES, root: ROOT
   )
     @platform = platform
     @patches = patches
     @root = root
     @legal = legal
+    @source = source && RubySource::Tarball.new(source)
     @archive = archive
     @opt_in = opt_in
     @readers = readers
@@ -566,9 +570,12 @@ class LicenseAudit
   # map gives a license for another path (LegalMap#recognize), under a
   # license the policy allows for a part of this ruby (Policy.refusal),
   # so that a Ruby whose LEGAL lists new code under other terms fails
-  # until a person maps its license. Returns the Recognized of each path
-  # the map doesn't name, for a person to map. The map may name no path
-  # LEGAL doesn't list, which would describe another Ruby. A LEGAL the
+  # until a person maps its license. The map may name a path LEGAL
+  # doesn't list only when Ruby's source (+source+) no longer holds it,
+  # as when Ruby moves code; a path LEGAL stops listing while the source
+  # still holds it could be under any terms. Returns, for a person to
+  # map, the Recognized of each path the map doesn't name, and the
+  # Dropped of each path LEGAL and the source no longer hold. A LEGAL the
   # audit can't read (Legal#unreadable) fails whole, since its paths and
   # terms may be other than they read.
   private def check_legal
@@ -583,8 +590,12 @@ class LicenseAudit
       refusal = Policy.refusal(found.license, opt_in:)
       refusal ? violate("policy", "LEGAL", "#{found}, and the policy #{refusal}") : found
     end
-    (mapped.named - legal.paths).each { |path| violate("legal", "LEGAL", "an entry's legal in inputs/licenses.yml names #{path}, which Ruby's LEGAL doesn't list") }
-    recognized
+    dropped = (mapped.named - legal.paths).filter_map do |path|
+      next LegalMap::Dropped.new(path:) if @source&.listed(path)&.empty?
+
+      violate("legal", "LEGAL", "an entry's legal in inputs/licenses.yml names #{path}, which Ruby's LEGAL doesn't list#{", and Ruby's source holds" if @source}")
+    end
+    recognized + dropped
   end
 
   private def violate(rule, path, message)
