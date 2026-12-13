@@ -20,6 +20,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-13
+
 ### Fixed
 
 - The SBOM of each macOS and glibc Linux ruby that `rubies.yml` builds gives its `lib/libcrypto.a` jdx/ruby's BSD-2-Clause beside OpenSSL's Apache-2.0, since the OpenSSL compiled into that file holds the lookup of CA certificates that outfit-rb/patches' `openssl/3.5/system-default-cert-paths.patch` adapted from jdx/ruby. A caller's `licenses.yml` lists `"{prefix}lib/libcrypto.a"` among the `embedded` files of its entry `jdx-ruby-certificates`, as this repository's does.
@@ -349,7 +351,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.16.1...HEAD
+[0.16.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.16.1
 [0.16.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.16.0
 [0.15.4]: https://github.com/outfit-rb/build-tools/releases/tag/v0.15.4
 [0.15.3]: https://github.com/outfit-rb/build-tools/releases/tag/v0.15.3
