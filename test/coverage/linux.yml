@@ -139,8 +139,8 @@ tasks/license_audit.rb:
     percent: 100.0
     missed: 0
   branches:
-    percent: 99.07
-    missed: 1
+    percent: 100.0
+    missed: 0
 tasks/license_audit/cli.rb:
   lines:
     percent: 100.0
@@ -234,39 +234,39 @@ tasks/llvm_tools.rb:
     missed: 0
 tasks/patches_pin.rb:
   lines:
-    percent: 73.25
-    missed: 23
+    percent: 76.74
+    missed: 20
   branches:
-    percent: 60.52
-    missed: 15
+    percent: 63.15
+    missed: 14
 tasks/pin_check.rb:
   lines:
-    percent: 68.96
-    missed: 18
+    percent: 77.58
+    missed: 13
   branches:
-    percent: 59.09
-    missed: 9
+    percent: 68.18
+    missed: 7
 tasks/pin_hold.rb:
   lines:
-    percent: 85.96
-    missed: 8
+    percent: 98.24
+    missed: 1
   branches:
-    percent: 62.5
-    missed: 9
+    percent: 87.5
+    missed: 3
 tasks/pin_move.rb:
   lines:
-    percent: 93.49
-    missed: 16
+    percent: 96.34
+    missed: 9
   branches:
-    percent: 82.97
-    missed: 16
+    percent: 85.1
+    missed: 14
 tasks/pin_watch.rb:
   lines:
-    percent: 88.92
-    missed: 33
+    percent: 91.94
+    missed: 24
   branches:
-    percent: 84.72
-    missed: 22
+    percent: 87.5
+    missed: 18
 tasks/pin_watch/msys2_set.rb:
   lines:
     percent: 97.67
@@ -293,8 +293,8 @@ tasks/release_files.rb:
     percent: 100.0
     missed: 0
   branches:
-    percent: 87.5
-    missed: 2
+    percent: 93.75
+    missed: 1
 tasks/ruby.rake:
   lines:
     percent: 0.0
@@ -304,18 +304,18 @@ tasks/ruby.rake:
     missed: 2
 tasks/ruby_archive.rb:
   lines:
-    percent: 69.93
-    missed: 43
+    percent: 70.62
+    missed: 42
   branches:
-    percent: 43.1
-    missed: 33
+    percent: 46.55
+    missed: 31
 tasks/ruby_builder.rb:
   lines:
-    percent: 83.48
+    percent: 83.92
     missed: 36
   branches:
-    percent: 65.62
-    missed: 22
+    percent: 68.75
+    missed: 20
 tasks/ruby_builder/android.rb:
   lines:
     percent: 49.64
@@ -458,18 +458,18 @@ tasks/ruby_header.rb:
     missed: 0
 tasks/ruby_issues.rb:
   lines:
-    percent: 88.75
-    missed: 8
+    percent: 91.25
+    missed: 7
   branches:
-    percent: 71.87
+    percent: 78.12
     missed: 7
 tasks/ruby_snapshot.rb:
   lines:
-    percent: 83.58
-    missed: 11
+    percent: 84.61
+    missed: 10
   branches:
-    percent: 81.25
-    missed: 3
+    percent: 93.75
+    missed: 1
 tasks/ruby_spec.rb:
   lines:
     percent: 84.78
@@ -482,8 +482,8 @@ tasks/setup.rb:
     percent: 100.0
     missed: 0
   branches:
-    percent: 96.77
-    missed: 1
+    percent: 100.0
+    missed: 0
 tasks/steep.rake:
   lines:
     percent: 0.0
@@ -500,18 +500,18 @@ tasks/test.rake:
     missed: 6
 tasks/tools_pin.rb:
   lines:
-    percent: 75.0
-    missed: 22
+    percent: 78.4
+    missed: 19
   branches:
-    percent: 55.55
-    missed: 16
+    percent: 58.33
+    missed: 15
 tasks/vulnerability_watch.rb:
   lines:
-    percent: 89.23
-    missed: 21
+    percent: 90.25
+    missed: 19
   branches:
-    percent: 77.94
-    missed: 15
+    percent: 80.88
+    missed: 13
 tasks/vulnerability_watch/released.rb:
   lines:
     percent: 100.0
