@@ -42,6 +42,15 @@ class ShellRecorder
     @finishes
   end
 
+  def wait(pid, seconds)
+    @commands << [:wait, pid, seconds]
+    @finishes
+  end
+
+  def stop(pid)
+    @commands << [:stop, pid]
+  end
+
   # Whether a command began with +words+.
   def ran?(*words)
     @commands.any? { |command| command.first(words.size) == words }

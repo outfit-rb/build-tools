@@ -32,6 +32,10 @@ module RubySpec
       # The platform the Simulator's bundles are for (CFBundleSupportedPlatforms).
       PLATFORM = "iPhoneSimulator"
 
+      # How many of the frames of Ruby's thread a launch that didn't finish
+      # gives, the innermost: those name the call it waits in.
+      FRAMES = 25
+
       # MSpec's configuration for the app (ios.mspec).
       CONFIGURATION = File.join(__dir__, "ios.mspec")
 
@@ -102,20 +106,50 @@ module RubySpec
         File.file?(path) ? File.read(path) : nil
       end
 
-      # The Simulator's log of the app is os_log's, which holds nothing of
-      # Ruby's output.
-      def log
-        nil
-      end
+      # What sample found the app's Ruby doing when its last launch didn't
+      # finish, or nil. The Simulator's own log of the app is os_log's,
+      # which holds nothing of Ruby's output, and an example that holds
+      # Ruby's lock on its VM keeps MSpec's --timeout from naming it, so
+      # the stack of the thread that runs Ruby is what says where it is.
+      attr_reader :log
 
       # Launches the app, and waits for it with simctl, which returns once
-      # the app's process ends.
+      # the app's process ends. An app still running at the deadline is
+      # sampled before it is ended.
       def launch(seconds)
         File.delete(File.join(@folder, "status")) if File.file?(File.join(@folder, "status"))
+        @log = nil
         pid = @shell.start("xcrun", "simctl", "launch", "--console-pty", "--terminate-running-process", @udid, IDENTIFIER)
-        @shell.run("xcrun", "simctl", "terminate", @udid, IDENTIFIER) unless @shell.finish(pid, seconds)
+        unless @shell.wait(pid, seconds)
+          @log = sample
+          @shell.stop(pid)
+          @shell.run("xcrun", "simctl", "terminate", @udid, IDENTIFIER)
+        end
         status = read("status")
         status && Integer(status)
+      end
+
+      # The frames of the thread that runs Ruby in the app's process, as
+      # macOS's sample finds them, innermost last. The simulator's launchd
+      # lists the app's pid; simctl launch writes it only once it ends.
+      private def sample
+        list = @shell.capture("xcrun", "simctl", "spawn", @udid, "launchctl", "list")
+        pid = list[/^(\d+)\t\S+\tUIKitApplication:#{Regexp.escape(IDENTIFIER)}\[/, 1]
+        return "the simulator's launchd listed no process of the app, so sample couldn't read its threads" unless pid
+
+        report = File.join(@work, "sample.txt")
+        @shell.capture("sample", pid, "1", "-file", report)
+        "sample found the thread that runs Ruby in, innermost last:\n#{Simulator.ruby_frames(File.read(report)).last(FRAMES).join("\n")}\n"
+      rescue Shell::Failure => e
+        "the check couldn't read the app's threads: #{e.message}"
+      end
+
+      # The frames, outermost first, of the thread in +report+, sample's
+      # report, that runs Ruby (ruby_run_node), each as sample names it.
+      def self.ruby_frames(report)
+        threads = report.split(/^ {4}\d+ Thread_/).drop(1)
+        thread = threads.find { |each| each.include?(" ruby_run_node ") }.to_s
+        thread.scan(/^ {4}[+!:| ]*\d+ (.+?) {2}\[0x\h+\]$/).flatten.map { |frame| frame.squeeze(" ") }
       end
 
       # The identifier of the runtime of iOS @runtime among those Xcode has.

@@ -55,7 +55,7 @@ class RubySpecSimulatorTest < Minitest::Test
     File.write(path, text)
   end
 
-  def shell(**)
+  def shell(answers: {}, **)
     ShellRecorder.new({
       %w[xcrun --sdk iphonesimulator --show-sdk-path] => "/sdk\n",
       %w[xcrun --sdk iphonesimulator --find clang] => "/xcode/clang\n",
@@ -66,7 +66,7 @@ class RubySpecSimulatorTest < Minitest::Test
       %w[xcrun simctl get_app_container UDID org.setdef.outfit.RubySpec data] => "#{@data}\n",
       # The compiler writes what it was told to.
       %w[/xcode/clang] => -> (command) { File.write(command.last, "") },
-    }, **)
+    }.merge(answers), **)
   end
 
   def simulator(shell, runtime: "24.5")
@@ -147,7 +147,77 @@ class RubySpecSimulatorTest < Minitest::Test
     File.write(File.join(@data, "status"), "0\n")
 
     assert_nil device.launch(60)
+    assert shell.ran?(:stop, 7)
     assert shell.ran?("xcrun", "simctl", "terminate", "UDID", "org.setdef.outfit.RubySpec")
+  end
+
+  # sample's report of an app whose Ruby waits in sleep(3) with the lock
+  # on its VM held, as sample wrote it of the app on the Simulator, with
+  # the frames between ruby_run_node and the C call cut.
+  SAMPLE = <<~REPORT
+    Call graph:
+        107 Thread_233835585   DispatchQueue_1: com.apple.main-thread  (serial)
+        + 107 start  (in dyld) + 6652  [0x1025a9d7c]
+        +   107 main  (in RubySpec) + 184  [0x102508690]
+        +     107 _pthread_join  (in libsystem_pthread.dylib) + 560  [0x1028f073c]
+        107 Thread_233835606
+        + 107 thread_start  (in libsystem_pthread.dylib) + 8  [0x1028e9a6c]
+        +   107 run  (in RubySpec) + 388  [0x1025088dc]
+        +     107 ruby_run_node  (in OutfittedRuby) + 76  [0x102da25ac]
+        +       107 ???  (in OutfittedRuby)  load address 0x102cd8000 + 0xca68c  [0x102da268c]
+        +         107 ???  (in outfittedrubyext.fiddle.bundle)  load address 0x10292c000 + 0x10050  [0x10293c050]
+        +           107 sleep  (in libsystem_c.dylib) + 48  [0x1801b27c8]
+        +             107 __semwait_signal  (in libsystem_kernel.dylib) + 8  [0x1026e7e54]
+        107 Thread_233835609
+        + 107 thread_start  (in libsystem_pthread.dylib) + 8  [0x1028e9a6c]
+
+    Total number in stack (recursive counted multiple, when >=5):
+  REPORT
+
+  # launchctl list in the simulator, as it lists a running app.
+  LAUNCHD = "PID\tStatus\tLabel\n-\t0\tcom.apple.springboard\n4242\t0\tUIKitApplication:org.setdef.outfit.RubySpec[98e7][rb-legacy]\n"
+
+  def hung(sample: -> (command) { File.write(command.last, SAMPLE) }, launchd: LAUNCHD)
+    shell(finishes: false, answers: { %w[sample] => sample, %w[xcrun simctl spawn UDID launchctl list] => launchd })
+  end
+
+  def test_a_launch_that_doesnt_finish_gives_the_frames_of_the_thread_that_runs_ruby_before_its_ended
+    shell = hung
+    device = opened(shell)
+
+    device.launch(60)
+
+    assert_equal "sample found the thread that runs Ruby in, innermost last:\n" \
+      "thread_start (in libsystem_pthread.dylib) + 8\nrun (in RubySpec) + 388\nruby_run_node (in OutfittedRuby) + 76\n" \
+      "??? (in OutfittedRuby) load address 0x102cd8000 + 0xca68c\n??? (in outfittedrubyext.fiddle.bundle) load address 0x10292c000 + 0x10050\n" \
+      "sleep (in libsystem_c.dylib) + 48\n__semwait_signal (in libsystem_kernel.dylib) + 8\n", device.log
+    sample = shell.commands.index { |command| command.first == "sample" }
+    assert_equal ["sample", "4242", "1", "-file", File.join(@root, "work", "sample.txt")], shell.commands[sample]
+    assert_operator sample, :<, shell.commands.index([:stop, 7])
+  end
+
+  def test_a_launch_that_doesnt_finish_says_when_sample_couldnt_read_the_app
+    device = opened(hung(sample: :fail))
+
+    device.launch(60)
+
+    assert_equal "the check couldn't read the app's threads: sample 4242 1 -file #{File.join(@root, 'work', 'sample.txt')} failed", device.log
+  end
+
+  def test_a_launch_that_doesnt_finish_with_no_process_of_the_app_listed_says_so
+    device = opened(hung(launchd: "PID\tStatus\tLabel\n"))
+
+    device.launch(60)
+
+    assert_equal "the simulator's launchd listed no process of the app, so sample couldn't read its threads", device.log
+  end
+
+  def test_a_launch_that_finishes_has_nothing_to_say_of_its_end
+    device = opened
+
+    device.launch(60)
+
+    assert_nil device.log
   end
 
   def test_closing_shuts_the_simulator_down_and_deletes_it
