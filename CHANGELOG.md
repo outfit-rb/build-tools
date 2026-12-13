@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Changed
+
+- The iOS check of `rubies.yml` fails the platform's job when a launch of ruby/spec's `library` runs out of time and ends without results, as it does for every other directory, where 0.17.5 reported such a launch as a warning. The error still gives the example that was starting and the innermost frames of the app's thread that runs Ruby.
+
 ## [0.17.6] - 2026-12-13
 
 ### Fixed

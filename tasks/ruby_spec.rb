@@ -36,9 +36,6 @@ module RubySpec
   # MSpec wrote no results Outfit can read.
   class Error < StandardError; end
 
-  # MSpec's results are empty, or hold no counts.
-  class NoResults < Error; end
-
   # ruby/spec's directories of specs: all of them.
   DIRECTORIES = %w[command_line language core library security optional].freeze
 
@@ -55,14 +52,8 @@ module RubySpec
 
   # What MSpec found in one directory: its counts, the examples that
   # failed or raised, each named for the directory and its description,
-  # and what MSpec said of each, by name; and, for a directory that wrote
-  # no results and is in quarantine (PhoneFailures::QUARANTINED), the
-  # Quarantine.
-  Result = Data.define(:directory, :files, :examples, :failures, :errors, :failed, :messages, :quarantine) do
-    def initialize(quarantine: nil, **fields)
-      super
-    end
-
+  # and what MSpec said of each, by name.
+  Result = Data.define(:directory, :files, :examples, :failures, :errors, :failed, :messages) do
     # The result in +text+, as MSpec's YAML formatter writes it, of the
     # run of +directory+. The formatter writes each exception with
     # String#inspect, which escapes a # before {, $, or @ as \#, an escape
@@ -75,7 +66,7 @@ module RubySpec
       rescue Psych::SyntaxError => e
         raise Error, "MSpec's results for #{directory} are no YAML: #{e.message}"
       end
-      raise NoResults, "MSpec wrote no results for #{directory}" unless data.is_a?(Hash) && data.key?("examples")
+      raise Error, "MSpec wrote no results for #{directory}" unless data.is_a?(Hash) && data.key?("examples")
 
       messages = Array(data["exceptions"]).each_with_object({}) do |exception, found|
         line = exception.lines.map(&:chomp).find { |each| each.end_with?(" FAILED", " ERROR") }
@@ -91,12 +82,6 @@ module RubySpec
       name = "#{directory}: MSpec's run"
       new(directory:, files: 0, examples: 0, failures: 0, errors: 1, failed: [name], messages: { name => error.message })
     end
-
-    # The result of a run of +directory+ that left nothing to read, for the
-    # +error+ that says why, which +quarantine+ keeps from failing the check.
-    def self.quarantined(directory, error, quarantine)
-      new(directory:, files: 0, examples: 0, failures: 0, errors: 0, failed: [], messages: { "#{directory}: MSpec's run" => error.message }, quarantine:)
-    end
   end
 
   # The failures no reason explains, and the listed failures that passed.
@@ -110,10 +95,9 @@ module RubySpec
 
   # Says on +out+ what +results+, the runs on +platform+'s ruby, found,
   # with GitHub's workflow commands for each failure +listed+ doesn't
-  # explain, followed by what MSpec said of it, each listed one that
-  # passed, and each directory in quarantine that ended without results, with
-  # the issue and what its launch left, and returns the exit status: 1
-  # when a failure is unexplained, and 0 otherwise.
+  # explain, followed by what MSpec said of it, and each listed one that
+  # passed, and returns the exit status: 1 when a failure is unexplained,
+  # and 0 otherwise.
   def self.report(platform, results, listed, out: $stdout)
     out.puts "ruby/spec on the #{platform} ruby:"
     results.each do |result|
@@ -121,10 +105,6 @@ module RubySpec
     end
     judged = judge(results.flat_map(&:failed), listed)
     judged.passing.each { |example| out.puts "::warning::listed as failing on #{platform}, and passed: #{example}" }
-    results.select(&:quarantine).each do |result|
-      out.puts "::warning::#{result.directory} ended without results on #{platform}, and wasn't judged (#{result.quarantine.issue}): #{result.quarantine.reason}"
-      out.puts indented(result.messages.values.first)
-    end
     messages = results.map(&:messages).reduce({}, :merge)
     judged.unexplained.each do |example|
       out.puts "::error::failed on #{platform}, with no reason in RubySpec::FAILING: #{example}"

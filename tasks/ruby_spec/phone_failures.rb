@@ -146,27 +146,6 @@ module RubySpec
       ],
     }.flat_map { |reason, examples| examples.map { |example| [example, reason] } }.to_h.freeze
 
-    # A directory whose launch may run out of time and leave no results,
-    # which is then a warning that cites +issue+ and not a failure, for
-    # +reason+ (QUARANTINED).
-    Quarantine = Data.define(:issue, :reason)
-
-    # The directories of ruby/spec whose launch on a phone, when it runs out
-    # of time and leaves no results, doesn't fail the check (the report
-    # gives where the app was), by platform, until the cause is known. The
-    # directory's results, when it writes them, are judged as every
-    # directory's are.
-    QUARANTINED = {
-      "ios" => {
-        "library" => Quarantine.new(
-          issue: "outfit-rb/build-tools#76",
-          reason: "some launches of library end without MSpec's results after the check's wait, in one CI run and not in the next " \
-            "of the same ruby, and MSpec's --timeout never ran in them, so the cause isn't known; the report names the example " \
-            "that was starting and the frames of the thread that runs Ruby",
-        ),
-      },
-    }.freeze
-
     ANDROID_HOME = "Android starts an app's process with no HOME, and the examples' before :each calls ENV[\"HOME\"].chomp"
 
     ANDROID_DEV = "Android refuses an app's process a listing of /dev: Dir.open raised Errno::EACCES"

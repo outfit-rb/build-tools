@@ -131,75 +131,6 @@ class RubySpecPhoneTest < Minitest::Test
       result.messages.fetch("core: MSpec's run")
   end
 
-  QUARANTINE = RubySpec::PhoneFailures::Quarantine.new(issue: "outfit-rb/build-tools#76", reason: "the cause isn't known")
-  SAMPLED = "sample found the thread that runs Ruby in, innermost last:\nrb_thread_call_without_gvl\n"
-
-  # A launch that ran to the check's limit leaves no results, and the
-  # device sampled the app before it ended it: for a directory in
-  # quarantine, that is a warning, with what the launch left.
-  def test_a_quarantined_directory_whose_launch_ran_out_of_time_is_quarantined_with_what_it_left
-    device = Device.new(statuses: { "library" => nil }, output: "starting: Open3.popen3 returns in, out, err and a thread waiting the process\n", log: SAMPLED)
-
-    result = RubySpec::Phone.run_directory(device, "library", [], { "library" => QUARANTINE })
-
-    assert_empty result.failed
-    assert_equal QUARANTINE, result.quarantine
-    assert_equal "MSpec wrote no results for library; the app ended without an exit status, or didn't finish within 1800 seconds, " \
-      "and its output ended:\nstarting: Open3.popen3 returns in, out, err and a thread waiting the process\n\n#{SAMPLED}",
-      result.messages.fetch("library: MSpec's run")
-  end
-
-  # A launch the system ended at once (a crash) isn't one that ran out
-  # of time, and has no sample.
-  def test_a_quarantined_directory_whose_app_crashed_still_fails
-    device = Device.new(statuses: { "library" => nil })
-
-    result = RubySpec::Phone.run_directory(device, "library", [], { "library" => QUARANTINE })
-
-    assert_equal ["library: MSpec's run"], result.failed
-    assert_nil result.quarantine
-  end
-
-  def test_a_quarantined_directory_whose_ruby_ended_with_a_status_but_no_results_still_fails
-    device = Device.new(statuses: { "library" => 1 }, log: SAMPLED)
-
-    assert_equal ["library: MSpec's run"], RubySpec::Phone.run_directory(device, "library", [], { "library" => QUARANTINE }).failed
-  end
-
-  def test_a_quarantined_directory_whose_results_are_no_yaml_still_fails
-    device = Device.new(results: { "library" => "---\nexceptions:\n- \"unterminated\n" }, statuses: { "library" => nil }, log: SAMPLED)
-
-    assert_equal ["library: MSpec's run"], RubySpec::Phone.run_directory(device, "library", [], { "library" => QUARANTINE }).failed
-  end
-
-  def test_a_failure_in_a_quarantined_directorys_results_still_fails
-    failed = NOTHING_FAILED.sub("exceptions:", "exceptions:\n- \"Open3.popen3 reads FAILED\\nboom\\n\"").sub("failures: 0", "failures: 1")
-    device = Device.new(results: { "library" => failed }, log: SAMPLED)
-
-    result = RubySpec::Phone.run_directory(device, "library", [], { "library" => QUARANTINE })
-
-    assert_equal ["library: Open3.popen3 reads"], result.failed
-    assert_nil result.quarantine
-  end
-
-  def test_a_directory_not_in_quarantine_whose_launch_ran_out_of_time_still_fails
-    device = Device.new(statuses: { "core" => nil }, log: SAMPLED)
-
-    result = RubySpec::Phone.run_directory(device, "core", [], { "library" => QUARANTINE })
-
-    assert_equal ["core: MSpec's run"], result.failed
-    assert_nil result.quarantine
-  end
-
-  # The one quarantine there is: iOS's library, for outfit-rb/build-tools#76.
-  def test_only_ios_library_is_quarantined_and_names_its_issue
-    assert_equal %w[ios], RubySpec::PhoneFailures::QUARANTINED.keys
-    assert_equal %w[library], RubySpec::PhoneFailures::QUARANTINED.fetch("ios").keys
-    quarantine = RubySpec::PhoneFailures::QUARANTINED.fetch("ios").fetch("library")
-    assert_equal "outfit-rb/build-tools#76", quarantine.issue
-    refute_empty quarantine.reason
-  end
-
   def test_every_directory_runs_in_a_launch_of_its_own
     device = Device.new(results: RubySpec::DIRECTORIES.to_h { |directory| [directory, NOTHING_FAILED] })
 
@@ -245,29 +176,22 @@ class RubySpecPhoneTest < Minitest::Test
     end
   end
 
-  # What the iOS check does with a library launch that ran out of time,
-  # and what a phone with no quarantine does with the same launch.
-  def test_the_check_passes_an_ios_library_launch_that_ran_out_of_time_with_a_warning_and_fails_android_on_it
+  # A launch of library that ran to the check's limit, which the device
+  # sampled before it ended the app, fails the iOS check as it fails
+  # every other directory's, with the example that was starting and the
+  # frames the sample found.
+  def test_the_ios_check_fails_a_library_launch_that_ran_out_of_time_with_what_it_left
+    sampled = "sample found the thread that runs Ruby in, innermost last:\nrb_thread_call_without_gvl\n"
     results = RubySpec::DIRECTORIES.to_h { |directory| [directory, NOTHING_FAILED] }.except("library")
-    ios = check("ios", Device.new(results:, statuses: { "library" => nil }, log: SAMPLED))
-    android = check("android", Device.new(results:, statuses: { "library" => nil }, log: SAMPLED))
+    device = Device.new(results:, statuses: { "library" => nil }, output: "starting: Open3.popen3 reads\n", log: sampled)
 
-    assert_equal 0, ios.first
-    assert_includes ios.last, "::warning::library ended without results on ios, and wasn't judged (outfit-rb/build-tools#76): "
-    assert_equal 1, android.first
-    assert_includes android.last, "::error::failed on android, with no reason in RubySpec::FAILING: library: MSpec's run"
-  end
-
-  # The same launch, with a failing example in the results the other
-  # directories wrote, fails the check as before.
-  def test_the_check_still_fails_an_ios_directory_that_failed_beside_the_quarantined_library
-    failed = NOTHING_FAILED.sub("exceptions:", "exceptions:\n- \"Open3.popen3 reads FAILED\\nboom\\n\"").sub("failures: 0", "failures: 1")
-    results = RubySpec::DIRECTORIES.to_h { |directory| [directory, NOTHING_FAILED] }.except("library").merge("language" => failed)
-
-    status, text = check("ios", Device.new(results:, statuses: { "library" => nil }, log: SAMPLED))
+    status, text = check("ios", device)
 
     assert_equal 1, status
-    assert_includes text, "::error::failed on ios, with no reason in RubySpec::FAILING: language: Open3.popen3 reads"
+    assert_includes text, "::error::failed on ios, with no reason in RubySpec::FAILING: library: MSpec's run\n" \
+      "    MSpec wrote no results for library; the app ended without an exit status, or didn't finish within 1800 seconds, " \
+      "and its output ended:\n    starting: Open3.popen3 reads\n"
+    assert_includes text, "    rb_thread_call_without_gvl\n"
   end
 
   # Checks +platform+'s ruby on +device+ with the tarball of a tiny
