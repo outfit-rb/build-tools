@@ -21,6 +21,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.17.2] - 2026-12-13
+
 ### Changed
 
 - The license audit of a ruby for Android adds what `unzip` printed to its error when it can't list or read the ruby's `.aar`.
@@ -392,7 +394,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.17.1...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.17.2...HEAD
+[0.17.2]: https://github.com/outfit-rb/build-tools/releases/tag/v0.17.2
 [0.17.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.17.1
 [0.17.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.17.0
 [0.16.3]: https://github.com/outfit-rb/build-tools/releases/tag/v0.16.3
