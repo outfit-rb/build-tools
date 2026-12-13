@@ -151,6 +151,7 @@ watched:
     modified: true
     names: [Ruby]
     licenses: [ruby]
+    named: [mise.toml]
     evidence:
       url: https://api.github.com/repos/ruby/ruby/commits/v{version}
       pattern: '"sha": *"(?<evidence>\h{10})'

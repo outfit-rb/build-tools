@@ -8,9 +8,9 @@
 # with rubies.yml, and the gate checks the workflows with actionlint and
 # their shell scripts with shellcheck (docs/contributors/design/rubies.md).
 #
-# The gate runs on Ruby's master (mise.toml), setup-ruby's prebuilt build
-# of it, which mise would otherwise compile for minutes. Every external
-# input is pinned: actions and workflows by SHA, downloads by SHA-256.
+# The gate runs on the Ruby pinned in mise.toml, as bin/check does.
+# Every external input is pinned: actions and workflows by SHA,
+# downloads by SHA-256.
 
 name: CI
 
@@ -52,11 +52,6 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-    env:
-      # Ruby is setup-ruby's (above), and the conda tools build mise's
-      # ruby-dev on macOS, which CI doesn't install; conda's Ruby on PATH
-      # would come before setup-ruby's.
-      MISE_DISABLE_TOOLS: ruby,conda:ruby,conda:autoconf,conda:automake,conda:yaml
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -64,24 +59,17 @@ jobs:
           # outfit-rb/patches, whose series every ruby's build applies.
           submodules: true
 
-      - name: Read the Ruby pin
-        id: pin
-        run: echo "ruby=$(.github/scripts/ruby-pin.sh)" >> "$GITHUB_OUTPUT"
-
-      - uses: ruby/setup-ruby@7f797815d8adceb1c412e7abefdd1ab4abc47a5f # v1.335.0
-        with:
-          ruby-version: ${{ steps.pin.outputs.ruby }}
-          bundler: none
-
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
           cache: false
           version: 2026.10.11
           install: false
 
-      # With the LLVM tools the tests read compiled files with.
+      # With the LLVM tools the tests read compiled files with, as
+      # bin/setup sets a checkout up: mise x installs the Ruby pinned in
+      # mise.toml before it runs it.
       - name: Set up the checkout
-        run: ruby tasks/setup.rb --readers
+        run: mise x -- ruby tasks/setup.rb --readers
 
       - name: Run the gate
         run: |

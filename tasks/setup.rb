@@ -18,8 +18,7 @@ require_relative "llvm_tools"
 #
 # and bin/check runs it first. It holds no step of its own for any one
 # system, and runs each command as an array of words, never through a
-# shell, since on Windows RubyInstaller's Ruby starts a child by
-# Windows' rules.
+# shell, since on Windows Ruby starts a child by Windows' rules.
 #
 # It runs before the bundle exists, so it requires only Ruby's core and
 # its default gems. It is safe to run before every check: with nothing

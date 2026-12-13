@@ -20,39 +20,6 @@ min_version = "2026.10.11"
 fetch_remote_versions_timeout = "5m"
 
 [tools]
-# The build tasks run on Ruby's master until Ruby 4.1.0 is out, as the
-# rubies' Ruby is built from it (inputs/sources.yml's ruby-master). On macOS and
-# Linux, mise's ruby-dev compiles it, once, and keeps that build until
-# mise uninstall ruby@ruby-dev. Once Ruby 4.1.0 is out, ruby-dev becomes
-# "latest", Ruby's newest release. mise has no ruby-dev on Windows, so the
-# rubyinstaller-head table below installs RubyInstaller's head build
-# there; the table goes once RubyInstaller publishes Ruby 4.1.0, and
-# mise's own ruby installs that release on Windows too.
-#
-# Linux has what building Ruby's master takes: GitHub's runner images list
-# autoconf, automake, libyaml-dev, and a Ruby 3.2 to bootstrap with. A
-# stock Mac has none of those, so on macOS mise installs them from conda,
-# without root, before it builds Ruby, and the depends option puts their
-# folders on the build's PATH (mise 2026.4.4 added depends, and 2026.10.3
-# gave it to ruby-build):
-#
-# - autoconf and automake, since Ruby's checkout needs autoreconf;
-# - a Ruby 3.1 or later, since configure refuses the Mac's own 2.6 as the
-#   BASERUBY that generates Ruby's headers;
-# - libyaml (conda's yaml), since Psych does not build without yaml.h, and
-#   RDoc, which make install runs, needs Psych. install_env hands
-#   configure its folder, and an rpath to it, since mise renders no
-#   tools[] in install_env: the folder is where mise installs conda:yaml,
-#   and the rpath keeps psych.bundle loading libyaml.
-#
-# The conda Ruby does not shadow the one that builds: mise x puts
-# ruby-dev's bin first. Those tools install on macOS only; elsewhere
-# install_env renders empty.
-ruby = { version = "ruby-dev", os = ["linux", "macos"], depends = ["conda:autoconf", "conda:automake", "conda:yaml", "conda:ruby"], install_env = { RUBY_CONFIGURE_OPTS = "{% if os() == 'macos' %}--with-libyaml-dir={{ env.MISE_DATA_DIR | default(value=xdg_data_home ~ '/mise') }}/installs/conda-yaml/0.2.5{% endif %}", LDFLAGS = "{% if os() == 'macos' %}-Wl,-rpath,{{ env.MISE_DATA_DIR | default(value=xdg_data_home ~ '/mise') }}/installs/conda-yaml/0.2.5/lib{% endif %}" } }
-"conda:autoconf" = { version = "2.72", os = ["macos"] }
-"conda:automake" = { version = "1.17", os = ["macos"] }
-"conda:yaml" = { version = "0.2.5", os = ["macos"] }
-"conda:ruby" = { version = "4.0.10", os = ["macos"] }
 python = "3.12"
 uv = "0.13.4"
 # The REUSE tool checks licensing (rake reuse:lint). charset-normalizer, pure
@@ -75,6 +42,29 @@ jq = "1.8.2"
 # downloads against the SHA-256 that release's manifest lists
 # (channel-rust-1.100.1.toml).
 rust = { version = "1.100.1", profile = "minimal", targets = "aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-linux-android,x86_64-linux-android", os = ["linux", "macos"] }
+
+# The Ruby that the build tasks, their tests, and the gate run on, in
+# every job and on every computer: the ruby that outfit-rb/builds
+# released as v0.2.2, Outfit's build of Ruby 4.1.0-preview2. mise
+# downloads each archive by the SHA-256 GitHub records for it, which the
+# release's SHA256SUMS lists too, so every computer runs the same bytes
+# on every day, and version is the release's, so that mise keeps one
+# install of each. The rubies of outfit-rb/builds-dev, of Ruby's
+# master, would move every day. No release of outfit-rb/builds has a
+# ruby for an Intel Mac, so os leaves one out, as for Alibi below. A
+# person moves the pin, its version and each URL and SHA-256, to a newer
+# release of outfit-rb/builds, once one has a newer Ruby than this or a
+# fix the build tasks need.
+[tools."http:outfit-ruby"]
+version = "0.2.2"
+os = ["linux", "macos/arm64", "windows"]
+strip_components = 1
+bin_path = "bin"
+platforms.linux-x64 = { url = "https://github.com/outfit-rb/builds/releases/download/v0.2.2/ruby-4.1.0-preview2.x86_64_linux.tar.gz", checksum = "sha256:75377407ce3490ef08f8e972032ec9bce072bda11010495b4ce2477f37a162d5" }
+platforms.linux-arm64 = { url = "https://github.com/outfit-rb/builds/releases/download/v0.2.2/ruby-4.1.0-preview2.arm64_linux.tar.gz", checksum = "sha256:7542c75ea15988a5fc5333ab4257a5d5af589ede2f0677e09b4e817c10030b3d" }
+platforms.macos-arm64 = { url = "https://github.com/outfit-rb/builds/releases/download/v0.2.2/ruby-4.1.0-preview2.macos.tar.gz", checksum = "sha256:a3d5fb37f367e8ace9409e73004ea4adb019f63ba2a2630d841ee24abdecb50d" }
+platforms.windows-x64 = { url = "https://github.com/outfit-rb/builds/releases/download/v0.2.2/ruby-4.1.0-preview2.x86_64_windows.tar.gz", checksum = "sha256:4703d585cd8418bf7cefd2815fc944feca27c60112230f40e7e218909708c2e8" }
+platforms.windows-arm64 = { url = "https://github.com/outfit-rb/builds/releases/download/v0.2.2/ruby-4.1.0-preview2.arm64_windows.tar.gz", checksum = "sha256:ace236611904d8a352ca6028f4f4ac965928cab1821a4c1a74e23a4cc5e7db58" }
 
 # Alibi fails the gate on a banned way of switching a check off, such as a
 # steep:ignore comment, that has no alibi (rake lint:alibi, .config/alibi/).
@@ -140,49 +130,38 @@ platforms.linux-arm64 = { url = "https://github.com/ip7z/7zip/releases/download/
 platforms.windows-x64 = { url = "https://github.com/ip7z/7zip/releases/download/26.05/7z2605-extra.7z", checksum = "sha256:f27a8f103c84785026edcba1f67faf1357225df9d19ddb0b7760d55947141bc7", bin_path = "x64" }
 platforms.windows-arm64 = { url = "https://github.com/ip7z/7zip/releases/download/26.05/7z2605-extra.7z", checksum = "sha256:f27a8f103c84785026edcba1f67faf1357225df9d19ddb0b7760d55947141bc7", bin_path = "arm64" }
 
-# On Windows, RubyInstaller's head build, its own rolling build of Ruby's
-# master, which the build tasks run on there; no ruby is built from it,
-# since every ruby's Ruby is built from source. mise's http backend unpacks
-# the 7-Zip archive and puts its bin/ on PATH. The URL serves each day's
-# build in place of the last, so no SHA-256 can name it, and mise checks
-# neither the archive's PGP signature nor an attestation; mise installs
-# it once, as version "head", and keeps that copy until it is uninstalled
-# (mise uninstall http:rubyinstaller-head). The table goes once
-# RubyInstaller publishes Ruby 4.1.0, and mise's own ruby then installs it
-# on Windows too.
-[tools."http:rubyinstaller-head"]
-version = "head"
-os = ["windows"]
-platforms.windows-x64 = { url = "https://github.com/oneclick/rubyinstaller2/releases/download/rubyinstaller-head/rubyinstaller-head-x64.7z" }
-platforms.windows-arm64 = { url = "https://github.com/oneclick/rubyinstaller2/releases/download/rubyinstaller-head/rubyinstaller-head-arm.7z" }
-
 # MSYS2 with its UCRT64 compiler (CLANGARM64 on ARM64), which compiles a
-# gem's C for RubyInstaller's Ruby: the build ruby/setup-msys2-gcc made
-# on 2026-11-12, the one ruby/setup-ruby installs for RubyInstaller's
-# head build, pinned to that day's release and the SHA-256 GitHub
-# records for it, where setup-ruby takes whichever release is newest.
-# MSYS2_PATH points RubyInstaller at it before any other MSYS2
-# (RubyInstaller::Ruby::Msys2Installation), and its compiler's folder
-# is on PATH, as setup-ruby puts it there. The packages it holds are
-# listed in the release's msys2-ucrt64.packages.txt.
+# gem's C for the Ruby above on Windows: the build ruby/setup-msys2-gcc
+# made on 2026-11-12, pinned to that day's release and the SHA-256
+# GitHub records for it. Its compiler's folder is on PATH, as ridk
+# enable puts it there for RubyInstaller's Ruby. The packages it holds
+# are listed in the release's msys2-ucrt64.packages.txt.
 [tools."http:msys2"]
 version = "20261112.002116"
 os = ["windows"]
 platforms.windows-x64 = { url = "https://github.com/ruby/setup-msys2-gcc/releases/download/v20261112.002116/msys2-ucrt64.7z", checksum = "sha256:2b1b2508f754bfed6e343b7a1f8211646c8df3bb7fb9cb5a42592929f11f1499", bin_path = "ucrt64/bin" }
 platforms.windows-arm64 = { url = "https://github.com/ruby/setup-msys2-gcc/releases/download/v20261112.002116/msys2-clangarm64.7z", checksum = "sha256:8c95e197ce13c53c48a0a3b13c0e73bdd7e7989579e2231b400dd19b559d74e7", bin_path = "clangarm64/bin" }
 
+# MSYS2's own programs, from the same archive: the make that RubyGems
+# runs to compile a gem's C, and the sh and coreutils its Makefile runs.
+# As a second entry, on Windows alone, mise unpacks the archive again
+# and puts its usr/bin on PATH after the compiler's folder, in the order
+# ridk enable gives them.
+[tools."http:msys2-usr"]
+version = "20261112.002116"
+os = ["windows"]
+platforms.windows-x64 = { url = "https://github.com/ruby/setup-msys2-gcc/releases/download/v20261112.002116/msys2-ucrt64.7z", checksum = "sha256:2b1b2508f754bfed6e343b7a1f8211646c8df3bb7fb9cb5a42592929f11f1499", bin_path = "usr/bin" }
+platforms.windows-arm64 = { url = "https://github.com/ruby/setup-msys2-gcc/releases/download/v20261112.002116/msys2-clangarm64.7z", checksum = "sha256:8c95e197ce13c53c48a0a3b13c0e73bdd7e7989579e2231b400dd19b559d74e7", bin_path = "usr/bin" }
+
 [env]
-# On Windows, the rest of what `ridk enable` sets, so a shell has what a
-# RubyInstaller user's has: RI_DEVKIT here, the variables that depend on
-# the architecture in .config/mise/windows-ARCH.env (no file exists for
-# another system, and mise reads none). PATH gets the compiler's folder
-# from the msys2 tool above; MSYS2's own usr/bin, which ridk puts on PATH
-# too, RubyInstaller adds itself whenever it installs a gem. Elsewhere mise sets the two
-# variables below empty, and only RubyInstaller reads them. A leg that
-# installs only some of this file's tools has no path for the others, and mise cannot render a path
-# it lacks, so each variable is empty there too.
+# On Windows, the rest of what `ridk enable` sets for compiling a gem:
+# the variables that depend on the architecture, in
+# .config/mise/windows-ARCH.env (no file exists for another system, and
+# mise reads none), and MSYS2_PATH, the MSYS2 above, which
+# .github/scripts/windows-ruby-env.sh reads. Elsewhere mise sets
+# MSYS2_PATH empty, and so does a leg that installs only some of this
+# file's tools, since mise cannot render a path it lacks.
 _.file = [
   { path = ".config/mise/{{ os() }}-{{ arch() }}.env", tools = true },
 ]
 MSYS2_PATH = { value = '{% if os() == "windows" and tools["http:msys2"] is defined %}{{ tools["http:msys2"].path }}{% endif %}', tools = true }
-RI_DEVKIT = { value = '{% if os() == "windows" and tools["http:msys2"] is defined %}{{ tools["http:msys2"].path }}{% endif %}', tools = true }
