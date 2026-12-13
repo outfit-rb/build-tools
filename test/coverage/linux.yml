@@ -185,11 +185,11 @@ tasks/license_audit/origin.rb:
     missed: 0
 tasks/license_audit/policy.rb:
   lines:
-    percent: 91.66
-    missed: 5
+    percent: 100.0
+    missed: 0
   branches:
-    percent: 76.92
-    missed: 9
+    percent: 100.0
+    missed: 0
 tasks/license_audit/source_bundle.rb:
   lines:
     percent: 98.76

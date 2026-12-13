@@ -1954,4 +1954,96 @@ class LicenseAuditTest < Minitest::Test
     assert_equal 1, status
     assert_includes out, "EXPECTED BUT NOT FOUND: unaccounted: stray.txt\n"
   end
+
+  # Components no ruby holds, for the rules of the policy that the
+  # entries of the license map don't reach: files under MPL-2.0, a
+  # program, a library, and the source of a library under the LGPL.
+  MPL = {
+    "id" => "mpl-files",
+    "name" => "Files under the MPL",
+    "version" => "1.0",
+    "license" => "MPL-2.0",
+    "kind" => "files",
+    "download" => "https://example.com/mpl",
+    "ships" => "tools/mpl/",
+    "platforms" => ["x86_64-linux"],
+    "files" => ["tools/mpl/**"],
+  }.freeze
+  LGPL_PROGRAM = {
+    "id" => "lgpl-program",
+    "name" => "A program under the LGPL",
+    "version" => "2.0",
+    "license" => "LGPL-2.1-only",
+    "kind" => "program",
+    "download" => "https://example.com/linked-lgpl",
+    "source" => "linked-lgpl",
+    "ships" => "tools/lgpl-program",
+    "platforms" => ["x86_64-linux"],
+    "files" => ["tools/lgpl-program"],
+    "binaries" => ["tools/lgpl-program"],
+  }.freeze
+  LGPL_LIBRARY = LGPL_PROGRAM.merge("id" => "lgpl-library", "kind" => "shared_library", "ships" => "lib/liblgpl.so", "files" => ["lib/liblgpl.so"],
+    "binaries" => ["lib/liblgpl.so"]).freeze
+  LGPL_SOURCE = LGPL_PROGRAM.merge("id" => "lgpl-source", "kind" => "source", "ships" => "notices/sources/linked-lgpl/", "files" => ["notices/sources/linked-lgpl/**", "stray-source/**"])
+    .except("binaries").freeze
+
+  def policy_violations(components, opt_in: true)
+    audit_with(components, opt_in:).violations.map(&:to_s).grep(/\Apolicy:/)
+  end
+
+  # The policy lets files under a file-level license, such as MPL-2.0,
+  # ship only as files, unmodified.
+  def test_files_under_a_file_level_license_ship_only_as_files
+    write("tools/mpl/LICENSE", "pretend license\n")
+
+    assert_empty policy_violations([MPL])
+    assert_equal ["policy: tools/mpl/LICENSE: mpl-files is MPL-2.0, allowed only for unmodified files, but ships as program"], policy_violations([MPL.merge("kind" => "program")])
+    assert_equal ["policy: tools/mpl/LICENSE: mpl-files is MPL-2.0, which the policy allows only in the opt-in ruby"], policy_violations([MPL], opt_in: false)
+  end
+
+  # An LGPL library ships as a shared library of its own, or linked into
+  # a program whose source Outfit publishes.
+  def test_a_program_under_the_lgpl_that_nothing_is_linked_into_fails
+    write("tools/lgpl-program", Binaries.elf(needed: %w[libc.so.6]))
+
+    assert_equal ["policy: tools/lgpl-program: lgpl-program is LGPL-2.1-only, allowed only as a separate shared library, but ships as program"], policy_violations([LGPL_PROGRAM])
+  end
+
+  def test_a_shared_library_under_the_lgpl_needs_its_source_published
+    write("lib/liblgpl.so", Binaries.elf(needed: %w[libc.so.6]))
+
+    assert_empty policy_violations([LGPL_LIBRARY])
+    assert_equal ["policy: lib/liblgpl.so: lgpl-library is LGPL-2.1-only and needs a source pin in inputs/sources.yml"], policy_violations([LGPL_LIBRARY.except("source")])
+  end
+
+  def test_a_shared_library_under_the_lgpl_may_not_be_compiled_into_a_file_it_does_not_own
+    write("lib/liblgpl.so", Binaries.elf(needed: %w[libc.so.6]))
+    write("tools/other", Binaries.elf(payload: "lgpl-library 2.0"))
+    compiled_in = LGPL_LIBRARY.merge("embedded" => [{ "files" => ["tools/other"], "evidence" => "lgpl-library 2.0" }])
+
+    assert_equal ["policy: lib/liblgpl.so: lgpl-library is LGPL-2.1-only and is compiled into a file it does not own"], policy_violations([compiled_in])
+  end
+
+  def test_an_lgpl_library_linked_into_a_program_needs_its_own_source_published_as_well
+    write("tools/linked-program", Binaries.elf(payload: "linked-program 1.0 linked-lgpl 2.0"))
+
+    assert_equal ["policy: tools/linked-program: linked-lgpl is LGPL-2.1-only and needs a source pin in inputs/sources.yml"], policy_violations([LINKED, LINKED_LGPL.except("source")])
+  end
+
+  # The source an LGPL library asks for is source of a pin Outfit
+  # publishes, in notices/sources/, where no program loads it.
+  def test_the_source_of_an_lgpl_library_belongs_in_the_sources_folder_and_to_a_pin
+    write("notices/sources/linked-lgpl/linked-lgpl.tar.gz", "pretend source")
+
+    assert_empty policy_violations([LGPL_SOURCE])
+    assert_equal ["policy: notices/sources/linked-lgpl/linked-lgpl.tar.gz: lgpl-source is the source of nothing inputs/sources.yml pins"], policy_violations([LGPL_SOURCE.except("source")])
+  end
+
+  def test_source_outside_the_sources_folder_or_compiled_fails
+    write("notices/sources/linked-lgpl/linked-lgpl.so", Binaries.elf(needed: %w[libc.so.6]))
+    write("stray-source/linked-lgpl.tar.gz", "pretend source")
+    problem = "lgpl-source is source, so this file must be a file of notices/sources/ that is not compiled code"
+
+    assert_equal ["policy: notices/sources/linked-lgpl/linked-lgpl.so: #{problem}", "policy: stray-source/linked-lgpl.tar.gz: #{problem}"], policy_violations([LGPL_SOURCE])
+  end
 end
