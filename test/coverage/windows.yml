@@ -494,10 +494,10 @@ tasks/steep.rake:
 tasks/test.rake:
   lines:
     percent: 0.0
-    missed: 20
+    missed: 19
   branches:
     percent: 0.0
-    missed: 6
+    missed: 4
 tasks/tools_pin.rb:
   lines:
     percent: 78.4

@@ -3,9 +3,6 @@
 require "minitest/test_task"
 require_relative "test_tiers"
 
-# Clear the default test task created by Minitest::TestTask if it exists
-Rake::Task["test"].clear if Rake::Task.task_defined?("test")
-
 # rake test runs the unit tier, rake test:integration the integration
 # tier, and rake test:all both, as the gate does (tasks/test_tiers.rb).
 # TEST names files to run instead, of either tier. Every test runs with
