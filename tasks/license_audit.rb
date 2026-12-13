@@ -156,7 +156,7 @@ class LicenseAudit
     report = Report.new(platform:, opt_in:, tree:, components: ordered, owners:, binaries:, links:, embeds:, violations: @violations,
       archived: @archived, wholes:, within:, snippets:, unmapped:)
     check_snippets(report)
-    policy = Policy.new(@sources, method(:violate), source: @source)
+    policy = Policy.new(@sources, method(:violate), source: @source, patched:)
     report.present.each { |component| policy.check(component, report) }
     report
   end
@@ -564,9 +564,24 @@ class LicenseAudit
   # (RubyBuilder::Patches).
   private def patch_snippets
     openssl = @sources.fetch(Outfit::Platform.names.include?(platform) ? "musl-ruby" : "mobile").fetch("openssl").fetch("version")
-    { @patches => ruby_version, File.join(@patches, "openssl") => openssl }.flat_map do |lines, version|
-      line = version[/\A\d+\.\d+/] or raise ArgumentError, "#{version} names no line of patches in #{lines}"
-      Series.load(File.join(lines, line), platform).patches.flat_map { |path| Snippet.in(File.read(path), path.delete_prefix("#{@patches}/")) }
+    [*series(@patches, ruby_version), *series(File.join(@patches, "openssl"), openssl)].flat_map do |path|
+      Snippet.in(File.read(path), path.delete_prefix("#{@patches}/"))
+    end
+  end
+
+  # The paths of +platform+'s series in the line of +lines+, a folder of
+  # lines of patches, for +version+.
+  private def series(lines, version)
+    line = version[/\A\d+\.\d+/] or raise ArgumentError, "#{version} names no line of patches in #{lines}"
+    Series.load(File.join(lines, line), platform).patches
+  end
+
+  # The paths of Ruby's source that the Ruby patches the ruby's build
+  # applied change, as their diffs' headers name them, each with the
+  # first patch that changes it, by its path in the patches folder.
+  private def patched
+    series(@patches, ruby_version).each_with_object({}) do |patch, found|
+      File.read(patch).scan(%r{^(?:---|\+\+\+) [ab]/(\S+)}) { |(path)| found[path] ||= patch.delete_prefix("#{@patches}/") }
     end
   end
 

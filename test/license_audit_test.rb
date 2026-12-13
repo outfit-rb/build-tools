@@ -1039,6 +1039,39 @@ class LicenseAuditTest < Minitest::Test
     assert_empty audit_with_source([CARRIED], text, CARRIED_SOURCE).violations.map(&:to_s)
   end
 
+  # A folder of Outfit's patches, laid out as outfit-rb/patches is, whose
+  # series for x86_64-linux of Ruby's line is +patches+, by name with
+  # its text, and of OpenSSL's line is empty.
+  def patches_folder(folder, patches)
+    lines = { "4.1" => patches, "openssl/#{OPENSSL[/\A\d+\.\d+/]}" => {} }
+    lines.each do |line, texts|
+      FileUtils.mkdir_p(File.join(folder, line))
+      File.write(File.join(folder, line, "series.yml"), { "x86_64-linux" => texts.keys }.to_yaml)
+      texts.each { |name, text| File.write(File.join(folder, line, "#{name}.patch"), text) }
+    end
+    folder
+  end
+
+  # Ruby's own copy of a file whose code is under a license that asks the
+  # ruby to carry its source is the source only while Outfit's patches
+  # leave it alone, which licensing.md asks of them, so the audit fails a
+  # ruby whose build applied a patch that changes one.
+  def test_a_patch_that_changes_a_file_whose_source_the_ruby_carries_fails_the_ruby
+    diff = -> (path) { "Subject: A change\n---\n--- a/#{path}\n+++ b/#{path}\n@@ -1 +1 @@\n-old\n+new\n" }
+    refusal = "policy: 4.1/win32-change.patch: changes win32/win32.c, which ruby holds under GPL-1.0-or-later OR Artistic-1.0-Perl, " \
+      "and licensing.md forbids Outfit's patches to change it"
+    Dir.mktmpdir { |folder| ruby_source_bundle(folder, [ONIGMO, CARRIED]).copy_into(@tree) }
+    Dir.mktmpdir do |folder|
+      run = lambda do |patches|
+        LicenseAudit.new(platform: "x86_64-linux", tree: @tree, map: map_with_legal([ONIGMO, CARRIED]), outfit: "0.0.0", opt_in: true, readers: TestReaders.all,
+          patches: patches_folder(File.join(folder, patches.keys.join), patches)).call.violations.map(&:to_s)
+      end
+
+      assert_equal [refusal], run.call({ "win32-change" => diff.call("win32/win32.c") })
+      assert_empty run.call({ "file-change" => diff.call("win32/file.c") })
+    end
+  end
+
   # A file of Ruby's source whose path leads out of its folder is never
   # written outside the folder of the ruby's sources.
   def test_a_file_of_rubys_source_that_leads_out_of_its_folder_stops_the_bundle

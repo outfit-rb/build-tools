@@ -28,11 +28,14 @@ class LicenseAudit
     # and reports each violation to +violate+, with its rule, path, and
     # message. +source+ is the RubySource::Tarball of the Ruby source the
     # ruby is built from, which the files it carries must match; without
-    # it, they need only be there.
-    def initialize(sources, violate, source: nil)
+    # it, they need only be there. +patched+ gives each path of Ruby's
+    # source that the patches the ruby's build applied change, with the
+    # patch that changes it.
+    def initialize(sources, violate, source: nil, patched: {})
       @sources = sources
       @violate = violate
       @source = source
+      @patched = patched
     end
 
     # Reports each way +component+, which +report+ found in the tree,
@@ -81,8 +84,13 @@ class LicenseAudit
     # A part under a license that asks the ruby to carry its source
     # (licensing.md, Artistic-1.0-Perl) needs each file of Ruby's source
     # under its paths in SourceBundle::RUBY, byte for byte as Ruby's
-    # source holds it, since Outfit's patches change none of them.
+    # source holds it, and no patch the build applied may change one,
+    # which licensing.md forbids: the ruby would then carry the source of
+    # something other than what it holds.
     private def check_carried(component, part, report)
+      @patched.select { |path, _patch| part.covers?(path) }.each do |path, patch|
+        @violate.call("policy", patch, "changes #{path}, which #{component.id} holds under #{part.license}, and licensing.md forbids Outfit's patches to change it")
+      end
       held = "#{component.id} holds #{part.name} under #{part.license}, which asks the ruby to carry"
       uncarried(part, report).each do |name, bytes|
         message = if @source.nil? then "#{held} its source here, and the ruby holds none"
