@@ -21,6 +21,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.19.1] - 2026-12-13
+
 ### Changed
 
 - The iOS check of `rubies.yml` leaves out the 43 examples of ruby/spec's `library` that look up the host name of a loopback address, such as those of `Socket.getnameinfo` and `Socket::IPSocket#addr` with reverse lookups. On some of GitHub's macOS runners, each such lookup in the Simulator took 35 seconds, and the launch of `library` ran out of time without results.
@@ -448,7 +450,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.19.1...HEAD
+[0.19.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.19.1
 [0.19.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.19.0
 [0.18.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.18.0
 [0.17.8]: https://github.com/outfit-rb/build-tools/releases/tag/v0.17.8
