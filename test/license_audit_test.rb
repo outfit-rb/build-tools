@@ -52,7 +52,10 @@ class LicenseAuditTest < Minitest::Test
     File.binwrite(full, content)
   end
 
-  def write_gem(name, version, licenses, executables: [])
+  # Writes the gem's specification and, unless it is +default+, a gem
+  # whose code Ruby's library holds, its folder with a license file,
+  # unless +license_file+ is false.
+  def write_gem(name, version, licenses, executables: [], license_file: true, default: false)
     spec = Gem::Specification.new do |gem|
       gem.name = name
       gem.version = version
@@ -61,9 +64,11 @@ class LicenseAuditTest < Minitest::Test
       gem.licenses = licenses
       gem.executables = executables
     end
-    write("lib/ruby/gems/4.1.0+5/specifications/#{name}-#{version}.gemspec", spec.to_ruby)
+    write("lib/ruby/gems/4.1.0+5/specifications/#{'default/' if default}#{name}-#{version}.gemspec", spec.to_ruby)
+    return if default
+
     write("lib/ruby/gems/4.1.0+5/gems/#{name}-#{version}/lib/#{name}.rb", "module #{name.capitalize}; end\n")
-    write("lib/ruby/gems/4.1.0+5/gems/#{name}-#{version}/LICENSE.txt", "#{licenses.join(' or ')}\n")
+    write("lib/ruby/gems/4.1.0+5/gems/#{name}-#{version}/LICENSE.txt", "#{licenses.join(' or ')}\n") if license_file
   end
 
   # Writes RubyGems' cache/NAME-VERSION.gem holding +files+, as the tar
@@ -2045,5 +2050,71 @@ class LicenseAuditTest < Minitest::Test
     problem = "lgpl-source is source, so this file must be a file of notices/sources/ that is not compiled code"
 
     assert_equal ["policy: notices/sources/linked-lgpl/linked-lgpl.so: #{problem}", "policy: stray-source/linked-lgpl.tar.gz: #{problem}"], policy_violations([LGPL_SOURCE])
+  end
+
+  # A bundled gem owns the files RubyGems installs for it, and a default
+  # gem, which Ruby's own library holds the code of, its specification.
+  def test_a_default_gem_owns_its_specification_and_a_bundled_gem_its_folder
+    write_gem("ostruct", "0.6.1", ["Ruby", "BSD-2-Clause"], default: true)
+    report = audit
+    default, bundled = %w[gem-ostruct-0.6.1 gem-csv-3.3.5].map { |id| report.present.find { |component| component.id == id } }
+
+    assert_empty report.violations.map(&:to_s)
+    assert_equal ["ostruct (default gem)", "Ruby's default gem; its code is in lib/ruby/4.1.0+5", "lib/ruby/gems/4.1.0+5/gems/ostruct-0.6.1"],
+      [default.name, default.ships, default.gem_dir]
+    assert_equal ["csv (bundled gem)", "files under lib/ruby/gems/4.1.0+5/gems/csv-3.3.5", "lib/ruby/gems/4.1.0+5/gems/csv-3.3.5"], [bundled.name, bundled.ships, bundled.gem_dir]
+    assert_same default, report.owners.fetch("lib/ruby/gems/4.1.0+5/specifications/default/ostruct-0.6.1.gemspec")
+    assert_same bundled, report.owners.fetch("lib/ruby/gems/4.1.0+5/specifications/csv-3.3.5.gemspec")
+  end
+
+  def notices_for(report = audit, legal: LEGAL)
+    LicenseAudit::Notices.new(report, origin: ORIGIN, map: YAML.safe_load_file(LicenseAudit::MAP), version: "0.0.0", legal:)
+  end
+
+  # A gem that ships no license file has its text where inputs/licenses.yml
+  # says, or in Ruby's own COPYING or LEGAL when its license is Ruby's or
+  # its code is among what LEGAL lists.
+  def test_the_notices_find_the_license_text_of_a_gem_that_ships_none
+    write_gem("minitest", "5.25.5", ["MIT"], license_file: false)
+    write_gem("prism", "1.4.0", ["MIT"], license_file: false)
+    write_gem("did_you_mean", "2.0.0", ["MIT"], license_file: false)
+    write_gem("unlisted", "1.0.0", ["MIT"], license_file: false)
+    notices = notices_for(legal: "= LEGAL\n\n[lib/did_you_mean]\n\n  Under the MIT License.\n")
+
+    assert_includes notices.text, "minitest (bundled gem)\n  Version: 5.25.5\n  License: MIT\n  Ships as: files under lib/ruby/gems/4.1.0+5/gems/minitest-5.25.5\n" \
+      "  Source: https://rubygems.org/gems/minitest/versions/5.25.5\n  License text: lib/ruby/gems/4.1.0+5/gems/minitest-5.25.5/README.rdoc\n"
+    assert_includes notices.text, "  Source: https://rubygems.org/gems/prism/versions/1.4.0\n  License text: prism/, below\n"
+    assert_includes notices.text, "  Source: https://rubygems.org/gems/did_you_mean/versions/2.0.0\n  License text: Ruby's LEGAL, in ruby/, below\n"
+    assert_includes notices.text, "  Source: https://rubygems.org/gems/unlisted/versions/1.0.0\n  License text: MISSING\n"
+    assert_equal ["gem-unlisted-1.0.0"], notices.missing
+  end
+
+  # The source of a component whose license asks for it is Outfit's to
+  # publish, so the notices of a ruby that holds one say where, and the
+  # notices of a ruby that holds none leave the section out.
+  def test_the_notices_say_where_outfit_publishes_the_source_of_a_component_whose_license_asks_for_it
+    write("tools/offer/COPYING", "pretend license\n")
+    published = notices_for(audit_with([OFFER])).text
+
+    assert_includes published, "SOURCE THAT OUTFIT PUBLISHES\n\nFiles under the GPL, version 3.0, is licensed under\nZlib AND GPL-2.0-or-later. It ships as tools/offer/.\n"
+    assert_includes published, "#{ORIGIN.releases}/download/TAG/ruby-0.0.0.x86_64_linux_optin.lgpl-sources.tar.gz\n"
+    assert_includes published, "and its authors publish it at https://example.com/offer.\n"
+    refute_includes notices_for.text, "SOURCE THAT OUTFIT PUBLISHES"
+  end
+
+  # An unaccounted file that holds a component's code is no file of the
+  # SBOM, which relates only the files it lists.
+  def test_the_sbom_relates_only_the_files_it_lists
+    write("tools/linked-program", Binaries.elf(payload: "linked-program 1.0 linked-lgpl 2.0"))
+    report = audit_with([LINKED_LGPL])
+    sbom = LicenseAudit::Spdx.new(report, origin: ORIGIN, created: Time.utc(2026, 12, 13)).to_h
+    unaccounted = "SPDXRef-File-#{Digest::SHA256.hexdigest('tools/linked-program')[0, 16]}"
+    linked = sbom.fetch("relationships").select { |relationship| relationship.fetch("relationshipType") == "STATIC_LINK" }
+
+    assert_includes rules(report), ["unaccounted", "tools/linked-program"]
+    refute_includes sbom.fetch("files").map { |file| file.fetch("SPDXID") }, unaccounted
+    assert_includes report.present.map(&:id), "linked-lgpl"
+    refute_empty linked
+    refute_includes linked.map { |relationship| relationship.fetch("spdxElementId") }, unaccounted
   end
 end

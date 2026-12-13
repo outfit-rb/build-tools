@@ -167,15 +167,15 @@ tasks/license_audit/inventory.rb:
     percent: 100.0
     missed: 0
   branches:
-    percent: 50.0
-    missed: 3
+    percent: 100.0
+    missed: 0
 tasks/license_audit/notices.rb:
   lines:
-    percent: 96.29
-    missed: 4
+    percent: 100.0
+    missed: 0
   branches:
-    percent: 89.47
-    missed: 4
+    percent: 100.0
+    missed: 0
 tasks/license_audit/origin.rb:
   lines:
     percent: 95.23
@@ -202,8 +202,8 @@ tasks/license_audit/spdx.rb:
     percent: 100.0
     missed: 0
   branches:
-    percent: 83.33
-    missed: 1
+    percent: 100.0
+    missed: 0
 tasks/license_audit/violation.rb:
   lines:
     percent: 100.0
