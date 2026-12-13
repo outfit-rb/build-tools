@@ -23,9 +23,10 @@ class LicenseAudit
     # (its safe.directory), or at the checkout's HEAD. Raises when
     # OUTFIT_REPOSITORY comes without OUTFIT_COMMIT, whose pair would be
     # a commit of another repository, and when nothing tells the commit.
-    def self.of(env: ENV, root: ROOT)
+    # The commit comes from +git+, the command that runs Git.
+    def self.of(env: ENV, root: ROOT, git: "git")
       repository = env["OUTFIT_REPOSITORY"].to_s
-      return new(repository: OUTFIT, commit: commit(env, root)) if repository.empty?
+      return new(repository: OUTFIT, commit: commit(env, root, git)) if repository.empty?
       raise "OUTFIT_REPOSITORY is set without OUTFIT_COMMIT, the commit of #{repository} to name" if env["OUTFIT_COMMIT"].to_s.empty?
 
       new(repository:, commit: env.fetch("OUTFIT_COMMIT"))
@@ -42,11 +43,11 @@ class LicenseAudit
       "#{repository}/releases"
     end
 
-    def self.commit(env, root)
+    def self.commit(env, root, git)
       given = env["OUTFIT_COMMIT"].to_s
       return given unless given.empty?
 
-      out, status = Open3.capture2("git", "-C", root, "rev-parse", "HEAD", err: File::NULL)
+      out, status = Open3.capture2(git, "-C", root, "rev-parse", "HEAD", err: File::NULL)
       raise "can't tell which commit of Outfit's builds builds: git rev-parse HEAD failed in #{root}, and OUTFIT_COMMIT is not set" unless status.success?
 
       out.strip
