@@ -28,19 +28,6 @@ class LicenseAudit
       specifications.map { |path, spec| component(spec, gem_root, path) }.uniq(&:id)
     end
 
-    # The license each gem's specification in the tree declares, as an
-    # SPDX expression (Outfit::LicensePolicy.gem_license), by the gem's
-    # name, before inputs/licenses.yml corrects any: what the tree says,
-    # whatever the map says of it. Raises when two gems of one name are
-    # in the tree.
-    def declared_licenses
-      specifications.map(&:last).uniq(&:full_name).each_with_object({}) do |spec, licenses|
-        raise "#{@audit.tree} holds more than one #{spec.name} gem" if licenses.key?(spec.name)
-
-        licenses[spec.name] = Outfit::LicensePolicy.gem_license(spec.licenses)
-      end
-    end
-
     private def gem_root
       "#{@audit.prefix}lib/ruby/gems/#{@audit.abi}"
     end

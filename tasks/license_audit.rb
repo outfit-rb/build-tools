@@ -380,11 +380,7 @@ class LicenseAudit
   end
 
   private def owns?(component, path)
-    component.files.any? do |pattern|
-      next matches?(pattern, path) unless pattern.is_a?(Hash)
-
-      matches?(pattern.fetch("glob"), path) && bytes(path).include?(pattern.fetch("contains").b)
-    end
+    component.files.any? { |pattern| matches?(pattern, path) }
   end
 
   private def read_binaries(files)

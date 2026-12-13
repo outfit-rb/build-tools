@@ -11,11 +11,10 @@ class LicenseAudit
     # +legal+ chooses which of the entry's legal parts (LicenseAudit::Part)
     # describe the audited ruby, as LicenseAudit.entries chooses entries.
     def self.from_map(entry, expand, legal: -> (_parts) { [] })
-      patterns = -> (key) { Array(entry[key]).map { |pattern| pattern.is_a?(Hash) ? pattern.transform_keys(&:to_s) : pattern } }
       new(id: entry.fetch("id"), name: entry.fetch("name"), version: expand.call(entry.fetch("version").to_s),
         license: entry.fetch("license"), kind: entry.fetch("kind"), first_party: entry.fetch("first_party", false),
         download: entry.fetch("download"), notice: entry["notice"], source: entry["source"], ships: expand.call(entry.fetch("ships")),
-        supplier: entry["supplier"], files: patterns.call("files"), binaries: patterns.call("binaries"),
+        supplier: entry["supplier"], files: Array(entry["files"]), binaries: Array(entry["binaries"]),
         embedded: Array(entry["embedded"]), sha256: entry.fetch("sha256", {}), fallback: entry.fetch("fallback", false), gem_dir: nil,
         legal: legal.call(entry.fetch("legal", [])).map { |part| Part.from_map(part) }, patches: Array(entry["patches"]),
         build_files: Array(entry["build_files"]))
