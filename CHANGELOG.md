@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Changed
+
+- The iOS check of `rubies.yml` leaves out the 43 examples of ruby/spec's `library` that look up the host name of a loopback address, such as those of `Socket.getnameinfo` and `Socket::IPSocket#addr` with reverse lookups. On some of GitHub's macOS runners, each such lookup in the Simulator took 35 seconds, and the launch of `library` ran out of time without results.
+
 ## [0.19.0] - 2026-12-13
 
 ### Changed
