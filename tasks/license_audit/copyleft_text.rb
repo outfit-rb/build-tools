@@ -38,7 +38,8 @@ class LicenseAudit
       return if names.any? { |name| reviewed.any? { |pattern| @audit.matches?(pattern, name) } }
 
       word = text[COPYLEFT_BYTES]
-      @violate.call("copyleft-text", label, "names #{word.inspect}, but #{owner&.id || 'no component'} is #{owner&.license}; review it in inputs/licenses.yml")
+      holder = owner ? "#{owner.id} is #{owner.license}" : "no component owns it"
+      @violate.call("copyleft-text", label, "names #{word.inspect}, but #{holder}; review it in inputs/licenses.yml")
     end
 
     private def reviewed

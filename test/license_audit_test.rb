@@ -2117,4 +2117,20 @@ class LicenseAuditTest < Minitest::Test
     refute_empty linked
     refute_includes linked.map { |relationship| relationship.fetch("spdxElementId") }, unaccounted
   end
+
+  # A file no component owns that names a copyleft license fails the
+  # audit twice: it is unaccounted for, and its words ask for review.
+  def test_a_file_no_component_owns_that_names_a_copyleft_license_says_that_no_component_owns_it
+    write("stray.txt", "Licensed under the GNU General Public License.\n")
+
+    assert_includes audit.violations.map(&:to_s),
+      "copyleft-text: stray.txt: names \"GNU General Public License\", but no component owns it; review it in inputs/licenses.yml"
+  end
+
+  def test_a_file_a_component_owns_that_names_a_copyleft_license_says_which_component_and_its_license
+    write("lib/ruby/4.1.0+5/borrowed.rb", "# Licensed under the GNU General Public License, version 3.\n")
+
+    assert_includes audit.violations.map(&:to_s),
+      "copyleft-text: lib/ruby/4.1.0+5/borrowed.rb: names \"GNU General Public License\", but ruby is Ruby OR BSD-2-Clause; review it in inputs/licenses.yml"
+  end
 end

@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Changed
+
+- The license audit's violation for a file that names a copyleft license and that no component owns says that no component owns it.
+
 ## [0.17.2] - 2026-12-13
 
 ### Changed
