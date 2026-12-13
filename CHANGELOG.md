@@ -21,6 +21,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.16.3] - 2026-12-13
+
 ### Added
 
 - `docs.yml`, a reusable workflow that keeps the Markdown files in the calling repository's `folders` showing the newest releases of two repositories of rubies, `releases`, whose rubies are of Ruby's releases, and `master`, whose rubies are of Ruby's master: the version of Ruby in each file name a release publishes and in a `mise.toml`'s `ruby = "VERSION"`, the tag in each URL of a release's file, and what the rubies print in examples (`ruby -v`, `RUBY_VERSION` in a `console` block, OpenSSL's version, and the folder of Ruby's standard library in a path), read from the archives of the newest release that holds every ruby the docs name. It pushes the change to the caller's trunk with the run's token, which needs `contents: write`, and gives `pushed` as `true` when it pushed, for the caller to start whatever builds its docs. A file name whose version of Ruby ends in `-dev` is `master`'s. A run whose docs already hold the newest release's tag in every URL of that repository's files downloads nothing.
@@ -362,7 +364,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.16.2...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.16.3...HEAD
+[0.16.3]: https://github.com/outfit-rb/build-tools/releases/tag/v0.16.3
 [0.16.2]: https://github.com/outfit-rb/build-tools/releases/tag/v0.16.2
 [0.16.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.16.1
 [0.16.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.16.0
