@@ -202,9 +202,10 @@ module RubySpec
         Integer(status)
       end
 
-      # What the system logged of the app's crash since the launch.
+      # What the system logged of the app's crash since the launch, or nil.
       def log
-        @shell.capture(*adb_command("logcat", "-d", "-b", "crash"), env:)
+        crash = @shell.capture(*adb_command("logcat", "-d", "-b", "crash"), env:)
+        "The system logged:\n#{Phone.tail(crash)}" unless crash.strip.empty?
       end
 
       private def running?(pid)

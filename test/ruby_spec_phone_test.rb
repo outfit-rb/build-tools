@@ -122,7 +122,7 @@ class RubySpecPhoneTest < Minitest::Test
   # An app that ended with a signal wrote no status; the system's log
   # of its crash says why.
   def test_a_launch_that_ended_without_a_status_gives_the_systems_log_of_the_crash
-    device = Device.new(statuses: { "core" => nil }, log: "F libc    : fdsan: failed to exchange ownership of file descriptor\n")
+    device = Device.new(statuses: { "core" => nil }, log: "The system logged:\nF libc    : fdsan: failed to exchange ownership of file descriptor\n")
 
     result = RubySpec::Phone.run_directory(device, "core", [])
 

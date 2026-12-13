@@ -87,7 +87,7 @@ class RubySpecEmulatorTest < Minitest::Test
     end
   end
 
-  def shell(status: "0\n", running: "running\n", **)
+  def shell(status: "0\n", running: "running\n", crash: "F libc : fdsan\n", **)
     ShellRecorder.new({
       %w[unzip] => -> (command) { unzip(command) },
       %w[/ndk/x86_64-linux-android26-clang] => -> (command) { write(command.last, "") },
@@ -97,7 +97,7 @@ class RubySpecEmulatorTest < Minitest::Test
       [adb, "-s", serial, "shell", "run-as #{package} cat #{files}/status"] => status,
       [adb, "-s", serial, "shell", "pidof #{package} || true"] => "123\n",
       [adb, "-s", serial, "shell", "test -d /proc/123 && echo running || true"] => running,
-      [adb, "-s", serial, "logcat", "-d", "-b", "crash"] => "F libc : fdsan\n",
+      [adb, "-s", serial, "logcat", "-d", "-b", "crash"] => crash,
     }, **)
   end
 
@@ -222,7 +222,14 @@ class RubySpecEmulatorTest < Minitest::Test
 
     assert_equal 0, device.launch(60)
     assert shell.ran?(adb, "-s", serial, "shell", "am start -S -W -n #{package}/android.app.NativeActivity")
-    assert_equal "F libc : fdsan\n", device.log
+    assert_equal "The system logged:\nF libc : fdsan\n", device.log
+  end
+
+  def test_a_launch_with_no_crash_logged_has_no_log
+    device = opened(shell(crash: ""))
+    device.launch(60)
+
+    assert_nil device.log
   end
 
   def test_a_launch_whose_app_ends_without_a_status_returns_at_once

@@ -23,7 +23,8 @@ module RubySpec
   # - +launch(seconds)+, which runs the app once and returns Ruby's exit
   #   status, or nil when the app didn't finish within +seconds+, or
   #   ended without writing one;
-  # - +log+, what the system logged of a crash of the app, or nil.
+  # - +log+, what the device found of how the app's last launch ended,
+  #   beginning with where it came from, or nil.
   module Phone
     # What a phone leaves out of ruby/spec, which no app there can run:
     # +files+, spec files and folders relative to ruby/spec's folder, a
@@ -121,9 +122,8 @@ module RubySpec
       begin
         Result.parse(directory, device.read("#{directory}.yml"))
       rescue Error => e
-        log = device.log.to_s
-        crash = log.strip.empty? ? "" : "\nThe system logged:\n#{tail(log)}"
-        Result.unreadable(directory, Error.new("#{e.message}; #{ended(status)}, and its output ended:\n#{tail(device.read('output.txt'))}#{crash}"))
+        log = device.log
+        Result.unreadable(directory, Error.new("#{e.message}; #{ended(status)}, and its output ended:\n#{tail(device.read('output.txt'))}#{log && "\n#{log}"}"))
       end
     end
 
