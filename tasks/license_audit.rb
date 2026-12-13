@@ -134,6 +134,8 @@ class LicenseAudit
   # Audits the tree and returns the Report.
   def call
     files = walk
+    unmapped = @legal ? check_legal : []
+    place(unmapped.grep(LegalMap::Recognized), files)
     inventory = Inventory.new(self)
     components = inventory.map_components
     gems = inventory.gem_components
@@ -147,7 +149,6 @@ class LicenseAudit
     check_macos_floor(binaries)
     check_signatures(binaries, owners, embeds)
     check_pins(components, files)
-    unmapped = @legal ? check_legal : []
     texts = CopyleftText.new(self, method(:violate))
     texts.check_files(files, owners, binaries)
     texts.check_gem_archives(files, owners)
@@ -157,6 +158,15 @@ class LicenseAudit
     policy = Policy.new(@sources, method(:violate))
     report.present.each { |component| policy.check(component, report) }
     report
+  end
+
+  # The files of the audited tree that its platform's default ruby leaves
+  # out, by +report+, this audit's Report: each copy (Placement) of code
+  # that Ruby's LEGAL lists anew under a license the policy allows only in
+  # the opt-in ruby, by its path in the tree, with its path in Ruby's
+  # source.
+  def opt_in_only(report)
+    report.wholes.filter_map { |path, part| [path, @copies[path]] if @copies.key?(path) && Policy.opt_in_only?(LicenseAudit.category(part.license)) }.to_h
   end
 
   # Everything that keeps the audited tree from shipping, as lines: each
@@ -284,10 +294,24 @@ class LicenseAudit
     Origin.of(env:, root:)
   end
 
-  # The files this audit writes into a ruby's notices/, which it does
-  # not audit. Everything else there, the sources SourceBundle copies in
-  # among it, belongs to a component like any other file.
-  WRITTEN = %w[notices/NOTICES.txt notices/sbom.spdx.json].freeze
+  # The record that a default ruby's build writes of the files it left
+  # out (RubyBuilder#leave_out), which its notices carry for whoever takes
+  # the ruby, and which the audit (Placement) and the opt-in ruby's build
+  # (RubyBuilder::DefaultCopy) read: a line for each, its path in Ruby's
+  # source, a tab, and its path in the opt-in ruby.
+  LEFT_OUT = "notices/OPT-IN-ONLY.txt"
+
+  # The files LEFT_OUT's text +text+ lists, by their paths in Ruby's
+  # source, with their paths in the opt-in ruby.
+  def self.left_out(text)
+    text.each_line(chomp: true).filter_map { |line| line.split("\t", 2) if line.include?("\t") }.to_h
+  end
+
+  # The files the audit and the build write into a ruby's notices/ about
+  # the ruby, which the audit does not audit. Everything else there, the
+  # sources SourceBundle copies in among it, belongs to a component like
+  # any other file.
+  WRITTEN = ["notices/NOTICES.txt", "notices/sbom.spdx.json", LEFT_OUT].freeze
 
   # Every file and symlink in the tree, relative to it, except the
   # notices this audit writes (WRITTEN); and in place of each Android
@@ -585,10 +609,8 @@ class LicenseAudit
 
     mapped = LegalMap.new(legal, @map)
     recognized = mapped.unnamed.filter_map do |path|
-      found = mapped.recognize(path) or
-        next violate("legal", "LEGAL", "Ruby's LEGAL lists #{path}, which no entry's legal in inputs/licenses.yml names, under terms no path it names comes with")
-      refusal = Policy.refusal(found.license, opt_in:)
-      refusal ? violate("policy", "LEGAL", "#{found}, and the policy #{refusal}") : found
+      mapped.recognize(path) or
+        violate("legal", "LEGAL", "Ruby's LEGAL lists #{path}, which no entry's legal in inputs/licenses.yml names, under terms no path it names comes with")
     end
     dropped = (mapped.named - legal.paths).filter_map do |path|
       next LegalMap::Dropped.new(path:) if @source&.listed(path)&.empty?
@@ -596,6 +618,29 @@ class LicenseAudit
       violate("legal", "LEGAL", "an entry's legal in inputs/licenses.yml names #{path}, which Ruby's LEGAL doesn't list#{", and Ruby's source holds" if @source}")
     end
     recognized + dropped
+  end
+
+  # Gives the code of each path of +recognized+ its license in the files
+  # of the ruby that are copies of it (Placement), as a legal part of the
+  # map's entry whose legal lists the rest of LEGAL's code. Where the
+  # policy refuses that license as a part of this ruby (Policy.refusal),
+  # the code may be in no file of the ruby but its copies, which the
+  # policy then judges as any part's, and those the default ruby's build
+  # left out (LEFT_OUT): what no file is a copy of may be
+  # compiled into one, where no build can leave it out, so the audit
+  # fails until a person maps it. Without Ruby's source, any of the code
+  # may be anywhere.
+  private def place(recognized, files)
+    placement = @source && Placement.new(recognized, source: @source, files: files.reject { |path| symlink?(path) }, bytes: method(:bytes),
+      left_out: File.file?(left_out = File.join(tree, LEFT_OUT)) ? File.read(left_out) : nil)
+    @copies = placement&.copies || {}
+    recognized.each do |found|
+      @map.fetch("components").find { |entry| entry.key?("legal") }.fetch("legal") << placement.part(found) if placement
+      refusal = Policy.refusal(found.license, opt_in:) or next
+
+      unplaced = placement ? placement.remainder(found) : [found.path]
+      violate("policy", "LEGAL", "#{found}, and the policy #{refusal}, and no build can leave out what no file of the ruby is a copy of: #{unplaced.join(', ')}") unless unplaced.empty?
+    end
   end
 
   private def violate(rule, path, message)
@@ -611,6 +656,7 @@ require_relative "license_audit/failure"
 require_relative "license_audit/inventory"
 require_relative "license_audit/legal"
 require_relative "license_audit/legal_map"
+require_relative "license_audit/placement"
 require_relative "license_audit/origin"
 require_relative "license_audit/part"
 require_relative "license_audit/policy"

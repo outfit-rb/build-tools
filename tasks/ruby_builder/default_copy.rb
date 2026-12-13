@@ -33,7 +33,8 @@ class RubyBuilder
     def relink(_stage) = {}
 
     # Fills the folder +stage+ with the default ruby's files but its
-    # notices.
+    # notices, and with the files the default ruby left out
+    # (LicenseAudit::LEFT_OUT), which only an opt-in ruby holds.
     def build(stage)
       archive = @default.call
       unpacked = File.join(File.dirname(stage), "default")
@@ -41,7 +42,23 @@ class RubyBuilder
       Outfit::Archive.unpack(archive, into: unpacked)
       FileUtils.rm_rf(stage)
       File.rename(File.join(unpacked, @default.top), stage)
+      left_out = File.join(stage, LicenseAudit::LEFT_OUT)
+      put_back(stage, File.read(left_out)) if File.file?(left_out)
       FileUtils.rm_rf([File.join(stage, "notices"), unpacked])
+    end
+
+    # Writes into +stage+ each file +record+ lists, a copy of a file of
+    # Ruby's source, from the tarball the default ruby is built from, with
+    # the mode Ruby's tool/rbinstall.rb gives the files it copies
+    # ($data_mode, 0644), since only a copy is ever left out.
+    private def put_back(stage, record)
+      files = LicenseAudit.left_out(record)
+      RubySource.read(@default.fetch_pin(@default.sources.fetch("ruby")), files.keys).each do |name, bytes|
+        path = File.join(stage, files.fetch(name))
+        FileUtils.mkdir_p(File.dirname(path))
+        File.binwrite(path, bytes)
+        File.chmod(0o644, path)
+      end
     end
   end
 end

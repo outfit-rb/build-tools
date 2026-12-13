@@ -149,6 +149,7 @@ class RubyBuilder
     recipe.verify_hardening(stage)
     RubyDescription.write(stage)
     source_bundle.copy_into(stage, relink: recipe.relink(stage))
+    leave_out(stage, readers: recipe.readers)
     license(stage, readers: recipe.readers)
     path = archive
     publish(stage)
@@ -278,6 +279,38 @@ class RubyBuilder
     puts "#{platform}: #{report.owners.size} files in #{report.present.size} components meet the license policy"
     report.unmapped.each { |found| puts "#{platform}: to map: #{found}" }
     report
+  end
+
+  # What a default ruby's notices say of the files it leaves out
+  # (LicenseAudit::LEFT_OUT), before a line for each.
+  LEFT_OUT = <<~TEXT
+    Outfit's opt-in ruby for this platform holds the files below, and this
+    ruby leaves them out: Ruby's LEGAL gives their code a license that
+    Outfit's license policy allows only in the opt-in ruby. Each line gives
+    a file of Ruby's source and, after a tab, the file of the opt-in ruby
+    that is a copy of it.
+
+  TEXT
+
+  # Leaves out of a default ruby in +stage+ each file that its audit
+  # finds is a copy of code Ruby's LEGAL lists anew under a license the
+  # policy allows only in the opt-in ruby (LicenseAudit#opt_in_only), and
+  # writes LicenseAudit::LEFT_OUT, from which the opt-in ruby's build puts
+  # them back (DefaultCopy), reading compiled files with +readers+, by the
+  # license map +map+. An opt-in ruby leaves nothing out.
+  def leave_out(stage, readers: LicenseAudit.readers, map: LicenseAudit::MAP)
+    return if @opt_in
+
+    source = fetch_pin(sources.fetch("ruby"))
+    audit = LicenseAudit.new(platform: platform.name, tree: stage, map:, outfit: LicenseAudit.origin.commit, readers:, legal: RubySource.legal(source),
+      source:)
+    left = audit.opt_in_only(audit.call)
+    return if left.empty?
+
+    left.each_key { |path| FileUtils.rm(File.join(stage, path)) }
+    FileUtils.mkdir_p(File.join(stage, "notices"))
+    File.write(File.join(stage, LicenseAudit::LEFT_OUT), LEFT_OUT + left.sort.map { |path, name| "#{name}\t#{path}\n" }.join)
+    left.each_key { |path| puts "#{platform}: left out #{path}, which only the opt-in ruby holds" }
   end
 
   # Writes the release assets beside the archive: copies of the SBOM and

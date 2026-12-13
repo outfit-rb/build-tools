@@ -242,6 +242,46 @@ class RubyBuilderTest < Minitest::Test
     end
   end
 
+  # A default ruby leaves out each copy of code Ruby's LEGAL lists anew
+  # under a license the policy allows only in the opt-in ruby, and its
+  # notices list each; the opt-in ruby copied from it puts each back,
+  # from Ruby's source, as Ruby installs it.
+  def test_a_default_ruby_leaves_out_what_only_the_opt_in_ruby_holds_and_the_opt_in_ruby_puts_it_back
+    Dir.mktmpdir do |directory|
+      legal = "= LEGAL\n\n[lib/rdoc/icons]\n[lib/new]\n\n  Under the {CC-BY}[https://creativecommons.org/licenses/by/2.5/].\n"
+      sources, downloads = RubySourceTarball.write(directory, { "LEGAL" => legal, "lib/new/icon.png" => "an icon" })
+      map = YAML.safe_load_file(LicenseAudit::MAP)
+      map.fetch("components").find { |entry| entry.fetch("id") == "ruby" }["legal"] = [{ "paths" => ["lib/rdoc/icons"], "license" => "CC-BY-2.5" }]
+      File.write(map_path = File.join(directory, "licenses.yml"), YAML.dump(map))
+      tree = linux_stage(File.join(directory, "ruby-x86_64_linux"), libxcrypt: false)
+      FileUtils.mkdir_p(File.join(tree, "lib/ruby/4.0.0/new"))
+      File.write(File.join(tree, "lib/ruby/4.0.0/new/icon.png"), "an icon")
+      builder = RubyBuilder.new(platform: Outfit::Platform.find("x86_64-linux"), sources:, downloads:)
+
+      out, = capture_io { builder.leave_out(tree, readers: TestReaders.all, map: map_path) }
+
+      assert_equal "x86_64-linux: left out lib/ruby/4.0.0/new/icon.png, which only the opt-in ruby holds\n", out
+      opt_in = RubyBuilder.new(platform: Outfit::Platform.find("x86_64-linux"), sources:, downloads:, opt_in: true)
+      assert_nil opt_in.leave_out(tree, readers: TestReaders.all, map: map_path)
+      refute_path_exists File.join(tree, "lib/ruby/4.0.0/new/icon.png")
+      assert_equal "#{RubyBuilder::LEFT_OUT}lib/new/icon.png\tlib/ruby/4.0.0/new/icon.png\n", File.read(File.join(tree, LicenseAudit::LEFT_OUT))
+
+      archive = File.join(directory, "ruby-4.1.0.x86_64_linux.tar.gz")
+      capture_io { ReleaseArchive.pack(tree, archive, top: builder.top) }
+      builder.define_singleton_method(:call) { archive }
+      stage = File.join(directory, "optin", "stage", "ruby-x86_64_linux_optin")
+      FileUtils.mkdir_p(stage)
+      RubyBuilder::DefaultCopy.new(recipe: nil, default: builder).build(stage)
+
+      assert_equal "an icon", File.read(File.join(stage, "lib/ruby/4.0.0/new/icon.png"))
+      out, = capture_io { builder.leave_out(stage, readers: TestReaders.all) }
+      assert_empty out
+      assert_path_exists File.join(stage, "lib/ruby/4.0.0/new/icon.png")
+      assert_equal 0o644, File.stat(File.join(stage, "lib/ruby/4.0.0/new/icon.png")).mode & 0o777 unless Gem.win_platform?
+      refute_path_exists File.join(stage, "notices")
+    end
+  end
+
   # rake "ruby[PLATFORM,optin]" and ruby tasks/ruby_builder.rb
   # PLATFORM optin build the opt-in ruby, and nothing after the
   # platform its default one.

@@ -1010,13 +1010,39 @@ class LicenseAuditTest < Minitest::Test
 
     assert_empty both.violations.map(&:to_s).grep(/LEGAL/)
     assert_equal [LicenseAudit::LegalMap::Recognized.new(path: "ccan/new/new.h", license: "CC0-1.0", like: "ccan/str/str.h")], both.unmapped
-    assert_equal [
-"policy: LEGAL: Ruby's LEGAL lists lib/new/icons under the terms of lib/rdoc/icons, CC-BY-2.5, and inputs/licenses.yml's legal doesn't name it, " \
-  "and the policy allows only in the opt-in ruby",
-], audit_with_legal([cc0, credit], opt_in: false, text:).violations.map(&:to_s).grep(/LEGAL/)
+    refused = "policy: LEGAL: Ruby's LEGAL lists lib/new/icons under the terms of lib/rdoc/icons, CC-BY-2.5, and inputs/licenses.yml's legal " \
+      "doesn't name it, and the policy allows only in the opt-in ruby, and no build can leave out what no file of the ruby is a copy of: lib/new/icons"
+    assert_equal [refused], audit_with_legal([cc0, credit], opt_in: false, text:).violations.map(&:to_s).grep(/LEGAL/)
     assert_equal %w[ccan/new/new.h lib/new/icons], audit_with_legal([cc0, credit], text:).unmapped.map(&:path)
     assert_equal ["legal: LEGAL: Ruby's LEGAL lists lib/new/icons, which no entry's legal in inputs/licenses.yml names, under terms no path it names comes with"],
       audit_with_legal([cc0, { "paths" => ["lib/rdoc/icons"], "why" => "Not in a ruby." }], text:).violations.map(&:to_s)
+  end
+
+  # A file of a ruby that is a copy of a file of a path Ruby's LEGAL
+  # lists anew is wholly that path's code, under its license. Under a
+  # license the policy allows only in the opt-in ruby, the default ruby
+  # passes once its build has left the copies out, and the opt-in ruby
+  # with them; a file of the path that no file of the ruby is a copy of
+  # may be compiled into one, and fails the default ruby.
+  def test_a_file_that_is_a_copy_of_a_path_legal_lists_anew_has_its_license
+    credit = { "paths" => ["lib/rdoc/icons"], "license" => "CC-BY-2.5", "files" => ["{prefix}lib/ruby/{abi}/rdoc/icons/*"] }
+    text = "= LEGAL\n\n[lib/rdoc/icons]\n[lib/new]\n\n  Under the {CC-BY}[https://creativecommons.org/licenses/by/2.5/].\n"
+    icon = "\x89PNG an icon".b
+    source = { "lib/new/icon.png" => icon, "lib/new/empty.rb" => "" }
+    write("lib/ruby/4.1.0+5/new/icon.png", icon)
+    opt_in = audit_with_source([credit], text, source)
+
+    assert_empty opt_in.violations.map(&:to_s)
+    assert_equal "CC-BY-2.5", opt_in.license_of("lib/ruby/4.1.0+5/new/icon.png")
+    assert_equal ["policy: lib/ruby/4.1.0+5/new/icon.png: ruby holds lib/new under CC-BY-2.5, which the policy allows only in the opt-in ruby"],
+      audit_with_source([credit], text, source, opt_in: false).violations.map(&:to_s).grep(/new/)
+
+    FileUtils.rm(File.join(@tree, "lib/ruby/4.1.0+5/new/icon.png"))
+    write(LicenseAudit::LEFT_OUT, "Left out:\n\nlib/new/icon.png\tlib/ruby/4.1.0+5/new/icon.png\n")
+    assert_empty audit_with_source([credit], text, source, opt_in: false).violations.map(&:to_s).grep(/new/)
+    compiled = "policy: LEGAL: Ruby's LEGAL lists lib/new under the terms of lib/rdoc/icons, CC-BY-2.5, and inputs/licenses.yml's legal doesn't name it, " \
+      "and the policy allows only in the opt-in ruby, and no build can leave out what no file of the ruby is a copy of: lib/new/compiled.c"
+    assert_equal [compiled], audit_with_source([credit], text, source.merge("lib/new/compiled.c" => "int x;\n"), opt_in: false).violations.map(&:to_s).grep(/new/)
   end
 
   # The map may name a path LEGAL no longer lists once Ruby's source no
