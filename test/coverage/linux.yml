@@ -129,8 +129,8 @@ tasks/fast_check.rb:
     missed: 6
 tasks/github_api.rb:
   lines:
-    percent: 97.82
-    missed: 1
+    percent: 100.0
+    missed: 0
   branches:
     percent: 100.0
     missed: 0

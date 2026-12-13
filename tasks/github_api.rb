@@ -52,9 +52,8 @@ class GitHubAPI
     (1..).each do |page|
       batch = get(path, **query, per_page: PER_PAGE, page:)
       items.concat(batch)
-      return items if batch.size < PER_PAGE
+      break items if batch.size < PER_PAGE
     end
-    items
   end
 
   # Posts +fields+ to +path+ as JSON, or no body when there are none,
