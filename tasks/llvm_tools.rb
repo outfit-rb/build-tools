@@ -108,14 +108,16 @@ class LlvmTools
     part = "#{folder}.part"
     FileUtils.rm_rf(part)
     FileUtils.mkdir_p(part)
-    return false unless run.call(extract(archive, part, members)) { nil }
+    begin
+      return false unless run.call(extract(archive, part, members)) { nil }
 
-    top = Dir.children(part)
-    raise Outfit::Error, "#{archive} does not hold one folder: #{top}" unless top.size == 1
+      top = Dir.children(part)
+      raise Outfit::Error, "#{archive} does not hold one folder: #{top}" unless top.size == 1
 
-    File.rename(File.join(part, top.first.to_s), folder)
-    true
-  ensure
-    FileUtils.rm_rf(part) if part
+      File.rename(File.join(part, top.first.to_s), folder)
+      true
+    ensure
+      FileUtils.rm_rf(part)
+    end
   end
 end

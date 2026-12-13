@@ -230,8 +230,8 @@ tasks/llvm_tools.rb:
     percent: 100.0
     missed: 0
   branches:
-    percent: 92.85
-    missed: 1
+    percent: 100.0
+    missed: 0
 tasks/patches_pin.rb:
   lines:
     percent: 73.25
