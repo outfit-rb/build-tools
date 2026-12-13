@@ -20,7 +20,7 @@ task :check, [:base] do |_task, arguments|
   require_relative "ruby_header"
   require "rubocop"
 
-  root = File.expand_path("..", __dir__)
+  root = Dir.pwd
   check = FastCheck.new(root:, base: arguments[:base])
   begin
     puts "Checking #{check.commits.size} commit(s) since #{check.base[0, 12]}"
