@@ -21,6 +21,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.17.6] - 2026-12-13
+
 ### Fixed
 
 - The iOS check of `rubies.yml` no longer fails the platform's job when the app that ruby/spec runs in ends just as the check's wait for a launch runs out. The check judges the launch by what it left, as it does when it ends the app itself.
@@ -416,7 +418,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.17.5...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.17.6...HEAD
+[0.17.6]: https://github.com/outfit-rb/build-tools/releases/tag/v0.17.6
 [0.17.5]: https://github.com/outfit-rb/build-tools/releases/tag/v0.17.5
 [0.17.4]: https://github.com/outfit-rb/build-tools/releases/tag/v0.17.4
 [0.17.3]: https://github.com/outfit-rb/build-tools/releases/tag/v0.17.3
