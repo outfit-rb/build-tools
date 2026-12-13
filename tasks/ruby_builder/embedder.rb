@@ -48,17 +48,11 @@ class RubyBuilder
       }
     C
 
-    # What the program runs in the ruby: it writes an authority of its own
-    # into the file the program named, named.pem beside it, and another
-    # into the file in SSL_CERT_FILE, and fails unless a store with
-    # OpenSSL's default paths verifies a certificate the first issued and
-    # not one the second issued.
-    SCRIPT = <<~'RUBY'
-      require "openssl"
-
-      # A certificate for +name+ and its key: an authority's, which signs
-      # itself, or with +issuer+ (a certificate and its key) a server's,
-      # which the issuer signs.
+    # Ruby that defines certificate(name, issuer = nil), for a script
+    # that requires openssl first: a certificate for +name+ and its key,
+    # an authority's, which signs itself, or with +issuer+ (a certificate
+    # and its key) a server's, which the issuer signs.
+    CERTIFICATE = <<~RUBY
       def certificate(name, issuer = nil)
         key = OpenSSL::PKey::EC.generate("prime256v1")
         cert = OpenSSL::X509::Certificate.new
@@ -75,7 +69,14 @@ class RubyBuilder
         cert.sign(issuer ? issuer.last : key, "SHA256")
         [cert, key]
       end
+    RUBY
 
+    # What the program runs in the ruby: it writes an authority of its own
+    # into the file the program named, named.pem beside it, and another
+    # into the file in SSL_CERT_FILE, and fails unless a store with
+    # OpenSSL's default paths verifies a certificate the first issued and
+    # not one the second issued.
+    SCRIPT = "require \"openssl\"\n\n#{CERTIFICATE}\n" + <<~'RUBY'
       named = File.expand_path("named.pem", __dir__)
       environment = ENV.fetch("SSL_CERT_FILE")
       # Before anything is written: in a ruby that ignores the variable,
