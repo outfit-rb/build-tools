@@ -188,10 +188,11 @@ class LicenseAuditTest < Minitest::Test
 
   # The audit of the tree with +components+ added to inputs/licenses.yml
   # and PINS to inputs/sources.yml.
-  def audit_with(components, opt_in: true)
+  def audit_with(components, opt_in: true, signatures: [])
     Dir.mktmpdir do |directory|
       map = YAML.safe_load_file(LicenseAudit::MAP)
       map.fetch("components").concat(components)
+      map.fetch("signatures").concat(signatures)
       File.write(map_path = File.join(directory, "map.yml"), map.to_yaml)
       File.write(sources = File.join(directory, "sources.yml"), YAML.safe_load_file(LicenseAudit::SOURCES).merge(PINS).to_yaml)
       LicenseAudit.new(platform: "x86_64-linux", tree: @tree, map: map_path, sources:, outfit: "0.0.0", opt_in:, readers: TestReaders.all).call
@@ -821,6 +822,10 @@ class LicenseAuditTest < Minitest::Test
       assert_equal ["macos-floor: #{path}: needs macOS 27.1, and a ruby for macOS runs on macOS 26.0 and later"],
         macos_floors({ path => Binaries.macho(minos: "27.1") })
     end
+  end
+
+  def test_a_file_that_is_not_a_mach_o_has_no_macos_floor
+    assert_empty macos_floors({ "lib/libruby.4.1.dylib" => Binaries.macho, "lib/libruby-static.a" => "!<arch>\nfoo.o/", "lib/helper.so" => Binaries.elf(needed: %w[libc.so.6]) })
   end
 
   def test_refuses_a_mach_o_that_names_no_macos_at_all
@@ -1763,6 +1768,49 @@ class LicenseAuditTest < Minitest::Test
     end
   end
 
+  # Which tools read compiled files: LLVM's, where OUTFIT_LLVM names
+  # them, and otherwise the ones the computer's own system has.
+  def test_the_audit_reads_compiled_files_with_llvms_tools_where_outfit_llvm_names_them
+    llvm = LicenseAudit.readers(env: { "OUTFIT_LLVM" => "llvm/bin" }, windows: true, ruby_platform: "x64-mingw-ucrt")
+
+    assert_equal Outfit::Binary::Readers.llvm("llvm/bin"), llvm
+    assert_equal Outfit::Binary::Readers.local("linux"), LicenseAudit.readers(env: { "OUTFIT_LLVM" => "" }, windows: false, ruby_platform: "x86_64-linux")
+  end
+
+  def test_without_llvm_the_audit_reads_compiled_files_with_the_tools_of_the_computers_system
+    {
+      "x86_64-linux" => ["linux", false],
+      "arm64-darwin25" => ["darwin", false],
+      "x64-mingw-ucrt" => ["windows", true],
+    }.each do |ruby_platform, (system, windows)|
+      assert_equal Outfit::Binary::Readers.local(system), LicenseAudit.readers(env: {}, windows:, ruby_platform:), ruby_platform
+    end
+  end
+
+  def test_the_audit_reads_compiled_files_with_the_tools_of_this_computers_system_unless_told_otherwise
+    assert_equal Outfit::Binary::Readers.local(TestReaders.os), LicenseAudit.readers(env: {})
+  end
+
+  # The files a default ruby's build leaves out are the copies of code
+  # under a license allowed only in the opt-in ruby; the other files of
+  # code under that license, and the files under a license the default
+  # ruby may hold, stay.
+  def test_the_files_the_default_ruby_leaves_out_are_the_copies_of_code_only_the_opt_in_ruby_may_hold
+    credit = { "paths" => ["lib/rdoc/icons"], "license" => "CC-BY-2.5", "files" => ["{prefix}lib/ruby/{abi}/rdoc/icons/*"] }
+    text = "= LEGAL\n\n[lib/rdoc/icons]\n[lib/new]\n\n  Under the {CC-BY}[https://creativecommons.org/licenses/by/2.5/].\n\n[lib/did_you_mean]\n\n  Under the MIT License.\n"
+    write("lib/ruby/4.1.0+5/new/icon.png", "an icon")
+    write("lib/ruby/4.1.0+5/rdoc/icons/old.png", "another icon")
+    write("lib/ruby/4.1.0+5/did_you_mean.rb", "module DidYouMean; end\n")
+
+    Dir.mktmpdir do |folder|
+      RubySourceTarball.write(folder, { "LEGAL" => text, "lib/new/icon.png" => "an icon" })
+      audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, map: map_with_legal([credit, DID_YOU_MEAN]), outfit: "0.0.0",
+        opt_in: false, readers: TestReaders.all, legal: text, source: File.join(folder, "ruby.tar.gz"))
+
+      assert_equal({ "lib/ruby/4.1.0+5/new/icon.png" => "lib/new/icon.png" }, audit_run.opt_in_only(audit_run.call))
+    end
+  end
+
   # An Android library is a zip that unzip lists and reads, and the
   # audit says what unzip said when it can't.
   def test_an_aar_that_unzip_cannot_list_stops_the_audit_with_unzips_reason
@@ -1781,5 +1829,56 @@ class LicenseAuditTest < Minitest::Test
       error = assert_raises(RuntimeError) { LicenseAudit.new(platform: "android", tree:, outfit: "0.0.0", readers: TestReaders.all).call }
       assert_match(/\Aunzip could not read AndroidManifest\.xml from #{Regexp.escape(File.join(File.expand_path(tree), 'OutfittedRuby.aar'))}: \S/, error.message)
     end
+  end
+
+  # Without an outfit.links, an AAR's entries have the names they hold in
+  # it, and Ruby's library is still Ruby's.
+  def test_an_aar_with_no_list_of_links_is_audited_by_the_names_of_its_entries
+    Dir.mktmpdir do |tree|
+      library = Binaries.elf(needed: %w[liblog.so libz.so libdl.so libm.so libc.so], payload: "ruby 4.1.0preview1 (revision #{REVISION}) #{ANDROID_RUST}")
+      File.binwrite(File.join(tree, "OutfittedRuby.aar"), ZipArchive.bytes("AndroidManifest.xml" => "<manifest/>\n", "jni/x86_64/libruby.so" => library))
+
+      report = LicenseAudit.new(platform: "android", tree:, outfit: "0.0.0", readers: TestReaders.all).call
+
+      assert_equal %w[OutfittedRuby.aar!AndroidManifest.xml OutfittedRuby.aar!jni/x86_64/libruby.so], report.owners.keys
+    end
+  end
+
+  # A Windows program that names a side-by-side assembly runs only where
+  # the assembly's manifest is in the ruby, beside it or in a folder
+  # of the assembly's name.
+  def test_a_program_that_names_a_side_by_side_assembly_needs_its_manifest_in_the_ruby
+    assembly = '<dependentAssembly><assemblyIdentity type="win32" name="ruby_builtin_dlls" /></dependentAssembly>'
+    write("tools/helper.dll", Binaries.pe(needed: %w[KERNEL32.dll], payload: assembly))
+    missing = "unresolved: tools/helper.dll: names the side-by-side assembly ruby_builtin_dlls, whose manifest is not in the ruby"
+
+    assert_includes audit.violations.map(&:to_s), missing
+    write("tools/ruby_builtin_dlls/ruby_builtin_dlls.manifest", "<assembly/>\n")
+    refute_includes audit.violations.map(&:to_s), missing
+    FileUtils.rm_rf(File.join(@tree, "tools/ruby_builtin_dlls"))
+    write("tools/ruby_builtin_dlls.manifest", "<assembly/>\n")
+    refute_includes audit.violations.map(&:to_s), missing
+  end
+
+  def test_a_program_in_the_rubys_top_folder_finds_the_manifest_of_its_assembly_there_too
+    assembly = '<dependentAssembly><assemblyIdentity type="win32" name="ruby_builtin_dlls" /></dependentAssembly>'
+    write("helper.dll", Binaries.pe(needed: %w[KERNEL32.dll], payload: assembly))
+    missing = "unresolved: helper.dll: names the side-by-side assembly ruby_builtin_dlls, whose manifest is not in the ruby"
+
+    assert_includes audit.violations.map(&:to_s), missing
+    write("ruby_builtin_dlls.manifest", "<assembly/>\n")
+    refute_includes audit.violations.map(&:to_s), missing
+  end
+
+  # A copyleft library's bytes may be in a file the map says the library
+  # is linked into, which the policy then judges; in any other, they
+  # fail the audit.
+  def test_a_copyleft_librarys_bytes_may_be_in_a_file_the_map_says_it_is_linked_into
+    write("tools/linked-program", Binaries.elf(payload: "linked-program 1.0 linked-lgpl 2.0"))
+    signatures = [{ "component" => "linked-lgpl", "bytes" => ["linked-lgpl 2.0"] }]
+
+    assert_empty audit_with([LINKED, LINKED_LGPL], signatures:).violations.map(&:to_s)
+    unlisted = audit_with([LINKED, LINKED_LGPL.merge("embedded" => [{ "files" => ["tools/other"], "evidence" => "linked-lgpl 2.0" }])], signatures:)
+    assert_includes rules(unlisted), ["static-copyleft", "tools/linked-program"]
   end
 end
