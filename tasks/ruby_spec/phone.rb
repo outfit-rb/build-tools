@@ -197,11 +197,14 @@ module RubySpec
     # The device that runs +platform+'s ruby, as inputs/phones.yml under
     # +root+ pins it, working in +work+, with commands run by +shell+. A
     # Mac whose Xcode lacks the pinned iOS Simulator runtime names another
-    # in +env+'s OUTFIT_IOS_RUNTIME.
+    # in +env+'s OUTFIT_IOS_RUNTIME. The iOS Simulator answers macOS's
+    # prompts for the app only when +env+ sets CI to something: on a
+    # person's Mac, the person at it answers.
     def self.device(platform, root:, work:, shell: Shell.new, env: ENV)
       pins = YAML.safe_load_file(File.join(root, "inputs", "phones.yml")).fetch(platform)
       if platform == "ios"
-        Simulator.new(shell:, work:, runtime: env.fetch("OUTFIT_IOS_RUNTIME") { pins.fetch("runtime") }, device: pins.fetch("device"))
+        Simulator.new(shell:, work:, runtime: env.fetch("OUTFIT_IOS_RUNTIME") { pins.fetch("runtime") }, device: pins.fetch("device"),
+          answer_prompts: !env.fetch("CI", "").empty?)
       else
         Emulator.new(shell:, builder: RubyBuilder.new(platform: RubyBuilder.platform(platform)), work:, pins:)
       end

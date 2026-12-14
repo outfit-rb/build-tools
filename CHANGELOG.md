@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Changed
+
+- The iOS check of `rubies.yml` clicks Allow in macOS's local network prompt for the check's app only where `CI` is set. Run on a person's Mac, it leaves the prompt to the person at it.
+
 ## [0.19.3] - 2026-12-14
 
 ### Changed

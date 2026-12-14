@@ -274,6 +274,19 @@ class RubySpecPhoneTest < Minitest::Test
     assert_instance_of RubySpec::Phone::Emulator, emulator
   end
 
+  # CI sets it on GitHub's runners, where nobody is at the Mac to
+  # answer the Simulator's app's prompts.
+  def test_the_simulator_answers_prompts_only_where_ci_is_set
+    root = File.expand_path("..", __dir__)
+    answers = lambda do |env|
+      RubySpec::Phone.device("ios", root:, work: "/w", env:).instance_variable_get(:@answer_prompts)
+    end
+
+    assert answers.call({ "CI" => "true" })
+    refute answers.call({})
+    refute answers.call({ "CI" => "" })
+  end
+
   # A phone's check runs in its app, and every other platform's with the
   # desktops' check, each in its folder of tmp/ruby-spec.
   def test_main_checks_a_phone_on_its_device_and_any_other_ruby_as_the_desktops_do

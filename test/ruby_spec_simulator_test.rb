@@ -69,12 +69,12 @@ class RubySpecSimulatorTest < Minitest::Test
     }.merge(answers), **)
   end
 
-  def simulator(shell, runtime: "24.5")
-    RubySpec::Phone::Simulator.new(shell:, work: File.join(@root, "work"), runtime:, device: "iPhone 17")
+  def simulator(shell, runtime: "24.5", answer_prompts: true)
+    RubySpec::Phone::Simulator.new(shell:, work: File.join(@root, "work"), runtime:, device: "iPhone 17", answer_prompts:)
   end
 
-  def opened(shell = self.shell)
-    device = simulator(shell)
+  def opened(shell = self.shell, **)
+    device = simulator(shell, **)
     device.open(@ruby, @specs, version: "4.1.0")
     device
   end
@@ -124,6 +124,18 @@ class RubySpecSimulatorTest < Minitest::Test
     answering = shell.commands.index(["osascript", RubySpec::Phone::Simulator::LOCAL_NETWORK, "RubySpec"])
     assert_operator answering, :<, shell.commands.index { |command| command.first(3) == %w[xcrun simctl install] }
     assert File.file?(RubySpec::Phone::Simulator::LOCAL_NETWORK)
+  end
+
+  # Whoever is at a Mac the check runs on answers its prompts, and
+  # a click the check made for them would decide what they didn't.
+  def test_a_simulator_not_told_to_answer_prompts_starts_no_osascript_and_has_nothing_to_stop
+    shell = self.shell
+    opened(shell, answer_prompts: false).close
+
+    assert_empty(shell.commands.select { |command| command.first == "osascript" })
+    refute shell.ran?(:stop)
+    assert shell.ran?("xcrun", "simctl", "install", "UDID", app)
+    assert shell.ran?("xcrun", "simctl", "delete", "UDID")
   end
 
   def test_closing_stops_answering_the_local_network_prompt_before_the_simulator_shuts_down

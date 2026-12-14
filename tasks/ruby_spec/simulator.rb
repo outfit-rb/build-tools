@@ -46,9 +46,13 @@ module RubySpec
 
       # A Simulator of the runtime of iOS +runtime+ (a version, such as
       # 26.5) simulating +device+ (such as iPhone 17), whose app is made
-      # in +work+, with commands run by +shell+ (Shell).
-      def initialize(shell:, work:, runtime:, device:)
+      # in +work+, with commands run by +shell+ (Shell). With
+      # +answer_prompts+, the simulator answers macOS's local network
+      # prompt for the app (see #open); without it, whoever is at the Mac
+      # does.
+      def initialize(shell:, work:, runtime:, device:, answer_prompts:)
         @shell = shell
+        @answer_prompts = answer_prompts
         @work = work
         @runtime = runtime
         @device = device
@@ -57,15 +61,16 @@ module RubySpec
       # Makes the app from the ruby unpacked in the folder +ruby+, boots a
       # new simulator, installs the app, and puts ruby/spec from the folder
       # +specs+ (with ruby/ and mspec/) in the app's data container, with
-      # the C API specs' extensions compiled (CApi) beside it. Until the
-      # simulator closes, osascript allows the app the local network
-      # whenever macOS asks (local_network.applescript).
+      # the C API specs' extensions compiled (CApi) beside it. With
+      # +answer_prompts+, osascript allows the app the local network
+      # whenever macOS asks, until the simulator closes
+      # (local_network.applescript).
       def open(ruby, specs, version:)
         app = make_app(File.join(ruby, "OutfittedRuby.xcframework", SLICE))
         @udid = @shell.capture("xcrun", "simctl", "create", "outfit-ruby-spec-#{Process.pid}", device_type, runtime_identifier).strip
         @shell.run("xcrun", "simctl", "boot", @udid)
         @shell.run("xcrun", "simctl", "bootstatus", @udid, "-b")
-        @prompts = @shell.start("osascript", LOCAL_NETWORK, NAME)
+        @prompts = @shell.start("osascript", LOCAL_NETWORK, NAME) if @answer_prompts
         @shell.run("xcrun", "simctl", "install", @udid, app)
         @bundle = container("app")
         @folder = container("data")
