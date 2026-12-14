@@ -21,6 +21,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.19.4] - 2026-12-14
+
 ### Changed
 
 - The iOS check of `rubies.yml` clicks Allow in macOS's local network prompt for the check's app only where `CI` is set. Run on a person's Mac, it leaves the prompt to the person at it.
@@ -466,7 +468,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.19.3...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.19.4...HEAD
+[0.19.4]: https://github.com/outfit-rb/build-tools/releases/tag/v0.19.4
 [0.19.3]: https://github.com/outfit-rb/build-tools/releases/tag/v0.19.3
 [0.19.2]: https://github.com/outfit-rb/build-tools/releases/tag/v0.19.2
 [0.19.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.19.1
