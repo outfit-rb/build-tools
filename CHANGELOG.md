@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Changed
+
+- The iOS check of `rubies.yml` runs again the 43 examples of ruby/spec's `library` that look up the host name of a loopback address, which 0.19.1 left out. While the check runs, it clicks Allow in macOS's prompt that asks whether the check's app may use the local network: on GitHub's macOS runners, until someone answered it, each such lookup in the Simulator took 35 seconds.
+
 ## [0.19.2] - 2026-12-14
 
 ### Added

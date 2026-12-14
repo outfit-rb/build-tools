@@ -114,6 +114,36 @@ class RubySpecSimulatorTest < Minitest::Test
     assert shell.ran?("xcrun", "simctl", "install", "UDID", app)
   end
 
+  # macOS asks whether the Simulator's app may use the local network at
+  # a time the check can't know, so osascript answers from before the
+  # app is installed until the simulator closes.
+  def test_the_local_network_prompt_naming_the_app_is_answered_from_before_the_app_is_installed
+    shell = self.shell
+    opened(shell)
+
+    answering = shell.commands.index(["osascript", RubySpec::Phone::Simulator::LOCAL_NETWORK, "RubySpec"])
+    assert_operator answering, :<, shell.commands.index { |command| command.first(3) == %w[xcrun simctl install] }
+    assert File.file?(RubySpec::Phone::Simulator::LOCAL_NETWORK)
+  end
+
+  def test_closing_stops_answering_the_local_network_prompt_before_the_simulator_shuts_down
+    shell = self.shell
+    opened(shell).close
+
+    assert_operator shell.commands.index([:stop, 7]), :<, shell.commands.index(%w[xcrun simctl shutdown UDID])
+  end
+
+  def test_closing_a_simulator_that_didnt_boot_deletes_it_with_nothing_answering_to_stop
+    shell = self.shell(answers: { %w[xcrun simctl boot] => ShellRecorder::Exits.new(1) })
+    device = simulator(shell)
+    assert_raises(RubySpec::Phone::Shell::Failure) { device.open(@ruby, @specs, version: "4.1.0") }
+
+    device.close
+
+    assert shell.ran?("xcrun", "simctl", "delete", "UDID")
+    refute shell.ran?(:stop)
+  end
+
   def test_the_specs_go_in_the_apps_data_with_the_c_api_extensions_compiled_against_the_installed_ruby
     shell = self.shell
     device = opened(shell)

@@ -32,9 +32,8 @@ module RubySpec
     # one of +examples+ (mspec-run -E), for +reason+.
     LeftOut = Data.define(:reason, :files, :examples)
 
-    # What each phone leaves out, and why: what ends the app's process, or
-    # keeps its launch from finishing within LAUNCH_SECONDS, either of
-    # which would take every result of its directory with it.
+    # What each phone leaves out, and why: what ends the app's process,
+    # which would take every later example of its directory with it.
     LEFT_OUT = {
       "ios" => [
         LeftOut.new(
@@ -49,60 +48,6 @@ module RubySpec
             library/etc/struct_passwd_spec.rb
           ],
           examples: [],
-        ),
-        LeftOut.new(
-          reason: "each looks up the host name of a loopback address (getnameinfo without NI_NUMERICHOST). In some runs on " \
-            "GitHub's macOS runners, every such lookup in the Simulator took 35 seconds, in one launch and each launch after " \
-            "it, while the Mac answered the same lookup in under a second: the app's thread waited in libsystem_info's " \
-            "mdns_hostbyaddr, then got \"localhost\". These examples then took up to 140 seconds each, some 4,500 seconds in " \
-            "all, so MSpec's --timeout ended none of them, and library didn't finish within LAUNCH_SECONDS " \
-            "(outfit-rb/build-tools#76)",
-          files: [],
-          examples: [
-            "Addrinfo#getnameinfo using an IP Addrinfo using IPv4 accepts flags as an Integer as the first argument",
-            "Addrinfo#getnameinfo using an IP Addrinfo using IPv4 returns the node and service names",
-            "Addrinfo#getnameinfo using an IP Addrinfo using IPv6 accepts flags as an Integer as the first argument",
-            "Addrinfo#getnameinfo using an IP Addrinfo using IPv6 returns the node and service names",
-            "BasicSocket.do_not_reverse_lookup looks for hostnames when set to false",
-            "Socket::IPSocket#addr returns an array with the socket's information",
-            "Socket::IPSocket#addr using IPv4 with do_not_reverse_lookup disabled on socket level returns an Array containing address information",
-            "Socket::IPSocket#addr using IPv4 with reverse lookups using :cats as the argument raises ArgumentError",
-            "Socket::IPSocket#addr using IPv4 with reverse lookups using :hostname as the argument returns an Array containing address information",
-            "Socket::IPSocket#addr using IPv4 with reverse lookups using true as the argument returns an Array containing address information",
-            "Socket::IPSocket#addr using IPv6 with do_not_reverse_lookup disabled on socket level returns an Array containing address information",
-            "Socket::IPSocket#addr using IPv6 with reverse lookups using :cats as the argument raises ArgumentError",
-            "Socket::IPSocket#addr using IPv6 with reverse lookups using :hostname as the argument returns an Array containing address information",
-            "Socket::IPSocket#addr using IPv6 with reverse lookups using true as the argument returns an Array containing address information",
-            "Socket::IPSocket#peeraddr returns an array of information on the peer",
-            "Socket::IPSocket#peeraddr using IPv4 with do_not_reverse_lookup disabled on socket level returns an Array containing address information",
-            "Socket::IPSocket#peeraddr using IPv4 with reverse lookups using :cats as the argument raises ArgumentError",
-            "Socket::IPSocket#peeraddr using IPv4 with reverse lookups using :hostname as the argument returns an Array containing address information",
-            "Socket::IPSocket#peeraddr using IPv4 with reverse lookups using true as the argument returns an Array containing address information",
-            "Socket::IPSocket#peeraddr using IPv6 with do_not_reverse_lookup disabled on socket level returns an Array containing address information",
-            "Socket::IPSocket#peeraddr using IPv6 with reverse lookups using :cats as the argument raises ArgumentError",
-            "Socket::IPSocket#peeraddr using IPv6 with reverse lookups using :hostname as the argument returns an Array containing address information",
-            "Socket::IPSocket#peeraddr using IPv6 with reverse lookups using true as the argument returns an Array containing address information",
-            "Socket::IPSocket#recvfrom using IPv4 using reverse lookups includes the hostname in the address Array",
-            "Socket::IPSocket#recvfrom using IPv6 using reverse lookups includes the hostname in the address Array",
-            "Socket.getaddrinfo with global reverse lookups returns an address honoring the global lookup option",
-            "Socket.getaddrinfo without global reverse lookups performs a reverse lookup when the reverse_lookup argument is :hostname",
-            "Socket.getaddrinfo without global reverse lookups performs a reverse lookup when the reverse_lookup argument is true",
-            "Socket.getnameinfo gets a 3-element array and resolves the service",
-            "Socket.getnameinfo gets a 4-element array and resolves the service",
-            "Socket.getnameinfo gets the name information and resolve the host",
-            "Socket.getnameinfo gets the name information and resolves the service",
-            "Socket.getnameinfo using a String as the first argument without custom flags returns an Array containing the hostname and service name",
-            "Socket.getnameinfo using IPv4 using a 3 element Array as the first argument raises ArgumentError when using an invalid Array",
-            "Socket.getnameinfo using IPv4 using a 3 element Array as the first argument using NI_NUMERICHOST as the flag returns an Array containing the numeric hostname and service name",
-            "Socket.getnameinfo using IPv4 using a 4 element Array as the first argument using NI_NUMERICHOST as the flag returns an Array containing the numeric hostname and service name",
-            "Socket.getnameinfo using IPv4 using a 4 element Array as the first argument without custom flags returns an Array containing the hostname and service name",
-            "Socket.getnameinfo using IPv4 using a 4 element Array as the first argument without custom flags uses the 3rd value as the hostname if the 4th is not present",
-            "Socket.getnameinfo using IPv6 using a 3 element Array as the first argument raises ArgumentError when using an invalid Array",
-            "Socket.getnameinfo using IPv6 using a 3 element Array as the first argument using NI_NUMERICHOST as the flag returns an Array containing the numeric hostname and service name",
-            "Socket.getnameinfo using IPv6 using a 4 element Array as the first argument using NI_NUMERICHOST as the flag returns an Array containing the numeric hostname and service name",
-            "Socket.getnameinfo using IPv6 using a 4 element Array as the first argument without custom flags returns an Array containing the hostname and service name",
-            "Socket.getnameinfo using IPv6 using a 4 element Array as the first argument without custom flags uses the 3rd value as the hostname if the 4th is not present",
-          ],
         ),
       ],
       "android" => [

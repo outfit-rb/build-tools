@@ -39,6 +39,9 @@ module RubySpec
       # MSpec's configuration for the app (ios.mspec).
       CONFIGURATION = File.join(__dir__, "ios.mspec")
 
+      # What answers macOS's local network prompt for the app.
+      LOCAL_NETWORK = File.join(__dir__, "local_network.applescript")
+
       attr_reader :folder
 
       # A Simulator of the runtime of iOS +runtime+ (a version, such as
@@ -54,12 +57,15 @@ module RubySpec
       # Makes the app from the ruby unpacked in the folder +ruby+, boots a
       # new simulator, installs the app, and puts ruby/spec from the folder
       # +specs+ (with ruby/ and mspec/) in the app's data container, with
-      # the C API specs' extensions compiled (CApi) beside it.
+      # the C API specs' extensions compiled (CApi) beside it. Until the
+      # simulator closes, osascript allows the app the local network
+      # whenever macOS asks (local_network.applescript).
       def open(ruby, specs, version:)
         app = make_app(File.join(ruby, "OutfittedRuby.xcframework", SLICE))
         @udid = @shell.capture("xcrun", "simctl", "create", "outfit-ruby-spec-#{Process.pid}", device_type, runtime_identifier).strip
         @shell.run("xcrun", "simctl", "boot", @udid)
         @shell.run("xcrun", "simctl", "bootstatus", @udid, "-b")
+        @prompts = @shell.start("osascript", LOCAL_NETWORK, NAME)
         @shell.run("xcrun", "simctl", "install", @udid, app)
         @bundle = container("app")
         @folder = container("data")
@@ -69,10 +75,12 @@ module RubySpec
         @temporary = Dir.mktmpdir("rs", "/tmp")
       end
 
-      # Shuts the simulator down and deletes it.
+      # Stops answering the app's prompts, and shuts the simulator down
+      # and deletes it.
       def close
         return unless @udid
 
+        @shell.stop(@prompts) if @prompts
         @shell.run("xcrun", "simctl", "shutdown", @udid)
         @shell.run("xcrun", "simctl", "delete", @udid)
         FileUtils.rm_rf(Array(@temporary))
