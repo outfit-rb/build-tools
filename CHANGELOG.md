@@ -21,6 +21,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.19.2] - 2026-12-14
+
 ### Added
 
 - The opt-in rubies of x86_64-linux, x86_64-linux-musl, arm64-darwin, and x64-mingw-ucrt that `rubies.yml` builds hold GMP 6.3.0, which their Ruby calls for Integer arithmetic on large numbers, and `Integer::GMP_VERSION` holds its version. GMP is `LGPL-3.0-or-later OR GPL-2.0-or-later`, so each ruby holds it as a library of its own beside Ruby's (`lib/libgmp.so.10`, `lib/libgmp.10.dylib`, or `bin/libgmp-10.dll`), and carries GMP's source and how to replace the library in `notices/sources/gmp/`, which the release's `sources.tar.gz` for the ruby holds too. Each such opt-in ruby is built apart from its default ruby, and the build fails unless its Ruby uses GMP. A caller's build holds GMP in an opt-in ruby only where its `licenses.yml` lists GMP for that ruby, as this repository's `gmp`, `gmp-macos`, `gmp-windows`, and `gmp-source` entries and its `gmp` signature do, with a `gmp` pin in its `sources.yml`, `notices/gmp/`, texts for `LGPL-3.0-or-later` and `GPL-2.0-or-later` under `texts`, and, for x64-mingw-ucrt, MSYS2's `m4` among its `msys2` packages, and for x86_64-linux-musl an `m4` under `alpine-packages`; a caller whose map doesn't list GMP builds its rubies as before.
@@ -454,7 +456,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.19.1...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.19.2...HEAD
+[0.19.2]: https://github.com/outfit-rb/build-tools/releases/tag/v0.19.2
 [0.19.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.19.1
 [0.19.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.19.0
 [0.18.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.18.0
