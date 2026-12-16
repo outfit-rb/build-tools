@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "support/binaries"
 require_relative "../tasks/ruby_builder"
 
 # The parts of a Windows ruby whose Ruby is built from source that
@@ -73,11 +74,13 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
     end
   end
 
-  # The options RubyBuild is given for +platform+, with its build stubbed.
-  def build_options(platform)
+  # The options RubyBuild is given for +platform+, with its build stubbed,
+  # and with +rust+, if given, the folder install_rust installed Rust in.
+  def build_options(platform, rust: nil)
     Dir.mktmpdir do |dir|
       given = nil
       windows_ruby = windows_ruby(dir, Builder.new(platform:))
+      windows_ruby.define_singleton_method(:install_rust) { rust } if rust
       windows_ruby.instance_variable_get(:@msys2).define_singleton_method(:install) { nil }
       windows_ruby.define_singleton_method(:strip_debug) { |_prefix| nil }
       windows_ruby.define_singleton_method(:check_imports) { |_prefix| nil }
@@ -106,6 +109,18 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
   def test_the_ruby_is_configured_for_the_msys2_triplet_so_a_gem_builds_for_it
     assert_includes build_options("x64-mingw-ucrt").fetch(:options), "--target=x86_64-w64-mingw32"
     assert_includes build_options("aarch64-mingw-ucrt").fetch(:options), "--target=aarch64-w64-mingw32"
+  end
+
+  # A platform whose ruby-build pins a Rust builds Ruby with ZJIT, with the
+  # Rust compiler's folder first on the build's PATH.
+  def test_the_ruby_is_built_with_zjit_and_the_rust_compiler_where_a_rust_is_installed
+    with = build_options("x64-mingw-ucrt", rust: "/rust")
+    without = build_options("x64-mingw-ucrt")
+
+    assert_includes with.fetch(:options), "--enable-zjit"
+    assert_equal({ "PATH" => File.join("/rust", "bin") }, with.fetch(:env))
+    refute_includes without.fetch(:options), "--enable-zjit"
+    assert_empty without.fetch(:env)
   end
 
   # mkmf compiles and links a gem's C++ with rbconfig.rb's CXX, which
@@ -469,6 +484,79 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
       File.write(list, "# a comment\nminitest 5.27.0 https://github.com/minitest/minitest\n\nwin32ole 1.9.3\n")
 
       assert_equal %w[minitest win32ole], windows_ruby(dir).bundled_gems
+    end
+  end
+
+  # Ruby's DLL and every extension lose their debug information, by the
+  # MSYS2's strip, in the prefix, where the paths are short.
+  def test_the_debug_information_of_the_dll_and_the_extensions_is_stripped_in_the_prefix
+    Dir.mktmpdir do |dir|
+      prefix = File.join(dir, "prefix")
+      make_files(prefix, %w[bin/x64-ucrt-ruby410.dll bin/ruby.exe lib/ruby/4.1.0/x64-mingw-ucrt/zlib.so lib/ruby/4.1.0/set.rb])
+      builder = Builder.new
+
+      windows_ruby(dir, builder).__send__(:strip_debug, prefix)
+
+      assert_equal [["strip", "--strip-debug", "bin/x64-ucrt-ruby410.dll", "lib/ruby/4.1.0/x64-mingw-ucrt/zlib.so"]], builder.ran.map { |command| command.drop(5) }
+    end
+  end
+
+  def test_the_files_of_a_ruby_that_import_only_dlls_windows_ships_pass_the_check
+    Dir.mktmpdir do |prefix|
+      %w[bin/x64-ucrt-ruby400.dll bin/ruby.exe].each do |path|
+        FileUtils.mkdir_p(File.dirname(File.join(prefix, path)))
+        File.binwrite(File.join(prefix, path), Binaries.pe(needed: %w[KERNEL32.dll]))
+      end
+
+      assert_nil RubyBuilder::WindowsRuby.new(builder: Builder.new, build_dir: prefix, readers: llvm).__send__(:check_imports, prefix)
+    end
+  end
+
+  def test_a_ruby_with_a_file_that_imports_a_dll_windows_does_not_ship_is_refused_naming_it
+    Dir.mktmpdir do |prefix|
+      path = File.join(prefix, "lib", "ruby", "4.1.0", "x64-mingw-ucrt", "xml.so")
+      FileUtils.mkdir_p(File.dirname(path))
+      File.binwrite(path, Binaries.pe(needed: %w[x64-ucrt-ruby400.dll KERNEL32.dll api-ms-win-crt-heap-l1-1-0.dll libxml2-16.dll]))
+      FileUtils.mkdir_p(File.join(prefix, "bin"))
+      File.binwrite(File.join(prefix, "bin", "x64-ucrt-ruby400.dll"), Binaries.pe(needed: %w[KERNEL32.dll]))
+
+      error = assert_raises(RuntimeError) { RubyBuilder::WindowsRuby.new(builder: Builder.new, build_dir: prefix, readers: llvm).__send__(:check_imports, prefix) }
+
+      assert_equal "Ruby's files import DLLs Windows does not ship:\n#{path}: libxml2-16.dll", error.message
+    end
+  end
+
+  def llvm
+    Outfit::Binary::Readers.llvm(LlvmTools.for_this_computer.bin)
+  end
+
+  # A Ruby's DLL is told apart from the import libraries of OpenSSL by its
+  # name, so a folder with none of them, or with two, names no Ruby.
+  def test_a_folder_that_does_not_hold_one_import_library_of_rubys_dll_is_refused
+    Dir.mktmpdir do |lib|
+      make_files(lib, %w[libcrypto.dll.a])
+      error = assert_raises(RuntimeError) { windows_ruby(lib).__send__(:ruby_library, lib) }
+      assert_equal "#{lib} holds no one import library of Ruby's DLL: ", error.message
+
+      make_files(lib, %w[libx64-ucrt-ruby410.dll.a libarm64-ucrt-ruby410.dll.a])
+      error = assert_raises(RuntimeError) { windows_ruby(lib).__send__(:ruby_library, lib) }
+      assert_match(/\A#{Regexp.escape(lib)} holds no one import library of Ruby's DLL: lib(?:arm64|x64)-ucrt-ruby410\.dll\.a, /, error.message)
+
+      FileUtils.rm(File.join(lib, "libarm64-ucrt-ruby410.dll.a"))
+      assert_equal "x64-ucrt-ruby410", windows_ruby(lib).__send__(:ruby_library, lib)
+    end
+  end
+
+  # A tree whose OpenSSL has no pkg-config file or static libraries, as
+  # one that holds none of the libraries gems link, is left as it is.
+  def test_a_tree_with_no_openssl_libraries_to_fold_or_alias_is_left_as_it_is
+    Dir.mktmpdir do |dir|
+      ruby = File.join(dir, "ruby")
+      FileUtils.mkdir_p(File.join(ruby, "lib"))
+
+      windows_ruby(dir).add_gem_libraries(ruby)
+
+      assert_empty Dir.children(File.join(ruby, "lib"))
     end
   end
 
