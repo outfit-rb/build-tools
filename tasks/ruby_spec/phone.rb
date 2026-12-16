@@ -51,6 +51,12 @@ module RubySpec
           ],
           examples: [],
         ),
+        LeftOut.new(
+          reason: "requires expect, which the iOS ruby leaves out with pty, whose C file needs the fork that the iOS ruby is " \
+            "built without, and MSpec names that failure by the file's path, which differs from one simulator to the next",
+          files: %w[library/expect/expect_spec.rb],
+          examples: [],
+        ),
       ],
       "android" => [],
     }.freeze

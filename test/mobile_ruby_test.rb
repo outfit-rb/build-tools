@@ -323,10 +323,11 @@ class MobileRubyTest < Minitest::Test
     assert_equal "lib/ruby/site_ruby/thing.bundle is in no folder Ruby requires an extension from", error.message
   end
 
-  # configure is told iOS lacks only what its SDK forbids or lacks;
-  # backtrace is in the SDK, so a [BUG] report lists the C frames.
+  # configure is told iOS lacks only what its SDK or an app's process
+  # forbids, or lacks; backtrace is in the SDK, so a [BUG] report lists
+  # the C frames.
   def test_ios_ruby_keeps_backtrace_for_its_crash_reports
-    assert_equal %w[system syscall __syscall getentropy dup3 pipe2], RubyBuilder::IOS::MISSING
+    assert_equal %w[fork system syscall __syscall getentropy dup3 pipe2], RubyBuilder::IOS::MISSING
   end
 
   def test_platform_finds_desktop_and_mobile_runtimes_by_name

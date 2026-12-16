@@ -7,7 +7,10 @@ class RubyBuilder
   # depends on this file and not on the packing.
   module IOSCrossBuild
     # What iOS declares in its headers but forbids or lacks, for
-    # configure (after xord/cruby's Rakefile, line 578): system, which
+    # configure (after xord/cruby's Rakefile, line 578): fork, which the
+    # SDK declares for iOS but an app on an iPhone gets EPERM from, so
+    # Ruby leaves Process.fork out, and spawns a program through
+    # outfit-rb/patches' process-spawn-without-system; system, which
     # the SDK marks __IOS_PROHIBITED (_stdlib.h); syscall, deprecated
     # there and turned off on macOS too (configure.ac, lines 1155 to
     # 1165); getentropy, which the SDK does not declare; and dup3 and
@@ -15,7 +18,7 @@ class RubyBuilder
     # also names backtrace, which the SDK has had since iPhone OS 2.0
     # (execinfo.h, line 39), and with which a [BUG] report lists the C
     # frames, as on macOS, so it is not here.
-    MISSING = %w[system syscall __syscall getentropy dup3 pipe2].freeze
+    MISSING = %w[fork system syscall __syscall getentropy dup3 pipe2].freeze
 
     # Ruby for each target: the one an earlier build kept from the same
     # inputs (BuiltRuby), or else one compiled here, and kept for the next
@@ -85,6 +88,13 @@ class RubyBuilder
       FileUtils.mkdir_p(File.join(@stub, "sys"))
       File.write(File.join(@stub, "sys", "vnode.h"), VNODE)
       super
+    end
+
+    # pty starts a program on a pseudo-terminal with fork, which an app on
+    # an iPhone can't call, so Ruby's pty.c, which needs the fork that
+    # MISSING turns off, doesn't link.
+    private def without_extensions
+      [*super, "pty"]
     end
 
     private def host_triple(_target)

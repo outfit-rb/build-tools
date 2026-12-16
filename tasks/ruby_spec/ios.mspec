@@ -3,7 +3,15 @@
 # MSpec's configuration for ruby/spec in the app on the iOS Simulator
 # (RubySpec::Phone::Simulator), which mspec-run loads after ruby/spec's
 # default.mspec, as it parses its options, before it requires MSpec.
-#
+
+# An app on an iPhone gets EPERM from fork, so the iOS ruby is built
+# without it (RubyBuilder::IOSCrossBuild::MISSING). ruby/spec runs the
+# examples that Process.respond_to?(:fork) guards wherever it is true, and
+# they pass in the Simulator, where fork works, so no example would fail
+# a ruby that offers it. This raise ends the launch, and fails the check,
+# when the ruby does.
+raise "the iOS ruby offers Process.fork, which no app on an iPhone can call" if Process.respond_to?(:fork)
+
 # iOS lets no app start a program, and the iOS ruby holds none, so the
 # Ruby under test can't start a Ruby of its own. MSpec's ruby_exe, which
 # every example that does so calls, skips the example here, as MSpec's

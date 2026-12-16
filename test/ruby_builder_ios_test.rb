@@ -47,6 +47,15 @@ class RubyBuilderIosTest < Minitest::Test
     assert_equal 1, recorder.captured.count(%w[xcrun --sdk iphoneos --show-sdk-path])
   end
 
+  # pty starts a program on a pseudo-terminal with fork, which an app on an
+  # iPhone gets EPERM from, so Ruby's pty.c fails to link in a ruby built
+  # without it; expect, whose library requires pty, goes with it.
+  def test_the_pty_extension_is_left_out_because_it_needs_the_fork_ios_lacks
+    recipe, = ios
+
+    assert_equal %w[win32 win32ole -test-/* pty], recipe.__send__(:without_extensions)
+  end
+
   def test_ruby_is_built_for_the_hosts_darwin_triple_with_the_compilers_and_the_ios_floor_in_its_environment
     recipe, = ios
     device = targets.first

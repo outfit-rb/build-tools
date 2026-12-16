@@ -21,6 +21,14 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Removed
+
+- `Process.fork`, `Kernel#fork`, `Process._fork`, and `Process.daemon`, and the `pty` and `expect` libraries, from the iOS ruby that `rubies.yml` builds. An app on an iPhone gets `EPERM` from `fork`, so the iOS ruby no longer offers what no app can call: `Process.respond_to?(:fork)` is false, as it is on other systems without fork, and `require "pty"` raises `LoadError`. Before, the iOS ruby defined them, and ruby/spec's examples that run only where `fork` exists ran in the Simulator, where `fork` works, and passed.
+
+### Changed
+
+- In the iOS ruby, `Process.spawn` raises `Errno::EPERM`, and `Kernel#system` returns `nil`, as an app on an iPhone fails to start a program. Backticks and `IO.popen` run their command through the C library's `popen`, and `IO#pid` of their stream is `nil`.
+
 ## [0.20.2] - 2026-12-16
 
 ### Fixed
