@@ -1,13 +1,6 @@
 # Per-file coverage floors. A file that drops below its floor fails the run,
 # and files with no entry fall through to the global per-file minimum.
 # Regenerate with `simplecov ratchet`. Floors only ever tighten.
-".github/scripts/built_rubies_key.rb":
-  lines:
-    percent: 0.0
-    missed: 9
-  branches:
-    percent: 0.0
-    missed: 6
 ".github/scripts/download_cache_key.rb":
   lines:
     percent: 0.0
