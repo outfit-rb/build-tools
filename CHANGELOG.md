@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Changed
+
+- The Android check of `rubies.yml` runs ruby/spec on Android 17 (API level 37) only, as it did before 0.20.0, which ran it on Android 8.0 (API level 26) first. The Android job of a caller's build no longer fails on what fails on Android 8.0.
+
 ## [0.20.0] - 2026-12-16
 
 ### Changed

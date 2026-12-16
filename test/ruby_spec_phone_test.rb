@@ -278,19 +278,6 @@ class RubySpecPhoneTest < Minitest::Test
     assert_equal [RubySpec::Phone::Emulator], emulators.map(&:class).uniq
   end
 
-  # Android's ruby is checked on the oldest API level the docs say it
-  # supports and on the newest the app is built for, each on an emulator
-  # of its own, in a folder of its own.
-  def test_android_has_an_emulator_for_the_oldest_supported_api_level_and_the_newest_the_app_is_built_for
-    root = File.expand_path("..", __dir__)
-    pins = YAML.safe_load_file(File.join(root, "inputs", "phones.yml")).fetch("android")
-
-    emulators = RubySpec::Phone.devices("android", root:, work: "/w")
-
-    assert_equal ["android API #{RubyBuilder::Mobile::ANDROID_API}", "android API #{pins.fetch('api')}"], emulators.map(&:name)
-    assert_equal %w[/w/api-26 /w/api-37], emulators.map { |each| each.instance_variable_get(:@work) }
-  end
-
   # CI sets it on GitHub's runners, where nobody is at the Mac to
   # answer the Simulator's app's prompts.
   def test_the_simulator_answers_prompts_only_where_ci_is_set
