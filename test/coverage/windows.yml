@@ -3,11 +3,11 @@
 # Regenerate with `simplecov ratchet`. Floors only ever tighten.
 ".github/scripts/download_cache_key.rb":
   lines:
-    percent: 0.0
-    missed: 7
+    percent: 100.0
+    missed: 0
   branches:
-    percent: 0.0
-    missed: 2
+    percent: 100.0
+    missed: 0
 ".github/scripts/fetch_pin.rb":
   lines:
     percent: 0.0
