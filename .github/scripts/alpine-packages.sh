@@ -5,7 +5,8 @@
 #
 #   alpine-packages.sh build    what builds a musl ruby: a C toolchain,
 #                               Rust for YJIT, Perl for OpenSSL's build,
-#                               m4 for GMP's (RubyBuilder::Gmp),
+#                               m4 for GMP's (RubyBuilder::Gmp), where
+#                               the pins have it,
 #                               binutils, whose objdump the license
 #                               audit reads compiled files with,
 #                               patchelf, which gives each extension
@@ -28,10 +29,15 @@
 # only each package's newest build, so a rebuild of the pinned version
 # installs and a new upstream version fails the job until the pin watch
 # moves it.
-# The versions are read with awk, since installed.yml's delivery Alpine has no Ruby.
+#
+# m4 is the one package that may go unpinned. GMP's configure runs it, and
+# a caller whose license map lists no GMP for its musl rubies pins none,
+# so the build installs it only where the pins have it. Any other package
+# without a pin fails the job.
 
 set -eu
 
+optional=" m4 "
 case "${1:?usage: alpine-packages.sh build|spec}" in
   build) names="build-base gcc musl-dev make m4 linux-headers rust cargo perl binutils file tar xz zstd patchelf git" ;;
   spec) names="build-base gcc musl-dev make linux-headers rust cargo perl binutils file tar xz zstd patchelf git tzdata" ;;
@@ -47,6 +53,7 @@ for name in $names; do
     /^[^ #]/ { inside = ($0 == "alpine-packages:") }
     inside && $1 == name { print $2; exit }' "$sources")
   if [ -z "$version" ]; then
+    case "$optional" in *" $name "*) continue ;; esac
     echo "alpine-packages.sh: $sources pins no version of $name under alpine-packages" >&2
     exit 2
   fi

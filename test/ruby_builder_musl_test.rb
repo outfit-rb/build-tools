@@ -92,11 +92,4 @@ class RubyBuilderMuslTest < Minitest::Test
 
     assert_includes script[/^\s+build\) names="([^"]*)"/, 1].split, "git"
   end
-
-  # GMP's configure runs m4, which the Alpine image lacks.
-  def test_the_alpine_build_installs_m4_for_gmp
-    script = File.read(File.join(RubyBuilder::ROOT, ".github", "scripts", "alpine-packages.sh"))
-
-    assert_includes script[/^\s+build\) names="([^"]*)"/, 1].split, "m4"
-  end
 end

@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Fixed
+
+- `rubies.yml` builds the musl Linux rubies of a caller whose `inputs/sources.yml` pins no `m4` under `alpine-packages`. 0.19.2 through 0.19.4 failed those builds with "pins no version of m4 under alpine-packages". The build installs `m4` only where the pins have it, so a caller needs the pin only for the GMP in its x86_64-linux-musl opt-in ruby.
+
 ## [0.19.4] - 2026-12-14
 
 ### Changed
