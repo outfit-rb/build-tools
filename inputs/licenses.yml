@@ -354,10 +354,10 @@ components:
 
   - id: compiler-rt
     name: LLVM's compiler-rt builtins, linked into ruby.exe by llvm-mingw
-    version: "20261202"
+    version: "20261215"
     license: Apache-2.0 WITH LLVM-exception
     kind: program
-    download: https://github.com/mstorsjo/llvm-mingw/releases/tag/20261202
+    download: https://github.com/mstorsjo/llvm-mingw/releases/tag/20261215
     ships: compiled into bin/ruby.exe and rubyw.exe
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     embedded:
