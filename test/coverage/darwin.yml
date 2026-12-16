@@ -10,8 +10,8 @@
     missed: 0
 ".github/scripts/fetch_pin.rb":
   lines:
-    percent: 0.0
-    missed: 6
+    percent: 100.0
+    missed: 0
   branches:
     percent: 100.0
     missed: 0
