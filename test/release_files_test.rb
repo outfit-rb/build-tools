@@ -71,6 +71,15 @@ class ReleaseFilesTest < Minitest::Test
     end
   end
 
+  def test_the_command_with_each_leaves_nothing_out_when_every_platform_is_held
+    in_folder(*FILES) do |folder|
+      out = StringIO.new
+
+      assert_equal 0, ReleaseFiles.main(["--each", folder], expected: EXPECTED, out:, err: StringIO.new)
+      assert_equal "#{folder} holds the files a release publishes for ios, arm64-darwin\n", out.string
+    end
+  end
+
   def test_the_files_a_release_publishes_are_every_rubys_assets
     assert_equal RubyBuilder.platform_assets, ReleaseFiles.expected
   end

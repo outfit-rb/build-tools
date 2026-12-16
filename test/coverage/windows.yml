@@ -279,15 +279,15 @@ tasks/release_archive.rb:
     percent: 100.0
     missed: 0
   branches:
-    percent: 50.0
-    missed: 1
+    percent: 100.0
+    missed: 0
 tasks/release_files.rb:
   lines:
     percent: 100.0
     missed: 0
   branches:
-    percent: 93.75
-    missed: 1
+    percent: 100.0
+    missed: 0
 tasks/ruby.rake:
   lines:
     percent: 100.0
