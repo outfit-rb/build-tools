@@ -21,16 +21,22 @@ ios:
 # (https://dl.google.com/android/repository/repository2-3.xml, and
 # sys-img/android/sys-img2-3.xml for the images), each on its stable
 # channel, by the SHA-256 of the file as downloaded when it was pinned;
-# the repository gives only a SHA-1, which each file matched. An image is
-# Android's, without Google's apps, for x86_64, the one architecture
-# GitHub's Linux runners emulate with KVM; the check runs the ruby on
-# each, in the order listed. apksigner runs on Java, so a JRE comes too:
-# Eclipse Temurin's, from Adoptium's releases, by the SHA-256 Adoptium's
-# API gives. Each tool is pinned for the computer that runs it, as the NDK
-# is. The app is built for the API level in api, which is the platform's.
+# the repository gives only a SHA-1, which each file matched. There is
+# an image for the oldest Android that the docs say the ruby supports,
+# API level 26 (RubyBuilder::Mobile::ANDROID_API), and one for the newest
+# the platform below builds the app for, API level 37, each without
+# Google's apps, for x86_64, the one architecture GitHub's Linux runners
+# emulate with KVM. The check runs the ruby on each, in the order
+# listed. apksigner runs on Java, so a JRE comes too: Eclipse Temurin's,
+# from Adoptium's releases, by the SHA-256 Adoptium's API gives. Each
+# tool is pinned for the computer that runs it, as the NDK is.
 android:
   api: 37
   images:
+    - api: 26
+      version: android-26 default x86_64 r1
+      url: https://dl.google.com/android/repository/sys-img/android/x86_64-26_r01.zip
+      sha256: 78a79eb02751b19b6626b785f05d5b0ab3a283596fe9d29e54905090a36fe77d
     - api: 37
       version: android-37.0 default x86_64 r6
       url: https://dl.google.com/android/repository/sys-img/android/x86_64-37.0_r06.zip

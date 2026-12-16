@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** the Android check of `rubies.yml` runs ruby/spec on the Android ruby twice, in an app on an emulator of Android 8.0 (API level 26), the oldest Android that the docs say the ruby supports, and then on Android 17 (API level 37), where it ran on Android 17 only. The check fails the Android job when ruby/spec fails on either, so a caller's build that passed before can fail until the caller's `patches` fix what fails on Android 8.0. The report and the errors name the API level.
+
 ## [0.19.11] - 2026-12-16
 
 ### Fixed
