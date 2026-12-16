@@ -21,6 +21,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.19.6] - 2026-12-16
+
 ### Fixed
 
 - `vulnerabilities.yml` runs to the end. 0.16.0 through 0.19.5 failed every run with "cannot load such file -- .../patches/lib/series (LoadError)", so no issue for a known vulnerability in a published ruby opened, updated, or closed. The workflow now checks out outfit-rb/patches with this repository, as `rubies.yml` does.
@@ -478,7 +480,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.19.5...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.19.6...HEAD
+[0.19.6]: https://github.com/outfit-rb/build-tools/releases/tag/v0.19.6
 [0.19.5]: https://github.com/outfit-rb/build-tools/releases/tag/v0.19.5
 [0.19.4]: https://github.com/outfit-rb/build-tools/releases/tag/v0.19.4
 [0.19.3]: https://github.com/outfit-rb/build-tools/releases/tag/v0.19.3
