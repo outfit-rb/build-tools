@@ -285,12 +285,18 @@ class RubyBuilder
     # the tarball's, which its SHA-256 pins, and downloads nothing.
     NO_GIT = "--without-git"
 
+    # The extensions configure is told to leave out of every target's
+    # Ruby: WITHOUT, and what a subclass adds.
+    private def without_extensions
+      WITHOUT
+    end
+
     # What configure is told for every target: a shared Ruby named
     # SONAME, every extension a file, with the JIT the platform allows
     # (jit_options), finding its library relative to itself, built with
     # the libraries built for the target and none of the build machine's
     # (PKG_CONFIG=false), and without GMP (LGPL) or the extensions
-    # WITHOUT names.
+    # without_extensions names.
     private def configure_options(target, deps)
       [
         "--host=#{host_triple(target)}",
@@ -308,7 +314,7 @@ class RubyBuilder
         "--with-openssl-dir=#{deps.fetch(:openssl)}",
         "--with-libyaml-dir=#{deps.fetch(:libyaml)}",
         "--without-gmp",
-        "--with-out-ext=#{WITHOUT.join(',')}",
+        "--with-out-ext=#{without_extensions.join(',')}",
         "PKG_CONFIG=false",
         *target_options(target, deps),
       ]

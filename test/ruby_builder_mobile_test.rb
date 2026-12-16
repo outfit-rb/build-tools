@@ -38,6 +38,10 @@ class RubyBuilderMobileTest < Minitest::Test
     end
   end
 
+  def test_every_phone_leaves_out_the_extensions_of_windows_and_ruby_s_tests
+    assert_equal %w[win32 win32ole -test-/*], Phone.allocate.__send__(:without_extensions)
+  end
+
   # Leaves what each command of a phone's build leaves, from the sources
   # it unpacks, which hold what the series of patches change, to the
   # static libruby make writes. Each command it runs is kept, with its
