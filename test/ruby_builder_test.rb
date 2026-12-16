@@ -115,11 +115,12 @@ class RubyBuilderTest < Minitest::Test
   # tar reads what the decompressor writes, which here is a plain tar.
   def test_a_zstandard_tarball_is_unpacked_with_the_members_asked_for
     Dir.mktmpdir do |dir|
-      tarball = File.join(dir, "a.tar")
+      tarball = File.join(dir, "from", "a.tar")
       FileUtils.mkdir_p(File.join(dir, "from"))
       File.write(File.join(dir, "from", "keep.txt"), "kept")
       File.write(File.join(dir, "from", "drop.txt"), "dropped")
-      Dir.chdir(File.join(dir, "from")) { system("tar", "-cf", tarball, "keep.txt", "drop.txt", exception: true) }
+      # GNU tar reads "C:" in an archive path as a host, so the archive is named from its folder.
+      Dir.chdir(File.join(dir, "from")) { system("tar", "-cf", "a.tar", "keep.txt", "drop.txt", exception: true) }
       into = File.join(dir, "into")
       FileUtils.mkdir_p(into)
       sub = builder("x86_64-linux")

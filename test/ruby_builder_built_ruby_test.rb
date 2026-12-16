@@ -191,23 +191,24 @@ class RubyBuilderBuiltRubyTest < Minitest::Test
   end
 
   # A link to a file is left as it is, and so is a file that names no
-  # folder of the build: only a file that names one is rewritten.
-  def test_unpacking_a_kept_ruby_rewrites_the_files_that_name_the_build_folder_and_no_others
-    builder = self.builder
+  # folder of the build: only a file that names one is rewritten. The
+  # folder is relocated where it stands, since a tar on Windows makes no
+  # link.
+  def test_relocating_a_ruby_rewrites_the_files_that_name_the_build_folder_and_no_others
     store = RubyBuilder::BuiltRuby.new(builder, folder: @store)
-    key = builder.ruby_key
-    archive = built(builder, "there")
-    pkgconfig = File.join(archive.deps, "lib", "pkgconfig")
+    folder = File.join(@work, "here")
+    pkgconfig = File.join(folder, "lib", "pkgconfig")
+    FileUtils.mkdir_p(pkgconfig)
+    File.write(File.join(folder, RubyBuilder::BuiltRuby::BUILT_IN), "/built/there")
+    File.write(File.join(pkgconfig, "openssl.pc"), "prefix=/built/there\n")
     File.write(File.join(pkgconfig, "plain.pc"), "Name: plain\n")
     File.symlink("openssl.pc", File.join(pkgconfig, "linked.pc"))
-    quietly { store.keep(key, archive) }
-    elsewhere = RubyArchive.new(platform: builder.platform, work: File.join(@work, "elsewhere"), builder:)
 
-    assert(quietly { store.unpack(key, elsewhere) })
-    moved = File.join(elsewhere.deps, "lib", "pkgconfig")
-    assert_equal("Name: plain\n", File.read(File.join(moved, "plain.pc")))
-    assert_equal("openssl.pc", File.readlink(File.join(moved, "linked.pc")))
-    assert_equal("prefix=#{elsewhere.deps}\nlibdir=#{elsewhere.deps}/lib\n", File.read(File.join(moved, "openssl.pc")))
+    store.__send__(:relocate, folder)
+
+    assert_equal("prefix=#{folder}\n", File.read(File.join(pkgconfig, "openssl.pc")))
+    assert_equal("Name: plain\n", File.read(File.join(pkgconfig, "plain.pc")))
+    assert_equal("openssl.pc", File.readlink(File.join(pkgconfig, "linked.pc")))
   end
 
   # Another build can remove an archive after the one that unpacks it
