@@ -13,9 +13,10 @@ class RubySpecPhoneTest < Minitest::Test
   class Device
     attr_reader :files, :launches
 
-    attr_reader :log, :opened, :closed
+    attr_reader :log, :opened, :closed, :name
 
-    def initialize(results: {}, statuses: {}, output: "", log: nil)
+    def initialize(results: {}, statuses: {}, output: "", log: nil, name: "ios")
+      @name = name
       @results = results
       @statuses = statuses
       @output = output
@@ -163,7 +164,7 @@ class RubySpecPhoneTest < Minitest::Test
   # none of the computer's files, and on Android at those first.
   def test_the_app_shows_the_order_its_openssl_takes_ca_certificates_in
     { "ios" => "bundle", "android" => "computer" }.each do |platform, looks|
-      device = Device.new(output: "OpenSSL trusts /app/ruby/libexec/cert.pem\n")
+      device = Device.new(output: "OpenSSL trusts /app/ruby/libexec/cert.pem\n", name: platform)
       out = StringIO.new
 
       RubySpec::Phone.check_ca_order(platform, device, out:)
@@ -188,9 +189,9 @@ class RubySpecPhoneTest < Minitest::Test
       "OpenSSL trusts /CN=Apple, of the computer's files\n", error.message
     assert_equal 1, device.launches.size
 
-    ended = Device.new(statuses: { "ca-order" => nil })
+    ended = Device.new(statuses: { "ca-order" => nil }, name: "android API 26")
     error = assert_raises(RubySpec::Error) { RubySpec::Phone.check_ca_order("android", ended, out: StringIO.new) }
-    assert_includes error.message, "android's OpenSSL takes its CA certificates out of order: the app ended without an exit status"
+    assert_includes error.message, "android API 26's OpenSSL takes its CA certificates out of order: the app ended without an exit status"
   end
 
   # Ruby's tarball, opens the device on them, and reports as the
@@ -264,14 +265,17 @@ class RubySpecPhoneTest < Minitest::Test
   def test_each_phone_has_its_device_as_inputs_phones_yml_pins_it
     root = File.expand_path("..", __dir__)
 
-    simulator = RubySpec::Phone.device("ios", root:, work: "/w", env: {})
-    local = RubySpec::Phone.device("ios", root:, work: "/w", env: { "OUTFIT_IOS_RUNTIME" => "26.1" })
-    emulator = RubySpec::Phone.device("android", root:, work: "/w")
+    simulators = RubySpec::Phone.devices("ios", root:, work: "/w", env: {})
+    local = RubySpec::Phone.devices("ios", root:, work: "/w", env: { "OUTFIT_IOS_RUNTIME" => "26.1" })
+    emulators = RubySpec::Phone.devices("android", root:, work: "/w")
 
     pins = YAML.safe_load_file(File.join(root, "inputs", "phones.yml")).fetch("ios")
+    assert_equal 1, simulators.size
+    simulator = simulators.first
     assert_equal pins.values_at("runtime", "device"), [simulator.instance_variable_get(:@runtime), simulator.instance_variable_get(:@device)]
-    assert_equal "26.1", local.instance_variable_get(:@runtime)
-    assert_instance_of RubySpec::Phone::Emulator, emulator
+    assert_equal "26.1", local.first.instance_variable_get(:@runtime)
+    assert_equal ["ios"], simulators.map(&:name)
+    assert_equal [RubySpec::Phone::Emulator], emulators.map(&:class).uniq
   end
 
   # CI sets it on GitHub's runners, where nobody is at the Mac to
@@ -279,7 +283,7 @@ class RubySpecPhoneTest < Minitest::Test
   def test_the_simulator_answers_prompts_only_where_ci_is_set
     root = File.expand_path("..", __dir__)
     answers = lambda do |env|
-      RubySpec::Phone.device("ios", root:, work: "/w", env:).instance_variable_get(:@answer_prompts)
+      RubySpec::Phone.devices("ios", root:, work: "/w", env:).first.instance_variable_get(:@answer_prompts)
     end
 
     assert answers.call({ "CI" => "true" })
@@ -304,13 +308,21 @@ class RubySpecPhoneTest < Minitest::Test
     checked = []
     fake = Module.new
     fake.const_set(:PLATFORMS, RubySpec::Phone::PLATFORMS)
-    fake.define_singleton_method(:device) { |platform, root:, work:| [:device, platform, work] }
-    fake.define_singleton_method(:check) { |platform, device:, root:, work:, opt_in:, out:| (checked << [platform, device, work, opt_in]) && 1 }
+    fake.define_singleton_method(:devices) { |platform, root:, work:| [[:device, platform, work], [:newer, platform, work]] }
+    # The first device's check fails on Android, and the second's on iOS: the worse status is the check's, and a failure on one
+    # device doesn't stop the check of the next.
+    fake.define_singleton_method(:check) do |platform, device:, root:, work:, opt_in:, out:|
+      checked << [platform, device, work, opt_in]
+      failing = (platform == "android") ? :device : :newer
+      (device.first == failing) ? 1 : 0
+    end
     assert_equal 1, RubySpec.main("android", opt_in: false, root: "/r", phone: fake, out:)
     assert_equal 1, RubySpec.main("ios", opt_in: true, root: "/r", phone: fake, out:)
     assert_equal [
       ["android", [:device, "android", "/r/tmp/ruby-spec/android/device"], "/r/tmp/ruby-spec/android/check", false],
+      ["android", [:newer, "android", "/r/tmp/ruby-spec/android/device"], "/r/tmp/ruby-spec/android/check", false],
       ["ios", [:device, "ios", "/r/tmp/ruby-spec/ios-optin/device"], "/r/tmp/ruby-spec/ios-optin/check", true],
+      ["ios", [:newer, "ios", "/r/tmp/ruby-spec/ios-optin/device"], "/r/tmp/ruby-spec/ios-optin/check", true],
     ], checked
   end
 

@@ -140,13 +140,14 @@ module RubySpec
   # Checks +platform+'s ruby, or with +opt_in+ its opt-in ruby, which the
   # build of the checkout at +root+ left in tmp/ruby, in a folder of
   # tmp/ruby-spec, and returns the exit status (RubySpec.report): a
-  # phone's in an app on a device (+phone+, Phone), and any other's with
-  # +desktop+ (RubySpec.run).
+  # phone's in an app on each of its devices (+phone+, Phone), the worse
+  # status being the check's, and any other's with +desktop+
+  # (RubySpec.run).
   def self.main(platform, opt_in:, root:, phone: Phone, desktop: method(:run), out: $stdout)
     work = File.join(root, "tmp", "ruby-spec", opt_in ? "#{platform}-optin" : platform)
     if phone::PLATFORMS.include?(platform)
-      return phone.check(platform, device: phone.device(platform, root:, work: File.join(work, "device")), root:, work: File.join(work, "check"), opt_in:,
-        out:)
+      devices = phone.devices(platform, root:, work: File.join(work, "device"))
+      return devices.map { |device| phone.check(platform, device:, root:, work: File.join(work, "check"), opt_in:, out:) }.max
     end
 
     report(platform, desktop.call(platform, root:, work:, opt_in:), FAILING.fetch(platform, {}), out:)

@@ -12,6 +12,8 @@ module RubySpec
   #
   # A device puts the app's files where the app reads them, and answers:
   #
+  # - +name+, how a report names the device: the platform, and for
+  #   Android the API level of the emulator's image;
   # - +folder+, the app's folder of files, as the app sees it, where
   #   +write+ puts a file and +read+ reads one (nil when it isn't there);
   # - +specs+, ruby/spec's folder, as the app sees it;
@@ -130,10 +132,10 @@ module RubySpec
     # seconds.
     CA_ORDER_SECONDS = 300
 
-    # Raises unless the app's OpenSSL on +device+ takes its CA certificates
-    # in the order every ruby's does (RubyBuilder::CaOrder), with one launch
-    # of the app for each of the order's runs, and says on +out+ what each
-    # found. The ruby's own file is its libexec/cert.pem; on Android the
+    # Raises unless the app's OpenSSL on +device+, a device of +platform+,
+    # takes its CA certificates in the order every ruby's does
+    # (RubyBuilder::CaOrder), with one launch of the app for each of the
+    # order's runs, and says on +out+ what each found. The ruby's own file is its libexec/cert.pem; on Android the
     # ruby looks at the computer's files first, and on iOS at none of them,
     # since an app on an iPhone can't read them and an app in the
     # Simulator reads the Mac's.
@@ -147,9 +149,9 @@ module RubySpec
         device.write("arguments", arguments.map { |word| "#{word}\n" }.join)
         status = device.launch(CA_ORDER_SECONDS)
         output = device.read("output.txt")
-        raise Error, "#{platform}'s OpenSSL takes its CA certificates out of order: #{ended(status)}, and its output ended:\n#{tail(output)}" unless status&.zero?
+        raise Error, "#{device.name}'s OpenSSL takes its CA certificates out of order: #{ended(status)}, and its output ended:\n#{tail(output)}" unless status&.zero?
 
-        out.puts "#{platform}: #{output.to_s.lines.last}"
+        out.puts "#{device.name}: #{output.to_s.lines.last}"
       end
     end
 
@@ -161,8 +163,8 @@ module RubySpec
     # the build of the checkout at +root+ left in tmp/ruby, on +device+,
     # in the folder +work+, with Ruby's tarball from +downloads+: says on
     # +out+ what the phone leaves out and what ruby/spec found
-    # (RubySpec.report), and returns the exit status. The device is
-    # closed however the run ends.
+    # (RubySpec.report, which names the device), and returns the exit
+    # status. The device is closed however the run ends.
     def self.check(platform, device:, root:, work:, downloads: DownloadCache.new, opt_in: false, out: $stdout)
       sources = YAML.safe_load_file(File.join(root, "inputs", "sources.yml"))
       FileUtils.rm_rf(work)
@@ -177,22 +179,28 @@ module RubySpec
         device.close
       end
       report_left_out(platform, left_out, out:)
-      RubySpec.report(platform, results, FAILING.fetch(platform, {}), out:)
+      RubySpec.report(device.name, results, FAILING.fetch(platform, {}), out:)
     end
 
-    # The device that runs +platform+'s ruby, as inputs/phones.yml under
-    # +root+ pins it, working in +work+, with commands run by +shell+. A
+    # The devices that run +platform+'s ruby, as inputs/phones.yml under
+    # +root+ pins them, working in +work+, with commands run by +shell+:
+    # the iOS Simulator, and for Android an emulator of each pinned
+    # image, the oldest API level first, each in a folder of its own. A
     # Mac whose Xcode lacks the pinned iOS Simulator runtime names another
     # in +env+'s OUTFIT_IOS_RUNTIME. The iOS Simulator answers macOS's
     # prompts for the app only when +env+ sets CI to something: on a
     # person's Mac, the person at it answers.
-    def self.device(platform, root:, work:, shell: Shell.new, env: ENV)
+    def self.devices(platform, root:, work:, shell: Shell.new, env: ENV)
       pins = YAML.safe_load_file(File.join(root, "inputs", "phones.yml")).fetch(platform)
       if platform == "ios"
-        Simulator.new(shell:, work:, runtime: env.fetch("OUTFIT_IOS_RUNTIME") { pins.fetch("runtime") }, device: pins.fetch("device"),
+        simulator = Simulator.new(shell:, work:, runtime: env.fetch("OUTFIT_IOS_RUNTIME") { pins.fetch("runtime") }, device: pins.fetch("device"),
           answer_prompts: !env.fetch("CI", "").empty?)
+        [simulator]
       else
-        Emulator.new(shell:, builder: RubyBuilder.new(platform: RubyBuilder.platform(platform)), work:, pins:)
+        builder = RubyBuilder.new(platform: RubyBuilder.platform(platform))
+        pins.fetch("images").map do |image|
+          Emulator.new(shell:, builder:, work: File.join(work, "api-#{image.fetch('api')}"), pins:, image:)
+        end
       end
     end
 

@@ -7,8 +7,9 @@ require "socket"
 module RubySpec
   module Phone
     # Android's emulator, as a device Phone runs ruby/spec on: an APK made
-    # of the Android ruby's AAR, installed on an emulator of the image
-    # inputs/phones.yml pins, which the check boots with KVM and stops.
+    # of the Android ruby's AAR, installed on an emulator of one of the
+    # images inputs/phones.yml pins, which the check boots with KVM and
+    # stops.
     #
     # The APK holds no code but its native libraries: app.c as a
     # NativeActivity's library, which the system loads in an app's process,
@@ -46,7 +47,7 @@ module RubySpec
       BOOT_SECONDS = 600
 
       # The manifest of the APK, for the oldest Android the ruby runs on
-      # and the API level of the emulator's image.
+      # and the newest API level that the APK is built for, +api+.
       def self.manifest(api)
         <<~XML
           <?xml version="1.0" encoding="utf-8"?>
@@ -109,18 +110,26 @@ module RubySpec
         File.join(File.dirname(apk.strip.delete_prefix("package:")), "lib", ABI)
       end
 
-      # An Emulator of the image +pins+ (inputs/phones.yml's android) names,
-      # for the host +host+, whose tools come from +builder+ (RubyBuilder,
-      # for the Android ruby: its downloads, and its recipe's NDK) and
-      # unpack into +work+, with commands run by +shell+ (Shell) and time
-      # read from +clock+ and passed with +sleeper+.
-      def initialize(shell:, builder:, work:, pins:, clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }, sleeper: Kernel.method(:sleep))
+      # An Emulator of +image+, one of the images that +pins+
+      # (inputs/phones.yml's android) lists, for the host +host+, whose
+      # tools come from +builder+ (RubyBuilder, for the Android ruby: its
+      # downloads, and its recipe's NDK) and unpack into +work+, with
+      # commands run by +shell+ (Shell) and time read from +clock+ and
+      # passed with +sleeper+.
+      def initialize(shell:, builder:, work:, pins:, image:, clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }, sleeper: Kernel.method(:sleep))
         @shell = shell
         @builder = builder
         @work = work
         @pins = pins
+        @image = image
         @clock = clock
         @sleeper = sleeper
+      end
+
+      # How a report names the emulator: the platform and the API level of
+      # its image.
+      def name
+        "android API #{@image.fetch('api')}"
       end
 
       def folder
@@ -219,7 +228,7 @@ module RubySpec
         tools = @pins.fetch("hosts").fetch(@builder.host.name)
         unzip(fetch(tools.fetch("emulator")), sdk)
         unzip(fetch(tools.fetch("platform-tools")), sdk)
-        unzip(fetch(@pins.fetch("image")), File.join(sdk, image_folder, ".."))
+        unzip(fetch(@image), File.join(sdk, image_folder, ".."))
         unzip(fetch(tools.fetch("build-tools")), File.join(@work, "build-tools"))
         unzip(fetch(@pins.fetch("platform")), File.join(@work, "platform"))
         FileUtils.mkdir_p(File.join(@work, "jre"))
@@ -241,7 +250,7 @@ module RubySpec
 
       # The image's folder in the SDK, where its zip's x86_64 folder goes.
       private def image_folder
-        File.join("system-images", "android-#{@pins.fetch('api')}", "default", ABI)
+        File.join("system-images", "android-#{@image.fetch('api')}", "default", ABI)
       end
 
       # The one folder a tool's zip unpacked in +folder+.
@@ -321,7 +330,7 @@ module RubySpec
         avd = File.join(@work, "avd")
         FileUtils.mkdir_p(File.join(avd, "ruby-spec.avd"))
         File.write(File.join(avd, "ruby-spec.avd", "config.ini"), Emulator.config(image_folder))
-        File.write(File.join(avd, "ruby-spec.ini"), "avd.ini.encoding=UTF-8\npath=#{File.join(avd, 'ruby-spec.avd')}\ntarget=android-#{@pins.fetch('api')}\n")
+        File.write(File.join(avd, "ruby-spec.ini"), "avd.ini.encoding=UTF-8\npath=#{File.join(avd, 'ruby-spec.avd')}\ntarget=android-#{@image.fetch('api')}\n")
         @port = Emulator.free_port
         @emulator = @shell.start(File.join(sdk, "emulator", "emulator"), "-avd", "ruby-spec", "-port", @port.to_s, "-no-window", "-no-audio",
           "-no-boot-anim", "-no-snapshot", "-gpu", "swiftshader_indirect", "-no-metrics", env:, out: File.join(@work, "emulator.log"))

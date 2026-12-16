@@ -16,23 +16,25 @@ ios:
   runtime: "26.5"
   device: iPhone 17
 
-# Android's emulator, the system image it boots, and the SDK's tools
+# Android's emulator, the system images it boots, and the SDK's tools
 # that build, sign, and install the app, from Google's SDK repository
 # (https://dl.google.com/android/repository/repository2-3.xml, and
-# sys-img/android/sys-img2-3.xml for the image), each on its stable
+# sys-img/android/sys-img2-3.xml for the images), each on its stable
 # channel, by the SHA-256 of the file as downloaded when it was pinned;
-# the repository gives only a SHA-1, which each file matched. The image
-# is Android 17's, API level 37, without Google's apps, for x86_64, the
-# one architecture GitHub's Linux runners emulate with KVM. apksigner
-# runs on Java, so a JRE comes too: Eclipse Temurin's, from Adoptium's
-# releases, by the SHA-256 Adoptium's API gives. Each tool is pinned for
-# the computer that runs it, as the NDK is.
+# the repository gives only a SHA-1, which each file matched. An image is
+# Android's, without Google's apps, for x86_64, the one architecture
+# GitHub's Linux runners emulate with KVM; the check runs the ruby on
+# each, in the order listed. apksigner runs on Java, so a JRE comes too:
+# Eclipse Temurin's, from Adoptium's releases, by the SHA-256 Adoptium's
+# API gives. Each tool is pinned for the computer that runs it, as the NDK
+# is. The app is built for the API level in api, which is the platform's.
 android:
   api: 37
-  image:
-    version: android-37.0 default x86_64 r6
-    url: https://dl.google.com/android/repository/sys-img/android/x86_64-37.0_r06.zip
-    sha256: a80ad9f0f8b487df146df1c1412ee4744ba95dde471b601843b8039616be28d2
+  images:
+    - api: 37
+      version: android-37.0 default x86_64 r6
+      url: https://dl.google.com/android/repository/sys-img/android/x86_64-37.0_r06.zip
+      sha256: a80ad9f0f8b487df146df1c1412ee4744ba95dde471b601843b8039616be28d2
   platform:
     version: android-37.0 r2
     url: https://dl.google.com/android/repository/platform-37.0_r02.zip

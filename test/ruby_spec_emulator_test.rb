@@ -12,7 +12,6 @@ require_relative "../tasks/ruby_spec"
 class RubySpecEmulatorTest < Minitest::Test
   PINS = {
     "api" => 37,
-    "image" => { "url" => "https://dl.google.com/x86_64-37.0_r06.zip", "sha256" => "1" },
     "platform" => { "url" => "https://dl.google.com/platform-37.0_r02.zip", "sha256" => "2" },
     "hosts" => {
 "x86_64-linux" => {
@@ -23,6 +22,11 @@ class RubySpecEmulatorTest < Minitest::Test
     },
 },
   }.freeze
+
+  # The images inputs/phones.yml pins, oldest first.
+  IMAGES = [
+    { "api" => 37, "url" => "https://dl.google.com/x86_64-37.0_r06.zip", "sha256" => "1" },
+  ].freeze
 
   # Stands in for the Android ruby's RubyBuilder: its host, its
   # downloads, and its recipe's NDK.
@@ -106,12 +110,12 @@ class RubySpecEmulatorTest < Minitest::Test
   def adb = File.join(@work, "sdk", "platform-tools", "adb")
   def serial = "emulator-#{@port}"
 
-  def emulator(shell, clock: -> { 0 })
-    RubySpec::Phone::Emulator.new(shell:, builder: @builder, work: @work, pins: PINS, clock:, sleeper: -> (_) {})
+  def emulator(shell, clock: -> { 0 }, image: IMAGES.last)
+    RubySpec::Phone::Emulator.new(shell:, builder: @builder, work: @work, pins: PINS, image:, clock:, sleeper: -> (_) {})
   end
 
-  def opened(shell = self.shell)
-    device = emulator(shell)
+  def opened(shell = self.shell, image: IMAGES.last)
+    device = emulator(shell, image:)
     device.open(@ruby, @specs, version: "4.1.0")
     device
   end
@@ -150,7 +154,9 @@ class RubySpecEmulatorTest < Minitest::Test
 
   def test_the_emulator_boots_an_avd_of_the_pinned_image_on_ports_of_its_own
     shell = self.shell
-    opened(shell)
+    device = opened(shell)
+
+    assert_equal "android API 37", device.name
 
     config = File.read(File.join(@work, "avd", "ruby-spec.avd", "config.ini"))
     assert_includes config, "image.sysdir.1=system-images/android-37/default/x86_64/\n"

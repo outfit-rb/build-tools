@@ -58,6 +58,11 @@ module RubySpec
         @device = device
       end
 
+      # How a report names the Simulator: the platform.
+      def name
+        "ios"
+      end
+
       # Makes the app from the ruby unpacked in the folder +ruby+, boots a
       # new simulator, installs the app, and puts ruby/spec from the folder
       # +specs+ (with ruby/ and mspec/) in the app's data container, with
