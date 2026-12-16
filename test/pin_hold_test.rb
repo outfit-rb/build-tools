@@ -94,6 +94,62 @@ class PinHoldTest < Minitest::Test
     assert_equal "libffi\t3.7.3\t#{'a' * 40}", PinHold.line("libffi", "version" => "3.7.3", "revert" => "a" * 40)
   end
 
+  # A version no one can order, such as a snapshot's day with a letter
+  # in it, is ahead of nothing.
+  def test_a_reverted_release_that_is_no_version_holds_nothing
+    assert_empty PinHold.holds({}, [revert("libffi", "not a version")], "libffi" => "3.7.2")
+  end
+
+  # Only a commit that carries the Pin-moved trailer moved a pin, so
+  # the revert of any other commit holds nothing back.
+  def test_a_revert_of_a_commit_that_moved_no_pin_is_no_hold
+    Dir.mktmpdir do |folder|
+      git = ["git", "-C", folder, "-c", "user.name=Test", "-c", "user.email=test@example.com"]
+      commit = -> (*message) { system(*git, "commit", "--quiet", "--allow-empty", *message.flat_map { |paragraph| ["-m", paragraph] }, exception: true) }
+      head = -> { IO.popen([*git, "rev-parse", "HEAD"], &:read).strip }
+      system(*git, "init", "--quiet", exception: true)
+      commit.call("fix: a change that moved no pin")
+      unmoving = head.call
+      commit.call("chore: move libffi to 3.7.3", "Pin-moved: libffi 3.7.3")
+      moving = head.call
+      commit.call("Revert \"fix: a change that moved no pin\"", "This reverts commit #{unmoving}.")
+      commit.call("Revert \"chore: move libffi to 3.7.3\"", "This reverts commit #{moving}.", "Failed jobs, in #{RUN}:")
+
+      reverts = PinHold.reverts(folder, "HEAD")
+
+      assert_equal [["libffi", "3.7.3", RUN]], reverts.map { |each| [each.name, each.version, each.run] }
+    end
+  end
+
+  def test_a_history_git_cannot_read_is_an_error
+    error = assert_raises(PinWatch::Error) { PinHold.reverts(ROOT, "no-such-ref") }
+
+    assert_match(/\Agit log failed: /, error.message)
+  end
+
+  # The task rewrites the list in the checkout it is in, so it runs on a
+  # folder of its own. The hold of the release the pin has passed goes,
+  # and the hold of one ahead of it stays.
+  def test_the_command_rewrites_the_list_and_prints_each_hold
+    Dir.mktmpdir do |folder|
+      FileUtils.mkdir_p(File.join(folder, "inputs"))
+      FileUtils.cp(File.join(ROOT, "inputs/sources.yml"), File.join(folder, "inputs"))
+      path = File.join(folder, "inputs/upstreams.yml")
+      File.write(path, PinHold.render(File.read(File.join(ROOT, "inputs/upstreams.yml")),
+        "libffi" => { "version" => "9.9.9", "run" => RUN }, "zlib" => { "version" => "0.0.1", "run" => RUN }))
+      git = ["git", "-C", folder, "-c", "user.name=Test", "-c", "user.email=test@example.com"]
+      system(*git, "init", "--quiet", exception: true)
+      system(*git, "add", ".", exception: true)
+      system(*git, "commit", "--quiet", "-m", "chore: pin", exception: true)
+      out = StringIO.new
+
+      PinHold.main([], tools: folder, out:)
+
+      assert_equal ["libffi"], PinHold.listed(File.read(path)).keys
+      assert_equal "libffi\t9.9.9\t#{RUN}\n", out.string
+    end
+  end
+
   def test_runtime_upstreams_yml_ends_with_its_reverted_list
     text = File.read(File.join(ROOT, "inputs/upstreams.yml"))
 

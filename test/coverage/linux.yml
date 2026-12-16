@@ -241,11 +241,11 @@ tasks/pin_check.rb:
     missed: 7
 tasks/pin_hold.rb:
   lines:
-    percent: 98.24
-    missed: 1
+    percent: 100.0
+    missed: 0
   branches:
-    percent: 87.5
-    missed: 3
+    percent: 100.0
+    missed: 0
 tasks/pin_move.rb:
   lines:
     percent: 96.34
