@@ -17,8 +17,9 @@ module RubySpec
     # extension's path under lib/ruby, where Ruby requires it from, and the
     # slice's Ruby, headers, and CA certificates in the app's bundle. Its
     # program is app.c, compiled with Xcode's compiler for the Simulator,
-    # and every bundle is signed ad hoc, as Xcode signs an app for the
-    # Simulator. The Simulator keeps the app's data container in a folder
+    # linked with a library that gives the app the user an iPhone's app has
+    # and the Simulator's lacks (simulator_user.c), and every bundle and
+    # library is signed ad hoc, as Xcode signs an app for the Simulator. The Simulator keeps the app's data container in a folder
     # of the Mac's, so ruby/spec goes there, and each launch's files are
     # read there, with no tool in between.
     class Simulator
@@ -41,6 +42,12 @@ module RubySpec
 
       # What answers macOS's local network prompt for the app.
       LOCAL_NETWORK = File.join(__dir__, "local_network.applescript")
+
+      # The library that answers, in the app, for the user an iPhone's app
+      # runs as, which the Simulator has none of (simulator_user.c), and
+      # the name it is linked by.
+      USER_LIBRARY = "SimulatorUser"
+      USER_SOURCE = File.join(__dir__, "simulator_user.c")
 
       attr_reader :folder
 
@@ -202,10 +209,13 @@ module RubySpec
         FileUtils.cp_r(File.join(slice, "OutfittedRuby.framework"), File.join(app, "Frameworks"))
         %w[lib include libexec].each { |folder| FileUtils.cp_r(File.join(slice, folder), File.join(app, folder)) }
         File.readlines(File.join(slice, RubyBuilder::IOS::LINKS), chomp: true).each { |line| link(app, *line.split("\t")) }
+        user_library = File.join(app, "Frameworks", "lib#{USER_LIBRARY}.dylib")
+        @shell.run(*compiler, "-dynamiclib", "-install_name", "@rpath/#{File.basename(user_library)}", USER_SOURCE, "-o", user_library)
         @shell.run(*compiler, "-I#{File.join(slice, 'OutfittedRuby.framework', 'Headers')}", "-F#{File.join(app, 'Frameworks')}", "-framework",
-          RubyBuilder::IOS::FRAMEWORK, "-Wl,-rpath,@executable_path/Frameworks", File.join(__dir__, "app.c"), "-o", File.join(app, NAME))
+          RubyBuilder::IOS::FRAMEWORK, "-L#{File.dirname(user_library)}", "-Wl,-needed-l#{USER_LIBRARY}", "-Wl,-rpath,@executable_path/Frameworks",
+          File.join(__dir__, "app.c"), "-o", File.join(app, NAME))
         plist(Simulator.info, File.join(app, "Info.plist"))
-        Dir.glob(File.join(app, "Frameworks", "*.framework")).each { |framework| @shell.run("codesign", "--force", "--sign", "-", framework) }
+        [*Dir.glob(File.join(app, "Frameworks", "*.framework")), user_library].each { |library| @shell.run("codesign", "--force", "--sign", "-", library) }
         @shell.run("codesign", "--force", "--sign", "-", app)
         app
       end

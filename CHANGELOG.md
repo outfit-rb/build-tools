@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Fixed
+
+- The iOS check of `rubies.yml` expects the iOS ruby to pass four examples of ruby/spec that it listed as failures: `File.grpowned?`, `File::Stat#grpowned?`, and `FileTest.grpowned?` with a group other than the process's primary group, and `Process.euid=` given the name of the process's user. An app on an iPhone runs as `mobile`, which its `/etc/passwd` lists, and the examples pass there. An app in the iOS Simulator reads the Mac's `/etc/passwd`, which doesn't list the user of the app's process, so `getgroups` failed with EINVAL and the examples failed. The check's app now answers for `mobile` where the Simulator has no user for the process, so the examples pass without a change to the ruby.
+
 ## [0.20.1] - 2026-12-16
 
 ### Changed

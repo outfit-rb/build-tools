@@ -114,6 +114,28 @@ class RubySpecSimulatorTest < Minitest::Test
     assert shell.ran?("xcrun", "simctl", "install", "UDID", app)
   end
 
+  # The Simulator has no user for its app's process, where an iPhone has
+  # mobile, so Libc's getgroups fails and the examples of Process.groups and
+  # Process.euid= that need one fail with it. dyld applies a library's
+  # replacements to every library the app loads, and never those of the
+  # app's program, so they are a library that the app is linked with.
+  def test_the_app_is_linked_with_a_library_that_answers_for_the_user_an_iphone_app_has_and_the_simulator_lacks
+    shell = self.shell
+    opened(shell)
+
+    library = File.join(app, "Frameworks", "libSimulatorUser.dylib")
+    made = shell.commands.index { |command| command.include?(RubySpec::Phone::Simulator::USER_SOURCE) }
+    assert_equal ["-dynamiclib", "-install_name", "@rpath/libSimulatorUser.dylib", RubySpec::Phone::Simulator::USER_SOURCE, "-o", library],
+      shell.commands.fetch(made).last(6)
+    program = shell.commands.index { |command| command.last == File.join(app, "RubySpec") }
+    assert_operator made, :<, program
+    assert_includes shell.commands.fetch(program), "-Wl,-needed-lSimulatorUser"
+    assert_includes shell.commands.fetch(program), "-L#{File.dirname(library)}"
+    assert_includes shell.commands.fetch(program), "-Wl,-rpath,@executable_path/Frameworks"
+    assert_operator shell.commands.index(["codesign", "--force", "--sign", "-", library]), :<, shell.commands.index(["codesign", "--force", "--sign", "-", app])
+    assert File.file?(RubySpec::Phone::Simulator::USER_SOURCE)
+  end
+
   # macOS asks whether the Simulator's app may use the local network at
   # a time the check can't know, so osascript answers from before the
   # app is installed until the simulator closes.
@@ -162,7 +184,7 @@ class RubySpecSimulatorTest < Minitest::Test
 
     assert File.file?(File.join(@data, "spec", "mspec", "bin", "mspec-run"))
     assert_equal File.join(@data, "spec", "ruby"), device.specs
-    compile = shell.commands.find { |command| command.include?("-dynamiclib") }
+    compile = shell.commands.find { |command| command.include?("-dynamiclib") && command.include?(File.join(@data, "spec", "ruby", "optional", "capi", "ext", "array_spec.c")) }
     assert_equal ["-o", File.join(@data, "spec", "ruby", "ext", "ruby", "4.1.0", "array_spec.bundle")], compile.last(2)
     assert_includes compile, "-F#{File.join(@bundle, 'Frameworks')}"
     assert_equal [File.join(@data, "ios.mspec")], device.configuration
