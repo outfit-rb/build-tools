@@ -2,8 +2,8 @@
  * What an app on an iPhone gets that an app in the iOS Simulator doesn't:
  * a user to run as. An iPhone's /etc/passwd lists "mobile", the user
  * every app runs as. The Simulator's apps read the Mac's /etc/passwd,
- * which lists only the system's users, and have no road to the Mac's
- * directory, which lists the person at the Mac. So getpwuid returns NULL
+ * which lists only the system's users, and run as the person at the Mac,
+ * whom only the Mac's directory service lists. So getpwuid returns NULL
  * for the app's process, Apple's Libc then fails getgroups with EINVAL
  * (sys/getgroups.c), which Ruby's Process.groups and File.grpowned? call,
  * and Process.euid= has no user to look up by name.
