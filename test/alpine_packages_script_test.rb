@@ -60,13 +60,11 @@ class AlpinePackagesScriptTest < Minitest::Test
     assert_empty installed
   end
 
-  private
-
-  def pins(names) = names.to_h { |name| [name, "1.4.20-r1"] }
+  private def pins(names) = names.to_h { |name| [name, "1.4.20-r1"] }
 
   # Runs the script for a role and answers its status, the arguments apk
   # got (none when apk never ran), and its standard error.
-  def run_script(role, pins:)
+  private def run_script(role, pins:)
     Dir.mktmpdir("alpine-packages") do |root|
       FileUtils.mkdir_p(File.join(root, ".github", "scripts"))
       FileUtils.cp(SCRIPT, File.join(root, ".github", "scripts"))
