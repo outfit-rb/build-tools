@@ -85,6 +85,31 @@ class RubyBuilderMuslTest < Minitest::Test
     end
   end
 
+  # What a musl ruby's programs may load is musl's own C library and the
+  # ruby's libruby and GMP: any other library is one a musl Linux may not
+  # have.
+  def test_a_program_that_needs_a_library_a_musl_linux_may_lack_is_refused
+    builder = Builder.new
+    builder.define_singleton_method(:capture) do |*|
+      " 0x0000000000000001 (NEEDED)             Shared library: [libruby.so.4.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libxml2.so.2]\n"
+    end
+
+    error = assert_raises(RuntimeError) { RubyBuilder::Musl.new(builder:, build_dir: "work").__send__(:check_dynamic_section, "bin/ruby") }
+
+    assert_equal "bin/ruby needs libraries a musl Linux does not have: libxml2.so.2", error.message
+  end
+
+  # Ruby builds from source in its own build folder, and gems compile
+  # against the libraries built in the folder beside it.
+  def test_a_default_ruby_is_built_without_gmp_and_its_gem_libraries_are_in_the_deps_folder
+    musl = RubyBuilder::Musl.new(builder: Builder.new, build_dir: "work")
+    musl.define_singleton_method(:ruby_build) { Struct.new(:call).new("/prefix") }
+    musl.define_singleton_method(:gmp) { raise "built GMP" }
+
+    assert_equal "/prefix", musl.__send__(:unpack_ruby)
+    assert_equal File.join("work", "deps"), musl.__send__(:gem_libraries)
+  end
+
   # Series applies the patches with git, which the Alpine image the musl
   # rubies are built in lacks, so the build's packages include it.
   def test_the_alpine_build_installs_git_to_apply_the_patches
