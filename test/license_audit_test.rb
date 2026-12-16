@@ -1087,9 +1087,13 @@ class LicenseAuditTest < Minitest::Test
 
   # A bundled gem whose license asks the ruby to carry its source carries
   # the .gem that Ruby's source bundles it as, and fails the audit
-  # without it; the gem's notices say where it is.
+  # without it; the gem's notices say where it is. Its win32ole.c names
+  # the GNU General Public License across two lines, and the gem's license
+  # accounts for it.
   def test_a_bundled_gem_whose_license_asks_for_its_source_carries_its_gem
     write_gem("win32ole", "1.9.3", %w[Ruby BSD-2-Clause])
+    write("lib/ruby/gems/4.1.0+5/gems/win32ole-1.9.3/ext/win32ole/win32ole.c",
+      " *  You may distribute under the terms of either the GNU General Public\n *  License or the Artistic License, as specified in the README file\n")
     map = map_with_gems("win32ole" => WIN32OLE)
     run = -> { LicenseAudit.new(platform: "x86_64-linux", tree: @tree, map:, outfit: "0.0.0", opt_in: true, readers: TestReaders.all) }
     held = "gem-win32ole-1.9.3 holds gems/win32ole-1.9.3.gem under #{WIN32OLE.fetch('license')}, which asks the ruby to carry its source here, and the ruby holds none"
@@ -2341,6 +2345,35 @@ class LicenseAuditTest < Minitest::Test
 
     assert_includes rules(audit), ["copyleft-text", "lib/ruby/gems/4.1.0+5/gems/csv-3.3.5/small.txt"]
     refute_includes rules(audit), ["copyleft-text", "lib/ruby/gems/4.1.0+5/gems/csv-3.3.5/large.txt"]
+  end
+
+  # A license's name wraps at the end of a line, and each line after the
+  # break starts with its language's comment leader, as win32ole.c's
+  # "GNU General Public" and " *  License" do.
+  def test_a_license_name_that_wraps_across_lines_is_found
+    {
+      "c.c" => " *  You may distribute under the terms of either the GNU General Public\n *  License or the Artistic License.\n",
+      "shell.sh" => "# Licensed under the GNU Lesser General\n# Public License.\n",
+      "go.go" => "// the Eclipse Public\n// License\n",
+      "lisp.el" => ";; the Mozilla\n;; Public License\n",
+      "block.c" => "/* the Common Development and\n   Distribution License */\n",
+      "bare.txt" => "the European Union Public\nLicense\n",
+      "dos.txt" => "the GNU General Public\r\nLicense\r\n",
+    }.each { |name, text| write("lib/ruby/4.1.0+5/#{name}", text) }
+
+    found = rules(audit)
+
+    %w[c.c shell.sh go.go lisp.el block.c bare.txt dos.txt].each do |name|
+      assert_includes found, ["copyleft-text", "lib/ruby/4.1.0+5/#{name}"]
+    end
+  end
+
+  # A blank line ends a sentence, so words either side of one aren't a
+  # name.
+  def test_words_either_side_of_a_blank_line_are_not_a_license_name
+    write("lib/ruby/4.1.0+5/apart.txt", "see the GNU General Public\n\nLicense of another thing\n")
+
+    refute_includes rules(audit), ["copyleft-text", "lib/ruby/4.1.0+5/apart.txt"]
   end
 
   # A cached gem's folders hold no words, so the audit reads only the

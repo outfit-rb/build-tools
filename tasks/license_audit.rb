@@ -58,8 +58,23 @@ class LicenseAudit
   # another folder reaches no ruby.
   BUILD_CODE = "tasks/ruby_builder/**/*.rb"
 
-  # Words that name a copyleft license in a text file.
-  COPYLEFT_WORDS = /GNU (?:Lesser |Library |Affero )?General Public License|\b(?:[AL]?GPL)(?:-?v?[123](?:\.[01])?)?\b|Eclipse Public License|Mozilla Public License|European Union Public Licen[cs]e|Common Development and Distribution License/
+  # What separates two words of a license's name: spaces, or the end of a
+  # line followed by the comment leader (such as " * ", "# ", "// ", or
+  # ";; ") that starts the next one, as in win32ole.c's "GNU General
+  # Public" and " *  License". A blank line ends the name.
+  NAME_GAP = %r{(?:[ \t]+|[ \t]*\r?\n[ \t]*(?:(?:/[/*]+|\*+|\#+|;+|%+|--+|>+|\.\.|\|)[ \t]*)?)}
+
+  # Words that name a copyleft license in a text file, whether on one line
+  # or wrapped across several.
+  COPYLEFT_WORDS = Regexp.new(
+    [
+      "GNU(?: (?:Lesser|Library|Affero))? General Public License",
+      "Eclipse Public License",
+      "Mozilla Public License",
+      "European Union Public Licen[cs]e",
+      "Common Development and Distribution License",
+    ].map { |name| name.gsub(" ", NAME_GAP.source) }.push('\b(?:[AL]?GPL)(?:-?v?[123](?:\.[01])?)?\b').join("|"),
+  )
 
   COPYLEFT_BYTES = Regexp.new(COPYLEFT_WORDS.source.b, Regexp::NOENCODING)
 
