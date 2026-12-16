@@ -50,6 +50,10 @@ class RubyBuilderTest < Minitest::Test
     end
   end
 
+  def test_the_programs_a_step_starts_are_given_a_path_as_it_is
+    assert_equal "work/ruby", builder("x86_64-linux").path("work/ruby")
+  end
+
   def test_a_captured_step_that_fails_raises_naming_its_command
     error = assert_raises(RuntimeError) { builder("x86_64-linux").capture(RbConfig.ruby, "-e", "exit 3") }
 
@@ -1293,6 +1297,32 @@ class RubyBuilderTest < Minitest::Test
     end
   end
 
+  # What a glibc ruby's build does to the extensions it copied: strips each
+  # one's debug information, and removes the RUNPATH of only those that
+  # have one, since a RUNPATH of the build's folder would send a program to
+  # a library outside the ruby.
+  def test_a_glibc_ruby_removes_the_runpath_of_only_the_extensions_that_have_one
+    Dir.mktmpdir do |dir|
+      computer = RelinkComputer.new("x86_64-linux")
+      computer.define_singleton_method(:capture) do |*command|
+        case command
+        in ["patchelf", "--print-rpath", file] then file.end_with?("openssl.so") ? "/build/deps/lib\n" : "\n"
+        in %w[getconf GNU_LIBC_VERSION] then "glibc #{platform.glibc_minimum(opt_in: false)}\n"
+        end
+      end
+      ruby = File.join(dir, "lib", "ruby", "4.1.0")
+      %w[openssl.so zlib.so].each do |name|
+        FileUtils.mkdir_p(ruby)
+        File.write(File.join(ruby, name), "")
+      end
+
+      RubyBuilder::Linux.new(builder: computer, build_dir: dir).finish(dir)
+
+      stripped = [File.join(ruby, "openssl.so"), File.join(ruby, "zlib.so")].map { |extension| ["strip", "--strip-debug", extension, { chdir: nil }] }
+      assert_equal [*stripped, ["patchelf", "--remove-rpath", File.join(ruby, "openssl.so"), { chdir: nil }]], computer.ran
+    end
+  end
+
   # A glibc ruby gives the rest of bin/ruby's object code, main.o, and the
   # link that makes bin/ruby of it with the ruby's libruby, which the build
   # proves by linking it so and running what it made.
@@ -1325,6 +1355,9 @@ class RubyBuilderTest < Minitest::Test
     assert_nil RubyBuilder::Linux.check_glibc_source(RelinkComputer.new("aarch64-linux", glibc: "2.39-1"), map:)
     error = assert_raises(RuntimeError) { RubyBuilder::Linux.check_glibc_source(RelinkComputer.new("aarch64-linux", opt_in: true, glibc: "2.28-2"), map:) }
     assert_equal "aarch64-linux opt-in ruby is built against glibc 2.28-2, and would carry the source of glibc 2.28-1", error.message
+    default = { "components" => [{ "id" => "glibc", "platforms" => ["aarch64-linux"], "source" => "glibc" }] }
+    error = assert_raises(RuntimeError) { RubyBuilder::Linux.check_glibc_source(RelinkComputer.new("aarch64-linux", glibc: "2.39-1"), map: default) }
+    assert_equal "aarch64-linux ruby is built against glibc 2.39-1, and would carry the source of glibc 2.28-1", error.message
   end
 
   # The frameworks the link command among +commands+, the one with
