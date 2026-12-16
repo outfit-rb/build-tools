@@ -21,6 +21,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.19.11] - 2026-12-16
+
 ### Fixed
 
 - An Android app that calls `Dir.for_fd` with the descriptor of a `Dir` no longer ends its process. The second `Dir` shares the descriptor, and each `Dir#close` closes it once: the first returns, and the second raises `Errno::EBADF`, as on Ruby's own builds for Linux, macOS, and Windows. Before, bionic's fdsan ended the app at `Dir.for_fd`, and at the second close.
@@ -509,7 +511,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.19.10...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.19.11...HEAD
+[0.19.11]: https://github.com/outfit-rb/build-tools/releases/tag/v0.19.11
 [0.19.10]: https://github.com/outfit-rb/build-tools/releases/tag/v0.19.10
 [0.19.9]: https://github.com/outfit-rb/build-tools/releases/tag/v0.19.9
 [0.19.8]: https://github.com/outfit-rb/build-tools/releases/tag/v0.19.8
