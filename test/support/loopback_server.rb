@@ -6,9 +6,10 @@ require "socket"
 # A real HTTP server on the loopback interface, serving a fixed table of
 # routes, so Outfit::Download is tested through Net::HTTP itself.
 # +requests+ lists the path of each request it got, +calls+ its
-# method and path ("POST /path"), and +bodies+ the body it sent.
+# method and path ("POST /path"), +bodies+ the body it sent, and +headers+
+# the headers it sent, by lowercase name.
 class LoopbackServer
-  attr_reader :requests, :calls, :authorizations, :bodies
+  attr_reader :requests, :calls, :authorizations, :bodies, :headers
 
   # +routes+ is the table of paths (as a Hash, or written inline), each to
   # [status, headers, body], or to something whose call returns one, for a
@@ -32,6 +33,7 @@ class LoopbackServer
     @requests = []
     @calls = []
     @bodies = []
+    @headers = []
     @clients = []
     @thread = Thread.new { loop { serve_on_its_own(@server.accept) } }
   end
@@ -62,11 +64,14 @@ class LoopbackServer
     @requests << path
     authorization = nil
     length = 0
+    sent = {}
     while (line = client.gets.to_s.chomp) && !line.empty?
+      sent[line.split(": ", 2).first.downcase] = line.split(": ", 2).last
       authorization = line.split(": ", 2).last if line.downcase.start_with?("authorization:")
       length = Integer(line.split(": ", 2).last) if line.downcase.start_with?("content-length:")
     end
     @authorizations << authorization
+    @headers << sent
     @bodies << client.read(length).to_s
     answer = @routes.fetch(path) { [404, {}, "missing"] }
     status, headers, body = answer.respond_to?(:call) ? answer.call : answer

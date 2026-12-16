@@ -13,6 +13,7 @@ require "tmpdir"
 require "uri"
 require "yaml"
 require "zlib"
+require_relative "lint_files"
 
 # Finds the pins of inputs/sources.yml that upstream has released a
 # newer version of.
@@ -362,9 +363,14 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
     # numerous, filled two pages of 100 on 2026-12-08.
     PAGES = 20
 
-    def initialize(token: nil, timeout: 30)
+    # A fetch that sends +token+ to +api+, which is GitHub's API, and to
+    # no other host, gives up on a connection after +timeout+ seconds,
+    # and finds the programs it unpacks with on the PATH of +env+.
+    def initialize(token: nil, timeout: 30, api: "api.github.com", env: ENV)
       @token = token
       @timeout = timeout
+      @api = api
+      @env = env
     end
 
     # The body +url+ answers with.
@@ -416,7 +422,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
     # is, by 7-Zip's 7zz, which mise.toml pins.
     def zstd(url)
       Dir.mktmpdir("pin-watch") do |folder|
-        bytes, status = Open3.capture2(*decompress(download(url, folder)), binmode: true)
+        bytes, status = Open3.capture2(@env.to_h, *decompress(download(url, folder)), binmode: true)
         raise Error, "#{url} is no Zstandard file" unless status.success?
 
         bytes
@@ -457,19 +463,10 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
     end
 
     private def decompress(archive)
-      return ["zstd", "-dc", "--long=31", archive] if tool?("zstd")
-      return ["7zz", "x", "-so", "-bd", archive] if tool?("7zz")
-
-      raise Error, "unpacking #{archive} needs zstd or 7-Zip's 7zz on PATH"
-    end
-
-    # Whether +name+ is a program on PATH. On Windows a name is tried
-    # with each extension PATHEXT lists, as cmd does, so zstd is found
-    # as zstd.exe.
-    private def tool?(name)
-      extensions = ["", *(ENV.fetch("PATHEXT", "").split(File::PATH_SEPARATOR) if Gem.win_platform?)]
-      ENV.fetch("PATH", "").split(File::PATH_SEPARATOR).product(extensions).map { |folder, extension| File.join(folder, name + extension) }
-        .any? { |path| File.file?(path) && File.executable?(path) }
+      if (zstd = LintFiles.which("zstd", @env)) then [zstd, "-dc", "--long=31", archive]
+      elsif (sevenzip = LintFiles.which("7zz", @env)) then [sevenzip, "x", "-so", "-bd", archive]
+      else raise Error, "unpacking #{archive} needs zstd or 7-Zip's 7zz on PATH"
+      end
     end
 
     private def request(uri, verb, body = nil)
@@ -479,7 +476,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
         request["Content-Type"] = "application/json"
         request.body = body
       end
-      if uri.host == "api.github.com"
+      if uri.host == @api
         request["Accept"] = "application/vnd.github+json"
         request["Authorization"] = "Bearer #{@token}" if @token && !@token.empty?
       end

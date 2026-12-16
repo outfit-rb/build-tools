@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "support/fake_tools"
 require_relative "support/loopback_server"
 require_relative "support/msys2_databases"
 require_relative "../tasks/pin_watch"
@@ -788,6 +789,67 @@ class PinWatchTest < Minitest::Test
     undated = upstreams.select(&:hold).reject { |upstream| upstream.github? || upstream.modified || upstream.pins.intersect?(dated) }
 
     assert_empty undated.map(&:name), "a held pin nothing dates could stay behind for ever and never call a person"
+  end
+
+  def test_the_fetch_sends_its_token_and_githubs_media_type_to_githubs_api_alone
+    server = LoopbackServer.new("/list" => [200, {}, "[]"])
+    github = { api: "127.0.0.1", timeout: 5 }
+    [{ **github }, { token: "", **github }, { token: "t", **github }, { token: "t", timeout: 5 }].each do |options|
+      PinWatch::Fetch.new(**options).call(server.url("/list"))
+    end
+    media = "application/vnd.github+json"
+
+    assert_equal [nil, nil, "Bearer t", nil], server.authorizations
+    assert_equal [media, media, media, "*/*"], server.headers.map { |headers| headers["accept"] }
+  ensure
+    server&.stop
+  end
+
+  def test_the_fetch_says_when_a_server_hangs_up
+    server = HangUpServer.new
+
+    assert_match(/\A#{Regexp.escape(server.url('/x'))} could not be read: /, assert_raises(PinWatch::Error) { PinWatch::Fetch.new(timeout: 5).call(server.url("/x")) }.message)
+  ensure
+    server&.stop
+  end
+
+  # +programs+ are the tools a computer has, which record their calls and
+  # print nothing, and the only ones on the PATH the fetch is given.
+  def unpacked_with(*programs, statuses: {})
+    server = LoopbackServer.new("/db" => [200, {}, "packed"])
+    tools = FakeTools.new(*programs, statuses:)
+    fetch = PinWatch::Fetch.new(timeout: 5, env: tools.env.merge("PATH" => tools.folder, **ENV.slice("PATHEXT")))
+    yield fetch, server.url("/db"), tools
+  ensure
+    tools&.remove
+    server&.stop
+  end
+
+  def test_the_fetch_unpacks_a_zstandard_file_with_zstd_when_the_computer_has_it
+    unpacked_with("zstd", "7zz") do |fetch, url, tools|
+      assert_equal "", fetch.zstd(url)
+      assert_match(/\Azstd -dc --long=31 \S+\z/, tools.commands.fetch(0))
+      assert_equal 1, tools.commands.size
+    end
+  end
+
+  def test_the_fetch_unpacks_a_zstandard_file_with_7zz_when_the_computer_has_no_zstd
+    unpacked_with("7zz") do |fetch, url, tools|
+      assert_equal "", fetch.zstd(url)
+      assert_match(/\A7zz x -so -bd \S+\z/, tools.commands.fetch(0))
+    end
+  end
+
+  def test_the_fetch_says_when_the_computer_has_neither_zstd_nor_7zz
+    unpacked_with do |fetch, url, _tools|
+      assert_match(/\Aunpacking \S+ needs zstd or 7-Zip's 7zz on PATH\z/, assert_raises(PinWatch::Error) { fetch.zstd(url) }.message)
+    end
+  end
+
+  def test_the_fetch_says_when_zstd_finds_a_file_that_is_no_zstandard_file
+    unpacked_with("zstd", statuses: { "zstd" => 1 }) do |fetch, url, _tools|
+      assert_equal "#{url} is no Zstandard file", assert_raises(PinWatch::Error) { fetch.zstd(url) }.message
+    end
   end
 
   def finding_of(**changes)
