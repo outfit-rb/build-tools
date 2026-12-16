@@ -61,6 +61,8 @@ jobs:
         with:
           ref: trunk
           fetch-depth: 0
+          # outfit-rb/patches, whose series tasks/license_audit.rb loads.
+          submodules: true
 
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:

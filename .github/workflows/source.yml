@@ -64,6 +64,8 @@ jobs:
           repository: outfit-rb/build-tools
           ref: ${{ inputs.ref }}
           persist-credentials: false
+          # outfit-rb/patches, whose series tasks/license_audit.rb loads.
+          submodules: true
 
       # The calling repository, for its record, in a folder of the
       # checkout's: actions/checkout puts a repository only under the

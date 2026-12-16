@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Fixed
+
+- `vulnerabilities.yml` runs to the end. 0.16.0 through 0.19.5 failed every run with "cannot load such file -- .../patches/lib/series (LoadError)", so no issue for a known vulnerability in a published ruby opened, updated, or closed. The workflow now checks out outfit-rb/patches with this repository, as `rubies.yml` does.
+
 ## [0.19.5] - 2026-12-16
 
 ### Fixed

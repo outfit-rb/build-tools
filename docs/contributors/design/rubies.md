@@ -64,6 +64,7 @@ This repository's CI builds no ruby. It runs the gate on each push, and setdef/C
 
 - **The callers build every platform, so this repository's CI doesn't.** Building every ruby takes a runner of each of nine platforms, and a ruby that failed on one would hold back each release of the code that the other eight build with. outfit-rb/builds-dev builds Ruby's master each day with the commit of this repository it pins.
 - **The gate reads the workflows and runs none of them.** actionlint checks the reusable workflows, and shellcheck each of their `run:` scripts and the shell scripts under `.github/scripts/`. A change to how a ruby builds is proven before the push by building that ruby with `rake ruby` on each platform the change reaches, as `bin/check` says.
+- **A workflow that runs this repository's code checks the `patches` submodule out with it.** `tasks/license_audit.rb` loads `patches/lib/series.rb`, and the vulnerability watch loads the audit, so a watch or a gate run from a checkout without the submodule fails at that `require`. It is easy to leave out of a workflow that builds no ruby, since nothing there applies a patch. `test/workflows_test.rb` fails when a checkout of this repository, in any workflow, leaves `submodules: true` out.
 - **A release publishes no file.** A caller runs the workflows from this repository at a commit, never from a download, and GitHub attaches the tagged tree to every release.
 
 ## How a caller's pins move
