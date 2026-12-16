@@ -81,7 +81,7 @@ class LicenseAudit
   # The largest file whose words the audit reads.
   TEXT_LIMIT = 4_000_000
 
-  attr_reader :platform, :tree, :map, :sources, :archive, :opt_in
+  attr_reader :platform, :tree, :map, :sources, :opt_in
 
   # The version of Ruby the audited ruby is built from, as its pin names
   # it (ReleaseName.ruby_version).
@@ -89,12 +89,8 @@ class LicenseAudit
     ReleaseName.ruby_version(@sources)
   end
 
-  # With +archive+, +tree+ is the Ruby prefix of a Ruby archive
-  # (tasks/ruby_archive.rb), which the audit reads as that build of Ruby
-  # whatever the platform's Ruby pin names, and without the files only a
-  # ruby holds (LicenseAudit.entries). With +opt_in+, +tree+ is the
-  # platform's opt-in ruby, which its notices and SBOM name
-  # (ReleaseName.folder).
+  # With +opt_in+, +tree+ is the platform's opt-in ruby, which its
+  # notices and SBOM name (ReleaseName.folder).
   #
   # +outfit+ names the commit that built +tree+, for the entries of
   # inputs/licenses.yml whose version is {outfit}: by default the commit
@@ -106,7 +102,7 @@ class LicenseAudit
   # patches, whose series for +platform+ the ruby's build applied, and
   # +root+ the folder of the code that builds it (BUILD_CODE)
   # (#snippets).
-  def initialize(platform:, tree:, map: MAP, sources: SOURCES, outfit: nil, readers: LicenseAudit.readers, archive: false, opt_in: false, legal: nil,
+  def initialize(platform:, tree:, map: MAP, sources: SOURCES, outfit: nil, readers: LicenseAudit.readers, opt_in: false, legal: nil,
     source: nil, patches: PATCHES, root: ROOT
   )
     @platform = platform
@@ -114,7 +110,6 @@ class LicenseAudit
     @root = root
     @legal = legal
     @source = source && RubySource::Tarball.new(source)
-    @archive = archive
     @opt_in = opt_in
     @readers = readers
     @tree = File.expand_path(tree)
@@ -248,7 +243,7 @@ class LicenseAudit
   # The platform's facts, as the tree holds them. Ruby names its
   # architecture folder for the Darwin of the Mac that built it
   # (arm64-darwin25 for one built on macOS 26), and Outfit builds the
-  # Mac's Ruby on whichever Mac builds the ruby or the archive, so a
+  # Mac's Ruby on whichever Mac builds the ruby, so a
   # Mac's tree says its own arch and gem_arch, where it holds one; the
   # map's are the ones CI's Mac gives.
   private def tree_facts(facts)
@@ -265,21 +260,19 @@ class LicenseAudit
   end
 
   # The entries of +map+'s components that describe +platform+'s ruby:
-  # those whose platforms name it, without, for +archive+, the entries
-  # marked archive: false, which describe what only a finished ruby holds
-  # and a Ruby archive (tasks/ruby_archive.rb) does not, and without the
-  # entries whose opt_in is not +opt_in+: an entry marked opt_in: true
+  # those whose platforms name it, without the entries whose opt_in is
+  # not +opt_in+: an entry marked opt_in: true
   # describes what only the platform's opt-in ruby holds, one marked
   # opt_in: false what only its default ruby holds, and one with neither
   # both rubies. Each entry has an
   # id of its own, since a pin's move finds the entries it rewrites by id
   # (tasks/pin_move.rb): a map that gives two entries one id is refused.
-  def self.entries(map, platform, archive: false, opt_in: false)
+  def self.entries(map, platform, opt_in: false)
     shared = map.fetch("components").map { |entry| entry.fetch("id") }.tally.select { |_id, count| count > 1 }.keys
     raise ArgumentError, "inputs/licenses.yml gives more than one entry the id #{shared.join(', ')}" if shared.any?
 
     map.fetch("components").select do |entry|
-      entry.fetch("platforms").include?(platform) && !(archive && entry["archive"] == false) && entry.fetch("opt_in", opt_in) == opt_in
+      entry.fetch("platforms").include?(platform) && entry.fetch("opt_in", opt_in) == opt_in
     end
   end
 
@@ -609,7 +602,7 @@ class LicenseAudit
   # all list other platforms is code that only their rubies are built
   # with.
   private def build_snippets
-    here = LicenseAudit.entries(@map, platform, archive:, opt_in:)
+    here = LicenseAudit.entries(@map, platform, opt_in:)
     Dir.glob(File.join(@root, BUILD_CODE)).flat_map do |file|
       path = file.delete_prefix("#{@root}/")
       listing = @map.fetch("components").select { |entry| Array(entry["build_files"]).include?(path) }

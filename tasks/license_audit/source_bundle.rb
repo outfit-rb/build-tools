@@ -62,10 +62,9 @@ class LicenseAudit
     # +opt_in+, the bundle is the platform's opt-in ruby's, and named for
     # it. +origin+ is the Origin the ruby is built at, by default
     # LicenseAudit.origin.
-    def initialize(platform:, map: MAP, sources: SOURCES, downloads: DownloadCache.folder, archive: false, opt_in: false, origin: nil)
+    def initialize(platform:, map: MAP, sources: SOURCES, downloads: DownloadCache.folder, opt_in: false, origin: nil)
       @platform = platform
       @origin = origin
-      @archive = archive
       @opt_in = opt_in
       @map = YAML.safe_load_file(map)
       @sources = YAML.safe_load_file(sources)
@@ -152,7 +151,7 @@ class LicenseAudit
     end
 
     private def entries
-      LicenseAudit.entries(@map, @platform, archive: @archive, opt_in: @opt_in)
+      LicenseAudit.entries(@map, @platform, opt_in: @opt_in)
     end
 
     # Writes into +folder+ each file of Ruby's source, from the tarball of

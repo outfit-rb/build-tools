@@ -3,8 +3,7 @@
 
 # What ships inside every ruby Outfit builds: the map the license audit
 # checks every ruby against. tasks/license_audit.rb reads this file
-# and a ruby tree (a built ruby, or the Ruby prefix of a Ruby archive,
-# tasks/ruby_archive.rb), and fails unless:
+# and the tree of a built ruby, and fails unless:
 #
 #   - every file in the tree belongs to a component below or to a gem
 #     whose specification the tree holds, and every compiled file is one
@@ -118,9 +117,6 @@ signatures:
 #              text, or a list of folders when it carries more than one
 #   first_party: Outfit's own work, into which no LGPL library may be
 #              linked
-#   archive:   false for an entry that describes only what a finished
-#              ruby holds and a Ruby archive (tasks/ruby_archive.rb)
-#              does not
 #   opt_in:    true for an entry that describes only what each of its
 #              platforms' opt-in rubies holds, and not their default
 #              rubies (docs/contributors/licensing.md, "Two rubies"), and
@@ -384,8 +380,8 @@ components:
 
   # Outfit's build of Ruby takes its OpenSSL from musl-ruby's pin. A
   # ruby keeps its headers, static libraries, and pkg-config files for
-  # compiling gems (RubyBuilder::Unix::GEM_LIBRARIES), which the Ruby
-  # archive leaves out.
+  # compiling gems (RubyBuilder::Unix::GEM_LIBRARIES), which the build
+  # copies from the folder of libraries it linked Ruby with.
   - id: openssl-macos-linux
     name: OpenSSL, compiled into Ruby's openssl extension, with its headers and static libraries for compiling gems
     version: 3.5.10
@@ -417,8 +413,8 @@ components:
 
   # libyaml as Outfit's build of Ruby compiles it, from the pin the
   # musl rubies' Ruby takes. It links libyaml statically into psych; a
-  # ruby keeps its header and static library for compiling gems, and
-  # the Ruby archive installs neither.
+  # ruby keeps its header and static library for compiling gems, which
+  # the build copies from the folder of libraries it linked Ruby with.
   - id: libyaml-macos-linux
     name: libyaml, compiled into Ruby's psych extension, with its header and static library for compiling gems
     version: 0.2.7
@@ -506,7 +502,6 @@ components:
     version: 1.8.5
     license: CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception
     kind: program
-    archive: false
     download: https://github.com/BLAKE3-team/BLAKE3/tree/1.8.5
     notice: blake3
     ships: compiled into lib/ruby/{abi}/{arch}/digest/blake3.{so}
@@ -614,7 +609,7 @@ components:
     platforms: [x86_64-linux, aarch64-linux]
     opt_in: true
     # lib/libcrypt.so is the link a gem's -lcrypt finds the library by,
-    # which the Ruby archive holds and a ruby does not.
+    # which RubyArchive#install_libcrypt makes beside it.
     files: [lib/libcrypt.so.2, lib/libcrypt.so]
     binaries: [lib/libcrypt.so.2]
     embedded:
@@ -703,8 +698,7 @@ components:
   # (outfit-rb/build-tools#62). The ruby carries glibc's source, and the
   # rest of bin/ruby's object code, from which whoever receives it links
   # bin/ruby again with modified start code (LGPL-2.1, section 6(a);
-  # LicenseAudit::SourceBundle). A Ruby archive (tasks/ruby_archive.rb)
-  # is built for a default ruby alone.
+  # LicenseAudit::SourceBundle).
   - id: glibc-start-aarch64
     name: glibc's start code for aarch64 (sysdeps/aarch64/start.S), linked into bin/ruby
     version: 2.28-251.el8_10.53
@@ -716,7 +710,6 @@ components:
     ships: compiled into bin/ruby
     platforms: [aarch64-linux]
     opt_in: true
-    archive: false
     embedded:
       - files: [bin/ruby]
 
@@ -845,7 +838,6 @@ components:
     ships: notices/sources/glibc/, in every app
     platforms: [aarch64-linux]
     opt_in: true
-    archive: false
     # bin/ruby's own object code, in relink/ below it, is Ruby's (ruby).
     files: ["notices/sources/glibc/*"]
 

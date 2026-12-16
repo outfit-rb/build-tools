@@ -158,7 +158,7 @@ class LicenseAudit
 
     # Whether the symbolic link +path+ points at a file +component+ owns.
     # A link holds no code, so a library may own one, such as the
-    # libcrypt.so that a Ruby archive has beside libcrypt.so.2,
+    # libcrypt.so that an opt-in glibc Linux ruby has beside libcrypt.so.2,
     # for a gem's -lcrypt; a link to another component's file is not the
     # library's.
     private def link_to_own_file?(component, path, report)

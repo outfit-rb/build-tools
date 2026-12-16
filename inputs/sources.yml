@@ -536,8 +536,7 @@ musl-ruby:
 
 # The relocatable CRuby Outfit builds for glibc Linux and macOS
 # (tasks/ruby_archive.rb), which every glibc Linux and macOS ruby
-# builds in its own build, and which a developer may install as their
-# Ruby: it is built from ruby's source (above), with
+# builds in its own build: it is built from ruby's source (above), with
 # musl-ruby's OpenSSL, libyaml, libffi, zlib, and
 # CA certificates, and rust the Rust compiler and standard library that
 # compile YJIT and ZJIT, the release the mise.toml Rust names, from

@@ -26,12 +26,6 @@ class LicenseAudit
   # among it. It goes with Ruby's folder of license texts (RUBY), in place
   # of any LEGAL that folder holds: a copy kept apart from the source,
   # such as a caller's, may be another Ruby's.
-  #
-  # With +archive+, the file is the Ruby archive's (tasks/ruby_archive.rb),
-  # and it
-  # names no release's source bundle, since the pre-release that holds
-  # the archive holds no other file; each LGPL library's source is in the
-  # archive's own notices/sources/.
   class Notices
     NOTICES = File.join(ROOT, "inputs", "notices")
     LICENSE_FILE = /\A(?:LICEN[CS]E|COPYING|BSDL|MIT-LICENSE|PSFL|LEGAL|license_of_)/i
@@ -41,9 +35,8 @@ class LicenseAudit
     # goes with.
     RUBY = "ruby"
 
-    def initialize(report, origin:, map:, version:, legal:, archive: false, notices: NOTICES)
+    def initialize(report, origin:, map:, version:, legal:, notices: NOTICES)
       @version = version
-      @archive = archive
       @report = report
       @origin = origin
       @map = map
@@ -96,8 +89,6 @@ class LicenseAudit
     end
 
     private def header(present)
-      return archive_header if @archive
-
       intro = <<~HEADER
         The ruby in this folder
 
@@ -125,28 +116,6 @@ class LicenseAudit
         release that publishes this ruby.
 
       VERSION
-    end
-
-    private def archive_header
-      <<~HEADER
-        Outfit's build of Ruby in this archive
-
-        This archive holds a Ruby that Outfit (#{Origin::OUTFIT})
-        built at this commit, which holds the pins of what the Ruby is built
-        from:
-
-          #{@origin.url}
-
-        Ruby, and the libraries compiled into it or shipped beside it, are
-        the work of the people below, under the licenses named. The full
-        text of each license is at the end of this file. notices/sbom.spdx.json,
-        an SPDX 2.3 software bill of materials, lists every file of the archive
-        with its checksums, and what each compiled file links.
-
-        The gems the archive's owner installs later are not listed here: their
-        licenses are for whoever installs them.
-
-      HEADER
     end
 
     private def entry(component)
@@ -240,10 +209,9 @@ class LicenseAudit
     end
 
     # Where each release that publishes the ruby keeps its source bundle,
-    # with TAG for the release's tag, which the header says how to read;
-    # an archive has none.
+    # with TAG for the release's tag, which the header says how to read.
     private def release_bundle
-      "#{@origin.releases}/download/TAG/#{ReleaseName.assets(@version, @report.platform, opt_in: @report.opt_in).fetch(:sources)}" unless @archive
+      "#{@origin.releases}/download/TAG/#{ReleaseName.assets(@version, @report.platform, opt_in: @report.opt_in).fetch(:sources)}"
     end
 
     private def lgpl_entry(library, bundle)
@@ -269,8 +237,6 @@ class LicenseAudit
     # there (SourceBundle), and in each release's +bundle+.
     private def where_source(component, bundle)
       folder = in_ruby(component)
-      return in_archive(folder) if @archive
-
       return "Its complete source code, and how this copy was built from it,\nare in each Outfit release that publishes this ruby, at\n\n  #{bundle}\n" unless folder
 
       <<~WHERE
@@ -284,18 +250,6 @@ class LicenseAudit
         publishes this ruby, at
 
           #{bundle}
-      WHERE
-    end
-
-    private def in_archive(folder)
-      <<~WHERE
-        Its complete source code, and how this copy was built from it,
-        are in this archive, in
-
-          #{folder}
-
-        which whoever passes this archive on passes on with it, as long as they
-        keep its notices/ folder whole;
       WHERE
     end
 
@@ -330,17 +284,16 @@ class LicenseAudit
     # Where the ruby, and each release that publishes it, carries the
     # source of +part+, as Ruby's source holds it.
     private def carried_entry(part, bundle)
-      what = @archive ? "archive" : "ruby"
-      release = "; and in each Outfit release that publishes this ruby, at\n\n  #{bundle}\n" unless @archive
+      release = "; and in each Outfit release that publishes this ruby, at\n\n  #{bundle}\n"
       <<~CARRIED
         The code of Ruby's #{part.name} is licensed under
         #{part.license}. Its source code, as Ruby's source holds it, is in
-        this #{what}, in
+        this ruby, in
 
           #{SourceBundle::RUBY}/
 
-        which whoever passes this #{what} on passes on with it, as long as they
-        keep its notices/ folder whole#{release || ".\n"}
+        which whoever passes this ruby on passes on with it, as long as they
+        keep its notices/ folder whole#{release}
       CARRIED
     end
 

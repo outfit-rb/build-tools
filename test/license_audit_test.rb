@@ -562,10 +562,10 @@ class LicenseAuditTest < Minitest::Test
 
   OUTFIT_RUST = LicenseEvidence.of("rust-std-macos-linux")
 
-  # A Ruby archive (tasks/ruby_archive.rb) is a Ruby prefix, with no
-  # code of Outfit's in bin/ruby. The audit reads
-  # it as that build, whatever the platform's Ruby pin names.
-  def write_archive_tree
+  # The tree of an opt-in glibc Linux ruby that links libxcrypt, with no
+  # code of Outfit's in bin/ruby, and the link a gem's -lcrypt finds the
+  # library by.
+  def write_libxcrypt_tree
     pins = YAML.safe_load_file(File.expand_path("../inputs/sources.yml", __dir__)).fetch("musl-ruby")
     openssl = pins.dig("openssl", "version")
     libyaml = pins.dig("libyaml", "version")
@@ -576,89 +576,43 @@ class LicenseAuditTest < Minitest::Test
     FileUtils.ln_s("libcrypt.so.2", File.join(@tree, "lib/libcrypt.so"))
   end
 
-  def archive_audit(**)
-    run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0", opt_in: true, archive: true, readers: TestReaders.all, **)
+  def opt_in_audit(**)
+    run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0", opt_in: true, readers: TestReaders.all, **)
     [run, run.call]
-  end
-
-  def test_the_audit_of_a_ruby_archive_holds_its_build_and_none_of_a_runtimes_own_files
-    write_archive_tree
-    _run, report = archive_audit
-
-    assert_empty report.violations.map(&:to_s)
-    assert_equal %w[
-      ca-certificates
-      gcc-runtime
-      gem-csv-3.3.5
-      glibc-startup-x86_64
-      jdx-ruby-certificates
-      libxcrypt
-      libyaml-macos-linux
-      openssl-macos-linux
-      ruby
-      rust-std-macos-linux
-],
-      report.present.map(&:id).sort
   end
 
   # A symbolic link holds no code, so the LGPL library may own the one a
   # gem's -lcrypt finds it by, as long as it points at the library's own
   # file.
   def test_an_lgpl_library_may_own_a_link_to_its_own_file_and_to_nothing_else
-    write_archive_tree
-    _run, report = archive_audit
+    write_libxcrypt_tree
+    _run, report = opt_in_audit
 
     assert_equal "libxcrypt", report.owners.fetch("lib/libcrypt.so").id
     assert_empty report.violations.map(&:to_s)
     FileUtils.rm_f(File.join(@tree, "lib/libcrypt.so"))
     FileUtils.ln_s("../bin/ruby", File.join(@tree, "lib/libcrypt.so"))
-    _run, report = archive_audit
+    _run, report = opt_in_audit
 
     assert_includes rules(report), ["policy", "lib/libcrypt.so"]
   end
 
   # Ruby names its architecture folder for the Darwin of the Mac that
   # built it (arm64-darwin25 for a Mac that runs macOS 25,
-  # arm64-darwin27 for one that runs macOS 27), so the audit of an
-  # archive reads the folder from the tree, as it reads the ABI's, and
-  # the map's extensions are found
-  # wherever the build ran.
-  def test_a_macs_archive_is_audited_by_the_architecture_folder_it_holds
+  # arm64-darwin27 for one that runs macOS 27), so the audit of a Mac's
+  # ruby reads the folder from the tree, as it reads the ABI's, and the
+  # map's extensions are found wherever the build ran.
+  def test_a_macs_ruby_is_audited_by_the_architecture_folder_it_holds
     Dir.mktmpdir do |tree|
       %w[zlib.bundle openssl.bundle].each do |name|
         FileUtils.mkdir_p(File.join(tree, "lib/ruby/4.1.0+5/arm64-darwin27"))
         File.binwrite(File.join(tree, "lib/ruby/4.1.0+5/arm64-darwin27", name), Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib], payload: "deflate #{ZLIB} "))
       end
-      report = LicenseAudit.new(platform: "arm64-darwin", tree:, outfit: "0.0.0", archive: true, readers: TestReaders.all).call
+      report = LicenseAudit.new(platform: "arm64-darwin", tree:, outfit: "0.0.0", readers: TestReaders.all).call
 
       assert_includes report.present.map(&:id), "zlib-macos-linux"
       assert_empty rules(report).select { |rule, _path| rule == "unlisted-binary" }
     end
-  end
-
-  # The notices of the archive speak of the archive, name no file of
-  # Outfit's, and point at the source inside the archive alone: the
-  # pre-release that holds it carries no source bundle of a release.
-  def test_the_notices_of_the_archive_speak_of_the_archive_and_point_at_its_own_sources
-    write_archive_tree
-    Dir.mktmpdir do |directory|
-      linux_bundle(directory, archive: true).copy_into(@tree)
-    end
-    run, report = archive_audit
-    notices = LicenseAudit::Notices.new(report, origin: ORIGIN, map: run.map, version: run.ruby_version, legal: LEGAL, archive: true)
-    text = notices.text
-
-    assert_includes text.split("COMPONENTS").first, "\n  #{ORIGIN.url}\n"
-
-    assert_empty report.violations.map(&:to_s)
-    assert_empty notices.missing
-    assert_equal "Outfit's build of Ruby in this archive", text.lines.first.chomp
-    assert_includes text, "LIBRARIES UNDER THE GNU LESSER GENERAL PUBLIC LICENSE"
-    assert_includes text, "in this archive, in\n\n  notices/sources/libxcrypt/\n"
-    assert_includes text, "=== libxcrypt/COPYING.LIB"
-    refute_includes text, "This app"
-    refute_includes text, "sources.tar.gz"
-    assert_equal %w[gmp libxcrypt], Dir.children(File.join(@tree, "notices/sources")).sort
   end
 
   # A pin's move rewrites the entries inputs/upstreams.yml names by id,
@@ -1004,8 +958,6 @@ class LicenseAuditTest < Minitest::Test
     assert_includes published, "in\n\n  notices/sources/ruby/\n"
     assert_includes published, "\n  #{ORIGIN.repository}/releases/download/TAG/ruby-0.0.0.x86_64_linux_optin.sources.tar.gz\n"
     assert Outfit::LicensePolicy.allowed?(CARRIED.fetch("license"), opt_in: false)
-    archived = LicenseAudit::Notices.new(report, origin: ORIGIN, map: run.map, version: "0.0.0", legal: LEGAL, archive: true).text
-    assert_includes archived, "is in\nthis archive, in\n\n  notices/sources/ruby/\n\nwhich whoever passes this archive on passes on with it, as long as they\nkeep its notices/ folder whole.\n"
   end
 
   # The policy holds a ruby to its source: without it, the audit fails a
@@ -1467,7 +1419,7 @@ class LicenseAuditTest < Minitest::Test
     end
   end
 
-  def linux_bundle(directory, archive: false)
+  def linux_bundle(directory)
     downloads = File.join(directory, "downloads")
     pin = lambda do |name|
       in_download_cache(downloads, name, "pretend #{name}")
@@ -1478,7 +1430,7 @@ class LicenseAuditTest < Minitest::Test
       "libxcrypt" => { "version" => "4.5.2", **pin.call("libxcrypt-4.5.2.tar.xz") },
       "gmp" => { "version" => "6.3.0", **pin.call("gmp-6.3.0.tar.xz") },
     }.to_yaml)
-    LicenseAudit::SourceBundle.new(platform: "x86_64-linux", sources:, downloads:, archive:, opt_in: true, origin: ORIGIN)
+    LicenseAudit::SourceBundle.new(platform: "x86_64-linux", sources:, downloads:, opt_in: true, origin: ORIGIN)
   end
 
   # The app carries the source of each component whose license asks for

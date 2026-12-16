@@ -271,16 +271,14 @@ class RubyBuilder
   # sbom.spdx.json, reading compiled files with +readers+
   # (Outfit::Binary::Readers). Raises LicenseAudit::Failure when the ruby breaks
   # the policy or a component's license text is nowhere, so that no such
-  # ruby is ever archived. Returns the audit's Report. With +archive+,
-  # +stage+ is the Ruby prefix of a Ruby archive
-  # (RubyArchive), audited and described as that.
-  def license(stage, readers: LicenseAudit.readers, archive: false)
+  # ruby is ever archived. Returns the audit's Report.
+  def license(stage, readers: LicenseAudit.readers)
     origin = LicenseAudit.origin
     source = fetch_pin(sources.fetch("ruby"))
     legal = RubySource.legal(source)
-    audit = LicenseAudit.new(platform: platform.name, tree: stage, outfit: origin.commit, readers:, archive:, opt_in: @opt_in, legal:, source:)
+    audit = LicenseAudit.new(platform: platform.name, tree: stage, outfit: origin.commit, readers:, opt_in: @opt_in, legal:, source:)
     report = audit.call
-    notices = LicenseAudit::Notices.new(report, origin:, map: audit.map, version: audit.ruby_version, legal:, archive:)
+    notices = LicenseAudit::Notices.new(report, origin:, map: audit.map, version: audit.ruby_version, legal:)
     problems = LicenseAudit.problems(report, notices)
     raise LicenseAudit::Failure.new(platform.name, problems) unless problems.empty?
 
