@@ -65,7 +65,7 @@ class RubyBuilderMobileTest < Minitest::Test
       ca = url == @sources.dig("mobile", "ca-certificates", "url")
       path = File.join(@dir, "downloads", ca ? "cacert.pem" : File.basename(url))
       FileUtils.mkdir_p(File.dirname(path))
-      File.write(path, ca ? CaBundles.pinned : "")
+      File.binwrite(path, ca ? CaBundles.pinned : "")
       path
     end
 
