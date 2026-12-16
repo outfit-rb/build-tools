@@ -10,6 +10,14 @@ require "tmpdir"
 require_relative "../lib/outfit/binary"
 require_relative "../tasks/llvm_tools"
 
+# Every git a test starts, and every process those start, leaves a test
+# repository alone once it returns. A commit otherwise starts
+# `git maintenance run --auto --detach`, which keeps writing to
+# .git/objects (its maintenance.lock) while a test copies the repository,
+# and the copy fails when that file goes.
+ENV.update("GIT_CONFIG_COUNT" => "2", "GIT_CONFIG_KEY_0" => "maintenance.auto", "GIT_CONFIG_VALUE_0" => "false",
+  "GIT_CONFIG_KEY_1" => "gc.auto", "GIT_CONFIG_VALUE_1" => "0")
+
 # The tools the tests read compiled files with (Outfit::Binary::Readers):
 # this computer's own, and for the formats they do not read, the LLVM
 # tools bin/setup unpacks from the llvm-mingw inputs/sources.yml pins
