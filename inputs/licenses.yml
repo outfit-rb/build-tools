@@ -1220,11 +1220,11 @@ components:
   # recipes (msys2/MINGW-packages' LICENSE, BSD-3-Clause) beside its own
   # library's, though the DLLs hold the library's code, not the recipes'.
   - id: zlib-msys2-dll
-    name: zlib (libz-1.dll), from MSYS2's zlib 1.4-2
+    name: zlib (libz-1.dll), from MSYS2's zlib 1.4-3
     version: "1.4"
     license: Zlib
     kind: shared_library
-    download: https://repo.msys2.org/mingw/sources/mingw-w64-zlib-1.4-2.src.tar.zst
+    download: https://repo.msys2.org/mingw/sources/mingw-w64-zlib-1.4-3.src.tar.zst
     notice: [zlib, msys2]
     ships: a shared library in bin/, for gems compiled against MSYS2's zlib
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
