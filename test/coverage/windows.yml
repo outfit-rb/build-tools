@@ -227,11 +227,11 @@ tasks/llvm_tools.rb:
     missed: 0
 tasks/patches_pin.rb:
   lines:
-    percent: 76.74
-    missed: 20
+    percent: 100.0
+    missed: 0
   branches:
-    percent: 63.15
-    missed: 14
+    percent: 100.0
+    missed: 0
 tasks/pin_check.rb:
   lines:
     percent: 100.0
@@ -493,11 +493,11 @@ tasks/test.rake:
     missed: 0
 tasks/tools_pin.rb:
   lines:
-    percent: 98.95
-    missed: 1
+    percent: 100.0
+    missed: 0
   branches:
-    percent: 91.66
-    missed: 3
+    percent: 100.0
+    missed: 0
 tasks/vulnerability_watch.rb:
   lines:
     percent: 90.25

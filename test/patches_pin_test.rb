@@ -2,6 +2,7 @@
 
 require "json"
 require "open3"
+require "stringio"
 require_relative "test_helper"
 require_relative "../tasks/patches_pin"
 
@@ -168,6 +169,124 @@ class PatchesPinTest < Minitest::Test
       assert_equal({ "version" => RED, "run" => RUN, "revert" => revert }, PatchesPin.hold(root))
 
       commit.(GREEN, "chore: move outfit-rb/patches to 6a0fd46\n\nPin-moved: patches #{GREEN}")
+      assert_nil PatchesPin.hold(root)
+    end
+  end
+
+  # The command line, run on a calling repository's checkout of its own,
+  # whose submodule pins OLD, after +reverted+ moves a revert took back.
+  def run_main(*arguments, workflow: ci, answers: answers([], []), reverted: [])
+    Dir.mktmpdir do |root|
+      git = ["git", "-C", root, "-c", "user.name=Test", "-c", "user.email=test@example.com"]
+      FileUtils.mkdir_p([File.join(root, ".github/workflows"), File.join(root, "patches")])
+      File.write(File.join(root, ".github/workflows/ci.yml"), workflow)
+      File.write(File.join(root, "CHANGELOG.md"), "# Changelog\n\n## [Unreleased]\n")
+      commit = lambda do |pin, message|
+        system(*git, "update-index", "--add", "--cacheinfo", "160000,#{pin},patches", exception: true) if pin
+        system(*git, "add", ".", exception: true)
+        system(*git, "commit", "--quiet", "--allow-empty", "-m", message, exception: true)
+        Open3.capture2(*git, "rev-parse", "HEAD").first.chomp
+      end
+      system(*git, "init", "--quiet", exception: true)
+      commit.(OLD, "chore: pin")
+      reverted.each do |pin|
+        moved = commit.(pin, "chore: move outfit-rb/patches\n\nPin-moved: patches #{pin}")
+        commit.(OLD, "Revert it\n\nThis reverts commit #{moved}.")
+      end
+      out = StringIO.new
+      err = StringIO.new
+      status = PatchesPin.main(arguments.map { |each| (each == :root) ? root : each }, fetch: answers, out:, err:)
+      staged, = Open3.capture2(*git, "ls-files", "--stage", "patches")
+      yield(status, out.string, err.string, root, staged) if block_given?
+      [status, out.string, err.string]
+    end
+  end
+
+  def test_the_command_moves_the_submodule_and_writes_the_message_and_the_changelog
+    Dir.mktmpdir do |folder|
+      message = File.join(folder, "message.txt")
+
+      run_main("--caller", :root, "--message", message, "--changelog", "CHANGELOG.md", answers: answers([RED, GREEN, OLD], [GREEN, OLD])) do |status, out, err, root, staged|
+        assert_equal 3, status
+        assert_equal "Asking GitHub's API for outfit-rb/patches' trunk and the runs of its CI\n", err
+        assert_equal "newer    patches            #{OLD[0, 7]} -> #{GREEN[0, 7]} (#{GREEN})\n", out
+        assert_equal "160000 #{GREEN} 0\tpatches\n", staged
+        assert_includes File.read(File.join(root, "CHANGELOG.md")), "outfit-rb/patches #{GREEN[0, 7]}, from #{OLD[0, 7]}"
+      end
+      assert_equal "chore: move outfit-rb/patches to #{GREEN[0, 7]}", File.read(message).lines.first.chomp
+    end
+  end
+
+  def test_the_command_moves_the_submodule_when_no_message_or_changelog_is_asked_for
+    run_main("--caller", :root, answers: answers([GREEN, OLD], [GREEN])) do |status, _out, _err, root, staged|
+      assert_equal [3, "160000 #{GREEN} 0\tpatches\n"], [status, staged]
+      assert_equal "# Changelog\n\n## [Unreleased]\n", File.read(File.join(root, "CHANGELOG.md"))
+    end
+  end
+
+  def test_the_command_leaves_a_submodule_at_the_newest_commit_that_passed_and_exits_0
+    status, out, = run_main("--caller", :root, answers: answers([RED, OLD], [OLD]))
+
+    assert_equal [0, "current  patches            #{OLD[0, 7]}\n"], [status, out]
+  end
+
+  def test_the_command_says_a_move_that_was_reverted_holds_the_submodule_back
+    status, out, = run_main("--caller", :root, answers: answers([GREEN, OLD], [GREEN, OLD]), reverted: [GREEN])
+
+    assert_equal [0, "current  patches            #{OLD[0, 7]} held back: its move to #{GREEN[0, 7]} was reverted\n"], [status, out]
+  end
+
+  def test_the_command_has_nothing_to_move_for_a_caller_that_declares_no_submodule
+    status, out, err = run_main("--caller", :root, workflow: ci(""))
+
+    assert_equal [0, "current  patches            no call of rubies.yml gives a submodule of outfit-rb/patches to move\n", ""], [status, out, err]
+  end
+
+  def test_the_command_says_why_no_commit_can_be_moved_to_and_exits_1
+    status, out, err = run_main("--caller", :root, answers: answers([RED], []))
+
+    assert_equal [1, ""], [status, out]
+    assert_match(%r{error    patches: none of the 1 newest commits of outfit-rb/patches' trunk passed its CI}, err)
+  end
+
+  def test_the_command_prints_the_hold_a_revert_keeps_and_asks_github_nothing
+    run_main("--caller", :root, "--held", reverted: [RED]) do |status, out, err|
+      assert_equal [0, ""], [status, err]
+      assert_match(/\Apatches\t#{RED}\t\h{40}\n\z/, out)
+    end
+  end
+
+  def test_the_command_prints_no_hold_when_nothing_holds_the_submodule_back
+    assert_equal [0, "", ""], run_main("--caller", :root, "--held")
+  end
+
+  def test_the_command_says_how_it_is_called_without_a_caller
+    assert_equal [1, "", "#{PatchesPin::USAGE}\n"], run_main
+  end
+
+  def test_a_workflow_with_no_content_declares_no_submodule
+    assert_empty PatchesPin.declared("empty.yml" => "", "none.yml" => "on: push\n")
+  end
+
+  # A revert that left no submodule at the path keeps no hold on the
+  # one a later commit put back.
+  def test_a_revert_that_left_no_submodule_holds_nothing
+    Dir.mktmpdir do |root|
+      git = ["git", "-C", root, "-c", "user.name=Test", "-c", "user.email=test@example.com"]
+      FileUtils.mkdir_p([File.join(root, ".github/workflows"), File.join(root, "patches")])
+      File.write(File.join(root, ".github/workflows/ci.yml"), ci)
+      commit = lambda do |message, *update|
+        system(*git, "update-index", *update, exception: true)
+        system(*git, "add", ".github", exception: true)
+        system(*git, "commit", "--quiet", "--allow-empty", "-m", message, exception: true)
+        Open3.capture2(*git, "rev-parse", "HEAD").first.chomp
+      end
+      system(*git, "init", "--quiet", exception: true)
+      commit.("chore: pin", "--add", "--cacheinfo", "160000,#{OLD},patches")
+      moved = commit.("chore: move outfit-rb/patches\n\nPin-moved: patches #{RED}", "--cacheinfo", "160000,#{RED},patches")
+      commit.("Revert it\n\nThis reverts commit #{moved}.", "--force-remove", "patches")
+      commit.("chore: pin again", "--add", "--cacheinfo", "160000,#{OLD},patches")
+
       assert_nil PatchesPin.hold(root)
     end
   end

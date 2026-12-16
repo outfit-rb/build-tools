@@ -152,7 +152,7 @@ class PatchesPin
   # The commit the submodule at +path+ pins at the commit +ref+ of the
   # checkout at +root+.
   private_class_method def self.pinned(root, ref, path)
-    out, status = Open3.capture2("git", "-C", root, "rev-parse", "#{ref}:#{path}")
+    out, _err, status = Open3.capture3("git", "-C", root, "rev-parse", "#{ref}:#{path}")
     out.chomp if status.success?
   end
 
