@@ -6,8 +6,8 @@ require_relative "test_tiers"
 # rake test runs the unit tier, rake test:integration the integration
 # tier, and rake test:all both, as the gate does (tasks/test_tiers.rb).
 # TEST names files to run instead, of either tier. Every test runs with
-# Ruby's warnings on, so a warning shows in the gate's output instead of
-# in a user's terminal.
+# Ruby's warnings on, and a warning fails the run (tasks/warning_gate.rb),
+# so that none reaches a user's terminal.
 #
 # A run of every unit test measures their coverage (.simplecov), as
 # bin/check and the gate run them. A run of named files covers only part
@@ -21,7 +21,11 @@ named = ENV.fetch("TEST", nil)
 }.each do |tier, name|
   Minitest::TestTask.create(name) do |t|
     t.test_globs = TestTiers.globs(tier, File.expand_path("..", __dir__), named:)
-    t.test_prelude = %(require "simplecov"; SimpleCov.start) if TestTiers.measured?(tier, named:)
+    # SimpleCov starts first, so that it counts the lines the gate runs.
+    t.test_prelude = [
+      (%(require "simplecov"; SimpleCov.start) if TestTiers.measured?(tier, named:)),
+      %(require "tasks/warning_gate"; WarningGate.install),
+    ].compact.join("; ")
     t.warning = true
   end
 end
