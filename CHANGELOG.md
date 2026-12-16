@@ -21,6 +21,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.19.9] - 2026-12-16
+
 ### Fixed
 
 - `pins.yml` moves the pins of a caller whose `inputs/sources.yml` pins no `gmp`, such as outfit-rb/builds-dev's. 0.19.2 through 0.19.8 failed every such run with "inputs/sources.yml has no gmp", so it moved none of the caller's pins, its pin of build-tools included. The watch leaves out each upstream whose pins the caller lacks, and moves the pins the caller has. This repository's own pin watch still fails on a pin it lacks.
@@ -497,7 +499,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.19.8...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.19.9...HEAD
+[0.19.9]: https://github.com/outfit-rb/build-tools/releases/tag/v0.19.9
 [0.19.8]: https://github.com/outfit-rb/build-tools/releases/tag/v0.19.8
 [0.19.7]: https://github.com/outfit-rb/build-tools/releases/tag/v0.19.7
 [0.19.6]: https://github.com/outfit-rb/build-tools/releases/tag/v0.19.6
