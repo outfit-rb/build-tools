@@ -150,13 +150,6 @@ class TaskScriptsTest < Minitest::Test
     assert_equal "usage: ruby tasks/ruby_snapshot.rb take FOLDER SHA256\n", err
   end
 
-  def test_the_ruby_archive_refuses_a_platform_outfit_builds_no_ruby_for
-    _out, err, status = TaskScript.run("ruby_archive.rb", "nonsense")
-
-    assert_equal 1, status.exitstatus
-    assert_includes err, "'nonsense' is not a platform Outfit builds rubies for."
-  end
-
   def test_the_ruby_builder_refuses_a_platform_outfit_builds_no_ruby_for
     _out, err, status = TaskScript.run("ruby_builder.rb", "nonsense")
 

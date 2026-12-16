@@ -5,9 +5,8 @@ require "open3"
 require_relative "ruby_builder"
 
 # Builds the relocatable CRuby for glibc Linux and macOS, which a
-# ruby's build runs and the Unix recipe copies a ruby from, and
-# which a developer can install as their Ruby. The archive holds one
-# folder, ruby/VERSION/, a prefix of Ruby's own layout: bin/, include/,
+# ruby's build runs and the Unix recipe copies a ruby from. The archive
+# holds one folder, ruby/VERSION/, a prefix of Ruby's own layout: bin/, include/,
 # lib/ with the shared libruby and lib/ruby, and libexec/cert.pem.
 #
 # The Ruby is built as the musl rubies' is (RubyBuilder::RubyBuild),
@@ -367,9 +366,8 @@ class RubyArchive
     RubyBuilder::Gmp.check(@builder, ruby, held: gmp?)
   end
 
-  private def check_floor(prefix)
+  private def check_floor(prefix, readers: Outfit::Binary::Readers.local(@platform.os))
     files = Dir.glob(File.join(prefix, "{bin/ruby,lib/**/*.{so,bundle,dylib}}"))
-    readers = Outfit::Binary::Readers.local(linux? ? "linux" : "darwin")
     late = Outfit::Binary.read(files, readers:).filter_map do |path, binary|
       found = linux? ? binary.glibc_minimum : binary.macos_minimum
       "#{path} (#{found})" if found && Gem::Version.new(found) > Gem::Version.new(floor)
@@ -393,9 +391,4 @@ class RubyArchive
   private def linux?
     @platform.os == "linux"
   end
-end
-
-if $PROGRAM_NAME == __FILE__
-  platform = ARGV.first ? Outfit::Platform.find(ARGV.first) : Outfit::Platform.local
-  puts RubyArchive.new(platform:).call
 end

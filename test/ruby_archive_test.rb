@@ -344,4 +344,199 @@ class RubyArchiveTest < Minitest::Test
       assert_includes failure.message, "stray.txt"
     end
   end
+
+  # What a builder answers a command that prints: the text +answers+
+  # gives for the command's first word, or "true".
+  class Printing < Commands
+    def initialize(answers = {}, **)
+      super(**)
+      @answers = answers
+    end
+
+    def capture(*command) = @answers.fetch(command.first.to_s.then { |word| File.basename(word) }) { "true" }
+  end
+
+  # The Ruby is built, pruned, and checked in its build folder, which is
+  # emptied first; a Mac's libraries are then named by their rpath, and a
+  # glibc Linux ruby's are not.
+  def test_the_ruby_is_built_pruned_and_checked_in_a_fresh_folder
+    %w[x86_64-linux arm64-darwin].each do |platform|
+      Dir.mktmpdir do |work|
+        ruby = archive(platform, work)
+        FileUtils.mkdir_p(ruby.build_dir)
+        File.write(File.join(ruby.build_dir, "left-by-an-earlier-build"), "")
+        steps = []
+        ruby.define_singleton_method(:build) { |prefix| (steps << [:build, prefix, Dir.exist?(build_dir)]).then { prefix } }
+        %i[prune use_rpath check].each { |step| ruby.define_singleton_method(step) { |prefix| steps << [step, prefix] } }
+
+        assert_equal ruby.prefix, ruby.ruby
+        expected = [[:build, ruby.prefix, false], [:prune, ruby.prefix], *([[:use_rpath, ruby.prefix]] unless platform == "x86_64-linux"), [:check, ruby.prefix]]
+        assert_equal expected, steps
+      end
+    end
+  end
+
+  # The Linux Ruby builds libxcrypt and GMP where it links them, puts
+  # libcrypt where gems find it, and gives its programs their RPATHs; the
+  # Mac's builds neither, and both rewrite what the install recorded.
+  def test_the_build_makes_the_libraries_the_ruby_links_and_installs_them_into_its_prefix
+    Dir.mktmpdir do |work|
+      commands = Commands.new(opt_in: true)
+      ruby = archive("x86_64-linux", work, commands)
+      prefix = ruby.prefix
+      FileUtils.mkdir_p([File.join(prefix, "lib"), File.join(ruby.xcrypt, "lib")])
+      File.write(File.join(ruby.xcrypt, "lib", "libcrypt.so.2.0.0"), "libcrypt")
+      File.symlink("libcrypt.so.2.0.0", File.join(ruby.xcrypt, "lib", "libcrypt.so.2"))
+      steps = []
+      gmp = Object.new
+      gmp.define_singleton_method(:prefix) { "/gmp" }
+      gmp.define_singleton_method(:build) { steps << :gmp_build }
+      gmp.define_singleton_method(:install) { |into| steps << [:gmp_install, into] }
+      ruby.define_singleton_method(:gmp) { gmp }
+      ruby.define_singleton_method(:ruby_build) do |libraries|
+        steps << [:ruby_build, libraries]
+        Object.new.tap { |built| built.define_singleton_method(:call) { |into| steps << [:ruby, into] } }
+      end
+
+      assert_equal prefix, ruby.__send__(:build, prefix)
+
+      assert_equal [:gmp_build, [:ruby_build, [ruby.xcrypt, "/gmp"]], [:ruby, prefix], [:gmp_install, prefix]], steps
+      assert_equal "libcrypt", File.read(File.join(prefix, "lib", "libcrypt.so.2"))
+      assert_equal "libcrypt.so.2", File.readlink(File.join(prefix, "lib", "libcrypt.so"))
+      assert_includes commands.ran.map(&:first), "./configure"
+      assert_includes commands.ran, ["patchelf", "--force-rpath", "--set-rpath", "$ORIGIN/../lib", File.join(prefix, "bin", "ruby")]
+    end
+  end
+
+  def test_the_mac_builds_no_libraries_of_its_own_and_sets_no_rpaths_for_linux
+    Dir.mktmpdir do |work|
+      commands = Commands.new
+      ruby = archive("arm64-darwin", work, commands)
+      built = []
+      ruby.define_singleton_method(:ruby_build) do |libraries|
+        Object.new.tap { |step| step.define_singleton_method(:call) { |into| built << [libraries, into] } }
+      end
+
+      ruby.__send__(:build, ruby.prefix)
+
+      assert_equal [[[], ruby.prefix]], built
+      assert_empty commands.ran
+    end
+  end
+
+  def test_a_libxcrypt_that_built_no_versioned_library_fails_the_build
+    Dir.mktmpdir do |work|
+      ruby = archive("x86_64-linux", work, Commands.new(opt_in: true))
+      FileUtils.mkdir_p(File.join(ruby.xcrypt, "lib"))
+      File.write(File.join(ruby.xcrypt, "lib", "libcrypt.so"), "")
+
+      error = assert_raises(RuntimeError) { ruby.__send__(:install_libcrypt, ruby.xcrypt, ruby.prefix) }
+
+      assert_equal "libxcrypt built no libcrypt.so.N", error.message
+    end
+  end
+
+  # Both JITs are compiled in, or the check fails, and the other checks
+  # run on the folder: the floor and the relocation on every platform, the
+  # libraries only on Linux.
+  def test_the_check_runs_each_of_its_parts_and_both_jits
+    { "x86_64-linux" => %i[check_libraries], "arm64-darwin" => [] }.each do |platform, extra|
+      ruby = archive(platform, "work", Printing.new)
+      steps = []
+      %i[check_relocated check_floor check_libraries check_gmp].each { |step| ruby.define_singleton_method(step) { |*arguments| steps << [step, *arguments] } }
+
+      ruby.__send__(:check, "/prefix")
+
+      assert_equal [[:check_relocated, "/prefix"], [:check_floor, "/prefix"], *extra.map { |step| [step, "/prefix/bin/ruby"] }, [:check_gmp, "/prefix/bin/ruby"]], steps
+    end
+  end
+
+  def test_a_ruby_that_leaves_a_jit_disabled_fails_the_check
+    ruby = archive("arm64-darwin", "work", Printing.new({ "ruby" => "false" }))
+    %i[check_relocated check_floor check_gmp].each { |step| ruby.define_singleton_method(step) { |*| nil } }
+
+    error = assert_raises(RuntimeError) { ruby.__send__(:check, "/prefix") }
+
+    assert_equal "/prefix/bin/ruby --yjit leaves YJIT disabled", error.message
+  end
+
+  # A compiled file may need no more than the floor: glibc's on Linux,
+  # which an opt-in ruby lowers, and macOS's on a Mac.
+  def test_a_compiled_file_that_needs_more_than_the_floor_fails_the_check
+    Dir.mktmpdir do |prefix|
+      write = lambda do |name, bytes|
+        FileUtils.mkdir_p(File.dirname(File.join(prefix, name)))
+        File.binwrite(File.join(prefix, name), bytes)
+      end
+      write.call("bin/ruby", Binaries.elf(needed: %w[libc.so.6], versions: %w[GLIBC_2.34]))
+      write.call("lib/ruby/zlib.so", Binaries.elf(needed: %w[libc.so.6], versions: %w[GLIBC_2.99]))
+      write.call("lib/ruby/zlib.bundle", Binaries.macho(minos: "27.0"))
+      readers = TestReaders.all
+
+      linux = archive("aarch64-linux", "work")
+      error = assert_raises(RuntimeError) { linux.__send__(:check_floor, prefix, readers:) }
+      assert_equal "these need more than 2.39: #{File.join(prefix, 'lib/ruby/zlib.so')} (2.99)", error.message
+      opt_in = archive("aarch64-linux", "work", Commands.new(opt_in: true))
+      error = assert_raises(RuntimeError) { opt_in.__send__(:check_floor, prefix, readers:) }
+      assert_equal "these need more than 2.28: #{File.join(prefix, 'bin/ruby')} (2.34), #{File.join(prefix, 'lib/ruby/zlib.so')} (2.99)", error.message
+      mac = archive("arm64-darwin", "work")
+      error = assert_raises(RuntimeError) { mac.__send__(:check_floor, prefix, readers:) }
+      assert_equal "these need more than #{Outfit::Platform::MACOS_MINIMUM}: #{File.join(prefix, 'lib/ruby/zlib.bundle')} (27.0)", error.message
+    end
+  end
+
+  def test_compiled_files_within_the_floor_pass_the_check
+    Dir.mktmpdir do |prefix|
+      FileUtils.mkdir_p(File.join(prefix, "bin"))
+      File.binwrite(File.join(prefix, "bin", "ruby"), Binaries.elf(needed: %w[libc.so.6], versions: %w[GLIBC_2.34]))
+
+      assert_nil archive("aarch64-linux", "work").__send__(:check_floor, prefix, readers: TestReaders.all)
+    end
+  end
+
+  # bin/ruby finds libruby by an RPATH that LD_LIBRARY_PATH can't
+  # override, and needs only the libraries a glibc ruby may.
+  def test_bin_ruby_needs_an_rpath_and_only_the_libraries_a_glibc_ruby_may
+    dynamic = <<~READELF
+      0x0000000000000001 (NEEDED)             Shared library: [libruby.so.4.1]
+      0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+      0x000000000000000f (RPATH)              Library rpath: [$ORIGIN/../lib]
+    READELF
+    check = -> (text) { archive("x86_64-linux", "work", Printing.new({ "readelf" => text })).__send__(:check_libraries, "bin/ruby") }
+
+    assert_nil check.call(dynamic)
+    assert_equal "bin/ruby has a RUNPATH, which LD_LIBRARY_PATH overrides", assert_raises(RuntimeError) { check.call("#{dynamic}(RUNPATH)\n") }.message
+    assert_equal "bin/ruby has no RPATH of $ORIGIN/../lib", assert_raises(RuntimeError) { check.call("(NEEDED) Shared library: [libc.so.6]\n") }.message
+    foreign = dynamic.sub("libc.so.6", "libz.so.1")
+    assert_equal "bin/ruby needs libraries the archive does not hold: libz.so.1", assert_raises(RuntimeError) { check.call(foreign) }.message
+  end
+
+  # A Mac's libruby alone is named by its rpath, with no GMP to find
+  # beside it.
+  def test_a_mac_without_gmp_gives_libruby_no_rpath_to_its_own_folder
+    Dir.mktmpdir do |prefix|
+      lib = File.join(prefix, "lib")
+      FileUtils.mkdir_p(lib)
+      FileUtils.touch(File.join(lib, "libruby.4.1.dylib"))
+      commands = Class.new(Commands) do
+        def capture(_tool, flag, _path) = (flag == "-D") ? "libruby:\n/built/libruby.4.1.dylib\n" : ""
+      end.new
+
+      archive("arm64-darwin", "work", commands).use_rpath(prefix)
+
+      refute_includes commands.ran.map { |command| command[2] }, "@loader_path"
+    end
+  end
+
+  # The archive's source of its LGPL libraries comes from the builder's
+  # downloads, and an opt-in ruby's from its opt-in entries.
+  def test_the_source_bundle_reads_the_builders_downloads
+    commands = Commands.new(opt_in: true)
+    commands.define_singleton_method(:downloads) { "/downloads" }
+
+    bundle = archive("x86_64-linux", "work", commands).source_bundle
+
+    assert_instance_of LicenseAudit::SourceBundle, bundle
+    assert_equal "/downloads", bundle.instance_variable_get(:@downloads)
+  end
 end
