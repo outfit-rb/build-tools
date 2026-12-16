@@ -187,7 +187,7 @@ A phone's ruby runs only inside a program that embeds it, so its check builds on
 - **Nothing moves `inputs/phones.yml`.** The pin watch doesn't read it, and its runtime has to be one the pinned Xcode brings on GitHub's runner. On a Mac without that runtime, a person gives another as `OUTFIT_IOS_RUNTIME`.
 - **The app renames its process.** ruby/spec's examples of `$0=` and `Process.setproctitle` change the name `pidof` finds, so the emulator follows the app by the pid it had at its launch.
 - **An example that waits in C with Ruby's lock on its VM held stops MSpec's `--timeout` too.** The timeout is a Ruby thread, which can't run until the lock is free, so such a launch runs to the check's limit and MSpec writes no results. On iOS, `ios.mspec` writes each example's description to the app's output as the example starts, and the Simulator samples the app's process before it ends a launch that didn't finish, so the report names the example and the call it waits in. Android's launch names neither.
-- **An iOS app has no `LANG`.** Ruby's locale there is US-ASCII, which ruby/spec's darwin examples of non-UTF-8 paths don't expect.
+- **`app.c` gives the process a UTF-8 locale, as the desktops' checks have.** `bin/ruby`'s `main` calls `setlocale(LC_CTYPE, "")`, which `ruby_sysinit` leaves to the program that embeds Ruby, and iOS starts an app with no `LANG`. Without both, Ruby's default external and filesystem encodings are US-ASCII, and ruby/spec's darwin examples of non-UTF-8 paths get back `"\xE3\x81\x82"` where they expect the UTF-8 path. A Mac gives the same answer to `env -i ruby`. `app.c` sets `LANG` to `en_US.UTF-8` unless the check gave one, and calls `setlocale`.
 
 ### What it doesn't do
 

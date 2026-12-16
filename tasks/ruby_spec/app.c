@@ -28,6 +28,7 @@
 
 #include <fcntl.h>
 #include <limits.h>
+#include <locale.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -204,6 +205,13 @@ main(void)
     *strrchr(program, '/') = '\0';
     snprintf(libruby, sizeof libruby, "%s/lib/libruby.dylib", program);
     snprintf(folder, sizeof folder, "%s", getenv("HOME"));
+    /* Ruby's own main() makes the process's character set that of the
+     * environment's locale with setlocale, which ruby_sysinit leaves to
+     * the program that embeds Ruby. iOS starts an app with no LANG, so
+     * the app sets one, as the desktops' checks run in a UTF-8 locale;
+     * a variable the check's "environment" gives replaces it. */
+    setenv("LANG", "en_US.UTF-8", 0);
+    setlocale(LC_CTYPE, "");
     start();
     return SOFTWARE;
 }

@@ -14,10 +14,6 @@ module RubySpec
       "Errno::ENOENT or a child's exit status of 127; an example that waits for such a child with WNOHANG fails or passes " \
       "as the child has or hasn't ended yet"
 
-    IOS_LOCALE = "an iOS app starts with no LANG, so its locale's character set, and Ruby's default external encoding with " \
-      "it, is US-ASCII (ruby -e read a UTF-8 script as US-ASCII in the app), where these darwin examples expect the UTF-8 " \
-      "locale of a Mac's terminal"
-
     IOS_USER = "getpwuid finds no user for an iOS app's process in the Simulator: Process.euid= raised \"can't find user " \
       "for 502\", and Process.groups Errno::EINVAL, as Libc's getgroups fails when getpwuid finds no user (outfit-rb/patches' " \
       "file-getgroups-failure.patch)"
@@ -131,12 +127,6 @@ module RubySpec
         "library: Open3.popen3 executes a process with a pipe to read stdout",
         "library: Open3.popen3 executes a process with a pipe to write stdin",
         "library: Open3.popen3 returns in, out, err and a thread waiting the process",
-      ],
-      IOS_LOCALE => [
-        "core: Dir.chdir accepts a path in a non-UTF-8, ASCII-compatible encoding containing non-ASCII characters",
-        "core: Dir.chdir accepts a path in a non-UTF-8, ASCII-compatible encoding containing non-ASCII characters when given a block",
-        "core: File.readlink accepts a path in a non-UTF-8, ASCII-compatible encoding containing non-ASCII characters",
-        "core: File.realpath accepts a path in a non-UTF-8, ASCII-compatible encoding containing non-ASCII characters",
       ],
       IOS_USER => [
         "core: File.grpowned? takes non primary groups into account",
