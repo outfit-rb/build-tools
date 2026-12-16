@@ -3,6 +3,7 @@
 require_relative "test_helper"
 require_relative "support/binaries"
 require_relative "support/linux_stage"
+require_relative "support/patched_source"
 require_relative "support/ruby_source_pin"
 require_relative "support/ruby_source_tarball"
 require_relative "../tasks/ruby_builder"
@@ -1105,31 +1106,11 @@ class RubyBuilderTest < Minitest::Test
     private def write(folder)
       if folder.end_with?("openssl")
         version = sources.dig("musl-ruby", "openssl", "version")
-        write_patched_lines(folder, File.join(RubyBuilder::Patches::OPENSSL, version[/\A\d+\.\d+/])) if @openssl
+        PatchedSource.write(folder, File.join(RubyBuilder::Patches::OPENSSL, version[/\A\d+\.\d+/]), "x86_64-linux-musl") if @openssl
       elsif folder.end_with?("ruby")
-        write_patched_lines(folder, File.join(RubyBuilder::Patches::FOLDER, sources.dig("ruby", "version")[/\A\d+\.\d+/]))
+        PatchedSource.write(folder, File.join(RubyBuilder::Patches::FOLDER, sources.dig("ruby", "version")[/\A\d+\.\d+/]), "x86_64-linux-musl")
         File.write(File.join(folder, "thread.c"),
           "    if (threadptr_initialized(target_th) && target_th->has_dedicated_nt) {\n")
-      end
-    end
-
-    # Writes into +folder+ each file x86_64-linux-musl's series in the
-    # line folder +line+ changes, holding the lines its hunks match, in
-    # order.
-    private def write_patched_lines(folder, line)
-      files = Hash.new { |hash, file| hash[file] = +"" }
-      Series.load(line, "x86_64-linux-musl").patches.each do |patch|
-        file = nil
-        File.foreach(patch) do |text|
-          next file = text.delete_prefix("--- a/").chomp if text.start_with?("--- a/")
-          next file = nil if text.start_with?("--- ")
-
-          files[file] << text[1..] if file && text.match?(/\A[ -]/)
-        end
-      end
-      files.each do |file, text|
-        FileUtils.mkdir_p(File.dirname(File.join(folder, file)))
-        File.write(File.join(folder, file), text)
       end
     end
   end
