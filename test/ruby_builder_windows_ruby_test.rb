@@ -350,15 +350,13 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
       recipe.define_singleton_method(:toolchain) { dir }
       recipe.define_singleton_method(:readers) { nil }
       windows_ruby = RubyBuilder::WindowsRuby.singleton_class
-      windows_ruby.alias_method(:original_new, :new)
       windows_ruby.define_method(:new) { |**| built }
 
       recipe.build(File.join(dir, "stage"))
 
       assert_equal %i[add_dlls add_gem_libraries check_extensions check_embedder check_ca_order check_gmp], steps
     ensure
-      windows_ruby.alias_method(:new, :original_new)
-      windows_ruby.remove_method(:original_new)
+      windows_ruby.remove_method(:new)
     end
   end
 
