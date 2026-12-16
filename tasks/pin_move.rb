@@ -341,8 +341,7 @@ class PinMove
   # the registry holds, so the registry's own record of the tag is asked.
   private def retag(reference, from, to)
     tag = reference[:tag].gsub(from, to)
-    moved = "#{reference[:repository]}:#{tag}@#{registry_digest(reference[:repository], tag)}"
-    (moved == reference.to_s) ? {} : { reference.to_s => moved }
+    { reference.to_s => "#{reference[:repository]}:#{tag}@#{registry_digest(reference[:repository], tag)}" }
   end
 
   # The digest of +repository+'s +tag+, from quay.io's tag API or Docker
