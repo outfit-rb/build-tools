@@ -112,6 +112,20 @@ class PinHold
     YAML.safe_load(text).fetch("reverted") || {}
   end
 
+  # What `ruby tasks/pin_hold.rb` does with its command line +args+, for the
+  # checkout of build-tools at +tools+, whose inputs/upstreams.yml it
+  # rewrites: the holds it prints to +out+, and, unless +args+ starts with
+  # list, writes into that file.
+  def self.main(args, tools:, out: $stdout)
+    args = args.dup
+    root = (index = args.index("--caller")) ? File.expand_path(args.slice!(index, 2).last) : tools
+    path = File.join(tools, "inputs/upstreams.yml")
+    listing = args.first == "list"
+    holds = listing ? listed(File.read(path)) : read(root, tools:)
+    File.write(path, render(File.read(path), holds)) unless listing
+    holds.sort.each { |name, hold| out.puts line(name, hold) }
+  end
+
   private_class_method def self.newer?(version, than)
     Gem::Version.new(version.to_s.tr("-", ".")) > Gem::Version.new(than.to_s.tr("-", "."))
   rescue ArgumentError
@@ -134,12 +148,4 @@ end
 # are those of the calling repository checked out at DIR, and the list
 # this checkout of outfit-rb/build-tools holds for the run is that
 # repository's.
-if $PROGRAM_NAME == __FILE__
-  args = ARGV.dup
-  tools = File.expand_path("..", __dir__)
-  root = (index = args.index("--caller")) ? File.expand_path(args.slice!(index, 2).last) : tools
-  path = File.join(tools, "inputs/upstreams.yml")
-  holds = (args.first == "list") ? PinHold.listed(File.read(path)) : PinHold.read(root, tools:)
-  File.write(path, PinHold.render(File.read(path), holds)) unless args.first == "list"
-  holds.sort.each { |name, hold| puts PinHold.line(name, hold) }
-end
+PinHold.main(ARGV, tools: File.expand_path("..", __dir__)) if $PROGRAM_NAME == __FILE__
