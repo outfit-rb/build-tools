@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Fixed
+
+- `rubies.yml`'s Android check fails an Android ruby whose forked child runs the process's exit handlers when it ends with `exit`. In an app on a phone, Android's framework can abort such a child: the child of `fork { exit 3 }` aborted in an app on a phone, while ruby/spec's examples of `fork { exit 42 }` passed in the emulator's app. The check's app ends such a child with exit status 134, so the emulator fails that ruby as well.
+
 ## [0.19.7] - 2026-12-16
 
 ### Fixed

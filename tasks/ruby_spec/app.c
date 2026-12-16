@@ -144,6 +144,31 @@ start(void)
 }
 
 #ifdef __ANDROID__
+enum { ENDED_IN_EXIT = 134 };
+
+static pid_t app;
+
+/*
+ * Ends a child the app's process forked that calls exit, as Android's
+ * framework can on a phone: there exit runs the destructors of the
+ * framework's C++ statics, and libbinder aborts a forked child when one
+ * of them releases a binder proxy, as libgraphicsenv's proxy of the GPU
+ * service does. Whether exit ends a forked child differs from one
+ * device to another: ruby/spec's examples of fork { exit 42 } passed in
+ * the emulator's app, while the child of fork { exit 3 } aborted in an
+ * app built the same way on a phone. With this handler the check fails
+ * a ruby whose forked child calls exit, on the emulator as on a phone.
+ */
+static void
+end_forked_child(void)
+{
+    static const char message[] = "app.c: exit ran in a forked child\n";
+
+    if (getpid() == app) return;
+    write(STDERR_FILENO, message, sizeof message - 1);
+    _exit(ENDED_IN_EXIT);
+}
+
 static void *
 start_on_android(void *unused)
 {
@@ -162,6 +187,8 @@ ANativeActivity_onCreate(ANativeActivity *activity, void *saved, size_t size)
     (void)size;
     snprintf(folder, sizeof folder, "%s", activity->internalDataPath);
     snprintf(libruby, sizeof libruby, "%s/ruby/lib/libruby.so", activity->internalDataPath);
+    app = getpid();
+    atexit(end_forked_child);
     pthread_create(&thread, NULL, start_on_android, NULL);
     pthread_detach(thread);
 }
