@@ -2,7 +2,7 @@
 
 require_relative "test_helper"
 require_relative "support/binaries"
-require_relative "support/ca_bundles"
+require_relative "support/linux_stage"
 require_relative "support/ruby_source_pin"
 require_relative "support/ruby_source_tarball"
 require_relative "../tasks/ruby_builder"
@@ -255,7 +255,7 @@ class RubyBuilderTest < Minitest::Test
       map = YAML.safe_load_file(LicenseAudit::MAP)
       map.fetch("components").find { |entry| entry.fetch("id") == "ruby" }["legal"] = [{ "paths" => ["lib/rdoc/icons"], "license" => "CC-BY-2.5" }]
       File.write(map_path = File.join(directory, "licenses.yml"), YAML.dump(map))
-      tree = linux_stage(File.join(directory, "ruby-x86_64_linux"), libxcrypt: false)
+      tree = LinuxStage.write(File.join(directory, "ruby-x86_64_linux"), libxcrypt: false)
       FileUtils.mkdir_p(File.join(tree, "lib/ruby/4.0.0/new"))
       File.write(File.join(tree, "lib/ruby/4.0.0/new/icon.png"), "an icon")
       builder = RubyBuilder.new(platform: Outfit::Platform.find("x86_64-linux"), sources:, downloads:)
@@ -348,37 +348,10 @@ class RubyBuilderTest < Minitest::Test
     Dir.glob("**/*", base: root).select { |path| File.file?(File.join(root, path)) }.sort
   end
 
-  # A small Linux ruby made of real (small) ELF files, shaped like
-  # the one the Linux recipe stages, which a tool here must read.
-  def linux_stage(root, libxcrypt: true)
-    rust = LicenseEvidence.of("rust-std-macos-linux")
-    {
-      "lib/libruby.so.4.1.0" => Binaries.elf(needed: [*("libcrypt.so.2" if libxcrypt), "libc.so.6"], payload: "#{RubySourcePin.revision} #{rust} GCC: ("),
-      "bin/ruby" => Binaries.elf(needed: %w[libc.so.6], payload: "GCC: ("),
-      "lib/libcrypt.so.2" => (Binaries.elf(needed: %w[libc.so.6], payload: "XCRYPT_4.4\0yescrypt-ROMhash") if libxcrypt),
-      "lib/ruby/4.0.0/set.rb" => "class Set; end\n",
-      "lib/ruby/4.0.0/openssl.rb" => "system_certs = %w[#{LicenseEvidence.of('jdx-ruby-certificates')}]\n",
-      "libexec/cert.pem" => CaBundles.pinned,
-    }.compact.each do |path, bytes|
-      FileUtils.mkdir_p(File.dirname(File.join(root, path)))
-      File.binwrite(File.join(root, path), bytes)
-    end
-    File.symlink("libruby.so.4.1.0", File.join(root, "lib", "libruby.so.4.1"))
-    root
-  end
-
-  # A builder of +name+'s ruby, or with +opt_in+ its opt-in ruby, whose
-  # Ruby pin names a tarball of Ruby's source in a download cache in
-  # +folder+ (RubySourceTarball), from which its notices take Ruby's LEGAL.
-  def pinned_builder(name, folder, opt_in: false)
-    sources, downloads = RubySourceTarball.write(folder)
-    RubyBuilder.new(platform: Outfit::Platform.find(name), sources:, downloads:, opt_in:)
-  end
-
   def test_license_writes_the_notices_and_sbom_of_a_runtime_that_meets_the_policy
     Dir.mktmpdir do |stage|
       report = nil
-      out, = Dir.mktmpdir { |folder| capture_io { report = pinned_builder("x86_64-linux", folder).license(linux_stage(stage, libxcrypt: false), readers: TestReaders.all) } }
+      out, = Dir.mktmpdir { |folder| capture_io { report = LinuxStage.builder("x86_64-linux", folder).license(LinuxStage.write(stage, libxcrypt: false), readers: TestReaders.all) } }
 
       assert_equal "x86_64-linux: 6 files in 6 components meet the license policy\n", out
       assert_empty report.violations
@@ -401,7 +374,7 @@ class RubyBuilderTest < Minitest::Test
     Dir.mktmpdir do |directory|
       sources, downloads = RubySourceTarball.write(directory, { "LEGAL" => legal })
       builder = RubyBuilder.new(platform: Outfit::Platform.find("x86_64-linux"), sources:, downloads:, work: File.join(directory, "work"))
-      stage = linux_stage(File.join(directory, "stage"), libxcrypt: false)
+      stage = LinuxStage.write(File.join(directory, "stage"), libxcrypt: false)
 
       out, = capture_io { builder.license(stage, readers: TestReaders.all) }
 
@@ -424,8 +397,8 @@ class RubyBuilderTest < Minitest::Test
     Dir.mktmpdir do |stage|
       opt_in = nil
       Dir.mktmpdir do |folder|
-        opt_in = pinned_builder("x86_64-linux", folder, opt_in: true)
-        capture_io { opt_in.license(linux_stage(stage), readers: TestReaders.all) }
+        opt_in = LinuxStage.builder("x86_64-linux", folder, opt_in: true)
+        capture_io { opt_in.license(LinuxStage.write(stage), readers: TestReaders.all) }
       end
 
       notices = File.read(File.join(stage, "notices/NOTICES.txt"))
@@ -442,7 +415,7 @@ class RubyBuilderTest < Minitest::Test
   # the opt-in ruby, so no entry of the default ruby's owns it.
   def test_license_refuses_libxcrypt_in_a_glibc_linux_default_ruby
     Dir.mktmpdir do |stage|
-      error = Dir.mktmpdir { |folder| assert_raises(LicenseAudit::Failure) { capture_io { pinned_builder("x86_64-linux", folder).license(linux_stage(stage), readers: TestReaders.all) } } }
+      error = Dir.mktmpdir { |folder| assert_raises(LicenseAudit::Failure) { capture_io { LinuxStage.builder("x86_64-linux", folder).license(LinuxStage.write(stage), readers: TestReaders.all) } } }
       assert_includes error.message, "unaccounted: lib/libcrypt.so.2"
     end
   end
@@ -451,7 +424,7 @@ class RubyBuilderTest < Minitest::Test
   # the tarball its Ruby pin names, whichever Ruby that is.
   def test_license_gives_the_notices_the_legal_of_the_ruby_source_its_pin_names
     Dir.mktmpdir do |stage|
-      Dir.mktmpdir { |folder| capture_io { pinned_builder("x86_64-linux", folder).license(linux_stage(stage, libxcrypt: false), readers: TestReaders.all) } }
+      Dir.mktmpdir { |folder| capture_io { LinuxStage.builder("x86_64-linux", folder).license(LinuxStage.write(stage, libxcrypt: false), readers: TestReaders.all) } }
 
       assert_includes File.read(File.join(stage, "notices/NOTICES.txt"), encoding: "UTF-8"), "=== ruby/LEGAL\n\n#{RubySourceTarball::LEGAL.strip}\n"
     end
@@ -460,14 +433,14 @@ class RubyBuilderTest < Minitest::Test
   # The build's gate: a ruby that breaks the policy is never archived.
   def test_license_refuses_a_runtime_with_libxcrypt_linked_into_bin_ruby_or_a_gpl_gem
     Dir.mktmpdir do |stage|
-      linux_stage(stage)
+      LinuxStage.write(stage)
       File.binwrite(File.join(stage, "bin/ruby"), Binaries.elf(needed: %w[libc.so.6], payload: "#{RubySourcePin.revision} /rustc/4eb161250e340c8f48f66e2b929ef4a5bed7c181/ GCC: ( yescrypt-ROMhash"))
       gems = File.join(stage, "lib/ruby/gems/4.0.0")
       write_spec(gems, "copyleft", "1.0.0", licenses: ["GPL-3.0-only"])
       FileUtils.mkdir_p(File.join(gems, "gems/copyleft-1.0.0"))
       File.write(File.join(gems, "gems/copyleft-1.0.0/copyleft.rb"), "")
 
-      error = Dir.mktmpdir { |folder| assert_raises(LicenseAudit::Failure) { pinned_builder("x86_64-linux", folder).license(stage, readers: TestReaders.all) } }
+      error = Dir.mktmpdir { |folder| assert_raises(LicenseAudit::Failure) { LinuxStage.builder("x86_64-linux", folder).license(stage, readers: TestReaders.all) } }
       assert_includes error.message, "static-copyleft: bin/ruby: holds libxcrypt's code"
       assert_includes error.message, "gem-copyleft-1.0.0 is GPL-3.0-only, which the policy does not allow"
       refute_path_exists File.join(stage, "notices")
