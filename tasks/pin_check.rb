@@ -87,6 +87,55 @@ class PinCheck
     here = (node.key?("url") && node.key?("sha256")) ? [node.values_at("url", "sha256")] : []
     here + node.values.flat_map { |value| files(value) }
   end
+
+  # A report or a checkout that the check can't be made from.
+  class Error < StandardError; end
+
+  # The sources and license map a move changes, whose texts the check
+  # compares.
+  PATHS = %w[inputs/sources.yml inputs/licenses.yml].freeze
+
+  # What `ruby tasks/pin_check.rb` does with its command line +args+,
+  # for the checkout of build-tools at +tools+: says on +err+ what is
+  # wrong with the move, and returns the exit status, 0 when it passes
+  # and 1 otherwise. +cache+ makes the DownloadCache for the folder it
+  # is given.
+  def self.main(args, tools:, err: $stderr, cache: DownloadCache.method(:new))
+    args = args.dup
+    root = (index = args.index("--caller")) ? File.expand_path(args.slice!(index, 2).last) : tools
+    report, name = args
+    finding = JSON.parse(File.read(report)).find { |each| each["name"] == name } or raise Error, "#{report} has no #{name}"
+    before = before(root)
+    entry = entry(root, tools, name)
+    after = (PATHS + entry.fetch("verified", {}).keys).to_h { |path| [path, File.read(File.join(root, path))] }
+    problems = Dir.mktmpdir("pin-check") do |folder|
+      new(before:, after:, entry:, cache: cache.call(folder)).problems(finding.fetch("newer"))
+    end
+    problems.each { |problem| err.puts "#{name}: #{problem}" }
+    problems.empty? ? 0 : 1
+  rescue Error => e
+    err.puts e.message
+    1
+  end
+
+  # The pin +name+'s entry of the upstreams +tools+ lists, as it moves
+  # the pins of the checkout at +root+.
+  private_class_method def self.entry(root, tools, name)
+    file = YAML.safe_load_file(File.join(tools, "inputs/upstreams.yml"))
+    entry = PinWatch.watched(file.fetch("watched"), YAML.safe_load_file(File.join(root, "inputs/sources.yml"))).fetch(name)
+    PinWatch.own?(root, tools) ? entry : PinWatch.calling(entry)
+  end
+
+  # The texts of PATHS at HEAD of the checkout at +root+, which has not
+  # committed the move.
+  private_class_method def self.before(root)
+    PATHS.to_h do |path|
+      text, err, status = Open3.capture3("git", "show", "HEAD:#{path}", chdir: root)
+      raise Error, "git show HEAD:#{path} failed: #{err.strip}" unless status.success?
+
+      [path, text]
+    end
+  end
 end
 
 # ruby tasks/pin_check.rb REPORT NAME
@@ -98,25 +147,4 @@ end
 # With --caller DIR, the pins are those of the calling repository checked
 # out at DIR, and the upstreams those this checkout of
 # outfit-rb/build-tools lists.
-if $PROGRAM_NAME == __FILE__
-  args = ARGV.dup
-  tools = File.expand_path("..", __dir__)
-  root = (index = args.index("--caller")) ? File.expand_path(args.slice!(index, 2).last) : tools
-  report, name = args
-  finding = JSON.parse(File.read(report)).find { |each| each["name"] == name } or abort "#{report} has no #{name}"
-  paths = %w[inputs/sources.yml inputs/licenses.yml]
-  before = paths.to_h do |path|
-    text, status = Open3.capture2("git", "show", "HEAD:#{path}", chdir: root)
-    abort "git show HEAD:#{path} failed" unless status.success?
-    [path, text]
-  end
-  file = YAML.safe_load_file(File.join(tools, "inputs/upstreams.yml"))
-  entry = PinWatch.watched(file.fetch("watched"), YAML.safe_load_file(File.join(root, "inputs/sources.yml"))).fetch(name)
-  entry = PinWatch.calling(entry) unless PinWatch.own?(root, tools)
-  after = (paths + entry.fetch("verified", {}).keys).to_h { |path| [path, File.read(File.join(root, path))] }
-  problems = Dir.mktmpdir("pin-check") do |folder|
-    PinCheck.new(before:, after:, entry:, cache: DownloadCache.new(folder)).problems(finding.fetch("newer"))
-  end
-  problems.each { |problem| warn "#{name}: #{problem}" }
-  exit(problems.empty? ? 0 : 1)
-end
+exit PinCheck.main(ARGV, tools: File.expand_path("..", __dir__)) if $PROGRAM_NAME == __FILE__
