@@ -70,9 +70,9 @@ class RubyBuilderMsys2Test < Minitest::Test
     RubyBuilder::Msys2.new(builder:, build_dir: dir)
   end
 
-  def with_key
+  def with_key(text = KEY)
     key = File.join(Dir.tmpdir, File.basename(SOURCES.dig("msys2", "base", "signature", "key", "url")))
-    File.write(key, KEY)
+    File.write(key, text)
     yield
   ensure
     FileUtils.rm_f(key)
@@ -91,6 +91,29 @@ class RubyBuilderMsys2Test < Minitest::Test
         assert_equal File.join(dir, "msys64"), root
         assert_equal ["msys2-base-x86_64-#{SOURCES.dig('msys2', 'base', 'version')}.tar.zst", *packages], builder.verified
         assert_includes builder.fetched, "#{RubyBuilder::Msys2::MIRROR}#{SOURCES.dig('msys2', 'packages', 'x64-mingw-ucrt').keys.first}.sig"
+      end
+    end
+  end
+
+  def test_install_refuses_a_base_archive_that_holds_no_bash
+    with_key do
+      Dir.mktmpdir do |dir|
+        builder = Builder.new(SOURCES)
+        builder.define_singleton_method(:extract_tar_zst) { |_archive, _into, *| nil }
+
+        error = assert_raises(RuntimeError) { msys2(dir, builder).install }
+
+        assert_match(%r{msys2-base-x86_64-\d+\.tar\.zst holds no msys64/usr/bin/bash\.exe\z}, error.message)
+      end
+    end
+  end
+
+  def test_install_refuses_a_key_file_that_holds_no_public_key
+    with_key("not a key\n") do
+      Dir.mktmpdir do |dir|
+        error = assert_raises(RuntimeError) { msys2(dir, Builder.new(SOURCES)).install }
+
+        assert_equal "msys2-installer.gpg: no public key block", error.message
       end
     end
   end
