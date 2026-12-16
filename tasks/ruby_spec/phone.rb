@@ -50,21 +50,7 @@ module RubySpec
           examples: [],
         ),
       ],
-      "android" => [
-        LeftOut.new(
-          reason: "bionic's fdsan ends an app's process when fdopendir takes a descriptor that another DIR owns, as " \
-            "Dir.for_fd does with a Dir's own descriptor, where Linux lets two Dirs share it: the app's process ended " \
-            "with \"fdsan: failed to exchange ownership of file descriptor: fd 118 is owned by DIR*\", from fdopendir, on " \
-            "the emulator's Android 17",
-          files: [],
-          examples: [
-            "Dir.for_fd returns a new Dir object representing the directory specified by the given integer directory file descriptor",
-            "Dir.for_fd returns a new Dir object without associated path",
-            "Dir.for_fd calls #to_int to convert a value to an Integer",
-            "Dir#close raises an error if the file descriptor is closed with another Dir instance",
-          ],
-        ),
-      ],
+      "android" => [],
     }.freeze
 
     # The longest one example may take, in seconds, before MSpec ends the

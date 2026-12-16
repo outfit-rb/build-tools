@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Fixed
+
+- An Android app that calls `Dir.for_fd` with the descriptor of a `Dir` no longer ends its process. The second `Dir` shares the descriptor, and each `Dir#close` closes it once: the first returns, and the second raises `Errno::EBADF`, as on Ruby's own builds for Linux, macOS, and Windows. Before, bionic's fdsan ended the app at `Dir.for_fd`, and at the second close.
+
 ## [0.19.10] - 2026-12-16
 
 ### Fixed
