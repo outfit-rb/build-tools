@@ -500,15 +500,15 @@ tasks/tools_pin.rb:
     missed: 0
 tasks/vulnerability_watch.rb:
   lines:
-    percent: 90.25
-    missed: 19
+    percent: 100.0
+    missed: 0
   branches:
-    percent: 80.88
-    missed: 13
+    percent: 100.0
+    missed: 0
 tasks/vulnerability_watch/released.rb:
   lines:
     percent: 100.0
     missed: 0
   branches:
-    percent: 81.25
-    missed: 3
+    percent: 100.0
+    missed: 0
