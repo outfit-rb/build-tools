@@ -84,6 +84,25 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
       end
     end
 
+    # The line the command prints for the finding: its status, its
+    # upstream's name, and what the watch found, in words.
+    def summary
+      [
+        status.to_s.ljust(8),
+        name.ljust(18),
+        current,
+        newer && "-> #{newer}",
+        beyond && "(beyond its line: #{beyond})",
+        last && "(its line last released on #{last})",
+        ("its line has ended, and a person moves the pin to a newer one" if ended),
+        error,
+        newer && since && "(since #{since})",
+        newer && held && "held for a person, who has #{HELD_DAYS} days: #{held}",
+        reverted && "held back: its move to that release was reverted (#{reverted['run'] || reverted['revert']})",
+        *withheld.map { |version, reason| "held back from #{version}: #{reason}" },
+      ].compact.join(" ")
+    end
+
     # The finding as JSON's types, for the report file.
     def to_h
       {
@@ -576,6 +595,24 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
     end
   end
 
+  # Runs the command with +argv+, as the comment at the end of this file
+  # describes it, asking +fetch+ for upstreams' answers on +today+, and
+  # reading the upstreams of the checkout of outfit-rb/build-tools at
+  # +tools+. Prints each finding on +out+, and returns the exit status
+  # (PinWatch.exit_status).
+  def self.main(argv, fetch: Fetch.new(token: ENV.fetch("GITHUB_TOKEN", nil)), tools: File.expand_path("..", __dir__),
+    today: Date.today, out: $stdout
+  )
+    args = argv.dup
+    root = (index = args.index("--caller")) ? File.expand_path(args.slice!(index, 2).last) : tools
+    leave = []
+    leave << args.slice!(index, 2).last while (index = args.index("--leave"))
+    report = load(root, tools:, leave:).run(fetch, today:)
+    File.write(args[0], JSON.pretty_generate(report.map(&:to_h))) if args[0]
+    report.each { |finding| out.puts finding.summary }
+    exit_status(report)
+  end
+
   # Whether a pin behind since +since+, the day its oldest newer release
   # came out, has been behind for longer than HELD_DAYS on +today+; never
   # when its upstream dates no release.
@@ -718,29 +755,4 @@ require_relative "pin_watch/msys2_set"
 # With --caller DIR, the pins are those of the calling repository checked
 # out at DIR, and the upstreams those this checkout of
 # outfit-rb/build-tools lists.
-if $PROGRAM_NAME == __FILE__
-  args = ARGV.dup
-  tools = File.expand_path("..", __dir__)
-  root = (index = args.index("--caller")) ? File.expand_path(args.slice!(index, 2).last) : tools
-  leave = []
-  leave << args.slice!(index, 2).last while (index = args.index("--leave"))
-  report = PinWatch.load(root, tools:, leave:).run(PinWatch::Fetch.new(token: ENV.fetch("GITHUB_TOKEN", nil)))
-  File.write(args[0], JSON.pretty_generate(report.map(&:to_h))) if args[0]
-  report.each do |finding|
-    puts [
-      finding.status.to_s.ljust(8),
-      finding.name.ljust(18),
-      finding.current,
-      finding.newer && "-> #{finding.newer}",
-      finding.beyond && "(beyond its line: #{finding.beyond})",
-      finding.last && "(its line last released on #{finding.last})",
-      ("its line has ended, and a person moves the pin to a newer one" if finding.ended),
-      finding.error,
-      finding.newer && finding.since && "(since #{finding.since})",
-      finding.newer && finding.held && "held for a person, who has #{PinWatch::HELD_DAYS} days: #{finding.held}",
-      finding.reverted && "held back: its move to that release was reverted (#{finding.reverted['run'] || finding.reverted['revert']})",
-      *finding.withheld.map { |version, reason| "held back from #{version}: #{reason}" },
-].compact.join(" ")
-  end
-  exit PinWatch.exit_status(report)
-end
+exit PinWatch.main(ARGV) if $PROGRAM_NAME == __FILE__

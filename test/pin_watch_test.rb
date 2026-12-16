@@ -789,4 +789,78 @@ class PinWatchTest < Minitest::Test
 
     assert_empty undated.map(&:name), "a held pin nothing dates could stay behind for ever and never call a person"
   end
+
+  def finding_of(**changes)
+    PinWatch::Finding.new(name: "libffi", pins: ["mobile.libffi"], ships: true, current: "3.5.2", newer: nil, beyond: nil, error: nil, held: nil,
+      since: nil, overdue: false, reverted: nil, last: nil, ended: false, withheld: {}, **changes)
+  end
+
+  def test_a_finding_is_summarized_by_its_status_its_name_and_what_the_watch_found
+    behind = finding_of(newer: "3.8.1", since: "2026-11-03", beyond: "4.0.0")
+    held = finding_of(newer: "3.8.1", since: "2026-11-03", held: "A person reads its notes.")
+    reverted = finding_of(newer: "3.8.1", reverted: { "version" => "3.8.1", "run" => "https://example.com/runs/1" })
+    reverted_by_commit = finding_of(newer: "3.8.1", reverted: { "version" => "3.8.1", "revert" => "abc123" })
+
+    assert_equal "newer    libffi             3.5.2 -> 3.8.1 (beyond its line: 4.0.0) (since 2026-11-03)", behind.summary
+    assert_equal "held     libffi             3.5.2 -> 3.8.1 (since 2026-11-03) held for a person, who has #{PinWatch::HELD_DAYS} days: A person reads its notes.", held.summary
+    assert_equal "reverted libffi             3.5.2 -> 3.8.1 held back: its move to that release was reverted (https://example.com/runs/1)", reverted.summary
+    assert_includes reverted_by_commit.summary, "was reverted (abc123)"
+  end
+
+  def test_a_finding_whose_line_ended_error_or_withheld_release_is_summarized_in_words
+    ended = finding_of(beyond: "4.0.0", last: "2026-01-02", ended: true)
+    error = finding_of(error: "https://example.com answered 503")
+    withheld = finding_of(withheld: { "26.4" => "its toolset installs no iOS runtime" })
+    quiet = finding_of(beyond: "4.0.0", last: "2026-01-02")
+
+    assert_equal "ended    libffi             3.5.2 (beyond its line: 4.0.0) (its line last released on 2026-01-02) its line has ended, and a person moves the pin to a newer one", ended.summary
+    assert_equal "error    libffi             3.5.2 https://example.com answered 503", error.summary
+    assert_equal "withheld libffi             3.5.2 held back from 26.4: its toolset installs no iOS runtime", withheld.summary
+    refute_includes quiet.summary, "has ended"
+  end
+
+  # The command, on a small checkout whose one upstream, "tool", is HELD
+  # without its hold, and answers with the release listing +body+.
+  def run_main(body, *options, today: Date.new(2026, 11, 20), sources: { "tool" => { "version" => "1.0.4" } })
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, "inputs"))
+      File.write(File.join(root, "inputs/sources.yml"), YAML.dump(sources))
+      File.write(File.join(root, "inputs/upstreams.yml"), YAML.dump("watched" => { "tool" => HELD.except("hold") }, "unwatched" => {}))
+      out = StringIO.new
+      answers = Answers.new(PinWatch::Upstream.from("tool", HELD).url => body)
+      status = PinWatch.main([*options.map { |option| option.is_a?(Proc) ? option.call(root) : option }], fetch: answers, tools: root, today:, out:)
+      yield status, out.string, root
+    end
+  end
+
+  def test_the_command_prints_each_finding_writes_the_report_and_exits_with_the_status_of_the_findings
+    body = releases(["v1.0.6", "2026-11-17T16:32:45Z"], ["v1.0.4", "2026-10-20T13:03:13Z"])
+    run_main(body, -> (root) { File.join(root, "report.json") }) do |status, out, root|
+      assert_equal 3, status
+      assert_equal "newer    tool               1.0.4 -> 1.0.6 (since 2026-11-17)\n", out
+      assert_equal [{ "name" => "tool", "status" => "newer", "pins" => ["tool"], "ships" => true, "current" => "1.0.4", "newer" => "1.0.6", "since" => "2026-11-17" }],
+        JSON.parse(File.read(File.join(root, "report.json")))
+    end
+  end
+
+  def test_the_command_given_no_report_file_writes_none
+    run_main(releases(["v1.0.4", "2026-10-20T13:03:13Z"])) do |status, out, root|
+      assert_equal [0, "current  tool               1.0.4\n"], [status, out]
+      assert_equal %w[inputs], Dir.children(root)
+    end
+  end
+
+  def test_the_command_reads_a_calling_repositorys_pins_and_leaves_the_upstreams_it_is_told_to
+    body = releases(["v1.0.6", "2026-11-17T16:32:45Z"])
+    Dir.mktmpdir do |caller|
+      FileUtils.mkdir_p(File.join(caller, "inputs"))
+      File.write(File.join(caller, "inputs/sources.yml"), YAML.dump("tool" => { "version" => "1.0.4" }))
+      run_main(body, "--caller", caller) do |status, out, _root|
+        assert_equal [3, "newer    tool               1.0.4 -> 1.0.6 (since 2026-11-17)\n"], [status, out]
+      end
+      run_main(body, "--caller", caller, "--leave", "tool") do |status, out, _root|
+        assert_equal [0, ""], [status, out]
+      end
+    end
+  end
 end
