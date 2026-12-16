@@ -17,11 +17,11 @@
     missed: 0
 ".github/scripts/plant_gpl.rb":
   lines:
-    percent: 0.0
-    missed: 30
+    percent: 100.0
+    missed: 0
   branches:
-    percent: 0.0
-    missed: 5
+    percent: 100.0
+    missed: 0
 Rakefile:
   lines:
     percent: 100.0
