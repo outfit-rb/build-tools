@@ -144,6 +144,15 @@ class CheckRakeTest < Minitest::Test
     assert_match(%r{^❌ no base to check the commits since: .*pass the base, as bin/check BASE$}, err)
   end
 
+  def test_with_no_commits_since_the_base_it_fails_saying_it_had_nothing_to_check
+    out, err, status = check(base: "HEAD")
+
+    assert_equal 1, status.exitstatus
+    assert_equal "❌ no commits since #{@base[0, 12]}: there was nothing to check; pass the base the commits sit on, as bin/check BASE\n", err
+    refute_includes out, "passed"
+    assert_empty steps
+  end
+
   private def change(files)
     @checkout.track(files)
     @checkout.commit("change")

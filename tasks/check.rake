@@ -10,10 +10,11 @@
 # Steep and the RBS checks when typed code changes, RDoc's coverage when
 # documented code changes, and the unit tests, with their coverage, whose
 # floors on this system it raises (rake coverage:floors). It runs each
-# and then fails if any failed.
+# and then fails if any failed. It fails at once, having run nothing,
+# when there are no commits since the base.
 # RubyCritic, which fails nothing, and the integration tests are the
 # gate's (rake), on every system, which CI runs after the push.
-desc "The fast check before a push, of the commits since BASE (default: the upstream, or origin/trunk, and with neither it stops and asks for one); bin/check sets up and runs it"
+desc "The fast check before a push, of the commits since BASE (default: the upstream, or origin/trunk, and with neither it stops and asks for one; it fails when no commit is since BASE); bin/check sets up and runs it"
 task :check, [:base] do |_task, arguments|
   require_relative "fast_check"
   require_relative "lint_files"
@@ -23,6 +24,11 @@ task :check, [:base] do |_task, arguments|
   root = Dir.pwd
   check = FastCheck.new(root:, base: arguments[:base])
   begin
+    # The lints read the files the commits change, so with no commits
+    # they would read none, and the run would end "passed" having
+    # checked nothing.
+    abort "❌ no commits since #{check.base[0, 12]}: there was nothing to check; pass the base the commits sit on, as bin/check BASE" if check.commits.empty?
+
     puts "Checking #{check.commits.size} commit(s) since #{check.base[0, 12]}"
   rescue FastCheck::Error => e
     abort "❌ #{e.message}"
