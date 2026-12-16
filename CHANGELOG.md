@@ -21,6 +21,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.19.7] - 2026-12-16
+
 ### Fixed
 
 - The license audit of every ruby that `rubies.yml` builds finds the name of a copyleft license that wraps across lines, such as "GNU General Public" at the end of one line and "License" at the start of the next, after the comment leader (` * `, `# `, `// `, and the like) that line begins with. It finds the GNU GPL, LGPL, and AGPL, the Eclipse, Mozilla, and European Union Public Licenses, and the CDDL this way, and a blank line still ends a name. A file whose text gives such a license's name across lines, and that no component owns, fails the audit as a file whose text gives it on one line does, so a caller's build that passed before can fail until the caller's `licenses.yml` accounts for the file.
@@ -484,7 +486,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.19.6...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.19.7...HEAD
+[0.19.7]: https://github.com/outfit-rb/build-tools/releases/tag/v0.19.7
 [0.19.6]: https://github.com/outfit-rb/build-tools/releases/tag/v0.19.6
 [0.19.5]: https://github.com/outfit-rb/build-tools/releases/tag/v0.19.5
 [0.19.4]: https://github.com/outfit-rb/build-tools/releases/tag/v0.19.4
