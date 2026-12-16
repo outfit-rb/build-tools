@@ -1009,4 +1009,58 @@ class PinMoveTest < Minitest::Test
   ensure
     server&.stop
   end
+
+  # The command CI's pin watch runs, on a calling repository's checkout
+  # and a small checkout of build-tools whose one upstream is AGP's, with
+  # --message and --changelog when asked, and what it answered yielded.
+  def run_main(message: false, changelog: false, hold: nil)
+    Dir.mktmpdir do |tools|
+      FileUtils.mkdir_p(File.join(tools, "inputs"))
+      File.write(File.join(tools, "inputs/upstreams.yml"), YAML.dump("watched" => { "agp" => AGP.merge({ "hold" => hold }.compact) }, "unwatched" => {}))
+      checkout do |root|
+        report = File.join(root, "report.json")
+        File.write(report, JSON.generate([{ "name" => "agp", "status" => "newer", "current" => "9.4.1", "newer" => "9.5.0" }]))
+        options = [*(["--message", File.join(root, "message.txt")] if message), *(["--changelog", "CHANGELOG.md"] if changelog)]
+        out = StringIO.new
+        err = StringIO.new
+        status = PinMove.main(["--caller", root, *options, report, "agp"], fetch: Answers.new({}), tools:, out:, err:)
+        yield status, out.string, err.string, root
+      end
+    end
+  end
+
+  def test_the_command_moves_the_pin_writes_its_commit_message_and_says_what_changed
+    run_main(message: true, changelog: true) do |status, out, err, root|
+      assert_equal [0, "", "moved    agp 9.4.1 -> 9.5.0: inputs/sources.yml, CHANGELOG.md\n"], [status, err, out]
+      assert_includes File.read(File.join(root, "inputs/sources.yml")), "  agp: 9.5.0\n"
+      assert_includes File.read(File.join(root, "CHANGELOG.md")), "- Android Gradle plugin 9.5.0, from 9.4.1.\n"
+      assert_includes File.read(File.join(root, "message.txt")), "chore: move Android Gradle plugin to 9.5.0\n"
+    end
+  end
+
+  def test_the_command_given_no_message_or_changelog_writes_neither
+    run_main do |status, out, err, root|
+      assert_equal [0, "", "moved    agp 9.4.1 -> 9.5.0: inputs/sources.yml\n"], [status, err, out]
+      assert_equal CHANGELOG, File.read(File.join(root, "CHANGELOG.md"))
+    end
+  end
+
+  def test_the_command_says_why_a_pin_could_not_move_and_changes_nothing
+    run_main(hold: "A person moves it.") do |status, out, err, root|
+      assert_equal [1, ""], [status, out]
+      assert_equal "failed   agp 9.4.1 -> 9.5.0: agp is held: A person moves it.\n", err
+      assert_equal SOURCES, File.read(File.join(root, "inputs/sources.yml"))
+    end
+  end
+
+  def test_the_command_says_when_the_report_finds_no_such_pin_behind
+    Dir.mktmpdir do |folder|
+      report = File.join(folder, "report.json")
+      File.write(report, "[]")
+      err = StringIO.new
+
+      assert_equal 1, PinMove.main([report, "agp"], fetch: Answers.new({}), tools: folder, out: StringIO.new, err:)
+      assert_equal "#{report} does not find agp behind\n", err.string
+    end
+  end
 end

@@ -77,6 +77,39 @@ class PinMove
     new(root, entries.to_h { |name, entry| [name, entry.merge({ "reverted" => holds[name] }.compact)] }, fetch, changelog:)
   end
 
+  # Runs the task with +argv+, as the comment below describes it, asking
+  # +fetch+ for upstreams' records, and reading the upstreams of the
+  # checkout of outfit-rb/build-tools at +tools+. Says on +out+ or +err+
+  # what it did, and returns the exit status: 0 when it moved the pin, and
+  # 1 when it could not.
+  def self.main(argv, fetch: PinWatch::Fetch.new(token: ENV.fetch("GITHUB_TOKEN", nil)), tools: File.expand_path("..", __dir__),
+    out: $stdout, err: $stderr
+  )
+    args = argv.dup
+    root = (index = args.index("--caller")) ? File.expand_path(args.slice!(index, 2).last) : tools
+    message = (index = args.index("--message")) && args.slice!(index, 2).last
+    changelog = (index = args.index("--changelog")) && args.slice!(index, 2).last
+    report, name = args
+    finding = JSON.parse(File.read(report)).find { |each| each["name"] == name && each["status"] == "newer" }
+    unless finding
+      err.puts "#{report} does not find #{name} behind"
+      return 1
+    end
+
+    moving = "#{name} #{finding['current']} -> #{finding['newer']}"
+    move = load(root, fetch, changelog:, tools:)
+    begin
+      changed = move.call(finding)
+    rescue Error, PinWatch::Error => e
+      err.puts "failed   #{moving}: #{e.message}"
+      return 1
+    end
+    move.save
+    out.puts "moved    #{moving}: #{changed.keys.join(', ')}"
+    File.write(message, move.message(finding)) if message
+    0
+  end
+
   # The move of the checkout at +root+, of the upstreams +entries+ gives,
   # by name, asking +fetch+ for their records, recording each move of an
   # input that ships in the checkout's file +changelog+, or in none when
@@ -500,23 +533,4 @@ end
 # With --caller DIR, the pins are those of the calling repository checked
 # out at DIR, and the upstreams those this checkout of
 # outfit-rb/build-tools lists.
-if $PROGRAM_NAME == __FILE__
-  args = ARGV.dup
-  tools = File.expand_path("..", __dir__)
-  root = (index = args.index("--caller")) ? File.expand_path(args.slice!(index, 2).last) : tools
-  message = (index = args.index("--message")) && args.slice!(index, 2).last
-  changelog = (index = args.index("--changelog")) && args.slice!(index, 2).last
-  report, name = args
-  finding = JSON.parse(File.read(report)).find { |each| each["name"] == name && each["status"] == "newer" } or
-    abort "#{report} does not find #{name} behind"
-  moving = "#{name} #{finding['current']} -> #{finding['newer']}"
-  move = PinMove.load(root, PinWatch::Fetch.new(token: ENV.fetch("GITHUB_TOKEN", nil)), changelog:, tools:)
-  begin
-    changed = move.call(finding)
-  rescue PinMove::Error, PinWatch::Error => e
-    abort "failed   #{moving}: #{e.message}"
-  end
-  move.save
-  puts "moved    #{moving}: #{changed.keys.join(', ')}"
-  File.write(message, move.message(finding)) if message
-end
+exit PinMove.main(ARGV) if $PROGRAM_NAME == __FILE__
