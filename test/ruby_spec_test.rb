@@ -32,6 +32,15 @@ class RubySpecTest < Minitest::Test
     assert_equal ["core: File.lchmod changes the mode", "core: Process.kill signals the process group if the PID is zero"], result.failed
   end
 
+  # MSpec's exceptions that name no example, as a failure in a hook can,
+  # are in no list of failing examples.
+  def test_an_exception_with_no_failed_example_names_none
+    result = RubySpec::Result.parse("core", "---\nexceptions:\n- \"An exception occurred during: before :all\\nboom\\n\"\nfiles: 1\nexamples: 1\nfailures: 0\nerrors: 1\n")
+
+    assert_empty result.failed
+    assert_equal 1, result.errors
+  end
+
   def test_results_with_nothing_failed
     result = RubySpec::Result.parse("security", "---\nexceptions:\ntime: 1.5\nfiles: 13\nexamples: 34\nexpectations: 35\nfailures: 0\nerrors: 0\ntagged: 0\n")
 
@@ -173,6 +182,34 @@ class RubySpecTest < Minitest::Test
       RubySpec.arguments("core", "/w/core.yml")
   end
 
+  # The check unpacks the ruby and the specs of Ruby's tarball, and starts
+  # MSpec on each directory with the ruby, from the specs' folder. A
+  # directory whose MSpec left no results is a failed run, which the
+  # report says.
+  def test_every_directory_runs_with_the_unpacked_ruby_from_the_unpacked_specs
+    Dir.mktmpdir do |root|
+      stage_ruby(root)
+      launches = []
+      launch = lambda do |env, ruby, *arguments, chdir:|
+        launches << { env:, ruby:, chdir:, specs: Dir.children(chdir), mspec: Dir.children(File.join(chdir, "..", "mspec")) }
+        output = arguments[arguments.index("-o") + 1]
+        File.write(output, "---\nexceptions:\ntime: 1.5\nfiles: 3\nexamples: 34\nfailures: 0\nerrors: 0\n") unless arguments.last == "optional"
+        true
+      end
+
+      results = RubySpec.run("x86_64-linux", root:, work: File.join(root, "work"), downloads: Tarballs.new(File.join(root, "ruby-4.1.0.tar.gz")), launch:)
+
+      assert_equal RubySpec::DIRECTORIES, results.map(&:directory)
+      assert_equal RubySpec::DIRECTORIES, launches.map { |each| each.fetch(:env).fetch("SPEC_TEMP_DIR").split(%r{[/\\]}).last }
+      assert_equal [File.join(root, "work", "ruby", "ruby-x86_64_linux", "bin", "ruby")], launches.map { |each| each.fetch(:ruby) }.uniq
+      assert_equal [File.join(root, "work", "source", "ruby-4.1.0", "spec", "ruby")], launches.map { |each| each.fetch(:chdir) }.uniq
+      assert_equal [[%w[default.mspec], %w[README]]], launches.map { |each| each.values_at(:specs, :mspec) }.uniq
+      assert_equal ([34] * 5) + [0], results.map(&:examples)
+      assert_equal ["optional: MSpec's run"], results.last.failed
+      assert_equal "MSpec wrote no results for optional", results.last.messages.fetch("optional: MSpec's run")
+    end
+  end
+
   def test_every_directory_of_ruby_spec_runs
     assert_equal %w[command_line core language library optional security], RubySpec::DIRECTORIES.sort
   end
@@ -187,5 +224,30 @@ class RubySpecTest < Minitest::Test
         refute_empty reason.to_s.strip, example
       end
     end
+  end
+
+  # Stands in for the DownloadCache, which answers every URL with one
+  # file.
+  Tarballs = Struct.new(:path) do
+    def fetch(_url, _sha256) = path
+  end
+
+  # The archive of an x86_64-linux ruby in root/tmp/ruby, and in root a
+  # Ruby tarball, with ruby/spec and MSpec, and inputs/sources.yml that
+  # pins it.
+  private def stage_ruby(root)
+    FileUtils.mkdir_p([
+      File.join(root, "pack", "ruby-x86_64_linux", "bin"),
+      File.join(root, "tmp", "ruby"),
+      File.join(root, "inputs"),
+      File.join(root, "pack", "ruby-4.1.0", "spec", "ruby"),
+      File.join(root, "pack", "ruby-4.1.0", "spec", "mspec"),
+])
+    File.write(File.join(root, "pack", "ruby-x86_64_linux", "bin", "ruby"), "")
+    File.write(File.join(root, "pack", "ruby-4.1.0", "spec", "ruby", "default.mspec"), "")
+    File.write(File.join(root, "pack", "ruby-4.1.0", "spec", "mspec", "README"), "")
+    Outfit::Archive.pack(File.join(root, "pack", "ruby-x86_64_linux"), to: File.join(root, "tmp", "ruby", "ruby-4.1.0.x86_64_linux.tar.gz"))
+    Outfit::Archive.pack(File.join(root, "pack", "ruby-4.1.0"), to: File.join(root, "ruby-4.1.0.tar.gz"))
+    File.write(File.join(root, "inputs", "sources.yml"), "ruby:\n  version: 4.1.0\n  url: https://example.test/ruby-4.1.0.tar.gz\n  sha256: #{'a' * 64}\n")
   end
 end

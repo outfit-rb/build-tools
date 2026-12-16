@@ -465,11 +465,11 @@ tasks/ruby_snapshot.rb:
     missed: 0
 tasks/ruby_spec.rb:
   lines:
-    percent: 86.95
-    missed: 12
+    percent: 100.0
+    missed: 0
   branches:
-    percent: 87.5
-    missed: 3
+    percent: 100.0
+    missed: 0
 tasks/setup.rb:
   lines:
     percent: 100.0

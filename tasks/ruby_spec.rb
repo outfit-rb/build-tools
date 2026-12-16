@@ -124,15 +124,16 @@ module RubySpec
   # Runs every directory of ruby/spec with +platform+'s ruby, or with
   # +opt_in+ its opt-in ruby, which the build of the checkout at +root+
   # left in tmp/ruby, in the folder +work+, with Ruby's tarball from
-  # +downloads+, and returns each directory's Result.
-  def self.run(platform, root:, work:, downloads: DownloadCache.new, opt_in: false)
+  # +downloads+, and returns each directory's Result. +launch+ starts
+  # each directory's MSpec as Kernel.system does.
+  def self.run(platform, root:, work:, downloads: DownloadCache.new, opt_in: false, launch: Kernel.method(:system))
     sources = YAML.safe_load_file(File.join(root, "inputs", "sources.yml"))
     FileUtils.rm_rf(work)
     ruby = program(platform, sources, root:, work:, opt_in:)
     specs = unpack_specs(sources.fetch("ruby"), work:, downloads:)
     base = temporary_base(tmp: "/tmp", writable: File.writable?("/tmp"), windows: Gem.win_platform?, system: Dir.tmpdir)
     Dir.mktmpdir("rs", base) do |temporary|
-      DIRECTORIES.map { |directory| run_directory(ruby, directory, specs:, work:, temporary:) }
+      DIRECTORIES.map { |directory| run_directory(ruby, directory, specs:, work:, temporary:, launch:) }
     end
   end
 
@@ -206,9 +207,9 @@ module RubySpec
 
   # The Result of MSpec's run of +directory+ of +specs+ with +ruby+,
   # whose temporary files go in a folder of +temporary+.
-  private_class_method def self.run_directory(ruby, directory, specs:, work:, temporary:)
+  private_class_method def self.run_directory(ruby, directory, specs:, work:, temporary:, launch:)
     output = File.join(work, "#{directory}.yml")
-    system(environment(ruby, File.join(temporary, directory)), ruby, *arguments(directory, output), chdir: specs)
+    launch.call(environment(ruby, File.join(temporary, directory)), ruby, *arguments(directory, output), chdir: specs)
     Result.parse(directory, File.exist?(output) ? File.read(output) : "")
   rescue Error => e
     Result.unreadable(directory, e)
@@ -246,6 +247,5 @@ end
 require_relative "ruby_spec/phone"
 
 if $PROGRAM_NAME == __FILE__
-  status = RubySpec.command(ARGV, root: File.expand_path("..", __dir__)) or abort "usage: ruby tasks/ruby_spec.rb PLATFORM [optin|released]"
-  exit status
+  exit RubySpec.command(ARGV, root: File.expand_path("..", __dir__)) || abort("usage: ruby tasks/ruby_spec.rb PLATFORM [optin|released]")
 end
