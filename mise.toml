@@ -21,10 +21,9 @@ fetch_remote_versions_timeout = "5m"
 
 [tools]
 python = "3.12"
+# uv runs the REUSE tool (rake reuse:lint) from the environment that
+# .config/reuse/uv.lock pins, wheel by wheel, each by its hash.
 uv = "0.13.4"
-# The REUSE tool checks licensing (rake reuse:lint). charset-normalizer, pure
-# Python, detects file encodings without libmagic, which python-magic needs.
-"pipx:reuse" = { version = "6.2.0", extras = "charset-normalizer" }
 # actionlint checks .github/workflows in the gate (rake lint:workflows), with
 # shellcheck checking each step's script.
 actionlint = "1.7.12"

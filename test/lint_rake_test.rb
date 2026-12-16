@@ -12,6 +12,11 @@ require_relative "support/task_script"
 class LintRakeTest < Minitest::Test
   parallelize_me!
 
+  # How the REUSE tool is run: from the environment uv.lock pins, on the
+  # interpreter that is on PATH, from wheels alone.
+  REUSE = "uv run --project #{File.join(TaskScript::ROOT, '.config', 'reuse')} --frozen --no-build --no-python-downloads " \
+    "--python-preference only-system reuse lint".freeze
+
   CLEAN = "# frozen_string_literal: true\n\nputs 1\n"
   RUBOCOP = "AllCops:\n  SuggestExtensions: false\n  NewCops: disable\nStyle/Documentation:\n  Enabled: false\n"
   # The wrapper of a test's Rakefile: the lint tasks and the RBS ones the
@@ -19,7 +24,7 @@ class LintRakeTest < Minitest::Test
   RAKEFILE = %w[lint steep].map { |name| %(load "#{File.join(TaskScript::ROOT, 'tasks', "#{name}.rake")}"\n) }.join
 
   def setup
-    @tools = FakeTools.new("bundle", "ruby", "reuse", "shellcheck", "actionlint", "alibi")
+    @tools = FakeTools.new("bundle", "ruby", "uv", "shellcheck", "actionlint", "alibi")
     @checkout = Checkout.new
     @checkout.track(".rubocop.yml" => RUBOCOP, "lib/a.rb" => CLEAN, "bin/run" => "#!/bin/sh\necho run\n", ".github/workflows/ci.yml" => "name: ci\n")
   end
@@ -36,7 +41,7 @@ class LintRakeTest < Minitest::Test
     commands = @tools.commands
     assert_includes commands, "bundle exec rake rdoc:coverage"
     assert_includes commands, "bundle exec rubycritic --no-browser lib/a.rb"
-    assert_includes commands, "reuse lint"
+    assert_includes commands, REUSE
     assert_includes commands, "shellcheck bin/run"
     assert_includes commands, "actionlint -shellcheck=#{@tools.which('shellcheck')}"
     assert_includes commands, "alibi"
@@ -85,7 +90,13 @@ class LintRakeTest < Minitest::Test
   def test_the_reuse_alias_runs_the_reuse_lint
     rake("reuse")
 
-    assert_equal ["reuse lint"], @tools.commands
+    assert_equal [REUSE], @tools.commands
+  end
+
+  def test_the_reuse_tool_keeps_its_environment_in_the_ignored_tmp_folder
+    rake("reuse")
+
+    assert_equal [File.join(File.realpath(@checkout.root), "tmp", "reuse")], @tools.project_environments("uv")
   end
 
   def test_no_shell_script_tracked_leaves_shellcheck_unasked

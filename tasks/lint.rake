@@ -26,10 +26,24 @@ Inch::Rake::Suggest.new("doc:suggest", "exe/**/*.rb", "lib/**/*.rb", "sig/**/*.r
   suggest.args << ""
 end
 
+# The folder whose uv.lock pins the REUSE tool and everything it imports,
+# each by the hashes of its wheels.
+REUSE_PROJECT = File.expand_path("../.config/reuse", __dir__)
+
 namespace :reuse do
+  # --frozen takes uv.lock as it is, and checks each wheel against its
+  # hash. --no-build refuses a source distribution, whose build would
+  # fetch tools that nothing pins. The interpreter is the one on PATH,
+  # which mise.toml pins, never one that uv downloads or has installed.
+  # The environment goes in tmp/, which git ignores: reuse asks git for
+  # the folders it ignores with ls-files --no-empty-directory, which
+  # left out the .venv that uv makes in .config/reuse, and reuse lint
+  # then read the packages in it.
   desc "Run the REUSE Tool to confirm REUSE compliance"
   task :lint do
-    sh "reuse lint"
+    environment = { "UV_PROJECT_ENVIRONMENT" => File.join(Dir.pwd, "tmp", "reuse") }
+    sh environment, "uv", "run", "--project", REUSE_PROJECT, "--frozen", "--no-build", "--no-python-downloads",
+      "--python-preference", "only-system", "reuse", "lint"
   end
 
   desc "Normalize the SPDX headers Ruby files carry: frozen_string_literal first, SPDX in a #--/#++ block (tasks/ruby_header.rb)"

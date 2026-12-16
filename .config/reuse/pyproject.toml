@@ -1,0 +1,14 @@
+[project]
+name = "outfit-reuse-lint"
+version = "0"
+description = "The REUSE tool that rake reuse:lint runs, and the dependencies uv.lock pins."
+requires-python = ">=3.12,<3.13"
+# The REUSE tool checks licensing (rake reuse:lint). charset-normalizer, pure
+# Python, detects file encodings without libmagic, which python-magic needs.
+# 6.2.0 has one wheel, for x86-64 Linux, and builds from its source
+# distribution elsewhere; 6.3.0 has a wheel for every system.
+# uv.lock comes from "uv lock --no-build" run here.
+dependencies = ["reuse[charset-normalizer]==6.3.0"]
+
+[tool.uv]
+package = false

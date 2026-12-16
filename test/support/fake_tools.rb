@@ -62,10 +62,18 @@ class FakeTools
     return [] unless File.exist?(@log)
 
     File.readlines(@log).map do |line|
-      name, arguments, folder = JSON.parse(line)
+      name, arguments, folder, = JSON.parse(line)
       bundle = name == "ruby" && arguments.first.to_s.match?(%r{[/\\]bundle(?:\.\w+)?\z})
       bundle ? ["bundle", arguments.drop(1), folder] : [name, arguments, folder]
     end
+  end
+
+  # The UV_PROJECT_ENVIRONMENT each call of the program +name+ had, nil
+  # for a call that had none.
+  def project_environments(name)
+    return [] unless File.exist?(@log)
+
+    File.readlines(@log).map { |line| JSON.parse(line) }.select { |call| call.first == name }.map { |call| call[3] }
   end
 
   # The calls as the words the command line had, such as "shellcheck bin/x".
