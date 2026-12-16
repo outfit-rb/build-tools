@@ -138,8 +138,7 @@ class PatchesPin
 
   # The commit message of the move +finding+ says: a subject in
   # Conventional Commits' form, a body wrapped at 72, the Pin-moved
-  # trailer, for the hold a revert of the commit calls for, and the
-  # trailer every agent's commit carries.
+  # trailer, for the hold a revert of the commit calls for.
   def self.message(finding)
     to = finding.to[0, 7]
     body = "The pin watch found the submodule #{finding.path} at #{finding.from}, behind #{to}, the newest commit " \
@@ -147,7 +146,7 @@ class PatchesPin
       "It moves after the pin of #{ToolsPin::REPOSITORY} and before the other pins, so that CI builds each of " \
       "their moves with these patches."
     "chore: move #{REPOSITORY} to #{to}\n\n#{body.gsub(/(.{1,72})(?:\s+|\z)/, "\\1\n")}\n" \
-      "#{PinHold::MOVED}: #{NAME} #{finding.to}\nProvenance: requested\n"
+      "#{PinHold::MOVED}: #{NAME} #{finding.to}\n"
   end
 
   # The commit the submodule at +path+ pins at the commit +ref+ of the

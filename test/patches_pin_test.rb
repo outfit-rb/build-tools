@@ -104,7 +104,7 @@ class PatchesPinTest < Minitest::Test
     message = PatchesPin.message(finding)
 
     assert message.start_with?("chore: move outfit-rb/patches to 6a0fd46\n\n")
-    assert_includes message, "\nPin-moved: patches #{GREEN}\n"
+    assert message.end_with?("\n\nPin-moved: patches #{GREEN}\n"), message
     assert message.lines.all? { |line| line.chomp.size <= 72 }
   end
 

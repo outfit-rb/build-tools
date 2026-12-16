@@ -835,9 +835,9 @@ class PinMoveTest < Minitest::Test
     end
   end
 
-  # The Pin-moved trailer names the upstream and the release, for the
+  # The Pin-moved trailer, the last line, names the upstream and the release, for the
   # hold a revert of the move calls for (tasks/pin_hold.rb).
-  def test_the_commit_message_names_the_move_and_ends_with_its_trailers
+  def test_the_commit_message_names_the_move_and_ends_with_its_trailer
     checkout do |root|
       message = curl_mover(root, Answers.new({})).message(finding("cacert", "2026-03-19", "2026-11-05"))
 
@@ -846,7 +846,7 @@ class PinMoveTest < Minitest::Test
       # The build cop reverts a move, and a person may revert one too.
       assert_includes message.tr("\n", " "), "a revert of the move holds the pin back from 2026-11-05."
       assert(message.lines.all? { |line| line.chomp.size <= 72 }, message)
-      assert_match(/\n\nPin-moved: cacert 2026-11-05\nProvenance: requested\n\z/, message)
+      assert_match(/\n\nPin-moved: cacert 2026-11-05\n\z/, message)
     end
   end
 

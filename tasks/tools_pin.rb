@@ -129,14 +129,13 @@ class ToolsPin
 
   # The commit message of the move +finding+ says: a subject in
   # Conventional Commits' form, a body wrapped at 72, the Pin-moved
-  # trailer, for the hold a revert of the commit calls for, and the
-  # trailer every agent's commit carries.
+  # trailer, for the hold a revert of the commit calls for.
   def self.message(finding)
     body = "The pin watch found the pin of #{REPOSITORY} at #{finding.from}, behind its release " \
       "#{finding.newer}, and moved each workflow's call to the commit of that release's tag. It moves " \
       "before the other pins, so that CI builds each of their moves with that release."
     "chore: move #{REPOSITORY} to #{finding.newer}\n\n#{body.gsub(/(.{1,72})(?:\s+|\z)/, "\\1\n")}\n" \
-      "#{PinHold::MOVED}: #{NAME} #{finding.newer}\nProvenance: requested\n"
+      "#{PinHold::MOVED}: #{NAME} #{finding.newer}\n"
   end
 
   # The commit and the release's version of every line that pins

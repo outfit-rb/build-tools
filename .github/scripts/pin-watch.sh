@@ -189,8 +189,6 @@ A move of each pin below was reverted on trunk, so the pin watch holds
 it back from that release until its upstream releases a newer one:
 
 $(sed 's/^/- /' tmp/pin-holds.txt)
-
-Provenance: requested
 EOF
     say "Holds: $(tr '\t\n' ' ;' <tmp/pin-holds.txt)"
     # A move without its hold could take a pin back to the release a

@@ -139,7 +139,7 @@ class ToolsPinTest < Minitest::Test
     message = ToolsPin.message(ToolsPin.new(pinned(OLD)).find(answers))
 
     assert message.start_with?("chore: move outfit-rb/build-tools to 0.1.0\n\n")
-    assert_includes message, "\nPin-moved: build-tools 0.1.0\n"
+    assert message.end_with?("\n\nPin-moved: build-tools 0.1.0\n"), message
     assert message.lines.all? { |line| line.chomp.size <= 72 }
   end
 
