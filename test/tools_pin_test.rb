@@ -2,6 +2,7 @@
 
 require "json"
 require "open3"
+require "stringio"
 require_relative "test_helper"
 require_relative "../tasks/tools_pin"
 
@@ -169,6 +170,120 @@ class ToolsPinTest < Minitest::Test
 
       commit.("e" * 40, "0.7.1", "chore: move outfit-rb/build-tools to 0.7.1\n\nPin-moved: build-tools 0.7.1")
       assert_nil ToolsPin.hold(root)
+    end
+  end
+
+  # The command line, run on a calling repository's checkout of its own.
+  # +history+ lists commit messages made after the one that pins the
+  # workflows; a message with PREVIOUS reverts the commit before it.
+  def run_main(*arguments, texts: pinned(OLD), answers: Answers.new({}), history: [])
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, ".github/workflows"))
+      texts.each { |name, text| File.write(File.join(root, ".github/workflows", name), text) }
+      File.write(File.join(root, "CHANGELOG.md"), "# Changelog\n\n## [Unreleased]\n")
+      git = ["git", "-C", root, "-c", "user.name=Test", "-c", "user.email=test@example.com"]
+      system(*git, "init", "--quiet", exception: true)
+      system(*git, "add", ".", exception: true)
+      system(*git, "commit", "--quiet", "-m", "chore: pin", exception: true)
+      history.each do |message|
+        previous = IO.popen([*git, "rev-parse", "HEAD"], &:read).strip
+        system(*git, "commit", "--quiet", "--allow-empty", "-m", message.sub("PREVIOUS", previous), exception: true)
+      end
+      out = StringIO.new
+      err = StringIO.new
+      status = ToolsPin.main(arguments.map { |each| (each == :root) ? root : each }, fetch: answers, out:, err:)
+      yield(status, out.string, err.string, root) if block_given?
+      [status, out.string, err.string]
+    end
+  end
+
+  def test_the_command_moves_the_pin_and_writes_the_message_and_the_changelog
+    answers = Answers.new({ ToolsPin::RELEASES => releases("v0.1.0") }.merge(tag("0.1.0", V010), compare(OLD, V010, "ahead")))
+    Dir.mktmpdir do |folder|
+      message = File.join(folder, "message.txt")
+
+      run_main("--caller", :root, "--message", message, "--changelog", "CHANGELOG.md", answers:) do |status, out, err, root|
+        pinned(V010, " # v0.1.0").each { |name, text| assert_equal text, File.read(File.join(root, ".github/workflows", name)) }
+        assert_equal 3, status
+        assert_equal "Asking GitHub's API for outfit-rb/build-tools' releases\n", err
+        assert_equal "newer    build-tools        #{OLD[0, 7]} -> 0.1.0 (#{V010})\n", out
+        assert_includes File.read(File.join(root, "CHANGELOG.md")), "outfit-rb/build-tools 0.1.0, from #{OLD[0, 7]}"
+      end
+      assert_equal "chore: move outfit-rb/build-tools to 0.1.0", File.read(message).lines.first.chomp
+    end
+  end
+
+  def test_the_command_leaves_a_pin_at_the_newest_release_of_its_line_and_exits_0
+    answers = Answers.new({ ToolsPin::RELEASES => releases("v0.1.0") }.merge(tag("0.1.0", V010)))
+
+    assert_equal [0, "current  build-tools        0.1.0\n"], run_main("--caller", :root, texts: pinned(V010, " # v0.1.0"), answers:).values_at(0, 1)
+  end
+
+  def test_the_command_exits_1_for_a_release_beyond_the_pins_line_and_moves_nothing
+    answers = Answers.new({ ToolsPin::RELEASES => releases("v0.1.0", "v0.2.0") }.merge(tag("0.1.0", V010)))
+
+    run_main("--caller", :root, texts: pinned(V010, " # v0.1.0"), answers:) do |status, out, _err, root|
+      assert_equal 1, status
+      assert_includes out, "(beyond its line: 0.2.0, which a person moves it to)"
+      assert_equal pinned(V010, " # v0.1.0")["ci.yml"], File.read(File.join(root, ".github/workflows/ci.yml"))
+    end
+  end
+
+  def test_the_command_says_a_move_that_was_reverted_holds_the_pin_back
+    answers = Answers.new({ ToolsPin::RELEASES => releases("v0.1.0") }.merge(tag("0.1.0", V010), compare(OLD, V010, "ahead")))
+    history = ["chore: move outfit-rb/build-tools to 0.1.0\n\nPin-moved: build-tools 0.1.0", "Revert it\n\nThis reverts commit PREVIOUS."]
+
+    status, out, = run_main("--caller", :root, answers:, history:)
+
+    assert_equal [0, "current  build-tools        #{OLD[0, 7]} held back: its move to 0.1.0 was reverted\n"], [status, out]
+  end
+
+  def test_the_command_says_why_a_pin_could_not_be_read_and_exits_1
+    status, out, err = run_main("--caller", :root, texts: { "ci.yml" => "jobs: {}\n" })
+
+    assert_equal [1, ""], [status, out]
+    assert_equal "Asking GitHub's API for outfit-rb/build-tools' releases\nerror    build-tools: no workflow in .github/workflows calls a workflow of outfit-rb/build-tools\n", err
+  end
+
+  def test_the_command_prints_the_hold_a_revert_keeps_on_the_pin_and_asks_github_nothing
+    history = ["chore: move outfit-rb/build-tools to 0.2.0\n\nPin-moved: build-tools 0.2.0", "Revert it\n\nThis reverts commit PREVIOUS."]
+
+    run_main("--caller", :root, "--held", texts: pinned(V010, " # v0.1.0"), history:) do |status, out, err, root|
+      assert_equal [0, ""], [status, err]
+      assert_match(/\Abuild-tools\t0\.2\.0\t\h{40}\n\z/, out)
+      assert_equal pinned(V010, " # v0.1.0")["ci.yml"], File.read(File.join(root, ".github/workflows/ci.yml"))
+    end
+  end
+
+  def test_the_command_prints_no_hold_for_a_pin_nothing_holds_back
+    assert_equal [0, "", ""], run_main("--caller", :root, "--held", texts: pinned(V010, " # v0.1.0"))
+  end
+
+  def test_the_command_says_how_it_is_called_without_a_caller
+    assert_equal [1, "", "#{ToolsPin::USAGE}\n"], run_main
+  end
+
+  def test_a_releases_answer_that_is_no_json_is_an_error
+    error = assert_raises(ToolsPin::Error) { ToolsPin.new(pinned(OLD)).find(Answers.new(ToolsPin::RELEASES => "<html>")) }
+
+    assert_match(/\A#{Regexp.escape(ToolsPin::RELEASES)} answered with no JSON: /, error.message)
+  end
+
+  # A lightweight tag names the commit itself, where an annotated one
+  # names a tag object.
+  def test_a_lightweight_tag_names_the_commit
+    answers = Answers.new({ ToolsPin::RELEASES => releases("v0.1.0"), "#{API}/git/ref/tags/v0.1.0" => JSON.generate("object" => { "type" => "commit", "sha" => V010 }) }
+      .merge(compare(OLD, V010, "ahead")))
+
+    assert_equal V010, ToolsPin.new(pinned(OLD)).find(answers).to
+  end
+
+  def test_the_command_moves_the_pin_with_no_message_or_changelog_asked_for
+    answers = Answers.new({ ToolsPin::RELEASES => releases("v0.1.0") }.merge(tag("0.1.0", V010), compare(OLD, V010, "ahead")))
+
+    run_main("--caller", :root, answers:) do |status, _out, _err, root|
+      assert_equal 3, status
+      assert_equal "# Changelog\n\n## [Unreleased]\n", File.read(File.join(root, "CHANGELOG.md"))
     end
   end
 

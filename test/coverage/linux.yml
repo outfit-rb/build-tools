@@ -493,11 +493,11 @@ tasks/test.rake:
     missed: 0
 tasks/tools_pin.rb:
   lines:
-    percent: 78.4
-    missed: 19
+    percent: 98.95
+    missed: 1
   branches:
-    percent: 58.33
-    missed: 15
+    percent: 91.66
+    missed: 3
 tasks/vulnerability_watch.rb:
   lines:
     percent: 90.25
