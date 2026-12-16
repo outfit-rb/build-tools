@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Fixed
+
+- The Android ruby's `$LOAD_PATH` and `RbConfig` hold the ruby's folders under one path when an app gives its files folder as Android gives it, `/data/user/0/PACKAGE/files`, a link to `/data/data/PACKAGE/files`, so `RbConfig::CONFIG["sitelibdir"]` is in `$LOAD_PATH`. Before, `$LOAD_PATH` held the first path and `RbConfig` the second. Ruby resolves the links in the folder of the path that the app sets as `ruby_embed_libruby_path`, with outfit-rb/patches' `4.1/ruby-embed-libruby-path.patch`, which this repository's `patches` submodule includes. The Android ruby/spec check expects the two examples that compare them to pass, so a caller that declares `patches` needs that patch in its submodule of outfit-rb/patches, where `pins.yml` puts it with its next move of the submodule.
+
 ## [0.19.9] - 2026-12-16
 
 ### Fixed

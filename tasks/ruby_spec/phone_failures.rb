@@ -155,9 +155,6 @@ module RubySpec
 
     ANDROID_TOOLS = "RbConfig names the NDK's archiver and strip on the computer that built the ruby, and the phone has neither"
 
-    ANDROID_FILES = "the app names its files folder as Android gives it, /data/user/0/PACKAGE, a link to /data/data/PACKAGE: " \
-      "$LOAD_PATH names the ruby's folders by the first, and RbConfig by the second"
-
     ANDROID = {
       ANDROID_HOME => [
         "core: File.expand_path accepts objects that have a #to_path method",
@@ -194,10 +191,6 @@ module RubySpec
       ANDROID_TOOLS => [
         "library: RbConfig::CONFIG ['AR'] exists and can be executed",
         "library: RbConfig::CONFIG ['STRIP'] exists and can be executed",
-      ],
-      ANDROID_FILES => [
-        "language: Execution variable $: default $LOAD_PATH entries until sitelibdir included have @gem_prelude_index set",
-        "library: RbConfig::CONFIG ['sitelibdir'] is set and is part of $LOAD_PATH",
       ],
     }.flat_map { |reason, examples| examples.map { |example| [example, reason] } }.to_h.freeze
   end
