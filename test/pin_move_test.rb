@@ -629,15 +629,15 @@ class PinMoveTest < Minitest::Test
   # The small checkout's license map describes MSYS2's zlib alone.
   MSYS2_ZLIB = { "msys2" => { "licensed" => { "zlib-msys2-dll" => "mingw-w64-zlib" } } }.freeze
 
-  def msys2_answers(arm_zlib: "1.5-1")
+  def msys2_answers(x64_zlib: "1.5-1", arm_zlib: "1.5-1")
     zlib = -> (prefix, version) { { name: "mingw-w64-#{prefix}-zlib", base: "mingw-w64-zlib", version:, sha256: "c#{version[0]}" * 32 } }
     bodies = {
-      "https://repo.msys2.org/mingw/ucrt64/ucrt64.db" => Msys2Databases.tar(zlib.call("ucrt-x86_64", "1.5-1")),
+      "https://repo.msys2.org/mingw/ucrt64/ucrt64.db" => Msys2Databases.tar(zlib.call("ucrt-x86_64", x64_zlib)),
       "https://repo.msys2.org/mingw/clangarm64/clangarm64.db" => Msys2Databases.tar(zlib.call("clang-aarch64", arm_zlib)),
       "https://repo.msys2.org/msys/x86_64/msys.db" => Msys2Databases.tar({ name: "make", version: "4.4.1-3", arch: "x86_64" }),
     }
-    sums = { "ucrt64/mingw-w64-ucrt-x86_64" => "d1", "clangarm64/mingw-w64-clang-aarch64" => "d2" }.to_h do |path, sum|
-      ["https://repo.msys2.org/mingw/#{path}-zlib-1.5-1-any.pkg.tar.zst.sig", sum * 32]
+    sums = { "ucrt64/mingw-w64-ucrt-x86_64" => ["d1", x64_zlib], "clangarm64/mingw-w64-clang-aarch64" => ["d2", arm_zlib] }.to_h do |path, (sum, version)|
+      ["https://repo.msys2.org/mingw/#{path}-zlib-#{version}-any.pkg.tar.zst.sig", sum * 32]
     end
     Answers.new(bodies, sums)
   end
@@ -810,6 +810,21 @@ class PinMoveTest < Minitest::Test
       assert_equal "RECOMMENDED = \"31.0.2\"\n", move.read("ndk.rb")
       assert_equal 2, move.read("inputs/licenses.yml").scan("version: r31\n").size
       assert_includes move.read("CHANGELOG.md"), "- NDK r31, from r30.\n"
+    end
+  end
+
+  # The NDK's release r31 has more than one revision, and a move to a
+  # newer revision of the release the pin names moves the revision alone.
+  def test_the_ndk_moves_to_a_newer_revision_of_the_release_it_names_and_leaves_that_release_s_files
+    url = "https://dl.google.com/android/repository/android-ndk-r31-linux.zip"
+    sources = "mobile:\n  ndk:\n    version: r31\n    revision: 31.0.1\n    hosts:\n      x86_64-linux:\n        url: #{url}\n        sha256: #{OLD_SHA256}\n"
+    checkout("inputs/sources.yml" => sources) do |root|
+      entry = entries.fetch("ndk")
+      move = mover(root, Answers.new({ entry.fetch("page") => NDK_LISTING }, url => OLD_SHA256), "ndk" => {})
+      changed = move.call(finding("ndk", "31.0.1", "31.0.2"))
+
+      assert_equal sources.sub("31.0.1", "31.0.2"), move.read("inputs/sources.yml")
+      assert_equal %w[inputs/sources.yml CHANGELOG.md], changed.keys
     end
   end
 
@@ -1008,6 +1023,123 @@ class PinMoveTest < Minitest::Test
     assert_equal Digest::SHA256.hexdigest("bytes of a release"), PinWatch::Fetch.new(timeout: 5).sha256(server.url("/file"))
   ensure
     server&.stop
+  end
+
+  def test_msys2_s_set_holding_no_package_of_a_licensed_base_moves_nothing
+    checkout("inputs/sources.yml" => MSYS2_SOURCES, "inputs/licenses.yml" => MSYS2_LICENSES) do |root|
+      move = mover(root, msys2_answers, "msys2" => { "licensed" => { "zlib-msys2-dll" => "mingw-w64-bzip2" } })
+
+      error = assert_raises(PinMove::Error) { move.call(finding("msys2", "2026-12-05", "2026-12-08")) }
+      assert_equal "MSYS2's set holds no package of mingw-w64-bzip2, which zlib-msys2-dll describes", error.message
+    end
+  end
+
+  def test_msys2_s_set_whose_licensed_package_keeps_its_build_leaves_its_license_entry
+    checkout("inputs/sources.yml" => MSYS2_SOURCES, "inputs/licenses.yml" => MSYS2_LICENSES) do |root|
+      move = mover(root, msys2_answers(x64_zlib: "1.4-2", arm_zlib: "1.4-2"), MSYS2_ZLIB)
+      changed = move.call(finding("msys2", "2026-12-05", "2026-12-08"))
+
+      assert_equal MSYS2_LICENSES, move.read("inputs/licenses.yml")
+      assert_equal %w[inputs/sources.yml CHANGELOG.md], changed.keys
+    end
+  end
+
+  # MSYS2's release number (the 3 of 1.4-3) is its own rebuild of the
+  # same upstream version, which the entry's version and name leave out.
+  def test_msys2_s_set_whose_licensed_package_is_rebuilt_moves_the_release_number_of_its_entry_alone
+    checkout("inputs/sources.yml" => MSYS2_SOURCES, "inputs/licenses.yml" => MSYS2_LICENSES) do |root|
+      move = mover(root, msys2_answers(x64_zlib: "1.4-3", arm_zlib: "1.4-3"), MSYS2_ZLIB)
+      move.call(finding("msys2", "2026-12-05", "2026-12-08"))
+
+      assert_equal MSYS2_LICENSES.gsub("1.4-2", "1.4-3"), move.read("inputs/licenses.yml")
+    end
+  end
+
+  def test_an_image_whose_tag_still_names_the_digest_it_held_moves_its_version_alone
+    checkout("inputs/sources.yml" => HUB_IMAGES) do |root|
+      move = mover(root, Answers.new(hub_tag("debian", "trixie-slim", "77" * 32)), hub_entries)
+      move.call(finding("debian-trixie-slim", "2026-11-17", "2026-12-01"))
+
+      assert_equal HUB_IMAGES.sub("2026-11-17", "2026-12-01"), move.read("inputs/sources.yml")
+    end
+  end
+
+  def test_an_image_in_a_namespace_on_docker_hub_is_asked_for_under_that_namespace
+    sources = "images:\n  tool:\n    version: 1.0.0\n    image: someone/tool:1.0.0@sha256:#{'66' * 32}\n"
+    checkout("inputs/sources.yml" => sources) do |root|
+      url = "https://hub.docker.com/v2/namespaces/someone/repositories/tool/tags/1.0.1"
+      entry = { "page" => "https://hub.docker.com/", "pattern" => "(?<version>.)", "ships" => false, "pins" => ["images.tool"] }
+      move = mover(root, Answers.new(url => JSON.generate("digest" => "sha256:#{'88' * 32}")), "tool" => entry)
+      move.call(finding("tool", "1.0.0", "1.0.1"))
+
+      assert_equal sources.gsub("1.0.0", "1.0.1").sub("66" * 32, "88" * 32), move.read("inputs/sources.yml")
+    end
+  end
+
+  def test_a_version_nested_in_a_pin_that_is_not_the_pins_own_stays
+    sources = SOURCES.sub("    sha256: #{OLD_SHA256}\n  agp", "    sha256: #{OLD_SHA256}\n    bundled:\n      version: 1.2.3\n  agp")
+    checkout("inputs/sources.yml" => sources) do |root|
+      move = mover(root, Answers.new(LIBFFI => libffi_releases), "libffi" => SMALL.fetch("libffi").merge("keep" => ["bundled"]))
+      move.call(finding("libffi", "3.5.2", "3.8.1"))
+
+      assert_includes move.read("inputs/sources.yml"), "    bundled:\n      version: 1.2.3\n"
+      assert_includes move.read("inputs/sources.yml"), "    version: 3.8.1\n"
+    end
+  end
+
+  def test_a_pin_whose_version_does_not_name_the_one_moved_from_stops_the_move
+    checkout do |root|
+      error = assert_raises(PinMove::Error) { mover(root, Answers.new(LIBFFI => libffi_releases)).call(finding("libffi", "3.4.0", "3.8.1")) }
+
+      assert_equal "inputs/sources.yml's mobile.libffi has no version that names 3.4.0", error.message
+    end
+  end
+
+  def test_a_pin_the_checkout_does_not_hold_stops_the_move
+    checkout do |root|
+      move = mover(root, Answers.new({}), "ghost" => AGP.merge("pins" => ["mobile.ghost"]))
+      error = assert_raises(PinMove::Error) { move.call(finding("ghost", "1.0", "1.1")) }
+
+      assert_equal "inputs/sources.yml has no mobile.ghost", error.message
+    end
+  end
+
+  def test_a_move_that_leaves_its_pin_at_another_version_than_the_one_it_moved_to_stops
+    sources = SOURCES.sub("agp: 9.4.1", "agp: 9.4.1.1")
+    checkout("inputs/sources.yml" => sources) do |root|
+      error = assert_raises(PinMove::Error) { mover(root, Answers.new({}), "agp" => AGP).call(finding("agp", "9.4.1", "9.5.0")) }
+
+      assert_equal "the move left mobile.agp at 9.5.0.1, not 9.5.0", error.message
+      assert_equal sources, mover(root, Answers.new({}), "agp" => AGP).read("inputs/sources.yml")
+    end
+  end
+
+  def test_a_move_that_leaves_the_pins_of_one_upstream_at_different_versions_stops
+    sources = SOURCES.sub("version: 3.5.2\n    url: https://github.com/libffi/libffi/releases/download/v3.5.2/libffi-3.5.2.tar.gz\n    sha256: #{OLD_SHA256}\n  ca-",
+      "version: 3.5.2.1\n    url: https://github.com/libffi/libffi/releases/download/v3.5.2/libffi-3.5.2.tar.gz\n    sha256: #{OLD_SHA256}\n  ca-")
+    checkout("inputs/sources.yml" => sources) do |root|
+      error = assert_raises(PinMove::Error) { mover(root, Answers.new(LIBFFI => libffi_releases)).call(finding("libffi", "3.5.2", "3.8.1")) }
+
+      assert_match(/\Amobile\.libffi, musl-ruby\.libffi hold different versions: 3\.8\.1, 3\.8\.1\.1\z/, error.message)
+    end
+  end
+
+  def test_a_file_that_names_the_version_in_no_way_its_pattern_matches_stops_the_move
+    path = "tasks/android_project.rb"
+    also = { "agp" => AGP.merge("also" => { path => ['AGP = "(?<version>[^"]+)"'] }) }
+    checkout(path => "      NOT_THE_PLUGIN = 1\n") do |root|
+      error = assert_raises(PinMove::Error) { mover(root, Answers.new({}), also).call(finding("agp", "9.4.1", "9.5.2")) }
+
+      assert_equal "#{path} has nothing AGP = \"(?<version>[^\"]+)\" matches with 9.4.1", error.message
+    end
+  end
+
+  def test_a_changelog_with_no_unreleased_section_stops_the_move
+    checkout("CHANGELOG.md" => "# Changelog\n") do |root|
+      error = assert_raises(PinMove::Error) { mover(root, Answers.new({}), "agp" => AGP).call(finding("agp", "9.4.1", "9.5.0")) }
+
+      assert_equal "CHANGELOG.md has no [Unreleased] section", error.message
+    end
   end
 
   # The command CI's pin watch runs, on a calling repository's checkout
