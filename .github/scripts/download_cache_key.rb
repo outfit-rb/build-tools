@@ -1,20 +1,9 @@
 # frozen_string_literal: true
 
-# Readies the download cache (DownloadCache.folder) for CI to save, after
-# a job's downloads: removes the files of every SHA-256 that no pin in
-# inputs/sources.yml or inputs/phones.yml names any more, then writes
-# files=DIGEST, the SHA-256 of the list of files left (DownloadCache#digest),
-# to GITHUB_OUTPUT. DIGEST is empty when the folder holds nothing. It
-# runs only in a GitHub Actions job (GITHUB_ACTIONS), so it never prunes
-# a developer's own cache, which the builds of other commits share.
+# Readies the download cache for CI to save, after a job's downloads
+# (DownloadCacheKey), and writes the key to save it by to GITHUB_OUTPUT.
 #
 #   ruby .github/scripts/download_cache_key.rb
-require_relative "../../tasks/download_cache"
+require_relative "../../tasks/download_cache_key"
 
-abort "download_cache_key: only for a GitHub Actions job, which sets GITHUB_ACTIONS and GITHUB_OUTPUT" unless ENV["GITHUB_ACTIONS"] == "true" && ENV["GITHUB_OUTPUT"]
-
-root = File.expand_path("../..", __dir__)
-pinned = %w[sources.yml phones.yml].sum("") { |name| File.read(File.join(root, "inputs", name)) }.scan(/\b\h{64}\b/)
-cache = DownloadCache.new
-cache.prune(pinned)
-File.write(ENV.fetch("GITHUB_OUTPUT"), "files=#{cache.digest}\n", mode: "a")
+DownloadCacheKey.new.call
