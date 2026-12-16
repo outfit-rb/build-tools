@@ -21,6 +21,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.20.1] - 2026-12-16
+
 ### Changed
 
 - The Android check of `rubies.yml` runs ruby/spec on Android 17 (API level 37) only, as it did before 0.20.0, which ran it on Android 8.0 (API level 26) first. The Android job of a caller's build no longer fails on what fails on Android 8.0.
@@ -521,7 +523,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.20.1...HEAD
+[0.20.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.20.1
 [0.20.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.20.0
 [0.19.11]: https://github.com/outfit-rb/build-tools/releases/tag/v0.19.11
 [0.19.10]: https://github.com/outfit-rb/build-tools/releases/tag/v0.19.10
