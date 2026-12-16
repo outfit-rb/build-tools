@@ -41,7 +41,7 @@ class RubyArchiveTest < Minitest::Test
     RubyArchive.new(platform: Outfit::Platform.find(platform), work:, builder: commands)
   end
 
-  # The archive's Ruby is built from Ruby's source pin, with the libraries
+  # The Ruby is built from Ruby's source pin, with the libraries
   # and certificates the musl rubies' Ruby takes.
   def test_ruby_builds_from_its_own_source_pin_and_musl_rubys_libraries
     pins = archive("x86_64-linux", "work").pins
@@ -222,10 +222,10 @@ class RubyArchiveTest < Minitest::Test
     assert_includes archive("x86_64-linux", "work").outputs, "sources/ruby/main.o"
   end
 
-  # Lota and Tokra compile extensions against the archive wherever it is
-  # unpacked, so what Ruby's install recorded of the build folder in
-  # rbconfig.rb and ruby.pc is rewritten, and the check refuses an
-  # archive in which any of it is left.
+  # Gems compile extensions against the ruby wherever it is unpacked, so
+  # what Ruby's install recorded of the build folder in rbconfig.rb and
+  # ruby.pc is rewritten, and the check refuses a Ruby in which any of it
+  # is left.
   def test_rbconfig_and_pkg_config_name_no_folder_of_the_build
     Dir.mktmpdir do |work|
       ruby = archive("x86_64-linux", work)
@@ -290,58 +290,6 @@ class RubyArchiveTest < Minitest::Test
       options = archive("arm64-darwin", dir).ruby_build([]).configure_options("/prefix", "/deps")
 
       refute options.any? { |option| option.start_with?("LDFLAGS") }, options.inspect
-    end
-  end
-
-  # What the archive carries is what a ruby carries: NOTICES.txt and the SBOM
-  # in notices/, and, for an opt-in ruby's, the source of its LGPL library in
-  # notices/sources/, made by
-  # the license audit, which refuses an archive holding a file nothing
-  # accounts for.
-  def test_the_archive_carries_notices_an_sbom_and_the_source_of_its_lgpl_library
-    Dir.mktmpdir do |dir|
-      prefix = File.join(dir, "ruby", "4.1.0-preview1")
-      work = File.join(dir, "work")
-      pins, ruby_downloads = RubySourceTarball.write(FileUtils.mkdir_p(File.join(dir, "ruby-source")).first)
-      ruby = archive("x86_64-linux", work, RubyBuilder.new(platform: Outfit::Platform.find("x86_64-linux"), work:, sources: pins, downloads: ruby_downloads, opt_in: true))
-      rust = LicenseEvidence.of("rust-std-macos-linux")
-      openssl = SOURCES.dig("musl-ruby", "openssl", "version")
-      files = {
-        "bin/ruby" => Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "ruby (revision #{RubySourcePin.revision}) #{rust} GCC: (Ubuntu 11.4.0)"),
-        "lib/libcrypt.so.2" => Binaries.elf(needed: %w[libc.so.6], payload: "XCRYPT_4.4\0yescrypt-ROMhash"),
-        "lib/libgmp.so.10" => Binaries.elf(needed: %w[libc.so.6], payload: "\x006.3.0\x00GNU MP: Cannot allocate memory"),
-        "lib/ruby/4.1.0+5/x86_64-linux/openssl.so" => Binaries.elf(needed: %w[libc.so.6], payload: "OpenSSL #{openssl} /etc/pki/tls/certs/ca-bundle.crt"),
-        "lib/ruby/4.1.0+5/set.rb" => "class Set; end\n",
-        "libexec/cert.pem" => CaBundles.pinned,
-      }
-      files.each do |path, bytes|
-        FileUtils.mkdir_p(File.dirname(File.join(prefix, path)))
-        File.binwrite(File.join(prefix, path), bytes)
-      end
-      downloads = File.join(dir, "downloads")
-      pretend = "pretend libxcrypt"
-      pins = %w[libxcrypt gmp].to_h do |name|
-        bytes = "pretend #{name}"
-        FileUtils.mkdir_p(File.join(downloads, Digest::SHA256.hexdigest(bytes)))
-        File.write(File.join(downloads, Digest::SHA256.hexdigest(bytes), "#{name}-pretend.tar.xz"), bytes)
-        [name, { "version" => "1.0", "url" => "https://example.com/#{name}-pretend.tar.xz", "sha256" => Digest::SHA256.hexdigest(bytes) }]
-      end
-      sources = File.join(dir, "sources.yml")
-      File.write(sources, pins.to_yaml)
-      bundle = LicenseAudit::SourceBundle.new(platform: "x86_64-linux", sources:, downloads:, archive: true, opt_in: true)
-
-      ruby.license(prefix, bundle:, readers: TestReaders.all)
-
-      text = File.read(File.join(prefix, "notices", "NOTICES.txt"))
-      assert_equal "Outfit's build of Ruby in this archive", text.lines.first.chomp
-      assert_includes text, "notices/sources/libxcrypt/"
-      assert_includes text, "notices/sources/gmp/"
-      assert_equal "SPDX-2.3", JSON.parse(File.read(File.join(prefix, "notices", "sbom.spdx.json"))).fetch("spdxVersion")
-      assert_equal pretend, File.read(File.join(prefix, "notices", "sources", "libxcrypt", "libxcrypt-pretend.tar.xz"))
-
-      File.write(File.join(prefix, "stray.txt"), "nobody's\n")
-      failure = assert_raises(LicenseAudit::Failure) { ruby.license(prefix, bundle:, readers: TestReaders.all) }
-      assert_includes failure.message, "stray.txt"
     end
   end
 
@@ -508,7 +456,7 @@ class RubyArchiveTest < Minitest::Test
     assert_equal "bin/ruby has a RUNPATH, which LD_LIBRARY_PATH overrides", assert_raises(RuntimeError) { check.call("#{dynamic}(RUNPATH)\n") }.message
     assert_equal "bin/ruby has no RPATH of $ORIGIN/../lib", assert_raises(RuntimeError) { check.call("(NEEDED) Shared library: [libc.so.6]\n") }.message
     foreign = dynamic.sub("libc.so.6", "libz.so.1")
-    assert_equal "bin/ruby needs libraries the archive does not hold: libz.so.1", assert_raises(RuntimeError) { check.call(foreign) }.message
+    assert_equal "bin/ruby needs libraries the ruby does not hold: libz.so.1", assert_raises(RuntimeError) { check.call(foreign) }.message
   end
 
   # A Mac's libruby alone is named by its rpath, with no GMP to find
@@ -526,17 +474,5 @@ class RubyArchiveTest < Minitest::Test
 
       refute_includes commands.ran.map { |command| command[2] }, "@loader_path"
     end
-  end
-
-  # The archive's source of its LGPL libraries comes from the builder's
-  # downloads, and an opt-in ruby's from its opt-in entries.
-  def test_the_source_bundle_reads_the_builders_downloads
-    commands = Commands.new(opt_in: true)
-    commands.define_singleton_method(:downloads) { "/downloads" }
-
-    bundle = archive("x86_64-linux", "work", commands).source_bundle
-
-    assert_instance_of LicenseAudit::SourceBundle, bundle
-    assert_equal "/downloads", bundle.instance_variable_get(:@downloads)
   end
 end

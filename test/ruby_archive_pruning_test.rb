@@ -3,10 +3,9 @@
 require_relative "test_helper"
 require_relative "../tasks/ruby_archive"
 
-# The pruning of a Ruby archive (tasks/ruby_archive.rb): the
-# archive is for compiling against and running a newer Ruby, and goes
-# through the pruning a ruby does before the license
-# audit reads it.
+# The pruning of the Ruby that RubyArchive builds (tasks/ruby_archive.rb),
+# which a ruby copies from and which goes through the pruning a ruby
+# does before the license audit reads it.
 class RubyArchivePruningTest < Minitest::Test
   SOURCES = YAML.safe_load_file(File.join(RubyBuilder::ROOT, "inputs", "sources.yml"))
   RUBY = "lib/ruby/4.1.0+5"
@@ -84,11 +83,8 @@ class RubyArchivePruningTest < Minitest::Test
     end
   end
 
-  # The bundled gems of the Ruby the archive is built from, as its own
-  # source lists them. They need not be those inputs/sources.yml lists
-  # for the Ruby a ruby copies: an archive of a newer Ruby may bundle
-  # a gem that list lacks (newer, here), and pruning by that list would
-  # remove it.
+  # The bundled gems of the Ruby the build compiles, as its own source
+  # lists them, which pruning keeps (newer, here).
   def write_bundled_gems(work, platform)
     source = File.join(work, platform, "sources", "ruby", "gems")
     FileUtils.mkdir_p(source)
@@ -114,7 +110,7 @@ class RubyArchivePruningTest < Minitest::Test
     end
   end
 
-  # What a ruby keeps and an archive too: Ruby's headers, the
+  # What pruning keeps: Ruby's headers, the
   # libraries, the pkg-config file Lota's CMake reads, and
   # the CA bundle. What goes is what no program reads: debug symbols,
   # static libraries, and gems' headers in lib/ruby, documentation, the
@@ -134,7 +130,7 @@ class RubyArchivePruningTest < Minitest::Test
     libexec/cert.pem
   ].freeze
 
-  def test_a_linux_archive_is_pruned_as_a_runtime_is_and_its_debug_information_stripped
+  def test_a_linux_ruby_is_pruned_as_a_runtime_is_and_its_debug_information_stripped
     prune("x86_64-linux", "x86_64-linux") do |prefix, files, ran|
       assert_equal [*KEPT, "#{RUBY}/x86_64-linux/zlib.so", "lib/libruby.so", "lib/libruby.so.4.1", "lib/libruby.so.4.1.0"].sort, files
       assert_equal [
@@ -144,9 +140,9 @@ class RubyArchivePruningTest < Minitest::Test
     end
   end
 
-  # The pruning comes first, so that the checks and the license audit,
-  # and so the notices and the SBOM, see the archive as it is archived.
-  def test_the_archive_is_pruned_before_it_is_checked_and_audited
+  # The pruning comes first, so that the checks, and the license audit
+  # of the ruby copied from it, see the Ruby as the ruby holds it.
+  def test_the_ruby_is_pruned_before_it_is_checked
     seen = []
     test = self
     state = -> (prefix) { File.exist?(File.join(prefix, RUBY, "x86_64-linux", "zlib.so.dSYM")) ? :whole : :pruned }
@@ -157,20 +153,19 @@ class RubyArchivePruningTest < Minitest::Test
         prefix
       end
       define_method(:check) { |prefix| seen << [:check, state.call(prefix)] }
-      define_method(:license) { |prefix, **| seen << [:license, state.call(prefix)] }
     end
     Dir.mktmpdir do |work|
-      path = recipe.new(platform: Outfit::Platform.find("x86_64-linux"), work:, builder: Commands.new).call
+      prefix = recipe.new(platform: Outfit::Platform.find("x86_64-linux"), work:, builder: Commands.new).ruby
 
-      assert_equal [[:check, :pruned], [:license, :pruned]], seen
-      assert File.file?(path), path
+      assert_equal [[:check, :pruned]], seen
+      assert File.directory?(prefix), prefix
     end
   end
 
   # A Mac's extensions carry their debug information in .dSYM folders,
   # which go, and libruby is stripped of its debug map; a Mac's
   # extensions are not stripped, as a ruby's are not.
-  def test_a_macs_archive_loses_its_dsym_folders_and_the_debug_map_of_its_libruby
+  def test_a_macs_ruby_loses_its_dsym_folders_and_the_debug_map_of_its_libruby
     prune("arm64-darwin", "arm64-darwin") do |prefix, files, ran|
       assert_equal [*KEPT, "#{RUBY}/arm64-darwin/zlib.so", "lib/libruby.4.1.dylib", "lib/libruby.dylib"].sort, files
       assert_equal [["strip", "-S", File.join(prefix, "lib", "libruby.4.1.dylib")]], ran

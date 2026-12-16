@@ -4,10 +4,10 @@ require "fileutils"
 require "open3"
 require_relative "ruby_builder"
 
-# Builds the relocatable CRuby for glibc Linux and macOS, which a
-# ruby's build runs and the Unix recipe copies a ruby from. The archive
-# holds one folder, ruby/VERSION/, a prefix of Ruby's own layout: bin/, include/,
-# lib/ with the shared libruby and lib/ruby, and libexec/cert.pem.
+# Builds the relocatable CRuby for glibc Linux and macOS, which the
+# Unix recipe copies a ruby from. It builds into one folder,
+# ruby/VERSION/, a prefix of Ruby's own layout: bin/, include/, lib/
+# with the shared libruby and lib/ruby, and libexec/cert.pem.
 #
 # The Ruby is built as the musl rubies' is (RubyBuilder::RubyBuild),
 # from Ruby's source pin and musl-ruby's library pins, with YJIT and
@@ -36,17 +36,8 @@ class RubyArchive
     @builder = builder
   end
 
-  # Builds, prunes, checks, audits, and archives the Ruby, and returns the
-  # archive's path.
-  def call
-    prefix = ruby
-    license(prefix)
-    ReleaseArchive.pack(File.dirname(prefix), File.join(@work, "ruby-#{version}-#{@platform.name}.tar.gz"), top: "ruby")
-  end
-
   # Builds, prunes, and checks the Ruby, and returns its prefix, which a
-  # macOS or glibc Linux ruby copies its Ruby from, as it would from
-  # an unpacked archive (RubyBuilder::Unix).
+  # macOS or glibc Linux ruby copies its Ruby from (RubyBuilder::Unix).
   def ruby
     FileUtils.rm_rf(build_dir)
     prefix = build(self.prefix)
@@ -85,7 +76,7 @@ class RubyArchive
   # The prefix the libraries Ruby's extensions link statically were
   # built into, with their headers, static libraries, and pkg-config
   # files, which a ruby keeps for gems to compile against
-  # (RubyBuilder::Unix::GEM_LIBRARIES) and the archive leaves out.
+  # (RubyBuilder::Unix::GEM_LIBRARIES) and the prefix #ruby builds leaves out.
   def deps
     File.join(build_dir, "deps")
   end
@@ -139,29 +130,10 @@ class RubyArchive
       .each { |library| RubyBuilder::Pruning.strip_libruby(@builder, library) }
   end
 
-  # The bundled gems of the Ruby this archive is built from, as its own
-  # source lists them (gems/bundled_gems), and not as inputs/sources.yml
-  # lists those of the Ruby a ruby copies: the archive's Ruby may be
-  # newer, and pruning by the older list would remove a gem it bundles.
+  # The bundled gems of the Ruby this build compiles, as its own source
+  # lists them (gems/bundled_gems).
   def bundled_gems
     RubyBuilder::Pruning.bundled_gems(File.join(build_dir, "sources", "ruby"))
-  end
-
-  # Audits +prefix+ against the license policy as the rubies are, and
-  # writes into it notices/NOTICES.txt, notices/sbom.spdx.json, and the
-  # source of each component whose license asks for it,
-  # notices/sources/ (LicenseAudit::SourceBundle), so that the archive,
-  # which a developer unpacks and conveys, carries what its licenses ask
-  # for. Raises LicenseAudit::Failure when the archive breaks the policy.
-  def license(prefix, bundle: source_bundle, readers: LicenseAudit.readers)
-    bundle.copy_into(prefix)
-    @builder.license(prefix, readers:, archive: true)
-  end
-
-  # The source bundle of the archive's LGPL library, from the build's pins
-  # and download cache.
-  def source_bundle
-    LicenseAudit::SourceBundle.new(platform: @platform.name, downloads: @builder.downloads, archive: true, opt_in: @builder.opt_in?)
   end
 
   def version
@@ -201,16 +173,16 @@ class RubyArchive
   # Rewrites what Ruby's install recorded of the build folder, in
   # rbconfig.rb and Ruby's pkg-config file, so that mkmf, pkg-config, and
   # what reads either (CMake, rb-sys) find Ruby's headers and libraries
-  # wherever the archive is unpacked. With --enable-load-relative,
+  # wherever the ruby is unpacked. With --enable-load-relative,
   # rbconfig.rb already finds its prefix from its own folder. It still
   # records the libxcrypt folder Ruby linked from, which becomes the
   # prefix's lib/, where the library now is, and that library's headers'
   # folder, which no installed header needs; the folder of the libraries
   # linked statically into the extensions, which nothing outside the
   # build has; and the prefix itself, in configure_args and in the
-  # fallback for an rbconfig.rb loaded from elsewhere, which becomes the
-  # folder's name in the archive, /ruby/VERSION. The pkg-config file's
-  # prefix becomes its own folder's, by pkg-config's pcfiledir.
+  # fallback for an rbconfig.rb loaded from elsewhere, which becomes
+  # /ruby/VERSION. The pkg-config file's prefix becomes its own folder's,
+  # by pkg-config's pcfiledir.
   # +libraries+ are the prefixes of the libraries Ruby linked (#libraries).
   def relocate(prefix, libraries)
     Dir.glob(File.join(prefix, "lib", "ruby", "*", "*", "rbconfig.rb")).each do |path|
@@ -381,7 +353,7 @@ class RubyArchive
     raise "#{ruby} has no RPATH of $ORIGIN/../lib" unless dynamic.include?("Library rpath: [$ORIGIN/../lib]")
 
     foreign = dynamic.scan(/\(NEEDED\)\s+Shared library: \[([^\]]+)\]/).flatten.grep_v(RubyBuilder::Linux::ALLOWED)
-    raise "#{ruby} needs libraries the archive does not hold: #{foreign.join(', ')}" unless foreign.empty?
+    raise "#{ruby} needs libraries the ruby does not hold: #{foreign.join(', ')}" unless foreign.empty?
   end
 
   private def floor
