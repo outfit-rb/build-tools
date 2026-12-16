@@ -189,7 +189,7 @@ class RubySpecEmulatorTest < Minitest::Test
       "ln -sf #{libraries}/liboutfittedrubyext.4.1.0+8.x86_64-linux-android.openssl.so ruby/lib/ruby/4.1.0+8/x86_64-linux-android/openssl.so\n" \
       "mkdir -p ruby/bin /data/user/0/#{package}/cache/rs\nln -sf #{libraries}/librubyexe.so ruby/bin/ruby\n" \
       "touch spec/ruby/ext/ruby/4.1.0/array_spec.so\n", File.read(File.join(stage, "links.sh"))
-    assert shell.ran?(adb, "-s", serial, "shell", "run-as #{package} sh -c 'mkdir -p #{files} && cd #{files} && tar -xf /data/local/tmp/ruby-spec.tar && sh links.sh'")
+    assert shell.ran?(adb, "-s", serial, "shell", "run-as #{package} sh -c 'mkdir -p #{files} && cd #{files} && tar -xf /data/local/tmp/ruby-spec.tar --no-same-owner && sh links.sh'")
   end
 
   def test_the_device_names_the_apps_folders_as_the_app_sees_them
@@ -222,6 +222,8 @@ class RubySpecEmulatorTest < Minitest::Test
 
     assert_equal 0, device.launch(60)
     assert shell.ran?(adb, "-s", serial, "shell", "am start -S -W -n #{package}/android.app.NativeActivity")
+    assert shell.ran?(adb, "-s", serial, "logcat", "-b", "crash", "-c")
+    refute shell.ran?(adb, "-s", serial, "logcat", "-c")
     assert_equal "The system logged:\nF libc : fdsan\n", device.log
   end
 

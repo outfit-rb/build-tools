@@ -187,7 +187,9 @@ module RubySpec
       # ruby/spec's examples of $0= and Process.setproctitle rename it.
       def launch(seconds)
         app("rm -f #{folder}/status")
-        adb("logcat", "-c")
+        # Only the crash buffer, which #log reads: on Android 8.0's image,
+        # clearing all of them fails with "failed to clear the 'main' log".
+        adb("logcat", "-b", "crash", "-c")
         adb("shell", "am start -S -W -n #{PACKAGE}/android.app.NativeActivity")
         pid = @shell.capture(*adb_command("shell", "pidof #{PACKAGE} || true"), env:).split.first
         deadline = @clock.call + seconds
@@ -392,7 +394,10 @@ module RubySpec
         tar = File.join(@work, "stage.tar")
         @shell.run("tar", "-cf", tar, "-C", stage, ".")
         adb("push", tar, "#{STAGE}/ruby-spec.tar")
-        app("mkdir -p #{folder} && cd #{folder} && tar -xf #{STAGE}/ruby-spec.tar && sh links.sh")
+        # --no-same-owner, since Android 8.0's tar exits 1 when it can't
+        # chown a file to the host's user, which the app, not being root,
+        # can't do.
+        app("mkdir -p #{folder} && cd #{folder} && tar -xf #{STAGE}/ruby-spec.tar --no-same-owner && sh links.sh")
       end
 
       # Compiles the C API spec +source+ into the shared library +output+,
