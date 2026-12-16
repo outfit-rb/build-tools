@@ -88,6 +88,23 @@ class PinHoldTest < Minitest::Test
     end
   end
 
+  # pin-watch.sh stops at the first task that fails, so a caller whose
+  # pins lack an upstream of build-tools' list, as outfit-rb/builds-dev's
+  # lack GMP, would otherwise hold nothing back and move nothing.
+  def test_a_calling_repositorys_holds_are_read_without_an_upstream_whose_pins_it_lacks
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, "inputs"))
+      sources = YAML.safe_load_file(File.join(ROOT, "inputs/sources.yml")).except("gmp")
+      File.write(File.join(root, "inputs/sources.yml"), sources.to_yaml)
+      git = ["git", "-C", root, "-c", "user.name=Test", "-c", "user.email=test@example.com"]
+      system(*git, "init", "--quiet", exception: true)
+      system(*git, "add", ".", exception: true)
+      system(*git, "commit", "--quiet", "-m", "chore: pin", exception: true)
+
+      assert_empty PinHold.read(root, tools: ROOT)
+    end
+  end
+
   # The line pin-watch.sh reads each hold from, to keep its issue.
   def test_a_holds_line_gives_the_name_the_release_and_the_red_run_or_else_the_revert
     assert_equal "libffi\t3.7.3\t#{RUN}", PinHold.line("libffi", "version" => "3.7.3", "run" => RUN, "revert" => "a" * 40)

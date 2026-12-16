@@ -255,11 +255,11 @@ tasks/pin_move.rb:
     missed: 14
 tasks/pin_watch.rb:
   lines:
-    percent: 91.94
+    percent: 92.07
     missed: 24
   branches:
-    percent: 87.5
-    missed: 18
+    percent: 88.51
+    missed: 17
 tasks/pin_watch/msys2_set.rb:
   lines:
     percent: 100.0

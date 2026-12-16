@@ -21,6 +21,11 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Fixed
+
+- `pins.yml` moves the pins of a caller whose `inputs/sources.yml` pins no `gmp`, such as outfit-rb/builds-dev's. 0.19.2 through 0.19.8 failed every such run with "inputs/sources.yml has no gmp", so it moved none of the caller's pins, its pin of build-tools included. The watch leaves out each upstream whose pins the caller lacks, and moves the pins the caller has. This repository's own pin watch still fails on a pin it lacks.
+- `vulnerabilities.yml` asks nothing about an upstream whose pins a published release lacks, where it failed on such a release with "inputs/sources.yml has no" and the pin's name, and so closed none of its issues.
+
 ## [0.19.8] - 2026-12-16
 
 ### Fixed

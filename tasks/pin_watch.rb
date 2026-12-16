@@ -477,13 +477,18 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
   # that the checkout of outfit-rb/build-tools at +tools+ lists, but
   # those named in +leave+. In a calling repository's checkout, a pin
   # whose version build-tools' own files name (PinWatch.coded?) follows
-  # build-tools' own pin.
+  # build-tools' own pin, and an upstream none of whose pins the checkout
+  # holds is left out: a caller's pins declare what its rubies are built
+  # from. Build-tools' own pins are the full set, so a missing one is an
+  # error there.
   def self.load(root, tools: root, leave: [])
     sources = YAML.safe_load_file(File.join(root, "inputs/sources.yml"))
     file = YAML.safe_load_file(File.join(tools, "inputs/upstreams.yml"))
     holds = file["reverted"] || {}
     own = load(tools) unless own?(root, tools)
-    upstreams = watched(file.fetch("watched"), sources).filter_map do |name, entry|
+    entries = file.fetch("watched")
+    entries = declared(entries, sources) if own
+    upstreams = watched(entries, sources).filter_map do |name, entry|
       next if leave.include?(name)
 
       follows = own.current(own.upstreams.find { |upstream| upstream.name == name }) if own && coded?(entry)
@@ -517,17 +522,24 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
     entry.except(*OWN_FILES)
   end
 
+  # The upstreams of inputs/upstreams.yml's +entries+, by name, of which
+  # +sources+ holds a pin.
+  def self.declared(entries, sources)
+    entries.select { |_, entry| entry.fetch("pins").any? { |pin| sources.dig(*pin.split(".")) } }
+  end
+
   # The watched upstreams of inputs/upstreams.yml's +entries+, by name,
   # each entry with apk made one upstream for each package of the mapping
   # +sources+ holds at its pin, named for that package's path there, with
   # what the entry's packages say of that package.
   def self.watched(entries, sources)
     entries.flat_map do |name, entry|
-      next [[name, entry]] unless entry["apk"]
-
       path = entry.fetch("pins").first
+      held = sources.dig(*path.split(".")) if entry["apk"]
+      next [[name, entry]] unless held
+
       packages = entry.fetch("packages", {})
-      sources.dig(*path.split(".")).keys.map do |package|
+      held.keys.map do |package|
         each = entry.except("packages").merge("pins" => ["#{path}.#{package}"], "package" => package, "names" => ["Alpine's #{package}", package])
         ["#{path}.#{package}", each.merge(packages.fetch(package, {}))]
       end

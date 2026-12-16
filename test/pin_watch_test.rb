@@ -135,6 +135,45 @@ class PinWatchTest < Minitest::Test
     end
   end
 
+  # A checkout of a calling repository whose inputs/sources.yml is this
+  # repository's without the pins +pins+ names, each a top-level key.
+  def calling_without(*pins)
+    calling do |root|
+      path = File.join(root, "inputs/sources.yml")
+      File.write(path, YAML.safe_load_file(path).except(*pins).to_yaml)
+      yield root
+    end
+  end
+
+  # A caller declares what its rubies are built from, so a caller whose
+  # pins lack one of the upstreams that build-tools lists, as outfit-rb/builds-dev's
+  # lack GMP, builds as it did before the upstream, and the watch of its
+  # pins asks that upstream nothing.
+  def test_a_calling_repositorys_watch_leaves_an_upstream_whose_pins_it_lacks
+    calling_without("gmp", "alpine-packages") do |root|
+      watch = PinWatch.load(root, tools: ROOT)
+      names = watch.upstreams.map(&:name)
+
+      assert_includes names, "openssl"
+      refute_includes names, "gmp"
+      assert_empty names.grep(/\Aalpine-packages/), "no package of the Alpine pin to ask about"
+      refute_includes watch.run(Answers.new).map(&:status), :error
+    end
+  end
+
+  # The pins of build-tools' own checkout are the full set, so a missing
+  # one is a fault to fix.
+  def test_build_tools_own_watch_fails_on_a_pin_it_lacks
+    { "gmp" => "gmp", "alpine-packages" => "alpine-packages" }.each do |lacking, upstream|
+      calling_without(lacking) do |root|
+        FileUtils.cp(File.join(ROOT, "inputs/upstreams.yml"), File.join(root, "inputs"))
+        finding = PinWatch.load(root).run(Answers.new).find { |each| each.name == upstream }
+
+        assert_equal [:error, "inputs/sources.yml has no #{lacking}"], [finding.status, finding.error]
+      end
+    end
+  end
+
   # mise.toml's Rust builds the Android ruby, so a calling repository's
   # pin of Rust follows build-tools' own pin of it, at the release the
   # caller pins, and never passes it: the code builds no other.
