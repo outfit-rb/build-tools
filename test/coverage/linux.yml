@@ -248,18 +248,18 @@ tasks/pin_hold.rb:
     missed: 0
 tasks/pin_move.rb:
   lines:
-    percent: 96.34
-    missed: 9
+    percent: 100.0
+    missed: 0
   branches:
-    percent: 85.1
-    missed: 14
+    percent: 100.0
+    missed: 0
 tasks/pin_watch.rb:
   lines:
-    percent: 92.07
-    missed: 24
+    percent: 100.0
+    missed: 0
   branches:
-    percent: 88.51
-    missed: 17
+    percent: 100.0
+    missed: 0
 tasks/pin_watch/msys2_set.rb:
   lines:
     percent: 100.0
