@@ -177,6 +177,48 @@ class RubyBuilderBuiltRubyTest < Minitest::Test
     refute_path_exists(File.join(elsewhere.build_dir, "stale"))
   end
 
+  # The folder a kept Ruby was built in is where it is unpacked, as when a
+  # build unpacks into the folder it built in: nothing in it names another.
+  def test_a_kept_ruby_unpacked_into_the_folder_it_was_built_in_keeps_the_names_its_files_hold
+    builder = self.builder
+    store = RubyBuilder::BuiltRuby.new(builder, folder: @store)
+    key = builder.ruby_key
+    archive = built(builder, "there")
+    quietly { store.keep(key, archive) }
+
+    assert(quietly { store.unpack(key, archive) })
+    assert_equal("prefix=#{archive.deps}\nlibdir=#{archive.deps}/lib\n", File.read(File.join(archive.deps, "lib", "pkgconfig", "openssl.pc")))
+  end
+
+  # A link to a file is left as it is, and so is a file that names no
+  # folder of the build: only a file that names one is rewritten.
+  def test_unpacking_a_kept_ruby_rewrites_the_files_that_name_the_build_folder_and_no_others
+    builder = self.builder
+    store = RubyBuilder::BuiltRuby.new(builder, folder: @store)
+    key = builder.ruby_key
+    archive = built(builder, "there")
+    pkgconfig = File.join(archive.deps, "lib", "pkgconfig")
+    File.write(File.join(pkgconfig, "plain.pc"), "Name: plain\n")
+    File.symlink("openssl.pc", File.join(pkgconfig, "linked.pc"))
+    quietly { store.keep(key, archive) }
+    elsewhere = RubyArchive.new(platform: builder.platform, work: File.join(@work, "elsewhere"), builder:)
+
+    assert(quietly { store.unpack(key, elsewhere) })
+    moved = File.join(elsewhere.deps, "lib", "pkgconfig")
+    assert_equal("Name: plain\n", File.read(File.join(moved, "plain.pc")))
+    assert_equal("openssl.pc", File.readlink(File.join(moved, "linked.pc")))
+    assert_equal("prefix=#{elsewhere.deps}\nlibdir=#{elsewhere.deps}/lib\n", File.read(File.join(moved, "openssl.pc")))
+  end
+
+  # Another build can remove an archive after the one that unpacks it
+  # found it, so a file that is gone is a flaw of the archive too.
+  def test_an_archive_that_cannot_be_read_is_a_flaw_naming_why
+    store, key, = kept_ruby
+    File.delete(store.path(key))
+
+    assert_match(/\Acannot be read \(No such file or directory/, store.__send__(:flaw, key))
+  end
+
   # A builder that records the commands it runs.
   def recording(builder)
     commands = []
