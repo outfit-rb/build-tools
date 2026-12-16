@@ -70,10 +70,6 @@ module Outfit
       # LC_VERSION_MIN_MACOSX's version.
       def self.macos: (Array[String] commands) -> String?
 
-      # The newest SDK the macOS load +commands+ (#macos_commands) record
-      # the file was built against.
-      def self.macos_sdk: (Array[String] commands) -> String?
-
       # The load +commands+ that say what macOS a file is for: an
       # LC_BUILD_VERSION for platform macos, or an older
       # LC_VERSION_MIN_MACOSX.

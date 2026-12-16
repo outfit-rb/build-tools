@@ -35,10 +35,10 @@ module Outfit
         if section.match?(/^Mach header\s*$/)
           commands = section.split(/^Load command \d+\s*$/)
           Binary.new(format: :macho, needed: dylibs(commands), rpaths: rpaths(commands), assemblies: [], macos_minimum: macos(commands),
-            macos_sdk: macos_sdk(commands), glibc_minimum: nil, subsystem: nil, soname: install_name(commands), architectures: cpus(section))
+            glibc_minimum: nil, subsystem: nil, soname: install_name(commands), architectures: cpus(section))
         else
           Binary.new(format: :elf, needed: section.scan(/^\s+NEEDED\s+(\S+)\s*$/).flatten.map(&:to_s).uniq, rpaths: run_paths(section), assemblies: [],
-            macos_minimum: nil, macos_sdk: nil, glibc_minimum: glibc(section), subsystem: nil, soname: section[/^\s+SONAME\s+(\S+)\s*$/, 1], architectures: [])
+            macos_minimum: nil, glibc_minimum: glibc(section), subsystem: nil, soname: section[/^\s+SONAME\s+(\S+)\s*$/, 1], architectures: [])
         end
       end
 
@@ -71,10 +71,6 @@ module Outfit
       def self.macos(commands)
         versions = macos_commands(commands).filter_map { |command| command[/^\s*(?:minos|version) (\S+)\s*$/, 1] }
         newest(versions.map { |version| major_minor(version) })
-      end
-
-      def self.macos_sdk(commands)
-        newest(macos_commands(commands).filter_map { |command| command[/^\s*sdk (\d\S*)\s*$/, 1] })
       end
 
       def self.macos_commands(commands)

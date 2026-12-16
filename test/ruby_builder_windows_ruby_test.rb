@@ -360,7 +360,7 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
   # Answers that every PE file it reads imports +needed+.
   Readers = Struct.new(:needed) do
     def read(_format, paths)
-      binary = Outfit::Binary.new(format: :pe, needed:, rpaths: [], assemblies: [], macos_minimum: nil, macos_sdk: nil, glibc_minimum: nil,
+      binary = Outfit::Binary.new(format: :pe, needed:, rpaths: [], assemblies: [], macos_minimum: nil, glibc_minimum: nil,
         subsystem: 3, soname: nil, architectures: [])
       paths.to_h { |path| [path, binary] }
     end
@@ -476,7 +476,7 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
   # in any case, and nothing else.
   def test_a_file_that_imports_a_dll_windows_does_not_ship_is_named
     binary = -> (needed) {
-      Outfit::Binary.new(format: :pe, needed:, rpaths: [], assemblies: [], macos_minimum: nil, macos_sdk: nil, glibc_minimum: nil,
+      Outfit::Binary.new(format: :pe, needed:, rpaths: [], assemblies: [], macos_minimum: nil, glibc_minimum: nil,
         subsystem: 3, soname: nil, architectures: [])
     }
     binaries = {

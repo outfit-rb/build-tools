@@ -3,7 +3,7 @@
 require_relative "error"
 
 module Outfit
-  class Binary < Data.define(:format, :needed, :rpaths, :assemblies, :macos_minimum, :macos_sdk, :glibc_minimum, :subsystem, :soname, :architectures)
+  class Binary < Data.define(:format, :needed, :rpaths, :assemblies, :macos_minimum, :glibc_minimum, :subsystem, :soname, :architectures)
     ELF_MACHINES = { 3 => "i386", 40 => "arm", 62 => "x86_64", 183 => "aarch64" }.freeze
 
     MAGICS = {
@@ -36,7 +36,7 @@ module Outfit
     end
 
     private_class_method def self.archive # :nodoc:
-      new(format: :archive, needed: [], rpaths: [], assemblies: [], macos_minimum: nil, macos_sdk: nil, glibc_minimum: nil, subsystem: nil,
+      new(format: :archive, needed: [], rpaths: [], assemblies: [], macos_minimum: nil, glibc_minimum: nil, subsystem: nil,
         soname: nil, architectures: [])
     end
 

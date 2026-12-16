@@ -74,11 +74,6 @@ module Outfit
     # <tt>MAJOR.MINOR</tt>, or +nil+. A compiler writes the deployment
     # target it was given, or else the macOS it runs on.
     attr_reader macos_minimum: String?
-    # The newest macOS SDK a Mach-O file records it was built against, as
-    # the linker wrote it (<tt>MAJOR.MINOR</tt>, or with a patch), or
-    # +nil+. A compiler records the SDK of the Xcode it runs from, whatever
-    # the deployment target it was given.
-    attr_reader macos_sdk: String?
     # The oldest glibc an ELF file runs on: the newest
     # <tt>GLIBC_X.Y</tt> symbol version it needs, as auditwheel reads it
     # to judge a wheel's manylinux tag, or +nil+.
@@ -105,7 +100,7 @@ module Outfit
     ELF_MACHINES: Hash[Integer, String]
 
     # A Binary of what a reader found in a file, each as its attribute says.
-    def self.new: (format: Symbol, needed: Array[String], rpaths: Array[String], assemblies: Array[String], macos_minimum: String?, macos_sdk: String?, glibc_minimum: String?,
+    def self.new: (format: Symbol, needed: Array[String], rpaths: Array[String], assemblies: Array[String], macos_minimum: String?, glibc_minimum: String?,
       subsystem: Integer?, soname: String?, architectures: Array[String]) -> instance
 
 

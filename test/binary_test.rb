@@ -41,7 +41,7 @@ class BinaryTest < Minitest::Test
 
   # What a reader found in a bare ELF file, which has no processor yet.
   def found_in_elf
-    Outfit::Binary.new(format: :elf, needed: [], rpaths: [], assemblies: [], macos_minimum: nil, macos_sdk: nil, glibc_minimum: nil, subsystem: nil,
+    Outfit::Binary.new(format: :elf, needed: [], rpaths: [], assemblies: [], macos_minimum: nil, glibc_minimum: nil, subsystem: nil,
       soname: nil, architectures: [])
   end
 
@@ -126,7 +126,7 @@ class BinaryTest < Minitest::Test
 
     assert_equal :macho, macho.format
     assert_equal %w[/usr/lib/libSystem.B.dylib @rpath/libffi.dylib], macho.needed
-    assert_equal ["14.0", "14.0"], [macho.macos_minimum, macho.macos_sdk]
+    assert_equal "14.0", macho.macos_minimum
     assert_equal ["aarch64"], macho.architectures
   end
 
@@ -154,7 +154,6 @@ class BinaryTest < Minitest::Test
     macho = binary(Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib], platform: "ios"))
 
     assert_nil macho.macos_minimum
-    assert_nil macho.macos_sdk
   end
 
   def test_a_pe_file_says_what_it_imports_when_it_loads_and_after
