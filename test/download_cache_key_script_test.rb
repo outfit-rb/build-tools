@@ -6,7 +6,9 @@ require_relative "../tasks/download_cache"
 
 # `ruby .github/scripts/download_cache_key.rb`, which a job of rubies.yml
 # runs after its downloads, to key the saved downloads by the files they
-# are.
+# are. The work is DownloadCacheKey's (test/download_cache_key_test.rb);
+# these tests show that running the file reaches it, with the pins in
+# this checkout's inputs/.
 class DownloadCacheKeyScriptTest < Minitest::Test
   parallelize_me!
 
@@ -41,24 +43,6 @@ class DownloadCacheKeyScriptTest < Minitest::Test
     assert_equal "files=#{Digest::SHA256.hexdigest(files.map { |file| "#{file}\n" }.join)}\n", File.read(@output)
   end
 
-  def test_it_gives_an_empty_key_for_a_folder_with_no_pinned_download
-    download(UNPINNED, "old.tar.gz")
-
-    _out, err, status = run_script
-
-    assert_predicate status, :success?, err
-    assert_empty Dir.children(@downloads)
-    assert_equal "files=\n", File.read(@output)
-  end
-
-  def test_it_adds_to_the_file_that_holds_the_job_s_other_outputs
-    File.write(@output, "cache-hit=true\n")
-
-    run_script
-
-    assert_equal "cache-hit=true\nfiles=\n", File.read(@output)
-  end
-
   def test_it_refuses_to_prune_anywhere_but_a_github_actions_job
     download(UNPINNED, "old.tar.gz")
 
@@ -68,13 +52,6 @@ class DownloadCacheKeyScriptTest < Minitest::Test
     assert_equal "", out
     assert_equal "download_cache_key: only for a GitHub Actions job, which sets GITHUB_ACTIONS and GITHUB_OUTPUT\n", err
     assert_path_exists(File.join(@downloads, UNPINNED, "old.tar.gz"))
-  end
-
-  def test_it_refuses_a_job_that_has_nowhere_to_write_its_output
-    _out, err, status = run_script(env: { "GITHUB_OUTPUT" => nil })
-
-    assert_equal 1, status.exitstatus
-    assert_includes err, "only for a GitHub Actions job"
   end
 
   private def download(sha256, name)
