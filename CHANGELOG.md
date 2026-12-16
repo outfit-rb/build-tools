@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Fixed
+
+- The license audit of every ruby that `rubies.yml` builds finds the name of a copyleft license that wraps across lines, such as "GNU General Public" at the end of one line and "License" at the start of the next, after the comment leader (` * `, `# `, `// `, and the like) that line begins with. It finds the GNU GPL, LGPL, and AGPL, the Eclipse, Mozilla, and European Union Public Licenses, and the CDDL this way, and a blank line still ends a name. A file whose text gives such a license's name across lines, and that no component owns, fails the audit as a file whose text gives it on one line does, so a caller's build that passed before can fail until the caller's `licenses.yml` accounts for the file.
+
 ## [0.19.6] - 2026-12-16
 
 ### Fixed
