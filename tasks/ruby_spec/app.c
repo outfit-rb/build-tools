@@ -188,6 +188,12 @@ ANativeActivity_onCreate(ANativeActivity *activity, void *saved, size_t size)
     (void)size;
     snprintf(folder, sizeof folder, "%s", activity->internalDataPath);
     snprintf(libruby, sizeof libruby, "%s/ruby/lib/libruby.so", activity->internalDataPath);
+    /* Android starts an app's process with no HOME, where the desktops'
+     * checks run with one, and ruby/spec's examples of File.expand_path
+     * read ENV["HOME"] as they start. A program that embeds Ruby on
+     * Android sets it, to the folder it gives Ruby; a variable the
+     * check's "environment" gives replaces it. */
+    setenv("HOME", folder, 0);
     app = getpid();
     atexit(end_forked_child);
     pthread_create(&thread, NULL, start_on_android, NULL);

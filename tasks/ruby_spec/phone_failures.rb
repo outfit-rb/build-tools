@@ -136,8 +136,6 @@ module RubySpec
       ],
     }.flat_map { |reason, examples| examples.map { |example| [example, reason] } }.to_h.freeze
 
-    ANDROID_HOME = "Android starts an app's process with no HOME, and the examples' before :each calls ENV[\"HOME\"].chomp"
-
     ANDROID_DEV = "Android refuses an app's process a listing of /dev: Dir.open raised Errno::EACCES"
 
     ANDROID_EXEC = "runs a script the example wrote in the app's folders, which an app that targets Android 10 or later can't " \
@@ -146,31 +144,6 @@ module RubySpec
     ANDROID_TOOLS = "RbConfig names the NDK's archiver and strip on the computer that built the ruby, and the phone has neither"
 
     ANDROID = {
-      ANDROID_HOME => [
-        "core: File.expand_path accepts objects that have a #to_path method",
-        "core: File.expand_path converts a pathname to an absolute pathname",
-        "core: File.expand_path converts a pathname to an absolute pathname, Ruby-Talk:18512",
-        "core: File.expand_path converts a pathname to an absolute pathname, using a complete path",
-        "core: File.expand_path does not expand ~ENV['USER'] when it's not at the start",
-        "core: File.expand_path does not modify a HOME string argument",
-        "core: File.expand_path does not modify the string argument",
-        "core: File.expand_path does not replace multiple '/' at the beginning of the path",
-        "core: File.expand_path expand path with",
-        "core: File.expand_path expand_path for common unix path gives a full path",
-        "core: File.expand_path expands ../foo with ~/dir as base dir to /path/to/user/home/foo",
-        "core: File.expand_path expands /./dir to /dir",
-        "core: File.expand_path expands a path when the default external encoding is BINARY",
-        "core: File.expand_path expands a path with multi-byte characters",
-        "core: File.expand_path expands ~ENV['USER'] to the user's home directory",
-        "core: File.expand_path expands ~ENV['USER']/a to a in the user's home directory",
-        "core: File.expand_path keeps trailing dots on absolute pathname",
-        "core: File.expand_path preserves the encoding of the path",
-        "core: File.expand_path raises a TypeError if not passed a String type",
-        "core: File.expand_path raises an ArgumentError if the path is not valid",
-        "core: File.expand_path raises an Encoding::CompatibilityError if the external encoding is not compatible",
-        "core: File.expand_path replaces multiple '/' with a single '/'",
-        "core: File.expand_path returns a String when passed a String subclass",
-      ],
       ANDROID_DEV => [
         "core: Dir.scan handles character devices",
       ],
