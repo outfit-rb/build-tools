@@ -174,6 +174,63 @@ class ToolsPin
   private def ahead?(fetch, commit, to)
     JSON.parse(fetch.call("https://api.github.com/repos/#{REPOSITORY}/compare/#{commit}...#{to}")).fetch("status") != "behind"
   end
+
+  # How a caller starts the task.
+  USAGE = "ruby tasks/tools_pin.rb --caller DIR [--message FILE] [--changelog FILE]"
+
+  # What `ruby tasks/tools_pin.rb` does with its command line +args+:
+  # asks +fetch+ for GitHub's answers, says what it found on +out+ and
+  # what went wrong on +err+, and returns the exit status the script ends
+  # with.
+  def self.main(args, fetch: PinWatch::Fetch.new(token: ENV.fetch("GITHUB_TOKEN", nil)), out: $stdout, err: $stderr)
+    args = args.dup
+    option = -> (name) { (index = args.index(name)) && args.slice!(index, 2).last }
+    root = option.("--caller") or return usage(err)
+    root = File.expand_path(root)
+    message = option.("--message")
+    changelog = option.("--changelog")
+    return held(root, out) if args.delete("--held")
+
+    err.puts "Asking GitHub's API for #{REPOSITORY}' releases"
+    finding = load(root).find(fetch, held: PinHold.reverts(root, "HEAD").select { |revert| revert.name == NAME }.map(&:version))
+    out.puts report(finding)
+    write_move(root, finding, message:, changelog:) if finding.newer
+    return 1 if finding.beyond
+
+    finding.newer ? 3 : 0
+  rescue Error, PinWatch::Error => e
+    err.puts "error    #{NAME}: #{e.message}"
+    1
+  end
+
+  private_class_method def self.usage(err)
+    err.puts USAGE
+    1
+  end
+
+  # Prints the hold of the pin of the checkout at +root+, if it has one.
+  private_class_method def self.held(root, out)
+    hold = hold(root) and out.puts PinHold.line(NAME, hold)
+    0
+  end
+
+  private_class_method def self.report(finding)
+    [
+      "#{(finding.newer ? 'newer' : 'current').ljust(8)} #{NAME.ljust(18)} #{finding.from}",
+      finding.newer && "-> #{finding.newer} (#{finding.to})",
+      finding.held && "held back: its move to #{finding.held} was reverted",
+      finding.beyond && "(beyond its line: #{finding.beyond}, which a person moves it to)",
+    ].compact.join(" ")
+  end
+
+  # Writes the move +finding+ says into the checkout at +root+, and its
+  # commit message into +message+, a path, and its entry into the
+  # changelog +changelog+, a path in the checkout, when they are given.
+  private_class_method def self.write_move(root, finding, message:, changelog:)
+    load(root).move(finding).each { |path, text| File.write(File.join(root, path), text) }
+    File.write(File.join(root, changelog), Changelog.new(changelog).moved(File.read(File.join(root, changelog)), REPOSITORY, finding.from, finding.newer)) if changelog
+    File.write(message, message(finding)) if message
+  end
 end
 
 # ruby tasks/tools_pin.rb --caller DIR [--message FILE] [--changelog FILE]
@@ -188,35 +245,4 @@ end
 # ruby tasks/tools_pin.rb --caller DIR --held prints the pin's hold, if
 # it has one, as tasks/pin_hold.rb list prints each hold, and asks
 # GitHub nothing.
-if $PROGRAM_NAME == __FILE__
-  args = ARGV.dup
-  option = -> (name) { (index = args.index(name)) && args.slice!(index, 2).last }
-  root = File.expand_path(option.("--caller") || abort("ruby tasks/tools_pin.rb --caller DIR [--message FILE] [--changelog FILE]"))
-  message = option.("--message")
-  changelog = option.("--changelog")
-  if args.delete("--held")
-    hold = ToolsPin.hold(root) and puts PinHold.line(ToolsPin::NAME, hold)
-    exit 0
-  end
-  pin = ToolsPin.load(root)
-  held = PinHold.reverts(root, "HEAD").select { |revert| revert.name == ToolsPin::NAME }.map(&:version)
-  begin
-    warn "Asking GitHub's API for #{ToolsPin::REPOSITORY}' releases"
-    finding = pin.find(PinWatch::Fetch.new(token: ENV.fetch("GITHUB_TOKEN", nil)), held:)
-  rescue ToolsPin::Error, PinWatch::Error => e
-    abort "error    #{ToolsPin::NAME}: #{e.message}"
-  end
-  puts [
-    "#{(finding.newer ? 'newer' : 'current').ljust(8)} #{ToolsPin::NAME.ljust(18)} #{finding.from}",
-    finding.newer && "-> #{finding.newer} (#{finding.to})",
-    finding.held && "held back: its move to #{finding.held} was reverted",
-    finding.beyond && "(beyond its line: #{finding.beyond}, which a person moves it to)",
-].compact.join(" ")
-  if finding.newer
-    pin.move(finding).each { |path, text| File.write(File.join(root, path), text) }
-    File.write(File.join(root, changelog), Changelog.new(changelog).moved(File.read(File.join(root, changelog)), ToolsPin::REPOSITORY, finding.from, finding.newer)) if changelog
-    File.write(message, ToolsPin.message(finding)) if message
-  end
-  exit 1 if finding.beyond
-  exit(finding.newer ? 3 : 0)
-end
+exit ToolsPin.main(ARGV) if $PROGRAM_NAME == __FILE__
