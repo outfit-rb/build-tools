@@ -141,7 +141,7 @@ class RubyBuilder
     private def tool(format, *arguments)
       command = @readers.commands.fetch(format) { raise "no tool on this computer reads #{format} files. #{@readers.install}" }
       output, error, status = Open3.capture3(command, *arguments)
-      raise "#{command} #{arguments.join(' ')} failed: #{error.strip}" unless status.success?
+      raise "#{command} #{arguments.join(' ')} failed: #{error.scrub.strip}" unless status.success?
 
       output
     end
