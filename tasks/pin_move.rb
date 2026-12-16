@@ -247,8 +247,6 @@ class PinMove
   end
 
   private def write(path, text, changed)
-    return if text == read(path)
-
     @texts[path] = text
     changed[path] = text
   end
