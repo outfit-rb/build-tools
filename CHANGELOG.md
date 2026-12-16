@@ -21,6 +21,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.19.5] - 2026-12-16
+
 ### Fixed
 
 - `rubies.yml` builds the musl Linux rubies of a caller whose `inputs/sources.yml` pins no `m4` under `alpine-packages`. 0.19.2 through 0.19.4 failed those builds with "pins no version of m4 under alpine-packages". The build installs `m4` only where the pins have it, so a caller needs the pin only for the GMP in its x86_64-linux-musl opt-in ruby.
@@ -472,7 +474,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.19.4...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.19.5...HEAD
+[0.19.5]: https://github.com/outfit-rb/build-tools/releases/tag/v0.19.5
 [0.19.4]: https://github.com/outfit-rb/build-tools/releases/tag/v0.19.4
 [0.19.3]: https://github.com/outfit-rb/build-tools/releases/tag/v0.19.3
 [0.19.2]: https://github.com/outfit-rb/build-tools/releases/tag/v0.19.2
