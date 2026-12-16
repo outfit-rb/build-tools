@@ -77,12 +77,20 @@ class RubyBuilder
     # OpenSSL's default paths verifies a certificate the first issued and
     # not one the second issued.
     SCRIPT = "require \"openssl\"\n\n#{CERTIFICATE}\n" + <<~'RUBY'
-      named = File.expand_path("named.pem", __dir__)
+      # __dir__ and File.realdirpath resolve symlinks, so a folder behind
+      # one, such as a Mac's temporary folder, compares equal to itself.
+      named = File.realdirpath("named.pem", __dir__)
       environment = ENV.fetch("SSL_CERT_FILE")
       # Before anything is written: in a ruby that ignores the variable,
       # the constant holds OpenSSL's own default file, which a build that
       # runs as root, as in CI's containers, could overwrite.
-      unless File.expand_path(OpenSSL::X509::DEFAULT_CERT_FILE) == named
+      default = begin
+        File.realdirpath(OpenSSL::X509::DEFAULT_CERT_FILE)
+      rescue SystemCallError
+        # A default file in a folder that doesn't exist is not the named one.
+        File.expand_path(OpenSSL::X509::DEFAULT_CERT_FILE)
+      end
+      unless default == named
         raise "OpenSSL::X509::DEFAULT_CERT_FILE is #{OpenSSL::X509::DEFAULT_CERT_FILE}, not #{named}, the file the program named"
       end
 
