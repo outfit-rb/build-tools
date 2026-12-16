@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative "github_api"
 require_relative "release_name"
 
 # Keeps one open issue for each platform whose ruby a caller's run of
@@ -173,18 +174,33 @@ class RubyIssues
     @out.puts("Listing the repository's open issues")
     @github.list("issues", state: "open").reject { |issue| issue.key?("pull_request") }
   end
+
+  # Runs the command line +argv+ gives, `RECORDS RUN [TAG [MAPPING]]`,
+  # with the GitHub token on +stdin+ and the caller's repository as
+  # GITHUB_REPOSITORY in +env+. It asks GitHub through the object +github+
+  # makes from the repository and token (a GitHubAPI), says on +err+
+  # what it does, and returns the exit status, 0 or 1.
+  def self.main(argv, stdin:, env:, err: $stderr, github: GitHubAPI.method(:new))
+    records, run, tag, mapping, *rest = argv
+    unless run && rest.empty?
+      err.puts "usage: ruby tasks/ruby_issues.rb RECORDS RUN [TAG [MAPPING]] < TOKEN"
+      return 1
+    end
+
+    token = stdin.read.strip
+    if token.empty?
+      err.puts "ruby tasks/ruby_issues.rb: no GitHub token on standard input"
+      return 1
+    end
+
+    issues = new(github.call(repository: env.fetch("GITHUB_REPOSITORY"), token:), err)
+    issues.report(Failure.all(records), run)
+    issues.close(tag) unless tag.to_s.empty?
+    issues.map(to_map(mapping), tag) if mapping
+    0
+  end
 end
 
 if $PROGRAM_NAME == __FILE__
-  records, run, tag, mapping, *rest = ARGV
-  abort "usage: ruby tasks/ruby_issues.rb RECORDS RUN [TAG [MAPPING]] < TOKEN" unless run && rest.empty?
-
-  require_relative "github_api"
-  token = $stdin.read.strip
-  abort "ruby tasks/ruby_issues.rb: no GitHub token on standard input" if token.empty?
-
-  issues = RubyIssues.new(GitHubAPI.new(repository: ENV.fetch("GITHUB_REPOSITORY"), token:), $stderr)
-  issues.report(RubyIssues::Failure.all(records), run)
-  issues.close(tag) unless tag.to_s.empty?
-  issues.map(RubyIssues.to_map(mapping), tag) if mapping
+  exit RubyIssues.main(ARGV, stdin: $stdin, env: ENV)
 end

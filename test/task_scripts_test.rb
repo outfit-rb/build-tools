@@ -118,6 +118,14 @@ class TaskScriptsTest < Minitest::Test
     assert_equal "usage: ruby tasks/ruby_issues.rb RECORDS RUN [TAG [MAPPING]] < TOKEN\n", err
   end
 
+  def test_ruby_issues_needs_a_token_on_standard_input
+    out, err, status = TaskScript.run("ruby_issues.rb", "records", "https://example.test/runs/7", stdin: " \n")
+
+    assert_equal 1, status.exitstatus
+    assert_equal "", out
+    assert_equal "ruby tasks/ruby_issues.rb: no GitHub token on standard input\n", err
+  end
+
   def test_the_vulnerability_watch_needs_a_token_on_standard_input
     _out, err, status = TaskScript.run("vulnerability_watch.rb", stdin: "\n")
 

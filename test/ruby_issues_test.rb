@@ -208,4 +208,58 @@ class RubyIssuesTest < Minitest::Test
     RubyIssues.new(none, StringIO.new).map([], "v4.1.0")
     assert_empty none.changes
   end
+
+  # The command reads the token from its standard input, the repository
+  # from the environment, and gives GitHub what each of its three
+  # arguments calls for, in order: the failures, the release, the paths.
+  def test_the_command_reports_closes_and_maps_with_the_repository_and_token_it_is_given
+    Dir.mktmpdir do |folder|
+      records = File.join(folder, "unreleased")
+      Dir.mkdir(records)
+      record(records, "android", "build\n", "boom\n")
+      mapping = File.join(folder, "legal")
+      Dir.mkdir(mapping)
+      File.write(File.join(mapping, "android.txt"), "#{MAPPING.first}\n")
+      repository = Repository.new([], { "v0.2.0" => { "html_url" => "https://example.test/v0.2.0", "assets" => [] } })
+      made = []
+      github = -> (**arguments) { repository.tap { made << arguments } }
+      err = StringIO.new
+
+      status = RubyIssues.main([records, RUN, "v0.2.0", mapping], stdin: StringIO.new("a-token\n"), env: { "GITHUB_REPOSITORY" => "outfit-rb/builds-dev" }, err:, github:)
+
+      assert_equal 0, status
+      assert_equal [{ repository: "outfit-rb/builds-dev", token: "a-token" }], made
+      assert_equal [RubyIssues::Failure.new(platform: "android", step: "build", output: "boom\n").title, RubyIssues::TO_MAP],
+        repository.changes.map { |_, _, fields| fields[:title] }
+      assert_includes err.string, "Opening an issue: #{RubyIssues::TO_MAP}"
+    end
+  end
+
+  def test_the_command_without_a_release_or_a_mapping_only_reports
+    Dir.mktmpdir do |folder|
+      repository = Repository.new([])
+
+      status = RubyIssues.main([File.join(folder, "none"), RUN], stdin: StringIO.new("a-token"), env: { "GITHUB_REPOSITORY" => "outfit-rb/builds" },
+        err: StringIO.new, github: -> (**) { repository })
+
+      assert_equal 0, status
+      assert_empty repository.changes
+    end
+  end
+
+  def test_the_command_says_how_it_is_called_when_it_has_no_run_or_too_many_arguments
+    [["records"], %w[records run tag mapping extra]].each do |argv|
+      err = StringIO.new
+
+      assert_equal 1, RubyIssues.main(argv, stdin: StringIO.new("a-token"), env: {}, err:)
+      assert_equal "usage: ruby tasks/ruby_issues.rb RECORDS RUN [TAG [MAPPING]] < TOKEN\n", err.string
+    end
+  end
+
+  def test_the_command_needs_a_token
+    err = StringIO.new
+
+    assert_equal 1, RubyIssues.main(["records", RUN], stdin: StringIO.new(" \n"), env: {}, err:)
+    assert_equal "ruby tasks/ruby_issues.rb: no GitHub token on standard input\n", err.string
+  end
 end
