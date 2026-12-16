@@ -89,6 +89,15 @@ class RubyBuilder
     raise Outfit::UsageError, "#{word} is not a kind of ruby: write optin for the platform's opt-in ruby, or nothing for its default ruby"
   end
 
+  # The builder that `ruby tasks/ruby_builder.rb PLATFORM [optin]` runs,
+  # for the +arguments+ after the program's name: this computer's
+  # platform without PLATFORM, and its opt-in ruby with +optin+
+  # (.opt_in?).
+  def self.command(arguments)
+    platform = arguments.first ? platform(arguments.first) : Outfit::Platform.local
+    new(platform:, opt_in: opt_in?(arguments[1]))
+  end
+
   # A builder of each ruby a release publishes for the platform named
   # +name+: its default ruby, and then its opt-in ruby, which travels in
   # the same artifact of a CI run.
@@ -387,14 +396,14 @@ class RubyBuilder
     fetch(pin.fetch("url"), pin.fetch("sha256"), mirrors: pin.fetch("mirrors", []))
   end
 
-  # The first of +tools+ found on PATH, as a full path, or nil. On
-  # Windows a tool is found by its name with .exe too, as the shell
-  # finds it.
-  def which(*tools)
-    directories = ENV.fetch("PATH", "").split(File::PATH_SEPARATOR)
+  # The first of +tools+ found on the PATH of +env+, as a full path, or
+  # nil. With +windows+, which is true on Windows, a tool is found by its
+  # name with .exe too, as the shell finds it.
+  def which(*tools, env: ENV, windows: Gem.win_platform?)
+    directories = env.fetch("PATH", "").split(File::PATH_SEPARATOR)
     tools.each do |tool|
       directories.each do |directory|
-        [tool, *("#{tool}.exe" if Gem.win_platform?)].each do |name|
+        [tool, *("#{tool}.exe" if windows)].each do |name|
           path = File.join(directory, name)
           return path if File.file?(path) && File.executable?(path)
         end
@@ -412,15 +421,23 @@ class RubyBuilder
   # which Ubuntu's runners also carry, is 16.02 and reads no Zstandard, so
   # it is never used here.
   def extract_tar_zst(archive, into, *arguments)
-    decompress = if (zstd = which("zstd"))
+    decompress = zst_decompression(archive)
+    statuses = unbundled { Open3.pipeline(decompress, ["tar", "-xf", "-", "-C", into, *arguments]) }
+    raise "could not unpack #{arguments.join(' ')} from #{archive}" unless statuses.all?(&:success?)
+  end
+
+  # The command that writes the bytes of the Zstandard file +archive+,
+  # decompressed, to its standard output, by the tool +env+'s PATH
+  # gives (#extract_tar_zst, #which with +windows+). Raises when it
+  # gives none.
+  def zst_decompression(archive, env: ENV, windows: Gem.win_platform?)
+    if (zstd = which("zstd", env:, windows:))
       [zstd, "-dc", "--long=31", archive]
-    elsif (seven_zip = which("7zz"))
+    elsif (seven_zip = which("7zz", env:, windows:))
       [seven_zip, "x", "-so", "-bd", archive]
     else
       raise "unpacking #{archive} needs zstd or 7-Zip's 7zz on PATH"
     end
-    statuses = unbundled { Open3.pipeline(decompress, ["tar", "-xf", "-", "-C", into, *arguments]) }
-    raise "could not unpack #{arguments.join(' ')} from #{archive}" unless statuses.all?(&:success?)
   end
 
   # The path the programs #run starts give +file+: the same path.
@@ -527,6 +544,5 @@ require_relative "ruby_builder/android"
 require_relative "ruby_builder/gmp"
 
 if $PROGRAM_NAME == __FILE__
-  platform = ARGV.first ? RubyBuilder.platform(ARGV.first) : Outfit::Platform.local
-  puts RubyBuilder.new(platform:, opt_in: RubyBuilder.opt_in?(ARGV[1])).call
+  puts RubyBuilder.command(ARGV).call
 end

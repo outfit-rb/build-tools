@@ -60,6 +60,98 @@ class RubyBuilderTest < Minitest::Test
     assert_equal %w[x86_64-linux], builder("x86_64-linux").hosts
   end
 
+  # Executable files, since a tool is found only as a program: a Windows
+  # file with no extension is none.
+  def tools_folder(*names)
+    dir = Dir.mktmpdir
+    names.each do |name|
+      File.write(File.join(dir, name), "")
+      File.chmod(0o755, File.join(dir, name))
+    end
+    dir
+  end
+
+  def test_a_tool_is_found_on_path_by_its_name
+    dir = tools_folder("zstd.exe", "other.exe")
+
+    assert_equal File.join(dir, "zstd.exe"), builder("x86_64-linux").which("absent.exe", "zstd.exe", env: { "PATH" => dir }, windows: false)
+    assert_nil builder("x86_64-linux").which("zstd", env: { "PATH" => dir }, windows: false)
+    assert_nil builder("x86_64-linux").which("zstd.exe", env: {}, windows: false)
+  ensure
+    FileUtils.rm_rf(dir)
+  end
+
+  def test_on_windows_a_tool_is_found_by_its_name_with_exe_too
+    dir = tools_folder("zstd.exe")
+
+    assert_equal File.join(dir, "zstd.exe"), builder("x64-mingw-ucrt").which("zstd", env: { "PATH" => dir }, windows: true)
+  ensure
+    FileUtils.rm_rf(dir)
+  end
+
+  def test_zstandard_files_are_decompressed_by_zstd_with_a_window_that_holds_llvms
+    dir = tools_folder("zstd.exe", "7zz.exe")
+
+    assert_equal [File.join(dir, "zstd.exe"), "-dc", "--long=31", "a.tar.zst"],
+      builder("x86_64-linux").zst_decompression("a.tar.zst", env: { "PATH" => dir }, windows: true)
+  ensure
+    FileUtils.rm_rf(dir)
+  end
+
+  def test_zstandard_files_are_decompressed_by_7zz_where_the_computer_has_no_zstd
+    dir = tools_folder("7zz.exe")
+
+    assert_equal [File.join(dir, "7zz.exe"), "x", "-so", "-bd", "a.tar.zst"],
+      builder("x86_64-linux").zst_decompression("a.tar.zst", env: { "PATH" => dir }, windows: true)
+  ensure
+    FileUtils.rm_rf(dir)
+  end
+
+  # tar reads what the decompressor writes, which here is a plain tar.
+  def test_a_zstandard_tarball_is_unpacked_with_the_members_asked_for
+    Dir.mktmpdir do |dir|
+      tarball = File.join(dir, "a.tar")
+      FileUtils.mkdir_p(File.join(dir, "from"))
+      File.write(File.join(dir, "from", "keep.txt"), "kept")
+      File.write(File.join(dir, "from", "drop.txt"), "dropped")
+      Dir.chdir(File.join(dir, "from")) { system("tar", "-cf", tarball, "keep.txt", "drop.txt", exception: true) }
+      into = File.join(dir, "into")
+      FileUtils.mkdir_p(into)
+      sub = builder("x86_64-linux")
+      sub.define_singleton_method(:zst_decompression) { |_archive| [RbConfig.ruby, "-e", "print File.binread(ARGV.first)", tarball] }
+
+      sub.extract_tar_zst("a.tar.zst", into, "--exclude=drop.txt")
+
+      assert_equal %w[keep.txt], Dir.children(into)
+    end
+  end
+
+  def test_a_zstandard_tarball_that_tar_cannot_read_raises_naming_what_was_asked_for
+    Dir.mktmpdir do |dir|
+      sub = builder("x86_64-linux")
+      sub.define_singleton_method(:zst_decompression) { |_archive| [RbConfig.ruby, "-e", "print 'not a tar'"] }
+
+      error = assert_raises(RuntimeError) { capture_subprocess_io { sub.extract_tar_zst("a.tar.zst", dir, "--exclude=drop.txt") } }
+
+      assert_equal "could not unpack --exclude=drop.txt from a.tar.zst", error.message
+    end
+  end
+
+  def test_the_command_line_names_a_platform_and_whether_to_build_its_opt_in_ruby
+    ios = RubyBuilder.command(%w[ios optin])
+
+    assert_equal ["ios", true], [ios.platform.name, ios.opt_in?]
+    assert_equal ["x86_64-linux", false], [RubyBuilder.command(%w[x86_64-linux]).platform.name, RubyBuilder.command(%w[x86_64-linux]).opt_in?]
+  end
+
+  def test_the_command_line_names_this_computers_platform_by_default
+    assert_equal [Outfit::Platform.local.name, false], [RubyBuilder.command([]).platform.name, RubyBuilder.command([]).opt_in?]
+  end
+
+  def test_the_command_line_refuses_a_word_that_is_no_kind_of_ruby
+    assert_raises(Outfit::UsageError) { RubyBuilder.command(%w[ios copyleft]) }
+  end
+
   def with_env(variables)
     saved = ENV.to_h.slice(*variables.keys)
     ENV.update(variables)
