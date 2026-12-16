@@ -162,6 +162,68 @@ class PatchesPin
   rescue JSON::ParserError => e
     raise Error, "#{url} answered with no JSON: #{e.message}"
   end
+
+  # How a caller starts the task.
+  USAGE = "ruby tasks/patches_pin.rb --caller DIR [--message FILE] [--changelog FILE]"
+
+  # What `ruby tasks/patches_pin.rb` does with its command line +args+:
+  # asks +fetch+ for GitHub's answers, says what it found on +out+ and
+  # what went wrong on +err+, and returns the exit status the script ends
+  # with.
+  def self.main(args, fetch: PinWatch::Fetch.new(token: ENV.fetch("GITHUB_TOKEN", nil)), out: $stdout, err: $stderr)
+    args = args.dup
+    option = -> (name) { (index = args.index(name)) && args.slice!(index, 2).last }
+    root = option.("--caller") or return usage(err)
+    root = File.expand_path(root)
+    message = option.("--message")
+    changelog = option.("--changelog")
+    return held(root, out) if args.delete("--held")
+
+    pin = load(root) or return none(out)
+    err.puts "Asking GitHub's API for #{REPOSITORY}' trunk and the runs of its CI"
+    finding = pin.find(fetch, held: PinHold.reverts(root, "HEAD").select { |revert| revert.name == NAME }.map(&:version))
+    out.puts report(finding)
+    return 0 unless finding.to
+
+    pin.move(root, finding)
+    write_move(root, finding, message:, changelog:)
+    3
+  rescue Error, PinWatch::Error => e
+    err.puts "error    #{NAME}: #{e.message}"
+    1
+  end
+
+  private_class_method def self.usage(err)
+    err.puts USAGE
+    1
+  end
+
+  # Prints the hold of the submodule of the checkout at +root+, if it has one.
+  private_class_method def self.held(root, out)
+    hold = hold(root) and out.puts PinHold.line(NAME, hold)
+    0
+  end
+
+  private_class_method def self.none(out)
+    out.puts "current  #{NAME.ljust(18)} no call of rubies.yml gives a submodule of #{REPOSITORY} to move"
+    0
+  end
+
+  private_class_method def self.report(finding)
+    [
+      "#{(finding.to ? 'newer' : 'current').ljust(8)} #{NAME.ljust(18)} #{finding.from}",
+      finding.to && "-> #{finding.to[0, 7]} (#{finding.to})",
+      finding.held && "held back: its move to #{finding.held[0, 7]} was reverted",
+    ].compact.join(" ")
+  end
+
+  # Writes the commit message of the move +finding+ says into +message+,
+  # a path, and its entry into the changelog +changelog+, a path in the
+  # checkout at +root+, when they are given.
+  private_class_method def self.write_move(root, finding, message:, changelog:)
+    File.write(File.join(root, changelog), Changelog.new(changelog).moved(File.read(File.join(root, changelog)), REPOSITORY, finding.from, finding.to[0, 7])) if changelog
+    File.write(message, message(finding)) if message
+  end
 end
 
 # ruby tasks/patches_pin.rb --caller DIR [--message FILE] [--changelog FILE]
@@ -178,37 +240,4 @@ end
 # ruby tasks/patches_pin.rb --caller DIR --held prints the submodule's
 # hold, if it has one, as tasks/pin_hold.rb list prints each hold, and
 # asks GitHub nothing.
-if $PROGRAM_NAME == __FILE__
-  args = ARGV.dup
-  option = -> (name) { (index = args.index(name)) && args.slice!(index, 2).last }
-  root = File.expand_path(option.("--caller") || abort("ruby tasks/patches_pin.rb --caller DIR [--message FILE] [--changelog FILE]"))
-  message = option.("--message")
-  changelog = option.("--changelog")
-  begin
-    if args.delete("--held")
-      hold = PatchesPin.hold(root) and puts PinHold.line(PatchesPin::NAME, hold)
-      exit 0
-    end
-    pin = PatchesPin.load(root)
-    unless pin
-      puts "current  #{PatchesPin::NAME.ljust(18)} no call of rubies.yml gives a submodule of #{PatchesPin::REPOSITORY} to move"
-      exit 0
-    end
-    held = PinHold.reverts(root, "HEAD").select { |revert| revert.name == PatchesPin::NAME }.map(&:version)
-    warn "Asking GitHub's API for #{PatchesPin::REPOSITORY}' trunk and the runs of its CI"
-    finding = pin.find(PinWatch::Fetch.new(token: ENV.fetch("GITHUB_TOKEN", nil)), held:)
-    puts [
-      "#{(finding.to ? 'newer' : 'current').ljust(8)} #{PatchesPin::NAME.ljust(18)} #{finding.from}",
-      finding.to && "-> #{finding.to[0, 7]} (#{finding.to})",
-      finding.held && "held back: its move to #{finding.held[0, 7]} was reverted",
-    ].compact.join(" ")
-    exit 0 unless finding.to
-
-    pin.move(root, finding)
-  rescue PatchesPin::Error, PinWatch::Error => e
-    abort "error    #{PatchesPin::NAME}: #{e.message}"
-  end
-  File.write(File.join(root, changelog), Changelog.new(changelog).moved(File.read(File.join(root, changelog)), PatchesPin::REPOSITORY, finding.from, finding.to[0, 7])) if changelog
-  File.write(message, PatchesPin.message(finding)) if message
-  exit 3
-end
+exit PatchesPin.main(ARGV) if $PROGRAM_NAME == __FILE__
