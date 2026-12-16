@@ -714,14 +714,14 @@ class PinWatchTest < Minitest::Test
     gzip.([[".SIGN.RSA.key.rsa.pub", "signature"]], false) + gzip.([["DESCRIPTION", "v3.24"], ["APKINDEX", text]], true)
   end
 
-  def alpine(version, x86_64:, aarch64: x86_64, community: {})
+  def alpine(version, x86_64:, aarch64: x86_64, community: {}, index: nil)
     sources = { "alpine-packages" => { "glib" => version } }
     entries = { "alpine-packages" => entry("alpine-packages") }
     upstreams = PinWatch.watched(entries, sources).map { |name, upstream| PinWatch::Upstream.from(name, upstream) }
     bodies = { "x86_64" => x86_64, "aarch64" => aarch64 }.flat_map do |arch, served|
       %w[main community].map do |repository|
         url = "https://dl-cdn.alpinelinux.org/alpine/v3.24/#{repository}/#{arch}/APKINDEX.tar.gz"
-        [url, apkindex((repository == "main") ? { "glib" => served }.compact : community)]
+        [url, index || apkindex((repository == "main") ? { "glib" => served }.compact : community)]
       end
     end
     PinWatch.new(sources:, upstreams:, unwatched: {}).run(Answers.new(bodies.to_h)).first
@@ -789,6 +789,49 @@ class PinWatchTest < Minitest::Test
     undated = upstreams.select(&:hold).reject { |upstream| upstream.github? || upstream.modified || upstream.pins.intersect?(dated) }
 
     assert_empty undated.map(&:name), "a held pin nothing dates could stay behind for ever and never call a person"
+  end
+
+  def test_an_alpine_package_one_architecture_lacks_is_an_error_that_says_which
+    lacking = alpine("2.88.4-r0", x86_64: "2.88.5-r0", aarch64: nil)
+
+    assert_equal "Alpine's indexes serve glib 2.88.5-r0 on x86_64 and nothing on aarch64, and no one build of it on every architecture", lacking.error
+  end
+
+  def test_an_alpine_index_that_is_no_gzip_or_holds_no_apkindex_is_an_error
+    tar = StringIO.new(+"".b)
+    writer = Gem::Package::TarWriter.new(tar)
+    writer.add_file_simple("DESCRIPTION", 0o644, 4) { |io| io.write("v3.") }
+    writer.close
+
+    assert_match(%r{\Ahttps://dl-cdn\.alpinelinux\.org/\S+/APKINDEX\.tar\.gz is no Alpine index: }, alpine("2.88.4-r0", x86_64: "x", index: "plain text").error)
+    assert_match(%r{\Ahttps://dl-cdn\.alpinelinux\.org/\S+/APKINDEX\.tar\.gz holds no APKINDEX\z}, alpine("2.88.4-r0", x86_64: "x", index: Zlib.gzip(tar.string)).error)
+  end
+
+  def test_a_listing_that_is_no_json_is_an_error
+    url = PinWatch::Upstream.from("tool", HELD).url
+    found = watch({ "tool" => { "version" => "1.0.0" } }, "tool" => HELD.except("hold")).run(Answers.new(url => "<html>rate limited</html>")).first
+
+    assert_equal :error, found.status
+    assert_match(/\A#{Regexp.escape(url)} answered with no JSON: /, found.error)
+  end
+
+  # A prerelease counts only for a pin that is one, which a pin that is
+  # no version at all can't be, so the watch reads no release of a
+  # listing that holds prereleases alone, and can't compare a release.
+  def test_a_pin_that_is_no_version_is_an_error_beside_a_release_and_no_prerelease_counts_for_it
+    url = PinWatch::Upstream.from("tool", HELD).url
+    release = { "tag_name" => "v1.0.0", "draft" => false, "prerelease" => false }
+    preview = { "tag_name" => "v1.1.0", "draft" => false, "prerelease" => true }
+    found = -> (listing) { watch({ "tool" => { "version" => "latest" } }, "tool" => HELD.except("hold")).run(Answers.new(url => JSON.generate(listing))).first }
+
+    assert_equal [:error, "latest is not a version"], [found.([preview, release]).status, found.([preview, release]).error]
+    assert_match(/lists no version that .* matches\z/, found.([preview]).error)
+  end
+
+  def test_a_file_whose_last_modified_is_no_date_is_an_error
+    held, = held_ruby(Date.new(2026, 11, 3), "yesterday afternoon")
+
+    assert_equal [:error, "#{RUBY_PREVIEW2} sent a Last-Modified that is no HTTP date: yesterday afternoon"], [held.status, held.error]
   end
 
   def test_the_fetch_sends_its_token_and_githubs_media_type_to_githubs_api_alone
