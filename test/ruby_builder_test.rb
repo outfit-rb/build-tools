@@ -40,6 +40,26 @@ class RubyBuilderTest < Minitest::Test
     assert_empty(seen.lines.grep(/\A(#{LEAKED.keys.join('|')})=/))
   end
 
+  def test_a_step_runs_with_the_variables_it_is_given_before_its_command
+    Dir.mktmpdir do |dir|
+      out = File.join(dir, "seen")
+
+      capture_io { builder("x86_64-linux").run({ "OUTFIT_STEP" => "set" }, RbConfig.ruby, "-e", "print ENV.fetch('OUTFIT_STEP')", out:, err: File.join(dir, "err")) }
+
+      assert_equal "set", File.read(out)
+    end
+  end
+
+  def test_a_captured_step_that_fails_raises_naming_its_command
+    error = assert_raises(RuntimeError) { builder("x86_64-linux").capture(RbConfig.ruby, "-e", "exit 3") }
+
+    assert_equal "#{RbConfig.ruby} -e exit 3 failed", error.message
+  end
+
+  def test_a_build_names_the_platforms_whose_computers_can_build_it
+    assert_equal %w[x86_64-linux], builder("x86_64-linux").hosts
+  end
+
   def with_env(variables)
     saved = ENV.to_h.slice(*variables.keys)
     ENV.update(variables)

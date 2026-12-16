@@ -212,6 +212,12 @@ class RubyBuilderKeyTest < Minitest::Test
     assert_equal({ "no-such-tool --version" => "not found" }, found)
   end
 
+  def test_the_toolchain_is_the_first_line_each_probe_prints_or_that_it_failed
+    found = RubyBuilder::Key.toolchain([[RbConfig.ruby, "-e", "puts 'first'; puts 'second'"], [RbConfig.ruby, "-e", "exit 1"]])
+
+    assert_equal({ "#{RbConfig.ruby} -e puts 'first'; puts 'second'" => "first", "#{RbConfig.ruby} -e exit 1" => "failed" }, found)
+  end
+
   def test_each_platform_probes_its_own_toolchain
     probes = -> (name) { RubyBuilder::Key.probes(RubyBuilder.platform(name), cc: "cc") }
 

@@ -304,11 +304,11 @@ tasks/ruby_archive.rb:
     missed: 30
 tasks/ruby_builder.rb:
   lines:
-    percent: 84.51
-    missed: 35
+    percent: 97.34
+    missed: 6
   branches:
-    percent: 71.87
-    missed: 18
+    percent: 89.06
+    missed: 7
 tasks/ruby_builder/android.rb:
   lines:
     percent: 49.64
@@ -360,11 +360,11 @@ tasks/ruby_builder/ios_cross_build.rb:
     missed: 2
 tasks/ruby_builder/key.rb:
   lines:
-    percent: 98.21
-    missed: 1
+    percent: 100.0
+    missed: 0
   branches:
-    percent: 85.71
-    missed: 2
+    percent: 100.0
+    missed: 0
 tasks/ruby_builder/linux.rb:
   lines:
     percent: 91.52
