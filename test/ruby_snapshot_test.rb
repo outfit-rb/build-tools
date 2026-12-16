@@ -4,6 +4,7 @@ require "rubygems/package"
 require "stringio"
 require "zlib"
 require_relative "test_helper"
+require_relative "../tasks/download_cache"
 require_relative "../tasks/ruby_snapshot"
 
 # Ruby's source as tool/make-snapshot makes it from a commit of Ruby's
@@ -133,15 +134,55 @@ class RubySnapshotTest < Minitest::Test
     assert_raises(RubySnapshot::Error) { snapshot.licenses(before.sub("  - id: ruby\n", "  - id: ruby\n    # evidence: \"#{revision}\"\n")) }
   end
 
-  private def in_tarball(files)
-    Dir.mktmpdir do |folder|
-      path = File.join(folder, "snapshot-master.tar.gz")
-      io = StringIO.new
-      Gem::Package::TarWriter.new(io) do |tar|
-        files.each { |name, body| tar.add_file_simple(name, 0o644, body.bytesize) { |file| file.write(body) } }
+  # `take` moves the pins of a checkout, and keeps the tarball in the
+  # download cache under the URL the pins now give, so no build downloads
+  # what no URL serves.
+  def test_take_moves_the_pins_of_a_checkout_and_adds_the_tarball_to_the_cache
+    Dir.mktmpdir do |directory|
+      root = File.join(directory, "checkout")
+      FileUtils.mkdir_p(File.join(root, "inputs"))
+      %w[sources licenses].each { |name| FileUtils.cp(File.join(ROOT, "inputs", "#{name}.yml"), File.join(root, "inputs")) }
+      artifact = File.join(directory, "artifact")
+      FileUtils.mkdir(artifact)
+      cache = DownloadCache.new(File.join(directory, "cache"))
+      out = StringIO.new
+
+      in_tarball(MADE, folder: artifact) do |tarball|
+        sha256 = Digest::SHA256.file(tarball).hexdigest
+
+        assert_equal 0, RubySnapshot.main(["take", artifact, sha256], root:, cache:, out:, err: StringIO.new)
+
+        made = RubySnapshot.made(tarball, sha256)
+        assert_equal "Ruby's master of 2026-12-09, 4.1.0-dev at 1e2f738477: #{made.url}, SHA-256 #{sha256}\n", out.string
+        assert_equal made.pin(File.read(File.join(ROOT, "inputs", "sources.yml"))), File.read(File.join(root, "inputs", "sources.yml"))
+        assert_equal made.licenses(File.read(File.join(ROOT, "inputs", "licenses.yml"))), File.read(File.join(root, "inputs", "licenses.yml"))
+        assert_equal File.binread(tarball), File.binread(File.join(directory, "cache", sha256, "1e2f738477"))
       end
-      Zlib::GzipWriter.open(path) { |gz| gz.write(io.string) }
-      yield path
     end
+  end
+
+  def test_take_says_how_it_is_called_and_changes_nothing_when_it_is_called_otherwise
+    ["take FOLDER", "keep FOLDER SHA", "take", ""].each do |line|
+      err = StringIO.new
+
+      assert_equal 1, RubySnapshot.main(line.split, root: "/no/such/checkout", cache: nil, out: StringIO.new, err:)
+      assert_equal "usage: ruby tasks/ruby_snapshot.rb take FOLDER SHA256\n", err.string
+    end
+  end
+
+  private def in_tarball(files, folder: nil, &)
+    return write_tarball(files, folder, &) if folder
+
+    Dir.mktmpdir { |made| write_tarball(files, made, &) }
+  end
+
+  private def write_tarball(files, folder)
+    path = File.join(folder, "snapshot-master.tar.gz")
+    io = StringIO.new
+    Gem::Package::TarWriter.new(io) do |tar|
+      files.each { |name, body| tar.add_file_simple(name, 0o644, body.bytesize) { |file| file.write(body) } }
+    end
+    Zlib::GzipWriter.open(path) { |gz| gz.write(io.string) }
+    yield path
   end
 end

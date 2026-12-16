@@ -136,20 +136,34 @@ class RubySnapshot < Data.define(:date, :url, :sha256, :revision, :version)
 
     text.sub(old, new)
   end
+
+  # Runs the command line +argv+ gives, `take FOLDER SHA256`, on the
+  # checkout at +root+: moves its pins to the tarball in FOLDER, adds the
+  # tarball to +cache+ (a DownloadCache), says on +out+ or +err+ what it
+  # did, and returns the exit status, 0 or 1.
+  def self.main(argv, root:, cache:, out: $stdout, err: $stderr)
+    unless argv.size == 3 && argv.first == "take"
+      err.puts "usage: ruby tasks/ruby_snapshot.rb take FOLDER SHA256"
+      return 1
+    end
+
+    tarball = tarball(argv[1])
+    snapshot = made(tarball, argv[2]).tap { |made| cache.add(tarball, made.url, made.sha256) }
+    rewrite(File.join(root, "inputs", "sources.yml")) { |text| snapshot.pin(text) }
+    rewrite(File.join(root, "inputs", "licenses.yml")) { |text| snapshot.licenses(text) }
+    out.puts "Ruby's master of #{snapshot.date}, #{snapshot.version} at #{snapshot.revision}: #{snapshot.url}, SHA-256 #{snapshot.sha256}"
+    0
+  end
+
+  private_class_method def self.rewrite(path)
+    File.write(path, yield(File.read(path)))
+  end
 end
 
 if $PROGRAM_NAME == __FILE__
-  abort "usage: ruby tasks/ruby_snapshot.rb take FOLDER SHA256" unless ARGV.size == 3 && ARGV.first == "take"
   # Only the command needs these, which take longer to load than the rest
   # of the file runs.
   require_relative "download_cache"
   require_relative "../lib/outfit/download"
-  root = File.expand_path("..", __dir__)
-  tarball = RubySnapshot.tarball(ARGV[1])
-  snapshot = RubySnapshot.made(tarball, ARGV[2]).tap { |made| DownloadCache.new.add(tarball, made.url, made.sha256) }
-  sources = File.join(root, "inputs", "sources.yml")
-  licenses = File.join(root, "inputs", "licenses.yml")
-  File.write(sources, snapshot.pin(File.read(sources)))
-  File.write(licenses, snapshot.licenses(File.read(licenses)))
-  puts "Ruby's master of #{snapshot.date}, #{snapshot.version} at #{snapshot.revision}: #{snapshot.url}, SHA-256 #{snapshot.sha256}"
+  exit RubySnapshot.main(ARGV, root: File.expand_path("..", __dir__), cache: DownloadCache.new)
 end
