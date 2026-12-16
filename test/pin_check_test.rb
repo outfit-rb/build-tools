@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "json"
+require "stringio"
 require_relative "test_helper"
 require_relative "../tasks/pin_check"
 
@@ -84,5 +86,89 @@ class PinCheckTest < Minitest::Test
     entry = { "pins" => ["mobile.libffi"], "release" => { "field" => "version", "licenses" => ["libffi-mobile"] } }
 
     assert_equal ["inputs/licenses.yml's libffi-mobile does not name r30"], check(Cache.new(NEW), entry:)
+  end
+
+  # The command line of tasks/pin_check.rb, on checkouts of its own: the
+  # tools' with the list of upstreams, and the caller's, with the
+  # pins as the pin watch left them and the move, a file changed that
+  # no commit holds yet.
+  def checkout(folder, name, files)
+    root = File.join(folder, name)
+    files.each do |path, text|
+      FileUtils.mkdir_p(File.dirname(File.join(root, path)))
+      File.write(File.join(root, path), text)
+    end
+    git = ["git", "-C", root, "-c", "user.name=Test", "-c", "user.email=test@example.com"]
+    system(*git, "init", "--quiet", exception: true)
+    system(*git, "add", ".", exception: true)
+    system(*git, "commit", "--quiet", "-m", "chore: pin", exception: true)
+    root
+  end
+
+  UPSTREAMS = "watched:\n  libffi:\n    pins: [mobile.libffi]\n    licenses: [libffi-mobile]\n    verified:\n      docs/versions.md: {}\nunwatched: {}\n"
+
+  def command(folder, report: [{ "name" => "libffi", "status" => "newer", "newer" => "3.8.1" }], moved: true, caller: false, good: [NEW])
+    tools = checkout(folder, "tools", "inputs/upstreams.yml" => UPSTREAMS, "inputs/sources.yml" => sources(OLD, "aa"),
+      "inputs/licenses.yml" => licenses("3.5.2"), "docs/versions.md" => "3.5.2\n")
+    root = caller ? checkout(folder, "caller", "inputs/sources.yml" => sources(OLD, "aa"), "inputs/licenses.yml" => licenses("3.5.2")) : tools
+    if moved
+      File.write(File.join(root, "inputs/sources.yml"), sources(NEW, "bb"))
+      File.write(File.join(root, "inputs/licenses.yml"), licenses("3.8.1"))
+    end
+    File.write(File.join(folder, "report.json"), JSON.generate(report))
+    cache = Cache.new(*good)
+    err = StringIO.new
+    arguments = [File.join(folder, "report.json"), "libffi", *(["--caller", root] if caller)]
+    [PinCheck.main(arguments, tools:, err:, cache: -> (_folder) { cache }), err.string, cache.asked]
+  end
+
+  def test_the_command_passes_a_move_whose_files_match_and_says_nothing
+    Dir.mktmpdir do |folder|
+      assert_equal [0, "", [NEW]], command(folder)
+    end
+  end
+
+  def test_the_command_says_what_is_wrong_with_the_move_and_fails
+    Dir.mktmpdir do |folder|
+      status, err, = command(folder, good: [])
+
+      assert_equal 1, status
+      assert_match(/\Alibffi: #{Regexp.escape(NEW)} is not the file whose SHA-256 the pin records as bb/, err)
+    end
+  end
+
+  def test_the_command_fails_when_the_report_has_no_such_pin
+    Dir.mktmpdir do |folder|
+      status, err, = command(folder, report: [])
+
+      assert_equal [1, "#{File.join(folder, 'report.json')} has no libffi\n"], [status, err]
+    end
+  end
+
+  # The pins are read at HEAD, so a checkout that holds none has nothing
+  # to compare the move with.
+  def test_the_command_fails_in_a_checkout_that_has_no_commit_to_compare_with
+    Dir.mktmpdir do |folder|
+      FileUtils.mkdir_p(File.join(folder, "inputs"))
+      File.write(File.join(folder, "report.json"), JSON.generate([{ "name" => "libffi", "newer" => "3.8.1" }]))
+      File.write(File.join(folder, "inputs/upstreams.yml"), UPSTREAMS)
+      File.write(File.join(folder, "inputs/sources.yml"), sources(NEW, "bb"))
+      system("git", "-C", folder, "init", "--quiet", exception: true)
+      err = StringIO.new
+
+      status = PinCheck.main([File.join(folder, "report.json"), "libffi"], tools: folder, err:)
+
+      assert_equal 1, status
+      assert_match(%r{\Agit show HEAD:inputs/sources.yml failed: .*HEAD}, err.string)
+    end
+  end
+
+  # The files an upstream's entry lists as verified are build-tools' own,
+  # so a calling repository has none to read, and moves its pins without
+  # them.
+  def test_a_calling_repositorys_move_is_checked_without_the_files_only_build_tools_holds
+    Dir.mktmpdir do |folder|
+      assert_equal [0, "", [NEW]], command(folder, caller: true)
+    end
   end
 end
