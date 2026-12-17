@@ -90,7 +90,7 @@ msys2:
     sha256: 6a06d25ea320bb9626aec103f63383c975e12434b56f3846cc88f665a3cac431
   packages:
     # The day the package databases were read.
-    version: "2026-12-16"
+    version: "2026-12-17"
     x64-mingw-ucrt:
       msys/x86_64/make-4.4.1-3-x86_64.pkg.tar.zst: {sha256: af0bdba17f06fe037f0194069adaa31a8fe45f1a11381501896aea1fae37bd5d, signature: 7f53c96aeb1a29d9917e2b00e9f709fbdc5b0458e6535e88b1fed69365191265}
       msys/x86_64/m4-1.4.21-1-x86_64.pkg.tar.zst: {sha256: b561e8871c7599502d9fae7196ee965b3fed3d7af09154eb8d2f5e4d9e5e5106, signature: d38d5a7c83ef5a0ebe395bb9487e06d0067fc63f70921a23e25edfac7f34b972}
@@ -118,21 +118,21 @@ msys2:
       msys/x86_64/perl-5.44.0-1-x86_64.pkg.tar.zst: {sha256: ac867944ae3ba31d50893acf8e77d03584cd8756a61d89778b8c8db8835e420b, signature: c68b35d480794d2f474eaeb0e7fffb0169bdd6d85f702d054d8ecc613ac2a45e}
     aarch64-mingw-ucrt:
       msys/x86_64/make-4.4.1-3-x86_64.pkg.tar.zst: {sha256: af0bdba17f06fe037f0194069adaa31a8fe45f1a11381501896aea1fae37bd5d, signature: 7f53c96aeb1a29d9917e2b00e9f709fbdc5b0458e6535e88b1fed69365191265}
-      mingw/clangarm64/mingw-w64-clang-aarch64-clang-23.1.7-1-any.pkg.tar.zst: {sha256: 255ffbc027df26fcf1604e220e0fea05619f2649dcd90c0738c063393f217d9c, signature: 402235f61348c68694b707f891dffb685d5487f58ee7a757400125dba48e9839}
-      mingw/clangarm64/mingw-w64-clang-aarch64-clang-libs-23.1.7-1-any.pkg.tar.zst: {sha256: 04d831638db6d10d3f8b0d0edf38c16373a379c34a785a42cd2a6f7a03016d17, signature: 21deba7911a6290145c2696f6535797427eaa4c84d0c295abd8a4041bdb477d3}
-      mingw/clangarm64/mingw-w64-clang-aarch64-compiler-rt-23.1.7-1-any.pkg.tar.zst: {sha256: 254f8b8d1608b906bd55e5c810034801e13c077d502c293cd084c5ab9c688f5e, signature: eb75dac36a4e62d2914baf11db42e08efad8cd93eecbdd5be6b1c58b794587c2}
+      mingw/clangarm64/mingw-w64-clang-aarch64-clang-23.1.8-1-any.pkg.tar.zst: {sha256: e627f12ab4bae3e1d225442bdef0aea06c4570af460a12011a341d99b59708d0, signature: 62973cb2f619e5ddf46d02c703464d6b1abf7006e81be59c18823439f3da3539}
+      mingw/clangarm64/mingw-w64-clang-aarch64-clang-libs-23.1.8-1-any.pkg.tar.zst: {sha256: 78f1940a44a78f11743e57f8d7c3da2e546b2e7a7b72a9e26743d52fa0fc193a, signature: 4c752a8b10c85951ae93e1e506d3df2c4fb7733138ac36ad6cad9e761639ab1f}
+      mingw/clangarm64/mingw-w64-clang-aarch64-compiler-rt-23.1.8-1-any.pkg.tar.zst: {sha256: 8d596f455794dea85fc765e76a75c0f042ab357328132b0e62ac535667aebcec, signature: a56098e725424e026c76cedfd67374b475d8a0470c2ef24f35d6b9c746c549e1}
       mingw/clangarm64/mingw-w64-clang-aarch64-crt-14.0.0.r777.g38da246f8-2-any.pkg.tar.zst: {sha256: e091643f14148f3026722a6021309272552c7c7144b09e505cb2f46e74429936, signature: 943f2995d1309e433c2a381155b1de833c2bbfa2efbb25d2130324adf8a36135}
       mingw/clangarm64/mingw-w64-clang-aarch64-headers-14.0.0.r777.g38da246f8-2-any.pkg.tar.zst: {sha256: 7533c156d90fa5e97e8c75a5cd0e18c61086db27d65b9a6d5f174cfc2db8ea5f, signature: 8be425d8b9b8dffd4879fff90481479ee6eb1edf659e6aa86381a22ee1eff30a}
-      mingw/clangarm64/mingw-w64-clang-aarch64-libc++-23.1.7-1-any.pkg.tar.zst: {sha256: 6e5de83734dc33deb4c006708c9256dce24797192cc0f666a84428ebf43a863c, signature: 7f29119c08cb68f4036599d240de225a2aa14188b385988dac086085b3041a4b}
-      mingw/clangarm64/mingw-w64-clang-aarch64-libc++-runtime-23.1.7-1-any.pkg.tar.zst: {sha256: f45ee83d388c3246c2358924279696e1caf553b849a500c2aef6119c7a9b1317, signature: 2c2e87c2bebde94ea5ca2dbb20e6b4f4e802b9dbaf68b3d19fd85416ebe18977}
+      mingw/clangarm64/mingw-w64-clang-aarch64-libc++-23.1.8-1-any.pkg.tar.zst: {sha256: 2a22f69961ab9d8a4a8aede4830c5b34bb103dbf24b888fcfdc6aa39fd09cb0c, signature: fc73634ebc134f40fdd4632ba4539158998986b61ceafd61129f3979a320a5e8}
+      mingw/clangarm64/mingw-w64-clang-aarch64-libc++-runtime-23.1.8-1-any.pkg.tar.zst: {sha256: 93dea03dc2b424653b34462dea5039a5de011947cdf51fc51140aa9353f5cc5a, signature: 6d650454749996b7f033433d99c61d532a01d213c80c962d539df10a8e526d8c}
       mingw/clangarm64/mingw-w64-clang-aarch64-libffi-3.8.3-1-any.pkg.tar.zst: {sha256: 4bb625dee2d6eda22d95caaa3da3fe1c751438d1907625d27f4d6d948b60aa0a, signature: ec20d0955280e98cd87cfec0fa2e4f9c79901f5e73db53fbc899dc26c8d2bf1a}
       mingw/clangarm64/mingw-w64-clang-aarch64-libiconv-1.19.1-1-any.pkg.tar.zst: {sha256: 71091b7681d3e94820422793a8c23b612d52b1a858615d95acbb389cd3dd7206, signature: fde139f85c1a12164616c6ccf3a5ea69e01987db0a67fe32b83998684592cbf4}
-      mingw/clangarm64/mingw-w64-clang-aarch64-libunwind-23.1.7-1-any.pkg.tar.zst: {sha256: ebbd2b6b1bd848734aa23b1f44581930809277743fa24f593f987087225b700e, signature: 66bda96bb41b04cc67df0342f975e14046ef4f5e754db556f83d772e18ab48e5}
+      mingw/clangarm64/mingw-w64-clang-aarch64-libunwind-23.1.8-1-any.pkg.tar.zst: {sha256: 7ba9990ba962d3541c612bb9bbadabe6a50b6cdb127a3b6a25d632ec62e3d806, signature: cd488d81e13841aab3e972e1430cf0b92decde8e9dde7470bb02bf6540565300}
       mingw/clangarm64/mingw-w64-clang-aarch64-libwinpthread-14.0.0.r777.g38da246f8-2-any.pkg.tar.zst: {sha256: 97423652ed3f440931d49694c921672a1738deaeb27c14a534c2bef34941b464, signature: a5e8c0b4c4090c929e5bd39b2af907707c0e42d0302ac91763d7e8b73c63f58a}
       mingw/clangarm64/mingw-w64-clang-aarch64-libxml2-2.15.4-3-any.pkg.tar.zst: {sha256: e9834f865456b02022614f412c25aa998895ea241ff5977a609c260c5920fe94, signature: c40135c2f06d5f0fb2fcc4da3215393218de8ec3e54ca96b95c52f905c408107}
-      mingw/clangarm64/mingw-w64-clang-aarch64-lld-23.1.7-1-any.pkg.tar.zst: {sha256: b9166ad206f2073ddbe9ed59c1bc5159a9cbb2addf174b05afeeac776345ab1e, signature: ea5c0037cbaa2b7ed2118e0cb10f13543b1853d4b77a8f964cdba801e55fd023}
-      mingw/clangarm64/mingw-w64-clang-aarch64-llvm-libs-23.1.7-1-any.pkg.tar.zst: {sha256: 38803dfe4cd801c6ee98911bd0fa71a375ebe1e6a4cbbcce5703c1e7ec6e8b69, signature: f731e4824edf6a790325ab75b04d527f33e996fc04be3ff8c23a620d2a2d3210}
-      mingw/clangarm64/mingw-w64-clang-aarch64-llvm-tools-23.1.7-1-any.pkg.tar.zst: {sha256: b3df1d78146fae4b3722e80d5225072688dd90e65053d5e6e015580fced7362c, signature: 05f6b1c09ac909d303a52e8bb7c7f9b6939fefd98de177ea85ae2fd7ac2b810a}
+      mingw/clangarm64/mingw-w64-clang-aarch64-lld-23.1.8-1-any.pkg.tar.zst: {sha256: d77073955c3a3fa5b10fcbabf592382bc03acdcd35f2cbcd31a9c2431e9d30c2, signature: d765d4b80d993c826de963de0e3249a79ef027168cab63b878d27b879a516051}
+      mingw/clangarm64/mingw-w64-clang-aarch64-llvm-libs-23.1.8-1-any.pkg.tar.zst: {sha256: ffa9b56b544844038031c61c27e652ff24ab992c8a434f5088542cf3af528099, signature: 3663f1e385f52a14aa2013a4e9db081948e05cfdc4dc6eabe24eea908a00655e}
+      mingw/clangarm64/mingw-w64-clang-aarch64-llvm-tools-23.1.8-1-any.pkg.tar.zst: {sha256: a921df638b4630d59c8768214cfe15a0d0083f7ee5ba113db6bd5ad574c6a714, signature: 2cbbb85ff4abdc3b25f4494e61982e2677543f24ab51adb94e2a1dd2e4df1f8b}
       mingw/clangarm64/mingw-w64-clang-aarch64-pkgconf-1~3.0.11-2-any.pkg.tar.zst: {sha256: f57dea3be147cd34babc509e24afdddbac17f30081f327698e62e99f3a552036, signature: 6bf027249f06925a7aa9557323eb1e6a8f3fb0ecc522f40523d2356a94b71e8e}
       mingw/clangarm64/mingw-w64-clang-aarch64-winpthreads-14.0.0.r777.g38da246f8-2-any.pkg.tar.zst: {sha256: 8c340657ef527f8d50c80abeb98a9bbb6dde1a6cfa41ed158bd0e0b51363f4a0, signature: 9b23e0e34fe037f2ea163181a1c26fa62305b2d0e2dcbb5a6b9906e740c7a647}
       mingw/clangarm64/mingw-w64-clang-aarch64-zlib-1.4-3-any.pkg.tar.zst: {sha256: 8f4ec871cfa7d479916c66345fc661600ddace5d69933b615520b2b13e26bd25, signature: c361ace9302a4a82e9e1b25283f0a3067a2743682927d04638baf39b6aa1f913}

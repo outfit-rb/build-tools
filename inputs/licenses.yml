@@ -1260,11 +1260,11 @@ components:
   # NCSA or MIT. The evidence is the folder of LLVM's source that MSYS2
   # built them in.
   - id: llvm-cxx-runtime-msys2-dll
-    name: LLVM's C++ runtime (libc++.dll and libunwind.dll), from MSYS2's libc++ 23.1.7-1
-    version: 23.1.7
+    name: LLVM's C++ runtime (libc++.dll and libunwind.dll), from MSYS2's libc++ 23.1.8-1
+    version: 23.1.8
     license: Apache-2.0 WITH LLVM-exception
     kind: shared_library
-    download: https://repo.msys2.org/mingw/sources/mingw-w64-libc++-23.1.7-1.src.tar.zst
+    download: https://repo.msys2.org/mingw/sources/mingw-w64-libc++-23.1.8-1.src.tar.zst
     notice: [llvm, msys2]
     ships: shared libraries in bin/, for gems' C++ extensions compiled with clang++
     platforms: [aarch64-mingw-ucrt]
@@ -1272,7 +1272,7 @@ components:
     binaries: ["{prefix}bin/{libc++,libunwind}.dll"]
     embedded:
       - files: ["{prefix}bin/{libc++,libunwind}.dll"]
-        evidence: llvm-project-23.1.7.src/
+        evidence: llvm-project-23.1.8.src/
 
 # The text of each license and exception the components above, their
 # legal parts, and the gems a ruby holds are under, by identifier: the
