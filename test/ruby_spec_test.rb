@@ -144,12 +144,12 @@ class RubySpecTest < Minitest::Test
   # the archive the build left in tmp/ruby.
   def test_the_ruby_under_test_is_the_default_or_the_opt_in_ruby_from_its_archive
     Dir.mktmpdir do |root|
-      sources = { "ruby" => { "version" => "4.1.0" } }
+      sources = { "ruby" => { "version" => "4.0.0" } }
       %w[x86_64_linux x86_64_linux_optin].each do |word|
         FileUtils.mkdir_p(File.join(root, "pack", "ruby-#{word}", "bin"))
         File.write(File.join(root, "pack", "ruby-#{word}", "bin", "ruby"), word)
         FileUtils.mkdir_p(File.join(root, "tmp", "ruby"))
-        Outfit::Archive.pack(File.join(root, "pack", "ruby-#{word}"), to: File.join(root, "tmp", "ruby", "ruby-4.1.0.#{word}.tar.gz"))
+        Outfit::Archive.pack(File.join(root, "pack", "ruby-#{word}"), to: File.join(root, "tmp", "ruby", "ruby-4.0.0.#{word}.tar.gz"))
       end
 
       default = RubySpec.program("x86_64-linux", sources, root:, work: File.join(root, "work"))
@@ -163,11 +163,11 @@ class RubySpecTest < Minitest::Test
   # check unpacks it.
   def test_the_program_of_a_windows_ruby_is_ruby_exe
     Dir.mktmpdir do |root|
-      sources = { "ruby" => { "version" => "4.1.0" } }
+      sources = { "ruby" => { "version" => "4.0.0" } }
       FileUtils.mkdir_p(File.join(root, "pack", "ruby-x86_64_windows", "bin"))
       File.write(File.join(root, "pack", "ruby-x86_64_windows", "bin", "ruby.exe"), "x86_64_windows")
       FileUtils.mkdir_p(File.join(root, "tmp", "ruby"))
-      Outfit::Archive.pack(File.join(root, "pack", "ruby-x86_64_windows"), to: File.join(root, "tmp", "ruby", "ruby-4.1.0.x86_64_windows.tar.gz"))
+      Outfit::Archive.pack(File.join(root, "pack", "ruby-x86_64_windows"), to: File.join(root, "tmp", "ruby", "ruby-4.0.0.x86_64_windows.tar.gz"))
 
       program = RubySpec.program("x64-mingw-ucrt", sources, root:, work: File.join(root, "work"))
 
@@ -197,12 +197,12 @@ class RubySpecTest < Minitest::Test
         true
       end
 
-      results = RubySpec.run("x86_64-linux", root:, work: File.join(root, "work"), downloads: Tarballs.new(File.join(root, "ruby-4.1.0.tar.gz")), launch:)
+      results = RubySpec.run("x86_64-linux", root:, work: File.join(root, "work"), downloads: Tarballs.new(File.join(root, "ruby-4.0.0.tar.gz")), launch:)
 
       assert_equal RubySpec::DIRECTORIES, results.map(&:directory)
       assert_equal RubySpec::DIRECTORIES, launches.map { |each| each.fetch(:env).fetch("SPEC_TEMP_DIR").split(%r{[/\\]}).last }
       assert_equal [File.join(root, "work", "ruby", "ruby-x86_64_linux", "bin", "ruby")], launches.map { |each| each.fetch(:ruby) }.uniq
-      assert_equal [File.join(root, "work", "source", "ruby-4.1.0", "spec", "ruby")], launches.map { |each| each.fetch(:chdir) }.uniq
+      assert_equal [File.join(root, "work", "source", "ruby-4.0.0", "spec", "ruby")], launches.map { |each| each.fetch(:chdir) }.uniq
       assert_equal [[%w[default.mspec], %w[README]]], launches.map { |each| each.values_at(:specs, :mspec) }.uniq
       assert_equal ([34] * 5) + [0], results.map(&:examples)
       assert_equal ["optional: MSpec's run"], results.last.failed
@@ -240,14 +240,14 @@ class RubySpecTest < Minitest::Test
       File.join(root, "pack", "ruby-x86_64_linux", "bin"),
       File.join(root, "tmp", "ruby"),
       File.join(root, "inputs"),
-      File.join(root, "pack", "ruby-4.1.0", "spec", "ruby"),
-      File.join(root, "pack", "ruby-4.1.0", "spec", "mspec"),
+      File.join(root, "pack", "ruby-4.0.0", "spec", "ruby"),
+      File.join(root, "pack", "ruby-4.0.0", "spec", "mspec"),
 ])
     File.write(File.join(root, "pack", "ruby-x86_64_linux", "bin", "ruby"), "")
-    File.write(File.join(root, "pack", "ruby-4.1.0", "spec", "ruby", "default.mspec"), "")
-    File.write(File.join(root, "pack", "ruby-4.1.0", "spec", "mspec", "README"), "")
-    Outfit::Archive.pack(File.join(root, "pack", "ruby-x86_64_linux"), to: File.join(root, "tmp", "ruby", "ruby-4.1.0.x86_64_linux.tar.gz"))
-    Outfit::Archive.pack(File.join(root, "pack", "ruby-4.1.0"), to: File.join(root, "ruby-4.1.0.tar.gz"))
-    File.write(File.join(root, "inputs", "sources.yml"), "ruby:\n  version: 4.1.0\n  url: https://example.test/ruby-4.1.0.tar.gz\n  sha256: #{'a' * 64}\n")
+    File.write(File.join(root, "pack", "ruby-4.0.0", "spec", "ruby", "default.mspec"), "")
+    File.write(File.join(root, "pack", "ruby-4.0.0", "spec", "mspec", "README"), "")
+    Outfit::Archive.pack(File.join(root, "pack", "ruby-x86_64_linux"), to: File.join(root, "tmp", "ruby", "ruby-4.0.0.x86_64_linux.tar.gz"))
+    Outfit::Archive.pack(File.join(root, "pack", "ruby-4.0.0"), to: File.join(root, "ruby-4.0.0.tar.gz"))
+    File.write(File.join(root, "inputs", "sources.yml"), "ruby:\n  version: 4.0.0\n  url: https://example.test/ruby-4.0.0.tar.gz\n  sha256: #{'a' * 64}\n")
   end
 end

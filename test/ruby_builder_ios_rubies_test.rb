@@ -8,7 +8,7 @@ require_relative "../tasks/ruby_builder"
 # key reads, and what a later build gets back, with no compiler.
 class RubyBuilderIOSRubiesTest < Minitest::Test
   SOURCES = {
-    "ruby" => { "version" => "4.1.0", "sha256" => "a" * 64 },
+    "ruby" => { "version" => "4.0.0", "sha256" => "a" * 64 },
     "mobile" => {
       "openssl" => { "version" => "3.0.1" },
       "libyaml" => { "version" => "0.1.1" },
@@ -51,7 +51,7 @@ class RubyBuilderIOSRubiesTest < Minitest::Test
   def test_the_key_follows_the_pins_the_ruby_is_built_from
     key = builder.ruby_key.digest
 
-    refute_equal(key, builder(moved(%w[ruby version], "4.1.1")).ruby_key.digest)
+    refute_equal(key, builder(moved(%w[ruby version], "4.0.1")).ruby_key.digest)
     refute_equal(key, builder(moved(%w[ruby sha256], "b" * 64)).ruby_key.digest)
     refute_equal(key, builder(moved(%w[mobile openssl version], "3.0.2")).ruby_key.digest)
     refute_equal(key, builder(moved(%w[mobile libyaml version], "0.1.2")).ruby_key.digest)

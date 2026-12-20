@@ -60,7 +60,7 @@ module ReleaseName
   end
 
   # The version of Ruby that every ruby is built from, in ruby-build's
-  # words (4.1.0, 4.1.0-preview1, 4.1.0-dev for Ruby's master), as
+  # words (4.0.0, 4.0.0-preview1, 4.0.0-dev for Ruby's master), as
   # +sources+, the pins of inputs/sources.yml, give it.
   def self.ruby_version(sources)
     sources.fetch("ruby").fetch("version")

@@ -88,7 +88,7 @@ class ReleaseDocs
       end
     end
 
-    # The ruby's RUBY_VERSION: 4.1.0 for 4.1.0preview2.
+    # The ruby's RUBY_VERSION: 4.0.0 for 4.0.0preview2.
     def version = description[/\Aruby (\d+\.\d+\.\d+)/, 1]
   end
 

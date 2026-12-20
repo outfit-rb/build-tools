@@ -14,13 +14,13 @@ class RubySpecCApiTest < Minitest::Test
       compiled = []
       now = Time.at(2_000_000_000)
 
-      RubySpec::Phone::CApi.new(spec, version: "4.1.0", extension: "so").compile(now:) do |source, output|
+      RubySpec::Phone::CApi.new(spec, version: "4.0.0", extension: "so").compile(now:) do |source, output|
         compiled << [File.basename(source), output.delete_prefix("#{spec}/")]
         File.write(output, "")
       end
 
-      assert_equal [%w[array_spec.c ruby/ext/ruby/4.1.0/array_spec.so], %w[string_spec.c ruby/ext/ruby/4.1.0/string_spec.so]], compiled
-      assert_equal now, File.mtime(File.join(spec, "ruby", "ext", "ruby", "4.1.0", "array_spec.so"))
+      assert_equal [%w[array_spec.c ruby/ext/ruby/4.0.0/array_spec.so], %w[string_spec.c ruby/ext/ruby/4.0.0/string_spec.so]], compiled
+      assert_equal now, File.mtime(File.join(spec, "ruby", "ext", "ruby", "4.0.0", "array_spec.so"))
     end
   end
 end

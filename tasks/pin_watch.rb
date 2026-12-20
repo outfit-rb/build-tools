@@ -702,7 +702,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
   end
 
   # A prerelease counts only toward the release it previews, so a pin of
-  # Ruby 4.1.0's preview never moves to a preview of 4.2.0.
+  # Ruby 3.4.0's preview never moves to a preview of 3.5.0.
   private def newer?(version, current)
     candidate = gem_version(version)
     pinned = gem_version(current)

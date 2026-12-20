@@ -125,7 +125,7 @@ class SetupTest < Minitest::Test
   end
 
   def test_a_command_that_writes_several_lines_is_announced_once_before_the_first
-    recorder = Recorder.new(output: { MISSING => ["ruby 4.1.0 (missing)\n"], MISE_INSTALL => ["installing a\n", "installing b\n"] })
+    recorder = Recorder.new(output: { MISSING => ["ruby 4.0.0 (missing)\n"], MISE_INSTALL => ["installing a\n", "installing b\n"] })
 
     assert_equal 0, run_setup(runner: recorder)
     assert_equal "+ mise install\ninstalling a\ninstalling b\n", @out.string

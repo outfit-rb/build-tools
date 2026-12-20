@@ -11,8 +11,8 @@ require_relative "../tasks/release_files"
 # or a stray file, stops the release.
 class ReleaseFilesTest < Minitest::Test
   EXPECTED = {
-    "ios" => %w[ruby-4.1.0.ios.tar.gz],
-    "arm64-darwin" => %w[ruby-4.1.0.macos.spdx.json ruby-4.1.0.macos.tar.gz],
+    "ios" => %w[ruby-4.0.0.ios.tar.gz],
+    "arm64-darwin" => %w[ruby-4.0.0.macos.spdx.json ruby-4.0.0.macos.tar.gz],
   }.freeze
   FILES = EXPECTED.values.flatten.freeze
 
@@ -23,8 +23,8 @@ class ReleaseFilesTest < Minitest::Test
   end
 
   def test_names_each_file_missing_and_each_file_left_over
-    in_folder("ruby-4.1.0.macos.tar.gz", "ruby-4.1.0.macos.tar.gz.key.json", "ruby-4.1.0.ios.tar.gz") do |folder|
-      assert_equal ["missing: ruby-4.1.0.macos.spdx.json", "not a release file: ruby-4.1.0.macos.tar.gz.key.json"],
+    in_folder("ruby-4.0.0.macos.tar.gz", "ruby-4.0.0.macos.tar.gz.key.json", "ruby-4.0.0.ios.tar.gz") do |folder|
+      assert_equal ["missing: ruby-4.0.0.macos.spdx.json", "not a release file: ruby-4.0.0.macos.tar.gz.key.json"],
         ReleaseFiles.problems(folder, EXPECTED)
     end
   end
@@ -49,8 +49,8 @@ class ReleaseFilesTest < Minitest::Test
   end
 
   def test_each_platform_left_out_in_part_is_missing_its_files
-    in_folder("ruby-4.1.0.macos.tar.gz", "ruby-4.1.0.macos.tar.gz.key.json") do |folder|
-      assert_equal ["missing: ruby-4.1.0.macos.spdx.json", "not a release file: ruby-4.1.0.macos.tar.gz.key.json"],
+    in_folder("ruby-4.0.0.macos.tar.gz", "ruby-4.0.0.macos.tar.gz.key.json") do |folder|
+      assert_equal ["missing: ruby-4.0.0.macos.spdx.json", "not a release file: ruby-4.0.0.macos.tar.gz.key.json"],
         ReleaseFiles.problems(folder, EXPECTED, each: true)
       assert_empty ReleaseFiles.held(folder, EXPECTED)
     end
@@ -94,14 +94,14 @@ class ReleaseFilesTest < Minitest::Test
   end
 
   def test_the_command_fails_with_each_problem
-    in_folder("ruby-4.1.0.ios.tar.gz") do |folder|
+    in_folder("ruby-4.0.0.ios.tar.gz") do |folder|
       err = StringIO.new
 
       assert_equal 1, ReleaseFiles.main([folder], expected: EXPECTED, out: StringIO.new, err:)
       assert_equal <<~TEXT, err.string
         #{folder} doesn't hold the files a release publishes:
-          missing: ruby-4.1.0.macos.spdx.json
-          missing: ruby-4.1.0.macos.tar.gz
+          missing: ruby-4.0.0.macos.spdx.json
+          missing: ruby-4.0.0.macos.tar.gz
       TEXT
     end
   end

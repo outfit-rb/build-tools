@@ -107,7 +107,7 @@ class RubySnapshotTest < Minitest::Test
   end
 
   def test_pins_that_are_not_a_version_a_url_and_a_sha256_in_turn_fail
-    pins = "ruby:\n  url: https://example.com/ruby.tar.gz\n  version: 4.1.0\n  sha256: #{'a' * 64}\n"
+    pins = "ruby:\n  url: https://example.com/ruby.tar.gz\n  version: 4.0.0\n  sha256: #{'a' * 64}\n"
 
     error = assert_raises(RubySnapshot::Error) { snapshot.pin(pins) }
     assert_equal "inputs/sources.yml gives no version, url, and sha256 in turn for ruby", error.message

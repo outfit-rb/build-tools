@@ -190,7 +190,7 @@ class RubyBuilder
     end
 
     # The bundle version of Ruby's framework: the version of the Ruby it
-    # is, by its pin's numbers, such as 4.1.0 for 4.1.0-dev, as
+    # is, by its pin's numbers, such as 4.0.0 for 4.0.0-dev, as
     # CFBundleVersion takes them. Never Outfit's version, which nothing a
     # ruby holds names, so that every release whose ruby is built from
     # the same files publishes it unchanged.

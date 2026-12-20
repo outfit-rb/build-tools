@@ -19,7 +19,7 @@ class RubySpecSimulatorTest < Minitest::Test
 
   DEVICE_TYPES = { "devicetypes" => [{ "name" => "iPhone 17", "identifier" => "iPhone-17" }] }.freeze
 
-  SLICE_LIBRARY = "4.1.0/arm64-darwin"
+  SLICE_LIBRARY = "4.0.0/arm64-darwin"
 
   def setup
     @root = Dir.mktmpdir
@@ -32,14 +32,14 @@ class RubySpecSimulatorTest < Minitest::Test
       "OutfittedRuby.framework/OutfittedRuby" => "ruby",
       "OutfittedRuby.framework/Headers/ruby.h" => "",
       "lib/ruby/#{SLICE_LIBRARY}/openssl.bundle" => "openssl",
-      "lib/ruby/gems/4.1.0/gems/json-2.0/lib/json/ext/parser.bundle" => "parser",
-      "lib/ruby/gems/4.1.0/extensions/arm64-darwin/4.1.0/json-2.0/json/ext/parser.bundle" => "parser",
-      "include/ruby-4.1.0/ruby.h" => "",
+      "lib/ruby/gems/4.0.0/gems/json-2.0/lib/json/ext/parser.bundle" => "parser",
+      "lib/ruby/gems/4.0.0/extensions/arm64-darwin/4.0.0/json-2.0/json/ext/parser.bundle" => "parser",
+      "include/ruby-4.0.0/ruby.h" => "",
       "libexec/cert.pem" => "",
       "outfit.links" => "OutfittedRuby\tlib/libruby.dylib\n" \
         "outfittedrubyext.openssl.bundle\tlib/ruby/#{SLICE_LIBRARY}/openssl.bundle\n" \
-        "outfittedrubyext.json.ext.parser.bundle\tlib/ruby/gems/4.1.0/gems/json-2.0/lib/json/ext/parser.bundle\n" \
-        "outfittedrubyext.json.ext.parser.bundle\tlib/ruby/gems/4.1.0/extensions/arm64-darwin/4.1.0/json-2.0/json/ext/parser.bundle\n",
+        "outfittedrubyext.json.ext.parser.bundle\tlib/ruby/gems/4.0.0/gems/json-2.0/lib/json/ext/parser.bundle\n" \
+        "outfittedrubyext.json.ext.parser.bundle\tlib/ruby/gems/4.0.0/extensions/arm64-darwin/4.0.0/json-2.0/json/ext/parser.bundle\n",
     }.each { |path, text| write(File.join(slice, path), text) }
     @specs = File.join(@root, "specs")
     write(File.join(@specs, "ruby", "optional", "capi", "ext", "array_spec.c"), "")
@@ -75,7 +75,7 @@ class RubySpecSimulatorTest < Minitest::Test
 
   def opened(shell = self.shell, **)
     device = simulator(shell, **)
-    device.open(@ruby, @specs, version: "4.1.0")
+    device.open(@ruby, @specs, version: "4.0.0")
     device
   end
 
@@ -95,8 +95,8 @@ class RubySpecSimulatorTest < Minitest::Test
     assert_equal "../../../../Frameworks/outfittedrubyext.openssl.bundle.framework/outfittedrubyext.openssl.bundle",
       File.readlink(File.join(app, "lib", "ruby", SLICE_LIBRARY, "openssl.bundle"))
     parser = "outfittedrubyext.json.ext.parser.bundle.framework/outfittedrubyext.json.ext.parser.bundle"
-    assert(%w[gems/json-2.0/lib/json/ext extensions/arm64-darwin/4.1.0/json-2.0/json/ext].all? do |folder|
-      File.readlink(File.join(app, "lib", "ruby", "gems", "4.1.0", folder, "parser.bundle")).end_with?("Frameworks/#{parser}")
+    assert(%w[gems/json-2.0/lib/json/ext extensions/arm64-darwin/4.0.0/json-2.0/json/ext].all? do |folder|
+      File.readlink(File.join(app, "lib", "ruby", "gems", "4.0.0", folder, "parser.bundle")).end_with?("Frameworks/#{parser}")
     end)
     assert_equal "../Frameworks/OutfittedRuby.framework/OutfittedRuby", File.readlink(File.join(app, "lib", "libruby.dylib"))
     assert File.file?(File.join(app, "libexec", "cert.pem"))
@@ -170,7 +170,7 @@ class RubySpecSimulatorTest < Minitest::Test
   def test_closing_a_simulator_that_didnt_boot_deletes_it_with_nothing_answering_to_stop
     shell = self.shell(answers: { %w[xcrun simctl boot] => ShellRecorder::Exits.new(1) })
     device = simulator(shell)
-    assert_raises(RubySpec::Phone::Shell::Failure) { device.open(@ruby, @specs, version: "4.1.0") }
+    assert_raises(RubySpec::Phone::Shell::Failure) { device.open(@ruby, @specs, version: "4.0.0") }
 
     device.close
 
@@ -185,7 +185,7 @@ class RubySpecSimulatorTest < Minitest::Test
     assert File.file?(File.join(@data, "spec", "mspec", "bin", "mspec-run"))
     assert_equal File.join(@data, "spec", "ruby"), device.specs
     compile = shell.commands.find { |command| command.include?("-dynamiclib") && command.include?(File.join(@data, "spec", "ruby", "optional", "capi", "ext", "array_spec.c")) }
-    assert_equal ["-o", File.join(@data, "spec", "ruby", "ext", "ruby", "4.1.0", "array_spec.bundle")], compile.last(2)
+    assert_equal ["-o", File.join(@data, "spec", "ruby", "ext", "ruby", "4.0.0", "array_spec.bundle")], compile.last(2)
     assert_includes compile, "-F#{File.join(@bundle, 'Frameworks')}"
     assert_equal [File.join(@data, "ios.mspec")], device.configuration
     assert File.file?(device.configuration.first)
@@ -319,7 +319,7 @@ class RubySpecSimulatorTest < Minitest::Test
   end
 
   def test_a_runtime_xcode_lacks_fails_with_the_runtimes_it_has
-    error = assert_raises(RubySpec::Phone::Shell::Failure) { simulator(shell, runtime: "27.0").open(@ruby, @specs, version: "4.1.0") }
+    error = assert_raises(RubySpec::Phone::Shell::Failure) { simulator(shell, runtime: "27.0").open(@ruby, @specs, version: "4.0.0") }
 
     assert_equal "Xcode has no iOS 27.0 Simulator runtime; it has iOS 24.1, iOS 24.5", error.message
   end
@@ -330,7 +330,7 @@ class RubySpecSimulatorTest < Minitest::Test
       %w[xcrun simctl list devicetypes] => JSON.generate({ "devicetypes" => [] }),
     })
 
-    error = assert_raises(RubySpec::Phone::Shell::Failure) { simulator(shell).open(@ruby, @specs, version: "4.1.0") }
+    error = assert_raises(RubySpec::Phone::Shell::Failure) { simulator(shell).open(@ruby, @specs, version: "4.0.0") }
 
     assert_equal "Xcode simulates no iPhone 17", error.message
   end

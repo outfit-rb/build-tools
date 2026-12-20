@@ -1002,10 +1002,13 @@ class PinMoveTest < Minitest::Test
   # that version for another purpose, by chance (rubies.md's table of
   # zlib's newest release, when zlib's pin moved to it), failed the move's
   # proof, with no person there to list it. So those files are listed,
-  # and this holds the version that failed.
+  # and this holds the versions that failed: zlib's 1.4, and Ruby's
+  # 4.1.0, which tests and examples were written with before the pin
+  # reached it.
   def test_a_pin_may_move_to_a_version_the_checkout_names_for_itself
     entries = YAML.safe_load_file(File.join(ROOT, "inputs/upstreams.yml")).fetch("watched")
     assert_empty named_where_a_move_leaves_it("zlib", entries.fetch("zlib"), "1.4")
+    assert_empty named_where_a_move_leaves_it("ruby", entries.fetch("ruby"), "4.1.0")
   end
 
   # A line names a version only where the whole of it stands, not where

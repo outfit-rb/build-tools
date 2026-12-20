@@ -9,7 +9,7 @@ require_relative "../tasks/ruby_archive"
 # what a kept Ruby gives back, with no compiler.
 class RubyBuilderBuiltRubyTest < Minitest::Test
   SOURCES = {
-    "ruby" => { "version" => "4.1.0", "sha256" => "a" * 64 },
+    "ruby" => { "version" => "4.0.0", "sha256" => "a" * 64 },
     "musl-ruby" => { "openssl" => { "version" => "1.1.1" } },
     "libxcrypt" => { "version" => "1.2.3" },
     "gmp" => { "version" => "1.0.0" },
@@ -73,7 +73,7 @@ class RubyBuilderBuiltRubyTest < Minitest::Test
   def test_the_key_follows_the_pins_the_ruby_is_built_from
     key = builder.ruby_key.digest
 
-    refute_equal(key, builder(moved(%w[ruby version], "4.1.1")).ruby_key.digest)
+    refute_equal(key, builder(moved(%w[ruby version], "4.0.1")).ruby_key.digest)
     refute_equal(key, builder(moved(%w[musl-ruby openssl version], "1.1.2")).ruby_key.digest)
     opt_in = builder(opt_in: true).ruby_key.digest
     refute_equal(key, opt_in)

@@ -349,7 +349,7 @@ class RubyBuilderTest < Minitest::Test
         File.write(File.join(tree, name), text)
       end
       File.symlink("ruby", File.join(tree, "bin", "ruby-link"))
-      archive = File.join(directory, "ruby-4.1.0.macos.tar.gz")
+      archive = File.join(directory, "ruby-4.0.1.macos.tar.gz")
       capture_io { ReleaseArchive.pack(tree, archive, top: "ruby-macos") }
       default = Struct.new(:call, :top).new(archive, "ruby-macos")
       stage = File.join(directory, "optin", "stage", "ruby-macos_optin")
@@ -386,7 +386,7 @@ class RubyBuilderTest < Minitest::Test
       refute_path_exists File.join(tree, "lib/ruby/4.0.0/new/icon.png")
       assert_equal "#{RubyBuilder::LEFT_OUT}lib/new/icon.png\tlib/ruby/4.0.0/new/icon.png\n", File.read(File.join(tree, LicenseAudit::LEFT_OUT))
 
-      archive = File.join(directory, "ruby-4.1.0.x86_64_linux.tar.gz")
+      archive = File.join(directory, "ruby-4.0.1.x86_64_linux.tar.gz")
       capture_io { ReleaseArchive.pack(tree, archive, top: builder.top) }
       builder.define_singleton_method(:call) { archive }
       stage = File.join(directory, "optin", "stage", "ruby-x86_64_linux_optin")
@@ -1259,7 +1259,7 @@ class RubyBuilderTest < Minitest::Test
       @glibc = glibc
       @sources = { "glibc" => { "version" => "2.28-1" } }
       @ran = []
-      @relinked = "ruby 4.1.0"
+      @relinked = "ruby 4.0.1"
     end
 
     def opt_in? = @opt_in
@@ -1272,7 +1272,7 @@ class RubyBuilderTest < Minitest::Test
     def capture(*command)
       case command
       in [%r{bin/ruby\z}, "-e", /RbConfig/] then "-L. -L/build/stage/lib -static-libgcc -Wl,-z,now -Wl,--no-as-needed\n-lrt -lrt -ldl -lm\n"
-      in [%r{bin/ruby\z}, "-e", "print RUBY_DESCRIPTION"] then "ruby 4.1.0"
+      in [%r{bin/ruby\z}, "-e", "print RUBY_DESCRIPTION"] then "ruby 4.0.1"
       in [/ruby-relinked\z/, "-e", "print RUBY_DESCRIPTION"] then relinked
       in ["rpm", "-q", "--queryformat", "%{VERSION}-%{RELEASE}", "glibc-devel"] then "#{@glibc}\n"
       end
@@ -1323,7 +1323,7 @@ class RubyBuilderTest < Minitest::Test
       assert_equal [["gcc", *relink.flags, *relink.objects, *relink.libraries, "-o", "bin/ruby-relinked", { chdir: stage }]], computer.ran
       computer.relinked = "ruby 4.0.0"
       error = assert_raises(RuntimeError) { recipe.relink(stage) }
-      assert_includes error.message, "printed \"ruby 4.0.0\", not \"ruby 4.1.0\""
+      assert_includes error.message, "printed \"ruby 4.0.0\", not \"ruby 4.0.1\""
     end
   end
 
@@ -1397,9 +1397,9 @@ class RubyBuilderTest < Minitest::Test
 
       FileUtils.mkdir_p(File.join(stage, "OutfittedRuby.xcframework", "ios-arm64", "OutfittedRuby.framework"))
       File.binwrite(File.join(stage, "lib", "libruby.so.4.1.0"), "ruby 4.1.0preview1 (2026-10-11 master 2d08b5f42f) [arm64-darwin]\0")
-      File.binwrite(File.join(stage, "OutfittedRuby.xcframework", "ios-arm64", "OutfittedRuby.framework", "OutfittedRuby"), "ruby 4.1.0 (2026-12-25 revision 0123456789) [arm64-darwin]\0")
+      File.binwrite(File.join(stage, "OutfittedRuby.xcframework", "ios-arm64", "OutfittedRuby.framework", "OutfittedRuby"), "ruby 4.0.1 (2026-12-25 revision 0123456789) [arm64-darwin]\0")
       error = assert_raises(RuntimeError) { RubyBuilder::RubyDescription.read(stage) }
-      assert_equal "#{stage} holds Rubies that describe themselves differently: ruby 4.1.0 (2026-12-25 revision 0123456789); " \
+      assert_equal "#{stage} holds Rubies that describe themselves differently: ruby 4.0.1 (2026-12-25 revision 0123456789); " \
         "ruby 4.1.0preview1 (2026-10-11 master 2d08b5f42f)", error.message
     end
   end

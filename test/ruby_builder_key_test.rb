@@ -7,7 +7,7 @@ require_relative "../tasks/ruby_builder"
 # of what it is built from, and the decision it makes, with no build.
 class RubyBuilderKeyTest < Minitest::Test
   FILES = {
-    "inputs/sources.yml" => "ruby: 4.1.0\n",
+    "inputs/sources.yml" => "ruby: 4.0.0\n",
     "inputs/licenses.yml" => "components: []\n",
     "tasks/ruby_builder.rb" => "# builder\n",
     "tasks/ruby_builder/linux.rb" => "# linux\n",
@@ -54,7 +54,7 @@ class RubyBuilderKeyTest < Minitest::Test
 
   def test_a_changed_pin_changes_the_key_and_names_the_pins
     recorded = key.to_json
-    write("inputs/sources.yml", "ruby: 4.1.1\n")
+    write("inputs/sources.yml", "ruby: 4.0.1\n")
 
     assert_equal("its pins changed since it was built", key.mismatch(recorded))
   end
@@ -124,7 +124,7 @@ class RubyBuilderKeyTest < Minitest::Test
 
   def test_several_changes_are_all_named
     recorded = key.to_json
-    write("inputs/sources.yml", "ruby: 4.1.1\n")
+    write("inputs/sources.yml", "ruby: 4.0.1\n")
     write("tasks/ruby_builder.rb", "# builder 2\n")
 
     assert_equal("its pins and build tasks changed since it was built", key.mismatch(recorded))
@@ -146,7 +146,7 @@ class RubyBuilderKeyTest < Minitest::Test
   def test_a_runtime_built_from_other_inputs_is_built_again_and_says_why
     builder = self.builder
     leave_runtime(builder, key)
-    write("inputs/sources.yml", "ruby: 4.1.1\n")
+    write("inputs/sources.yml", "ruby: 4.0.1\n")
 
     assert_equal("its pins changed since it was built", builder.rebuild_reason(key))
   end
@@ -176,15 +176,15 @@ class RubyBuilderKeyTest < Minitest::Test
       RubyBuilder::Key.new(root: @root, describing: "x86_64-linux on x86_64-linux", toolchain: {},
         inputs: { "recipe" => %w[tasks/ruby_builder/linux.rb] }, left_out: {}, values: { "pins" => pins })
     end
-    recorded = narrow.call({ "ruby" => "4.1.0" }).to_json
+    recorded = narrow.call({ "ruby" => "4.0.0" }).to_json
     write("inputs/licenses.yml", "components: [two]\n")
     write("tasks/ruby_builder.rb", "# builder, changed\n")
 
-    assert_nil(narrow.call({ "ruby" => "4.1.0" }).mismatch(recorded))
-    assert_equal("its pins changed since it was built", narrow.call({ "ruby" => "4.1.1" }).mismatch(recorded))
+    assert_nil(narrow.call({ "ruby" => "4.0.0" }).mismatch(recorded))
+    assert_equal("its pins changed since it was built", narrow.call({ "ruby" => "4.0.1" }).mismatch(recorded))
     write("tasks/ruby_builder/linux.rb", "# linux, changed\n")
 
-    assert_equal("its recipe changed since it was built", narrow.call({ "ruby" => "4.1.0" }).mismatch(recorded))
+    assert_equal("its recipe changed since it was built", narrow.call({ "ruby" => "4.0.0" }).mismatch(recorded))
   end
 
   def test_a_value_may_not_take_the_name_of_another_input

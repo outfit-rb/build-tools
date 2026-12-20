@@ -13,7 +13,7 @@ module RubySpec
     # each file a newer time than every one of those.
     class CApi
       # +spec+ is the folder that holds ruby/spec as ruby/, for Ruby
-      # +version+ (RUBY_VERSION, such as 4.1.0), whose extensions end in
+      # +version+ (RUBY_VERSION, such as 4.0.0), whose extensions end in
       # +extension+ (RbConfig's DLEXT).
       def initialize(spec, version:, extension:)
         @spec = spec

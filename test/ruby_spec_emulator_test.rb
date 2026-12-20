@@ -51,15 +51,15 @@ class RubySpecEmulatorTest < Minitest::Test
 
   LINKS = "arm64-v8a\tlibruby.so\tlib/libruby.so\n" \
     "x86_64\tlibruby.so\tlib/libruby.so\n" \
-    "x86_64\tliboutfittedrubyext.4.1.0+8.x86_64-linux-android.openssl.so\tlib/ruby/4.1.0+8/x86_64-linux-android/openssl.so\n"
+    "x86_64\tliboutfittedrubyext.4.1.0+8.x86_64-linux-android.openssl.so\tlib/ruby/4.0.0+8/x86_64-linux-android/openssl.so\n"
 
   def setup
     @root = Dir.mktmpdir
     @work = File.join(@root, "work")
     @ruby = File.join(@root, "ruby")
     {
-      "lib/ruby/4.1.0+8/rubygems.rb" => "",
-      "include/ruby-4.1.0+8/ruby.h" => "",
+      "lib/ruby/4.0.0+8/rubygems.rb" => "",
+      "include/ruby-4.0.0+8/ruby.h" => "",
       "libexec/cert.pem" => "",
       "outfit.links" => LINKS,
       "OutfittedRuby.aar" => "",
@@ -116,7 +116,7 @@ class RubySpecEmulatorTest < Minitest::Test
 
   def opened(shell = self.shell, image: IMAGES.last)
     device = emulator(shell, image:)
-    device.open(@ruby, @specs, version: "4.1.0")
+    device.open(@ruby, @specs, version: "4.0.0")
     device
   end
 
@@ -140,7 +140,7 @@ class RubySpecEmulatorTest < Minitest::Test
 
     apk = File.join(@work, "apk")
     compile = shell.commands.find { |command| command.last == File.join(apk, "lib", "x86_64", "librubyspecapp.so") }
-    assert_includes compile, "-I#{File.join(@ruby, 'include', 'ruby-4.1.0+8', 'x86_64-linux-android')}"
+    assert_includes compile, "-I#{File.join(@ruby, 'include', 'ruby-4.0.0+8', 'x86_64-linux-android')}"
     assert_includes compile, "-Wl,-z,max-page-size=16384"
     assert_equal ["x86_64"], @builder.recipe.targets.map(&:abi).uniq
     assert File.directory?(@builder.build_dir)
@@ -174,7 +174,7 @@ class RubySpecEmulatorTest < Minitest::Test
     times = [0, 0, 601]
     device = emulator(shell, clock: -> { times.shift || 601 })
 
-    error = assert_raises(RubySpec::Phone::Shell::Failure) { device.open(@ruby, @specs, version: "4.1.0") }
+    error = assert_raises(RubySpec::Phone::Shell::Failure) { device.open(@ruby, @specs, version: "4.0.0") }
 
     assert_match(/didn't boot within 600 seconds/, error.message)
   end
@@ -187,14 +187,14 @@ class RubySpecEmulatorTest < Minitest::Test
     opened(shell)
 
     stage = File.join(@work, "stage")
-    assert File.file?(File.join(stage, "ruby", "lib", "ruby", "4.1.0+8", "rubygems.rb"))
-    assert File.file?(File.join(stage, "spec", "ruby", "ext", "ruby", "4.1.0", "array_spec.so"))
+    assert File.file?(File.join(stage, "ruby", "lib", "ruby", "4.0.0+8", "rubygems.rb"))
+    assert File.file?(File.join(stage, "spec", "ruby", "ext", "ruby", "4.0.0", "array_spec.so"))
     libraries = "/data/app/~~a==/#{package}-b==/lib/x86_64"
     assert_equal "set -e\nmkdir -p ruby/lib\nln -sf #{libraries}/libruby.so ruby/lib/libruby.so\n" \
-      "mkdir -p ruby/lib/ruby/4.1.0+8/x86_64-linux-android\n" \
-      "ln -sf #{libraries}/liboutfittedrubyext.4.1.0+8.x86_64-linux-android.openssl.so ruby/lib/ruby/4.1.0+8/x86_64-linux-android/openssl.so\n" \
+      "mkdir -p ruby/lib/ruby/4.0.0+8/x86_64-linux-android\n" \
+      "ln -sf #{libraries}/liboutfittedrubyext.4.1.0+8.x86_64-linux-android.openssl.so ruby/lib/ruby/4.0.0+8/x86_64-linux-android/openssl.so\n" \
       "mkdir -p ruby/bin /data/user/0/#{package}/cache/rs\nln -sf #{libraries}/librubyexe.so ruby/bin/ruby\n" \
-      "touch spec/ruby/ext/ruby/4.1.0/array_spec.so\n", File.read(File.join(stage, "links.sh"))
+      "touch spec/ruby/ext/ruby/4.0.0/array_spec.so\n", File.read(File.join(stage, "links.sh"))
     assert shell.ran?(adb, "-s", serial, "shell", "run-as #{package} sh -c 'mkdir -p #{files} && cd #{files} && tar -xf /data/local/tmp/ruby-spec.tar --no-same-owner && sh links.sh'")
   end
 
@@ -250,7 +250,7 @@ class RubySpecEmulatorTest < Minitest::Test
     shell = self.shell(status: :fail)
     times = ([0] * 10) + ([61] * 10)
     device = emulator(shell, clock: -> { times.shift })
-    device.open(@ruby, @specs, version: "4.1.0")
+    device.open(@ruby, @specs, version: "4.0.0")
 
     assert_nil device.launch(60)
     assert shell.ran?(adb, "-s", serial, "shell", "am force-stop #{package}")

@@ -8,7 +8,7 @@ require_relative "../tasks/ruby_builder"
 # writes beside the archive, and when it reuses what it built. A recipe
 # stand-in stages a small Linux ruby, so that no compiler runs.
 class RubyBuilderCallTest < Minitest::Test
-  DESCRIPTION = "ruby 4.1.0 (2026-12-25 revision 0123456789) [x86_64-linux]"
+  DESCRIPTION = "ruby 4.0.0 (2026-12-25 revision 0123456789) [x86_64-linux]"
 
   # Stages the small Linux ruby of LinuxStage, with the description of
   # its Ruby, and records what the builder asked of it.

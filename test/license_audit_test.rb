@@ -1411,11 +1411,11 @@ class LicenseAuditTest < Minitest::Test
     Dir.mktmpdir do |directory|
       linux_bundle(directory)
       pins = File.join(directory, "sources.yml")
-      File.write(pins, YAML.safe_load_file(pins).merge("ruby" => { "version" => "4.1.0-test" }).to_yaml)
+      File.write(pins, YAML.safe_load_file(pins).merge("ruby" => { "version" => "4.0.0-test" }).to_yaml)
       arguments = ["--platform", "x86_64-linux", "--opt-in", "--sources", File.join(directory, "bundles")]
 
       assert_equal 0, LicenseAudit::CLI.new(arguments, out: StringIO.new, pins:, downloads: File.join(directory, "downloads")).call
-      assert_equal ["ruby-4.1.0-test.x86_64_linux_optin.sources.tar.gz"], Dir.children(File.join(directory, "bundles"))
+      assert_equal ["ruby-4.0.0-test.x86_64_linux_optin.sources.tar.gz"], Dir.children(File.join(directory, "bundles"))
     end
   end
 

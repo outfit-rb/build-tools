@@ -98,8 +98,8 @@ class RubyBuilderIosTest < Minitest::Test
   def test_the_frameworks_headers_are_rubys_with_its_configuration_header_beside_the_rest
     recipe, = ios
     root = File.join(@dir, "root")
-    include = File.join(root, "include", "ruby-4.1.0")
-    FileUtils.mkdir_p([File.join(root, "lib", "ruby", "4.1.0"), File.join(include, "arm64-darwin", "ruby"), File.join(include, "ruby")])
+    include = File.join(root, "include", "ruby-4.0.0")
+    FileUtils.mkdir_p([File.join(root, "lib", "ruby", "4.0.0"), File.join(include, "arm64-darwin", "ruby"), File.join(include, "ruby")])
     File.write(File.join(include, "ruby.h"), "ruby")
     File.write(File.join(include, "arm64-darwin", "ruby", "config.h"), "config")
     framework = File.join(@dir, "OutfittedRuby.framework")
@@ -120,8 +120,8 @@ class RubyBuilderIosTest < Minitest::Test
     recipe, recorder = ios { |command| plist = JSON.parse(File.read(command.last)) if command.first == "plutil" }
     device = targets.first
     root = File.join(@dir, "root")
-    include = File.join(root, "include", "ruby-4.1.0")
-    FileUtils.mkdir_p([File.join(root, "lib", "ruby", "4.1.0"), File.join(include, "arm64-darwin", "ruby")])
+    include = File.join(root, "include", "ruby-4.0.0")
+    FileUtils.mkdir_p([File.join(root, "lib", "ruby", "4.0.0"), File.join(include, "arm64-darwin", "ruby")])
     File.write(File.join(include, "arm64-darwin", "ruby", "config.h"), "config")
     recipe.instance_variable_set(:@archives, { device => ["/build/libruby-static.a"] })
     framework = recipe.__send__(:framework, device, root)
@@ -210,8 +210,8 @@ class RubyBuilderIosTest < Minitest::Test
   # Ruby's own library; a bundled gem's two copies are one name.
   def test_each_extension_of_a_slice_is_pointed_at_the_framework_checked_stripped_and_listed
     recipe, recorder = ios(GOOD.merge(%w[xcrun otool -D] => "/build/libruby.dylib:\n@rpath/old/OutfittedRuby\n"))
-    slice = slice_with(["4.1.0/arm64-darwin/digest.bundle", MACHO], ["gems/4.1.0/gems/racc-1.8.1/lib/racc/cparse.bundle", "#{MACHO}a".b],
-      ["gems/4.1.0/extensions/arm64-darwin/4.1.0/racc-1.8.1/racc/cparse.bundle", "#{MACHO}a".b])
+    slice = slice_with(["4.0.0/arm64-darwin/digest.bundle", MACHO], ["gems/4.0.0/gems/racc-1.8.1/lib/racc/cparse.bundle", "#{MACHO}a".b],
+      ["gems/4.0.0/extensions/arm64-darwin/4.0.0/racc-1.8.1/racc/cparse.bundle", "#{MACHO}a".b])
     recipe.define_singleton_method(:check_extension) { |_file| nil }
     recipe.define_singleton_method(:manifest) { |_slice, _name, _file| nil }
 
@@ -219,9 +219,9 @@ class RubyBuilderIosTest < Minitest::Test
 
     assert_equal [
       "OutfittedRuby\tlib/libruby.dylib\n",
-      "outfittedrubyext.digest.bundle\tlib/ruby/4.1.0/arm64-darwin/digest.bundle\n",
-      "outfittedrubyext.racc.cparse.bundle\tlib/ruby/gems/4.1.0/extensions/arm64-darwin/4.1.0/racc-1.8.1/racc/cparse.bundle\n",
-      "outfittedrubyext.racc.cparse.bundle\tlib/ruby/gems/4.1.0/gems/racc-1.8.1/lib/racc/cparse.bundle\n",
+      "outfittedrubyext.digest.bundle\tlib/ruby/4.0.0/arm64-darwin/digest.bundle\n",
+      "outfittedrubyext.racc.cparse.bundle\tlib/ruby/gems/4.0.0/extensions/arm64-darwin/4.0.0/racc-1.8.1/racc/cparse.bundle\n",
+      "outfittedrubyext.racc.cparse.bundle\tlib/ruby/gems/4.0.0/gems/racc-1.8.1/lib/racc/cparse.bundle\n",
 ], File.readlines(File.join(slice, "outfit.links"))
     assert_equal 3, recorder.ran.count { |command| command.first(3) == ["xcrun", "install_name_tool", "-change"] }
     assert_equal 3, recorder.ran.count { |command| command.first(3) == ["xcrun", "strip", "-x"] }
@@ -229,26 +229,26 @@ class RubyBuilderIosTest < Minitest::Test
 
   def test_two_extensions_of_one_name_that_differ_are_refused
     recipe, = ios(GOOD.merge(%w[xcrun otool -D] => "/build/libruby.dylib:\n@rpath/old/OutfittedRuby\n"))
-    slice = slice_with(["gems/4.1.0/gems/racc-1.8.1/lib/racc/cparse.bundle", "#{MACHO}a".b],
-      ["gems/4.1.0/extensions/arm64-darwin/4.1.0/racc-1.8.1/racc/cparse.bundle", "#{MACHO}b".b])
+    slice = slice_with(["gems/4.0.0/gems/racc-1.8.1/lib/racc/cparse.bundle", "#{MACHO}a".b],
+      ["gems/4.0.0/extensions/arm64-darwin/4.0.0/racc-1.8.1/racc/cparse.bundle", "#{MACHO}b".b])
     recipe.define_singleton_method(:check_extension) { |_file| nil }
     recipe.define_singleton_method(:manifest) { |_slice, _name, _file| nil }
 
     error = assert_raises(RuntimeError) { recipe.__send__(:list_extensions, targets.first, slice, "") }
 
-    assert_match(%r{\Alib/ruby/gems/4.1.0/extensions/arm64-darwin/4.1.0/racc-1.8.1/racc/cparse.bundle and lib/ruby/gems/4.1.0/gems/racc-1.8.1/lib/racc/cparse.bundle would both be outfittedrubyext.racc.cparse.bundle\z}, error.message)
+    assert_match(%r{\Alib/ruby/gems/4.0.0/extensions/arm64-darwin/4.0.0/racc-1.8.1/racc/cparse.bundle and lib/ruby/gems/4.0.0/gems/racc-1.8.1/lib/racc/cparse.bundle would both be outfittedrubyext.racc.cparse.bundle\z}, error.message)
   end
 
   def test_a_link_among_the_extensions_is_left_out_of_the_list
     recipe, = ios(%w[xcrun otool -D] => "/build/libruby.dylib:\n@rpath/old/OutfittedRuby\n")
-    slice = slice_with(["4.1.0/arm64-darwin/digest.bundle", MACHO])
-    File.symlink("digest.bundle", File.join(slice, "lib", "ruby", "4.1.0", "arm64-darwin", "link.bundle"))
+    slice = slice_with(["4.0.0/arm64-darwin/digest.bundle", MACHO])
+    File.symlink("digest.bundle", File.join(slice, "lib", "ruby", "4.0.0", "arm64-darwin", "link.bundle"))
     recipe.define_singleton_method(:check_extension) { |_file| nil }
     recipe.define_singleton_method(:manifest) { |_slice, _name, _file| nil }
 
     recipe.__send__(:list_extensions, targets.first, slice, "")
 
-    assert_equal ["outfittedrubyext.digest.bundle\tlib/ruby/4.1.0/arm64-darwin/digest.bundle\n"], File.readlines(File.join(slice, "outfit.links"))
+    assert_equal ["outfittedrubyext.digest.bundle\tlib/ruby/4.0.0/arm64-darwin/digest.bundle\n"], File.readlines(File.join(slice, "outfit.links"))
   end
 
   # Apple asks a privacy manifest of the libraries an app links, so an

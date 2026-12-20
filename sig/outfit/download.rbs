@@ -26,7 +26,7 @@ module Outfit
   # SPDX-License-Identifier: MIT-0
   #++
   #   Outfit::Download.save(
-  #     "https://example.com/ruby-4.1.0.tar.gz",
+  #     "https://example.com/ruby-4.0.0.tar.gz",
   #     to: "tmp/ruby.tar.gz",
   #     sha256: "9e3944ade8e237835a7eca5cae1ce1140c32ca6b6854c25a4d56c26512df7033"
   #   )

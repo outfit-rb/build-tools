@@ -108,12 +108,12 @@ class RubyBuilderMobileTest < Minitest::Test
 
     private def configured(build)
       File.write(File.join(build, "Makefile"), @makefile)
-      File.write(File.join(build, "rbconfig.rb"), %(  CONFIG["ruby_version"] = "4.1.0+8"\n  CONFIG["ENABLE_SHARED"] = "yes"\n))
+      File.write(File.join(build, "rbconfig.rb"), %(  CONFIG["ruby_version"] = "4.0.0+8"\n  CONFIG["ENABLE_SHARED"] = "yes"\n))
     end
 
     private def install(root)
-      FileUtils.mkdir_p(File.join(root, "lib", "ruby", "4.1.0"))
-      File.write(File.join(root, "lib", "ruby", "4.1.0", "set.rb"), "")
+      FileUtils.mkdir_p(File.join(root, "lib", "ruby", "4.0.0"))
+      File.write(File.join(root, "lib", "ruby", "4.0.0", "set.rb"), "")
     end
 
     private def make(build)
@@ -203,7 +203,7 @@ class RubyBuilderMobileTest < Minitest::Test
     roots = recipe.instance_variable_get(:@roots)
     assert_equal targets, roots.keys
     assert_equal File.join(@dir, "build", "rubies", targets.first.name, "root"), roots.fetch(targets.first)
-    assert_equal ["4.1.0"], Dir.children(File.join(roots.fetch(targets.first), "lib", "ruby"))
+    assert_equal ["4.0.0"], Dir.children(File.join(roots.fetch(targets.first), "lib", "ruby"))
   end
 
   def test_a_build_stops_where_the_builtins_of_the_host_miniruby_are_not_the_targets

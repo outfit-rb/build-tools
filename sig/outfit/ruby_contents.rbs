@@ -30,9 +30,9 @@ module Outfit
   # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
   # SPDX-License-Identifier: MIT-0
   #++
-  #   contents = Outfit::RubyContents.read("ruby-4.1.0.x86_64_windows.tar.gz")
-  #   contents.gem_dir                    # => "lib/ruby/gems/4.1.0+5"
-  #   contents.ruby_version               # => "4.1.0.dev"
+  #   contents = Outfit::RubyContents.read("ruby-4.0.0.x86_64_windows.tar.gz")
+  #   contents.gem_dir                    # => "lib/ruby/gems/4.0.0+5"
+  #   contents.ruby_version               # => "4.0.0.dev"
   #   contents.patchlevel                 # => "-1"
   #   contents.gems.include?("csv-3.3.5") # => true
   #   contents.arch                       # => "x64-mingw-ucrt"
@@ -74,8 +74,8 @@ module Outfit
     # such as <tt>csv-3.3.5</tt>.
     attr_reader gems: Array[String]
     # The ruby's version of Ruby as its RubyGems reports it
-    # (Gem.ruby_version), such as <tt>4.1.0</tt>, <tt>4.1.0.preview1</tt>
-    # for a preview, or <tt>4.1.0.dev</tt> for a build of Ruby's master.
+    # (Gem.ruby_version), such as <tt>4.0.0</tt>, <tt>4.0.0.preview1</tt>
+    # for a preview, or <tt>4.0.0.dev</tt> for a build of Ruby's master.
     attr_reader ruby_version: String
     # The ruby's patch level, RbConfig's PATCHLEVEL, which is
     # its RUBY_PATCHLEVEL: <tt>-1</tt> for a preview or a build of Ruby's
