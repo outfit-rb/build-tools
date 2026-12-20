@@ -15,11 +15,14 @@ class RubyBuilder
     # Applies +platform+'s series of the line of +name+'s version +version+
     # (4.1 for 4.1.0-dev) in +lines+, the folder of the lines of +name+'s
     # patches, to the unpacked source +source+. Raises when the line has
-    # no series for the platform, or a patch does not apply, as when a
+    # no folder, no series for the platform, or a patch does not apply, as when a
     # new release has moved the lines it changes.
     def self.apply(source, platform, version, lines: FOLDER, name: "Ruby")
       line = version[/\A\d+\.\d+/] or raise "#{version} names no line of #{name}"
-      Series.load(File.join(lines, line), platform).apply(source)
+      folder = File.join(lines, line)
+      raise Series::Failure, "the patches have no folder #{folder} for the line #{line}" unless File.directory?(folder)
+
+      Series.load(folder, platform).apply(source)
     rescue Series::Failure => e
       raise "Outfit's patches for #{platform} do not apply to #{name} #{version}: #{e.message}"
     end
