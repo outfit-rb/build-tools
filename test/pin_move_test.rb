@@ -1008,13 +1008,37 @@ class PinMoveTest < Minitest::Test
     assert_empty named_where_a_move_leaves_it("zlib", entries.fetch("zlib"), "1.4")
   end
 
+  # A line names a version only where the whole of it stands, not where
+  # more of a version follows or comes before it; and, for Ruby, not where
+  # it is the name of a folder in a ruby's library, which keeps its name
+  # when the pin moves within its line.
+  def test_a_line_names_a_version_where_the_whole_of_it_stands
+    ruby = entries.fetch("ruby")
+    whole = ["Ruby 4.1.0 builds every ruby", "ruby-4.1.0.tar.gz", "image: ruby:4.1.0-trixie", "Ruby (4.1.0)"]
+    more = ["Ruby 4.1.0-preview1", "Ruby 4.1.0.dev", "Ruby 4.1.0.1", "Ruby 14.1.0", "Ruby 3.4.1.0", "ruby-4.1.0-1", "Ruby v4.1.0"]
+    folders = ["lib/ruby/4.1.0/set.rb", "Ruby's 4.1.0/arm64-darwin/zlib.bundle", "lib/ruby/gems/4.1.0+5", 'File.join(lib, "ruby", "4.1.0")']
+
+    assert_equal whole, (whole + more + folders).select { |line| names_version?(line, "4.1.0", ruby) }
+    assert names_version?("zlib's /1.4/ folder", "1.4", entries.fetch("zlib"))
+  end
+
   # The lines outside the files a move rewrites that name +version+
   # beside one of the names of the pin +name+, described by +entry+.
   def named_where_a_move_leaves_it(name, entry, version)
     words = Array(entry["names"] || name).map(&:downcase)
     left = RECORDS + entry.fetch("also", {}).keys + entry.fetch("fixtures", []) + entry.fetch("named", [])
     found = IO.popen(["git", "-C", ROOT, "grep", "-n", "-I", "-w", "-F", "-e", version, "--", ".", *left.map { |path| ":!#{path}" }], &:read)
-    found.lines.select { |line| words.any? { |word| line.downcase.include?(word) } }.map { |line| "#{name} #{version}: #{line[0, 150]}" }
+    found.lines.select { |line| words.any? { |word| line.downcase.include?(word) } && names_version?(line, version, entry) }.map { |line| "#{name} #{version}: #{line[0, 150]}" }
+  end
+
+  # Whether +line+ names +version+ of the pin +entry+ describes. git
+  # grep's -w takes the dot and the hyphen for ends of a word, so it finds
+  # 4.1.0 in 4.1.0-preview1, 4.1.0.dev, 4.1.0+5, and 2.4.1.0, each of
+  # which is another version.
+  def names_version?(line, version, entry)
+    folders = entry["abi"]&.then { |pattern| Regexp.new(pattern.gsub("{version}", Regexp.escape(version))) }
+    whole = /(?<![\w.])#{Regexp.escape(version)}(?!\w|\.\d|-\d|\+\w|[-.](?:preview|rc|dev|alpha|beta|pre))/
+    (folders ? line.gsub(folders, " ") : line).match?(whole)
   end
 
   def test_the_fetch_hashes_a_download_without_keeping_it
