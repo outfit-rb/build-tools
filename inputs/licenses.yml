@@ -93,7 +93,7 @@ signatures:
   - component: libxcrypt
     bytes: ["yescrypt-ROMhash", "$sm3y$"]
   - component: gmp
-    also: [gmp-macos, gmp-windows]
+    also: [gmp-macos, gmp-windows, gmp-ios, gmp-android]
     bytes: ["GNU MP: Cannot allocate memory"]
   # libfuse's low-level library.
   - component: libfuse
@@ -687,6 +687,44 @@ components:
       - files: [lib/libgmp.10.dylib]
         evidence: "\x006.3.0\x00"
 
+  # In an app, iOS loads a dynamic library only from a framework, so each
+  # slice's outfit.links lists this one with the name of the framework that
+  # an app's build makes of it, as it lists Ruby's extensions, and Ruby's
+  # framework needs it by that name (RubyBuilder::Gmp::INSTALL_NAME).
+  - id: gmp-ios
+    name: GMP, the GNU Multiple Precision Arithmetic Library, which backs Integer arithmetic on large numbers
+    version: 6.3.0
+    license: LGPL-3.0-or-later OR GPL-2.0-or-later
+    kind: shared_library
+    download: https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz
+    notice: gmp
+    source: gmp
+    ships: lib/libgmp.dylib in each slice, a library that Ruby's framework loads, when the app starts, from the framework OutfittedRubyGMP, which an app's build makes of it
+    platforms: [ios]
+    opt_in: true
+    files: ["{prefix}lib/libgmp.dylib"]
+    binaries: ["{prefix}lib/libgmp.dylib"]
+    embedded:
+      - files: ["{prefix}lib/libgmp.dylib"]
+        evidence: "\x006.3.0\x00"
+
+  - id: gmp-android
+    name: GMP, the GNU Multiple Precision Arithmetic Library, which backs Integer arithmetic on large numbers
+    version: 6.3.0
+    license: LGPL-3.0-or-later OR GPL-2.0-or-later
+    kind: shared_library
+    download: https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz
+    notice: gmp
+    source: gmp
+    ships: libgmp.so in OutfittedRuby.aar, a native library for each ABI, which libruby.so loads from beside it
+    platforms: [android]
+    opt_in: true
+    files: ["OutfittedRuby.aar!jni/*/libgmp.so"]
+    binaries: ["OutfittedRuby.aar!jni/*/libgmp.so"]
+    embedded:
+      - files: ["OutfittedRuby.aar!jni/*/libgmp.so"]
+        evidence: "\x006.3.0\x00"
+
   # glibc's start code for aarch64 (sysdeps/aarch64/start.S, in Scrt1.o),
   # which GCC links into every program it links against glibc. glibc
   # 2.28 offers it under LGPL-2.1-or-later and no linking exception,
@@ -823,7 +861,7 @@ components:
     notice: gmp
     source: gmp
     ships: notices/sources/gmp/, in every app
-    platforms: [x86_64-linux, x86_64-linux-musl, arm64-darwin, x64-mingw-ucrt]
+    platforms: [x86_64-linux, x86_64-linux-musl, arm64-darwin, x64-mingw-ucrt, ios, android]
     opt_in: true
     files: ["notices/sources/gmp/**"]
 

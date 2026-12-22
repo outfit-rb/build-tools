@@ -32,8 +32,8 @@ class RubyBuilderIosTest < Minitest::Test
     }
   end
 
-  def ios(extra = {}, &)
-    recorder = CommandRecorder.new("ios", answers: answers.merge(extra), &)
+  def ios(extra = {}, opt_in: false, &)
+    recorder = CommandRecorder.new("ios", answers: answers.merge(extra), opt_in:, &)
     [RubyBuilder::IOS.new(builder: recorder, build_dir: File.join(@dir, "build")), recorder]
   end
 
@@ -139,6 +139,76 @@ class RubyBuilderIosTest < Minitest::Test
     assert_path_exists File.join(folder, "Headers", "ruby", "config.h")
   end
 
+  GMP = "@rpath/OutfittedRubyGMP.framework/OutfittedRubyGMP"
+
+  # Links the framework of an opt-in ruby whose library needs +needed+ and
+  # imports +imported+, and returns the commands it ran.
+  def link_opt_in(needed: GMP, imported: "(undefined) external ___gmpz_mul (from OutfittedRubyGMP)\n")
+    otool = "file:\n\t@rpath/OutfittedRuby.framework/OutfittedRuby (compatibility version 0.0.0)\n\t#{needed} (compatibility version 16.0.0)\n"
+    recipe, recorder = ios({ %w[xcrun otool -L] => otool, %w[xcrun nm -m -u] => imported }, opt_in: true)
+    %i[headers info].each { |step| recipe.define_singleton_method(step) { |*| nil } }
+    recipe.instance_variable_set(:@archives, { targets.first => ["/build/libruby-static.a"] })
+    recipe.__send__(:framework, targets.first, File.join(@dir, "root"))
+    recorder.ran
+  end
+
+  # iOS loads GMP from the framework an app's build makes of it, which
+  # Ruby's looks for beside itself as well as along the app's run paths.
+  def test_an_opt_in_rubys_framework_links_gmp_and_looks_for_its_framework_beside_itself
+    link = link_opt_in.find { |command| command.include?("-dynamiclib") }
+
+    gmp = File.join(@dir, "build", "rubies", "arm64-ios", "gmp-prefix", "lib")
+    assert_equal ["-L#{gmp}", "-lgmp", "-Wl,-rpath,@loader_path/.."], link[link.index("-lgmp") - 1, 3]
+  end
+
+  def test_an_opt_in_ruby_whose_library_uses_no_gmp_is_refused
+    binary = File.join(@dir, "build", "arm64-ios", "package", "OutfittedRuby.framework", "OutfittedRuby")
+
+    [{ needed: "/usr/lib/libz.1.dylib" }, { imported: "(undefined) external _puts (from libSystem)\n" }].each do |without|
+      error = assert_raises(RuntimeError) { link_opt_in(**without) }
+      assert_equal "#{binary} imports nothing from #{GMP}, so its Ruby doesn't use GMP", error.message
+    end
+  end
+
+  # Packs one slice, whose framework and extensions are stood in for, and
+  # returns its folder.
+  def pack_slice(opt_in:)
+    answers = {
+      %w[xcrun otool -L] => "file:\n\t#{GMP} (compatibility version 16.0.0)\n",
+      %w[xcrun nm -m -u] => "",
+      %w[xcrun otool -D] => "/build/libruby.dylib:\n@rpath/old/OutfittedRuby\n",
+    }
+    recipe, = ios(answers, opt_in:)
+    root = File.join(@dir, "root")
+    slice = File.join(@dir, "stage", "OutfittedRuby.xcframework", "ios-arm64")
+    gmp = File.join(@dir, "build", "rubies", "arm64-ios", "gmp-prefix", "lib")
+    FileUtils.mkdir_p([File.join(root, "lib", "ruby"), File.join(root, "include"), slice, gmp])
+    File.write(File.join(root, "lib", "libruby.dylib"), "")
+    File.binwrite(File.join(gmp, "libgmp.10.dylib"), MACHO)
+    recipe.instance_variable_set(:@roots, { targets.first => root })
+    recipe.define_singleton_method(:framework) { |_target, _root| "framework" }
+    %i[copy_certificates check_embedder].each { |step| recipe.define_singleton_method(step) { |*| nil } }
+    recipe.__send__(:package, File.join(@dir, "stage"))
+    slice
+  end
+
+  # The slice's list gives GMP a framework's name and its path, as it
+  # gives each extension, so what makes an app of the list makes GMP's
+  # framework too.
+  def test_an_opt_in_rubys_slice_holds_gmp_and_lists_it_as_a_framework
+    slice = pack_slice(opt_in: true)
+
+    assert_equal MACHO, File.binread(File.join(slice, "lib", "libgmp.dylib"))
+    assert_equal "OutfittedRuby\tlib/libruby.dylib\nOutfittedRubyGMP\tlib/libgmp.dylib\n", File.read(File.join(slice, "outfit.links"))
+  end
+
+  def test_a_default_rubys_slice_holds_no_gmp
+    slice = pack_slice(opt_in: false)
+
+    assert_equal ["ruby"], Dir.children(File.join(slice, "lib"))
+    assert_equal "OutfittedRuby\tlib/libruby.dylib\n", File.read(File.join(slice, "outfit.links"))
+  end
+
   # What `otool -L`, `nm -m -u`, `nm -g -U -j`, and `nm -j` print of a
   # dynamic library that a build of iOS's Ruby made well.
   GOOD = {
@@ -240,7 +310,7 @@ class RubyBuilderIosTest < Minitest::Test
   end
 
   def test_a_link_among_the_extensions_is_left_out_of_the_list
-    recipe, = ios(%w[xcrun otool -D] => "/build/libruby.dylib:\n@rpath/old/OutfittedRuby\n")
+    recipe, = ios({ %w[xcrun otool -D] => "/build/libruby.dylib:\n@rpath/old/OutfittedRuby\n" })
     slice = slice_with(["4.0.0/arm64-darwin/digest.bundle", MACHO])
     File.symlink("digest.bundle", File.join(slice, "lib", "ruby", "4.0.0", "arm64-darwin", "link.bundle"))
     recipe.define_singleton_method(:check_extension) { |_file| nil }
@@ -256,7 +326,7 @@ class RubyBuilderIosTest < Minitest::Test
   # and one that doesn't gets none.
   def test_an_extension_that_links_openssl_gets_the_privacy_manifest_openssls_source_publishes
     manifest = nil
-    recipe, recorder = ios(%w[xcrun nm -j] => "_OPENSSL_init_crypto\n_puts\n") do |command|
+    recipe, recorder = ios({ %w[xcrun nm -j] => "_OPENSSL_init_crypto\n_puts\n" }) do |command|
       next unless command.first == "tar"
 
       source = command[command.index("-C") + 1]
@@ -273,7 +343,7 @@ class RubyBuilderIosTest < Minitest::Test
   end
 
   def test_an_extension_that_links_no_library_apple_asks_a_manifest_of_gets_none
-    recipe, recorder = ios(%w[xcrun nm -j] => "_puts\n")
+    recipe, recorder = ios({ %w[xcrun nm -j] => "_puts\n" })
 
     recipe.__send__(:manifest, File.join(@dir, "slice"), "outfittedrubyext.digest.bundle", "digest.bundle")
 

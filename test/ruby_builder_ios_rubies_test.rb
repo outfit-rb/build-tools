@@ -9,6 +9,7 @@ require_relative "../tasks/ruby_builder"
 class RubyBuilderIOSRubiesTest < Minitest::Test
   SOURCES = {
     "ruby" => { "version" => "4.0.0", "sha256" => "a" * 64 },
+    "gmp" => { "version" => "1.0.0" },
     "mobile" => {
       "openssl" => { "version" => "3.0.1" },
       "libyaml" => { "version" => "0.1.1" },
@@ -31,12 +32,12 @@ class RubyBuilderIOSRubiesTest < Minitest::Test
     FileUtils.rm_rf(@work)
   end
 
-  def builder(sources = SOURCES)
+  def builder(sources = SOURCES, opt_in: false)
     path = File.join(@work, "sources-#{sources.hash}.yml")
     File.write(path, YAML.dump(sources))
     toolchain = @toolchain
     RubyBuilder.new(platform: RubyBuilder.platform("ios"), host: Outfit::Platform.find("arm64-darwin"),
-      work: File.join(@work, "runtime"), sources: path, rubies: @store).tap do |builder|
+      work: File.join(@work, "runtime"), sources: path, rubies: @store, opt_in:).tap do |builder|
       builder.define_singleton_method(:toolchain) { toolchain }
     end
   end
@@ -56,6 +57,14 @@ class RubyBuilderIOSRubiesTest < Minitest::Test
     refute_equal(key, builder(moved(%w[mobile openssl version], "3.0.2")).ruby_key.digest)
     refute_equal(key, builder(moved(%w[mobile libyaml version], "0.1.2")).ruby_key.digest)
     refute_equal(key, builder(moved(%w[mobile libffi version], "2.0.1")).ruby_key.digest)
+  end
+
+  # Only the opt-in ruby's Ruby links GMP, so its pin is only that Ruby's.
+  def test_the_key_follows_gmps_pin_for_the_opt_in_rubys_ruby_alone
+    moved = moved(%w[gmp version], "1.0.1")
+
+    refute_equal(builder(opt_in: true).ruby_key.digest, builder(moved, opt_in: true).ruby_key.digest)
+    assert_equal(builder.ruby_key.digest, builder(moved).ruby_key.digest)
   end
 
   def test_the_key_leaves_out_pins_the_ruby_is_not_built_from
@@ -84,6 +93,7 @@ class RubyBuilderIOSRubiesTest < Minitest::Test
   # with, and how OpenSSL is edited.
   READ_BY_THE_BUILD_OF_IOS_RUBY = %w[
     tasks/ruby_builder/ios_cross_build.rb
+    tasks/ruby_builder/gmp.rb
     tasks/ruby_builder/mobile.rb
     tasks/ruby_builder/patches.rb
     patches/lib/series.rb
@@ -140,6 +150,8 @@ class RubyBuilderIOSRubiesTest < Minitest::Test
       File.write(File.join(ruby_source, "gems", "bundled_gems"), "minitest 5.0\n")
       File.write(File.join(ruby_source, "configure"), "#!/bin/sh")
       @builder.platform.targets.to_h do |target|
+        FileUtils.mkdir_p(File.dirname(gmp(target).library))
+        File.write(gmp(target).library, "gmp #{target.name}")
         files = {
           File.join(ruby_root(target), "lib", "ruby", "4.1.0", "set.rb") => "set",
           shared_libruby(target) => "dylib #{target.name}",
@@ -186,6 +198,17 @@ class RubyBuilderIOSRubiesTest < Minitest::Test
       assert_equal [File.join(later.__send__(:ruby_build, target), "libruby.4.1-static.a")], later.instance_variable_get(:@archives).fetch(target)
       assert_equal "static #{target.name}", File.read(later.instance_variable_get(:@archives).fetch(target).first)
     end
+  end
+
+  # The packing copies GMP from where its build installed it, so the
+  # opt-in ruby's build keeps it with the Ruby that links it.
+  def test_a_later_build_of_the_opt_in_ruby_unpacks_its_gmp
+    rubies(ios(builder(opt_in: true)))
+    later = ios(builder(opt_in: true))
+    roots = rubies(later)
+
+    assert_equal 0, later.compiled
+    assert_equal ["gmp arm64-ios", "gmp arm64-ios-simulator"], roots.keys.map { |target| File.read(later.__send__(:gmp, target).library) }
   end
 
   def test_what_only_compiling_reads_is_not_kept

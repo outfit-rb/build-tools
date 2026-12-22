@@ -52,11 +52,17 @@ class RubySpecPhoneTest < Minitest::Test
     def launch(seconds)
       words = @files.fetch("arguments").lines(chomp: true)
       return ca_order(words, seconds) if words.first == "/app/files/ca-order.rb"
+      return integers(words) if words.first == "/app/files/integers.rb"
 
       directory = words[words.index("-o") + 2]
       @launches << [directory, seconds, @files.fetch("arguments"), @files.fetch("environment")]
       @files["#{directory}.yml"] = @results[directory] if @results.key?(directory)
       @statuses.fetch(directory, 0)
+    end
+
+    private def integers(words)
+      @launches << [:integers, words[1]]
+      @statuses.fetch("integers", 0)
     end
 
     private def ca_order(words, seconds)
@@ -194,6 +200,28 @@ class RubySpecPhoneTest < Minitest::Test
     assert_includes error.message, "android API 34's OpenSSL takes its CA certificates out of order: the app ended without an exit status"
   end
 
+  # The app names the version of GMP its ruby should use, or none, and
+  # one whose Ruby answers otherwise, or gets large arithmetic wrong,
+  # fails the check with what it said.
+  def test_the_check_has_the_apps_ruby_name_its_gmp_and_do_large_arithmetic
+    sources = { "gmp" => { "version" => "1.2.3" } }
+    out = StringIO.new
+    default, opt_in = Array.new(2) { Device.new(output: "arithmetic is right\n") }
+
+    RubySpec::Phone.check_integers("ios", default, sources, opt_in: false, out:)
+    RubySpec::Phone.check_integers("ios", opt_in, sources, opt_in: true, out:)
+
+    assert_equal [[:integers, "none"]], default.launches
+    assert_equal [[:integers, "GMP 1.2.3"]], opt_in.launches
+    assert_equal RubySpec::Phone::INTEGERS_SCRIPT, opt_in.files.fetch("integers.rb")
+    assert_equal "ios: arithmetic is right\n" * 2, out.string
+
+    wrong = Device.new(statuses: { "integers" => 1 }, output: "Integer::GMP_VERSION is none, not GMP 1.2.3\n", name: "android API 34")
+    error = assert_raises(RubySpec::Error) { RubySpec::Phone.check_integers("android", wrong, sources, opt_in: true, out:) }
+    assert_equal "android API 34's Ruby fails the check of its Integers: the app's Ruby exited with 1, and its output ended:\n" \
+      "Integer::GMP_VERSION is none, not GMP 1.2.3\n", error.message
+  end
+
   # Ruby's tarball, opens the device on them, and reports as the
   # desktops' check does; the device is closed however the run ends.
   def test_the_check_runs_the_phones_ruby_on_its_device_and_reports
@@ -222,7 +250,9 @@ class RubySpecPhoneTest < Minitest::Test
       assert_equal [File.join(root, "work", "ruby", "ruby-ios"), version[/\A\d+\.\d+\.\d+/]], [ruby, opened_version]
       assert File.file?(File.join(specs, "mspec", "bin", "mspec-run"))
       assert device.closed
-      assert_equal [:ca_order] * 3, device.launches.first(3).map(&:first)
+      assert_equal [:ca_order, :ca_order, :ca_order, :integers], device.launches.first(4).map(&:first)
+      assert_equal "none", device.launches[3].last
+      assert_match(/\AGMP \d/, opt_in.launches[3].last)
       assert_includes out.string, "left out on ios: core/process/daemon_spec.rb"
       assert_includes out.string, "ruby/spec on the ios ruby:\n  command_line: 13 files"
     end

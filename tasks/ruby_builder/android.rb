@@ -183,14 +183,32 @@ class RubyBuilder
     end
 
     private def target_options(_target, deps)
-      ffi = deps.fetch(:libffi)
       [
         *CONFIGURE,
-        "--with-libffi-dir=#{ffi}",
+        "--with-libffi-dir=#{deps.fetch(:libffi)}",
         "CFLAGS=-O2 -fPIC -fno-strict-aliasing",
-        "CPPFLAGS=-I#{File.join(ffi, 'include')}",
-        "LDFLAGS=-L#{File.join(ffi, 'lib')} -Wl,-z,max-page-size=#{PAGE}",
+        "CPPFLAGS=#{search_options(deps, '-I', 'include')}",
+        "LDFLAGS=#{search_options(deps, '-L', 'lib')} -Wl,-z,max-page-size=#{PAGE}",
       ]
+    end
+
+    # What make is told so that it links libruby.so with a RUNPATH of its
+    # own folder, where the package installer puts GMP beside it. bionic
+    # looks for a library that another needs along the needing library's
+    # RUNPATH, never along the program's (linker.cpp, open_library), and
+    # looks in the app's folder of native libraries only in the app's
+    # process, not in a program that the app starts. Ruby's Makefile takes SOLIBS, which configure.ac
+    # sets to $(MAINLIBS), in its link of libruby alone, where LDFLAGS
+    # would give every extension the RUNPATH too.
+    FINDS_BESIDE = "SOLIBS=$(MAINLIBS) -Wl,-rpath,'$$ORIGIN'"
+
+    private def make_variables
+      [*super, *(FINDS_BESIDE if gmp?)]
+    end
+
+    # GMP builds with the NDK's tools, found on PATH.
+    private def gmp_environment
+      { "PATH" => [tools, ENV.fetch("PATH", "")].join(File::PATH_SEPARATOR) }
     end
 
     private def package(stage)
@@ -208,8 +226,8 @@ class RubyBuilder
     end
 
     # libruby.so for +target+, as Ruby's build linked and installed it,
-    # stripped and checked, and the ruby program linked against it
-    # (#program). Ruby's own link of it already makes local the symbols its
+    # stripped and checked, the ruby program linked against it (#program),
+    # and GMP, where the ruby holds it (#gmp_library). Ruby's own link of it already makes local the symbols its
     # build keeps out of its exports, and LDFLAGS aligned it for 16 KB
     # pages (#target_options). OpenSSL, libyaml, and libffi are linked into
     # the extensions that use them, not here.
@@ -221,8 +239,22 @@ class RubyBuilder
       FileUtils.cp(File.join(root, "lib", LIBRARY), library)
       FileUtils.chmod("u+w", library)
       @builder.run(File.join(tools, "llvm-strip"), "--strip-unneeded", library)
-      check(library)
-      [library, program(target, folder)]
+      check(library, also: (Gmp::ANDROID_LIBRARY if gmp?))
+      [library, program(target, folder), *(gmp_library(target, library) if gmp?)]
+    end
+
+    # GMP for +target+, checked, beside +library+, libruby.so, in the
+    # folder of its ABI's native libraries. Fails unless +library+ needs it,
+    # which it doesn't where Ruby's configure couldn't link it and went on
+    # without, and finds it beside itself.
+    private def gmp_library(target, library)
+      raise "#{library} doesn't need #{Gmp::ANDROID_LIBRARY}, so its Ruby doesn't use GMP" unless needed(library).include?(Gmp::ANDROID_LIBRARY)
+
+      check_finds_beside(library, Gmp::ANDROID_LIBRARY)
+      copy = File.join(File.dirname(library), Gmp::ANDROID_LIBRARY)
+      FileUtils.cp(gmp(target).library, copy)
+      check(copy)
+      copy
     end
 
     # Fails unless a program that embeds the ruby for +target+, which names
@@ -240,8 +272,7 @@ class RubyBuilder
         "-L#{File.dirname(library)}", "-l#{SONAME}", "-o", embedder.program)
       openssl = extensions.find { |path| path.end_with?(".openssl.so") } or raise "the Android ruby for #{target.name} has no openssl extension"
       imported = @builder.capture(File.join(tools, "llvm-nm"), "-D", "--undefined-only", openssl).split
-      needed = @builder.capture(File.join(tools, "llvm-readelf"), "-dW", openssl).scan(/\(NEEDED\)\s+Shared library: \[([^\]]+)\]/).flatten
-      return if imported.include?(Embedder::VARIABLE) && needed.include?(LIBRARY)
+      return if imported.include?(Embedder::VARIABLE) && needed(openssl).include?(LIBRARY)
 
       raise "#{openssl} does not take #{Embedder::VARIABLE} from #{LIBRARY}, where an app sets it"
     end
@@ -310,21 +341,29 @@ class RubyBuilder
         "-l#{SONAME}", "-Wl,-rpath,$ORIGIN", "-Wl,-z,max-page-size=#{PAGE}", "-o", executable)
       @builder.run(File.join(tools, "llvm-strip"), "--strip-unneeded", executable)
       check(executable, also: LIBRARY)
-      runpath = @builder.capture(File.join(tools, "llvm-readelf"), "-dW", executable)[/\(RUNPATH\)\s+Library runpath: \[([^\]]*)\]/, 1]
-      raise "#{executable} does not look for #{LIBRARY} beside itself: its run path is #{runpath.inspect}" unless runpath == "$ORIGIN"
-
+      check_finds_beside(executable, LIBRARY)
       executable
+    end
+
+    # Fails unless +file+ looks for +library+, which it needs, in its own
+    # folder.
+    private def check_finds_beside(file, library)
+      runpath = @builder.capture(File.join(tools, "llvm-readelf"), "-dW", file)[/\(RUNPATH\)\s+Library runpath: \[([^\]]*)\]/, 1]
+      raise "#{file} does not look for #{library} beside itself: its run path is #{runpath.inspect}" unless runpath == "$ORIGIN"
+    end
+
+    # The names of the shared libraries that +file+ needs.
+    private def needed(file)
+      @builder.capture(File.join(tools, "llvm-readelf"), "-dW", file).scan(/\(NEEDED\)\s+Shared library: \[([^\]]+)\]/).flatten
     end
 
     # Fails unless +library+ needs only Android's own libraries and +also+,
     # and every LOAD segment of it is aligned for 16 KB pages.
     private def check(library, also: nil)
-      readelf = File.join(tools, "llvm-readelf")
-      needed = @builder.capture(readelf, "-dW", library).scan(/\(NEEDED\)\s+Shared library: \[([^\]]+)\]/).flatten
-      foreign = needed.grep_v(SYSTEM) - [also]
+      foreign = needed(library).grep_v(SYSTEM) - [also]
       raise "#{library} needs libraries Android does not provide: #{foreign.join(', ')}" unless foreign.empty?
 
-      alignments = @builder.capture(readelf, "-lW", library).lines.grep(/\A\s*LOAD\s/).map { |line| Integer(line.split.last) }
+      alignments = @builder.capture(File.join(tools, "llvm-readelf"), "-lW", library).lines.grep(/\A\s*LOAD\s/).map { |line| Integer(line.split.last) }
       raise "#{library} has a LOAD segment aligned to less than #{PAGE} bytes: #{alignments}" if alignments.empty? || alignments.min < PAGE
     end
 

@@ -429,16 +429,16 @@ class RubyBuilderTest < Minitest::Test
   # opt-in ruby, as for x86_64-linux-musl's and macOS's, GMP's. A default
   # ruby of Linux or macOS ships none. Both Windows rubies hold Ruby's win32/win32.c and
   # include/ruby/win32.h, under GPL-1.0-or-later OR Artistic-1.0-Perl,
-  # whose source they carry. The phones'
-  # rubies carry three each (test/mobile_ruby_test.rb).
+  # whose source they carry. The phones' opt-in rubies hold GMP, and
+  # their default rubies nothing that asks for source.
   def test_a_release_publishes_every_platforms_assets_and_the_sources_where_they_ship
     assets = RubyBuilder.release_assets
     ruby = "ruby-#{builder('x86_64-linux').ruby_version}"
 
-    assert_equal 62, assets.size
+    assert_equal 64, assets.size
     assert_equal assets.sort, assets
     refute_includes assets, "#{ruby}.arm64_linux.sources.tar.gz"
-    %w[x86_64_linux_musl_optin macos_optin].each { |word| assert_includes assets, "#{ruby}.#{word}.sources.tar.gz" }
+    %w[x86_64_linux_musl_optin macos_optin ios_optin android_optin].each { |word| assert_includes assets, "#{ruby}.#{word}.sources.tar.gz" }
     refute_includes assets, "#{ruby}.macos.sources.tar.gz"
     %w[x86_64_windows x86_64_windows_optin arm64_windows arm64_windows_optin].each { |word| assert_includes assets, "#{ruby}.#{word}.sources.tar.gz" }
     refute_includes assets, "#{ruby}.x86_64_linux_musl.sources.tar.gz"
@@ -451,7 +451,7 @@ class RubyBuilderTest < Minitest::Test
     assert_includes assets, "#{ruby}.x86_64_linux_musl_optin.tar.gz"
     assert_includes assets, "#{ruby}.x86_64_windows_optin.notices.txt"
     assert_includes assets, "#{ruby}.android_optin.spdx.json"
-    refute_includes assets, "#{ruby}.arm64_linux_musl_optin.sources.tar.gz"
+    %w[arm64_linux_musl_optin ios android].each { |word| refute_includes assets, "#{ruby}.#{word}.sources.tar.gz" }
   end
 
   # Every platform's opt-in ruby is published beside its default ruby,

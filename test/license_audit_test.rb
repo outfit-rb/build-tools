@@ -1754,6 +1754,67 @@ class LicenseAuditTest < Minitest::Test
     end
   end
 
+  # The violations of the ruby in +tree+, its platform's opt-in ruby, that
+  # name GMP's files or a file that needs them.
+  def gmp_violations(platform, tree)
+    report = LicenseAudit.new(platform:, tree:, outfit: "0.0.0", opt_in: true, readers: TestReaders.all).call
+    [report, report.violations.map(&:to_s)]
+  end
+
+  # An app's build makes a framework of the GMP in each slice of an iOS
+  # opt-in ruby, and Ruby's library needs it by that framework's name,
+  # which the slice's outfit.links gives with the library's path.
+  def test_an_ios_opt_in_rubys_library_needs_gmp_by_the_name_of_its_framework
+    Dir.mktmpdir do |tree|
+      gmp = "@rpath/OutfittedRubyGMP.framework/OutfittedRubyGMP"
+      system = "/usr/lib/libSystem.B.dylib"
+      write_ios_tree(tree, library: Binaries.macho(needed: [system, gmp], platform: "ios", install_name: "@rpath/OutfittedRuby.framework/OutfittedRuby",
+        payload: "Ruby #{REVISION}\n#{LicenseEvidence.of('xord-cruby')}\n"))
+      slices = %w[ios-arm64 ios-arm64-simulator].map { |slice| File.join(tree, "OutfittedRuby.xcframework", slice) }
+      library = Binaries.macho(needed: [system], platform: "ios", install_name: gmp, payload: "GNU MP: Cannot allocate memory\n#{LicenseEvidence.of('gmp-ios')}")
+      slices.each { |slice| File.binwrite(File.join(slice, "lib", "libgmp.dylib"), library) }
+
+      _, unlisted = gmp_violations("ios", tree)
+      assert(unlisted.any? { |violation| violation.include?("needs #{gmp}, which neither") })
+
+      slices.each { |slice| File.write(File.join(slice, "outfit.links"), "OutfittedRubyGMP\tlib/libgmp.dylib\n", mode: "a") }
+      report, listed = gmp_violations("ios", tree)
+
+      assert_empty listed
+      assert_equal "gmp-ios", report.owners.fetch("OutfittedRuby.xcframework/ios-arm64/lib/libgmp.dylib").id
+      %w[ios-arm64 ios-arm64-simulator].map { |slice| "OutfittedRuby.xcframework/#{slice}" }.each do |slice|
+        assert_equal "#{slice}/lib/libgmp.dylib", report.links.fetch("#{slice}/OutfittedRuby.framework/OutfittedRuby").fetch(gmp)
+      end
+    end
+  end
+
+  # An Android opt-in ruby's GMP is a native library of the AAR beside the
+  # libruby.so that needs it.
+  def test_an_android_opt_in_rubys_library_needs_the_gmp_beside_it
+    Dir.mktmpdir do |tree|
+      entries = {
+        "AndroidManifest.xml" => "<manifest/>\n",
+        "jni/x86_64/libruby.so" => Binaries.elf(needed: %w[libgmp.so libc.so], payload: "ruby 4.1.0preview1 (revision #{REVISION}) #{ANDROID_RUST}"),
+        "jni/x86_64/libgmp.so" => Binaries.elf(needed: %w[libc.so], payload: "GNU MP: Cannot allocate memory\n#{LicenseEvidence.of('gmp-android')}"),
+        "jni/x86_64/libopenssl.so" => Binaries.elf(needed: %w[libc.so], payload: "#{mobile_evidence('openssl-mobile')} #{LicenseEvidence.of('jdx-ruby-certificates')}"),
+      }
+      File.binwrite(File.join(tree, "OutfittedRuby.aar"), ZipArchive.bytes(entries.merge(entries.transform_keys { |name| name.sub("x86_64", "arm64-v8a") })))
+      File.write(File.join(tree, "outfit.links"), { "arm64-v8a" => "aarch64", "x86_64" => "x86_64" }.map do |abi, cpu|
+        "#{abi}\tlibopenssl.so\tlib/ruby/4.1.0+5/#{cpu}-linux-android/openssl.so\n"
+      end.join)
+
+      report, violations = gmp_violations("android", tree)
+
+      assert_empty violations
+      assert_equal "gmp-android", report.owners.fetch("OutfittedRuby.aar!jni/x86_64/libgmp.so").id
+      assert_equal "OutfittedRuby.aar!jni/x86_64/libgmp.so", report.links.fetch("OutfittedRuby.aar!jni/x86_64/libruby.so").fetch("libgmp.so")
+      assert_equal "OutfittedRuby.aar!jni/arm64-v8a/libgmp.so", report.links.fetch("OutfittedRuby.aar!jni/arm64-v8a/libruby.so").fetch("libgmp.so")
+
+      default = LicenseAudit.new(platform: "android", tree:, outfit: "0.0.0", readers: TestReaders.all).call
+      assert_includes rules(default), ["unaccounted", "OutfittedRuby.aar!jni/x86_64/libgmp.so"]
+    end
+  end
+
   # The framework of an iOS ruby whose library holds the change to
   # vm_dump.c that Outfit's patch adapted from xord/cruby.
   XORD_FRAMEWORK = "OutfittedRuby.xcframework/ios-arm64/OutfittedRuby.framework/OutfittedRuby"

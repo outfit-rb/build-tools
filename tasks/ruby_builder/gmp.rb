@@ -19,14 +19,26 @@ class RubyBuilder
     # entries that describe GMP.
     PIN = "gmp"
 
-    # How GMP is built for one platform's ruby, and where the ruby holds
-    # it, which the source bundle's BUILD.txt gives (LicenseAudit::SourceBundle):
-    # the +host+ GMP's configure builds for, the C compiler +cc+ it
-    # builds with, the variables of +env+, the +library+'s path in the
-    # ruby, and the +link+ beside it that a gem's -lgmp finds it by, or
-    # nil where the ruby holds none, the computer that +built+ it, and how
-    # the ruby +loads+ it.
-    Target = Data.define(:host, :cc, :env, :library, :link, :built, :loads)
+    # How GMP is built for one platform's ruby, or for one target of a
+    # phone's, and where the ruby holds it, which the source bundle's
+    # BUILD.txt gives (LicenseAudit::SourceBundle): the +host+ GMP's
+    # configure builds for, the C compiler +cc+ it builds with, the
+    # variables of +env+, the +library+'s path in the ruby, and the +link+
+    # beside it that a gem's -lgmp finds it by, or nil where the ruby
+    # holds none, the computer that +built+ it, and how the ruby +loads+
+    # it.
+    #
+    # Where the building computer can't run what it builds for (not
+    # +native+), configure cross-compiles, and GMP's tests don't run;
+    # +tools+ are the variables that give configure the target's tools and
+    # the linker's flags, +installed+ is the library's path in GMP's
+    # prefix where the ruby holds it under another, and +finish+ the
+    # commands that change the installed library, run in GMP's prefix.
+    class Target < Data.define(:host, :cc, :env, :library, :link, :built, :loads, :native, :tools, :installed, :finish)
+      def self.new(library:, link: nil, env: {}, native: true, tools: [], installed: library, finish: [], **)
+        super
+      end
+    end
 
     # The configure of GMP's pinned release checks each compiler with a
     # function it declares with no parameters and calls with six
@@ -59,10 +71,66 @@ class RubyBuilder
           "the library it links, which macOS needs on Apple silicon"),
     }.freeze
 
+    # What an app's build makes of the iOS ruby's GMP: a framework of this
+    # name, since iOS loads a dynamic library in an app only from a
+    # framework's binary. The ruby's outfit.links lists it with the path of
+    # the library in a slice, as it lists each extension, so an app's build
+    # makes the framework as it makes theirs, and Ruby's framework loads it
+    # by INSTALL_NAME.
+    FRAMEWORK = "OutfittedRubyGMP"
+    INSTALL_NAME = "@rpath/#{FRAMEWORK}.framework/#{FRAMEWORK}".freeze
+
+    # The Android ruby's GMP, and the name libruby.so needs it by: GMP's
+    # libtool gives a library for Android no version, and Android's
+    # package installer extracts only libraries named lib*.so.
+    ANDROID_LIBRARY = "libgmp.so"
+
+    # How GMP is built for each target of a phone's ruby, by the target's
+    # name (Mobile::Target): cross-compiled, with the NDK's tools, which
+    # the build puts on PATH, or with Xcode's, each target's compiler
+    # giving the oldest system it runs on.
+    #
+    # GMP's libtool links a library for an Apple system whose name
+    # gives no version, with MACOSX_DEPLOYMENT_TARGET unset, as macOS
+    # 10.0's: in a flat namespace, where the library's symbols are any
+    # image's. It reads that variable for nothing else, and clang takes
+    # the system it compiles for from -target.
+    PHONES = {
+      **Mobile::PLATFORMS.fetch("ios").targets.to_h do |phone|
+        [
+          phone.name,
+          Target.new(host: "aarch64-apple-darwin", cc: "xcrun --sdk #{phone.sdk} clang -target #{phone.triple}",
+            env: { "MACOSX_DEPLOYMENT_TARGET" => Outfit::Platform::MACOS_MINIMUM }, native: false,
+            installed: "lib/libgmp.10.dylib", library: "OutfittedRuby.xcframework/#{phone.slice}/lib/libgmp.dylib",
+            finish: [%W[install_name_tool -id #{INSTALL_NAME}], %w[strip -x]], built: "on macOS, with Xcode's clang",
+            loads: "An app's build makes the framework #{FRAMEWORK} of it, as the slice's outfit.links lists it, and OutfittedRuby.framework " \
+              "loads it from there as #{INSTALL_NAME}, when the app starts; iOS loads it only signed, as Xcode signs what an app embeds"),
+]
+      end,
+      **Mobile::PLATFORMS.fetch("android").targets.to_h do |phone|
+        [
+          phone.name,
+          Target.new(host: phone.triple, cc: "#{phone.triple}#{Mobile::ANDROID_API}-clang", native: false,
+            tools: %W[AR=llvm-ar NM=llvm-nm RANLIB=llvm-ranlib STRIP=llvm-strip LDFLAGS=-Wl,-z,max-page-size=#{Android::PAGE}],
+            installed: "lib/#{ANDROID_LIBRARY}", library: "jni/#{phone.abi}/#{ANDROID_LIBRARY} of OutfittedRuby.aar",
+            finish: [%w[llvm-strip --strip-unneeded]], built: "with the NDK that outfit-rb/build-tools' inputs/sources.yml pins, its LLVM's bin folder on PATH",
+            loads: "Android's package installer puts it beside libruby.so, in the app's folder of native libraries, and libruby.so loads it from " \
+              "there by its RUNPATH, $ORIGIN, in the app and in each program the app starts"),
+]
+      end,
+    }.freeze
+
     # GMP's configure options beside its prefix and target: a shared
     # library and no static one, which no file of a ruby could link
     # without holding GMP's code.
     OPTIONS = %w[--enable-shared --disable-static].freeze
+
+    # How GMP is built for each library the ruby of the platform named
+    # +platform+ holds: one, or a phone's one for each of its targets.
+    def self.targets(platform)
+      phone = Mobile::PLATFORMS[platform]
+      phone ? phone.targets.map { |target| PHONES.fetch(target.name) } : [TARGETS.fetch(platform)]
+    end
 
     # Whether the ruby of the platform named +platform+, or with +opt_in+
     # its opt-in ruby, holds GMP: whether the license map +map+ lists an
@@ -74,26 +142,24 @@ class RubyBuilder
       LicenseAudit.entries(map, platform, opt_in:).any? { |entry| entry["source"] == PIN }
     end
 
-    # What GMP's configure takes for the ruby of the platform named
-    # +platform+, with the prefix +prefix+.
-    def self.configure_options(platform, prefix)
-      target = TARGETS.fetch(platform)
+    # What GMP's configure takes for +target+, with the prefix +prefix+.
+    def self.configure_options(target, prefix)
       [
         "--prefix=#{prefix}",
-        "--build=#{target.host}",
+        *("--build=#{target.host}" if target.native),
         "--host=#{target.host}",
         *OPTIONS,
         *("--enable-fat" if target.host.start_with?("x86_64-")),
         "CC=#{target.cc}",
+        *target.tools,
 ]
     end
 
-    # The commands that build GMP for the ruby of the platform named
-    # +platform+, as Target +target+ says: configure, make, its tests,
-    # and the install.
-    def self.configure_steps(platform, target)
-      configure = command([*target.env.map { |name, value| "#{name}=#{value}" }, "./configure", *configure_options(platform, "PREFIX")])
-      [configure, "make", "make check", "make install"]
+    # The commands that build GMP for +target+: configure, make, its
+    # tests, the install, and what finishes the library.
+    def self.steps(target)
+      configure = command([*target.env.map { |name, value| "#{name}=#{value}" }, "./configure", *configure_options(target, "PREFIX")])
+      [configure, "make", *("make check" if target.native), "make install", *target.finish.map { |words| command([*words, "PREFIX/#{target.installed}"]) }]
     end
 
     # +words+ as a shell runs them: the value of a NAME=VALUE word that
@@ -104,12 +170,15 @@ class RubyBuilder
 
     # How whoever receives the ruby of the platform named +platform+
     # builds GMP from the tarball of +pin+ as the ruby's build did, and
-    # replaces the ruby's copy, for its source bundle's BUILD.txt, with
-    # +origin+ the URL of the build.
+    # replaces each of the ruby's copies, for its source bundle's
+    # BUILD.txt, with +origin+ the URL of the build.
     def self.build_text(platform, pin, origin:)
-      target = TARGETS.fetch(platform)
+      targets(platform).map { |target| target_text(platform, target, pin, origin) }.join("\n")
+    end
+
+    private_class_method def self.target_text(platform, target, pin, origin)
       tarball = File.basename(pin.fetch("url"))
-      steps = ["tar -xJf #{tarball}", "cd #{File.basename(tarball, '.tar.xz')}", *configure_steps(platform, target)]
+      steps = ["tar -xJf #{tarball}", "cd #{File.basename(tarball, '.tar.xz')}", *steps(target)]
       lines = [
         "#{target.library} in Outfit's #{platform} opt-in ruby is GMP #{pin.fetch('version')},",
         "built from #{tarball} (SHA-256 #{pin.fetch('sha256')},",
@@ -122,7 +191,7 @@ class RubyBuilder
         *steps.map { |step| "  #{step}" },
         "",
         "To replace it, build GMP (modified or not) the same way and copy",
-        "PREFIX/#{target.library} over the ruby's #{target.library}.",
+        "PREFIX/#{target.installed} over the ruby's #{target.library}.",
         "#{target.loads}.",
       ]
       lines.map { |line| "#{line}\n" }.join
@@ -136,35 +205,48 @@ class RubyBuilder
     # which defines the constant, says whether Ruby's arithmetic calls it.
     def self.check(builder, ruby, held:, env: {})
       found = builder.capture(env, ruby, "-e", "print defined?(Integer::GMP_VERSION) ? Integer::GMP_VERSION : 'none'")
-      expected = held ? "GMP #{builder.sources.fetch(PIN).fetch('version')}" : "none"
+      expected = version(builder.sources, held:)
       raise "#{ruby} has #{found} for Integer::GMP_VERSION, not #{expected}" unless found == expected
+    end
+
+    # What Integer::GMP_VERSION holds in a ruby built from the pins
+    # +sources+ that holds GMP (+held+), or "none" for one that doesn't.
+    def self.version(sources, held:)
+      held ? "GMP #{sources.fetch(PIN).fetch('version')}" : "none"
     end
 
     # +builder+ fetches the pin, and +runner+ runs each step in
     # +build_dir+ and gives each path as its programs read it: the builder
-    # itself, or an Msys2.
-    def initialize(builder:, build_dir:, runner: builder)
+    # itself, or an Msys2. +target+ is how GMP is built (Target), by
+    # default for the builder's platform, and +env+ holds variables that
+    # the steps need on this computer alone, such as a PATH.
+    def initialize(builder:, build_dir:, runner: builder, target: nil, env: {})
       @builder = builder
       @build_dir = build_dir
       @runner = runner
+      @target = target
+      @env = env
     end
 
-    # Builds GMP from its pin, checks it with its own tests (make check),
-    # installs it into #prefix, and returns the prefix.
+    # Builds GMP from its pin, checks it with its own tests (make check)
+    # where the computer can run them, installs it into #prefix, and
+    # returns the prefix.
     def build
       pin = @builder.sources.fetch(PIN)
       tarball = @builder.fetch(pin.fetch("url"), pin.fetch("sha256"))
       source = File.join(@build_dir, "gmp")
-      env = TARGETS.fetch(@builder.platform.name).env
+      env = target.env.merge(@env)
       FileUtils.rm_rf([source, prefix])
       FileUtils.mkdir_p(source)
       @runner.run("tar", "-xJf", @runner.path(tarball), "-C", @runner.path(source), "--strip-components=1", "--no-same-owner", chdir: source)
-      @runner.run(env, "./configure", *Gmp.configure_options(@builder.platform.name, @runner.path(prefix)), chdir: source)
+      @runner.run(env, "./configure", *Gmp.configure_options(target, @runner.path(prefix)), chdir: source)
       @runner.run(env, "make", "-j#{Etc.nprocessors}", chdir: source)
       # GMP's manual asks for its tests after every build: a compiler that
-      # miscompiles GMP's code would otherwise go unnoticed.
-      @runner.run(env, "make", "-j#{Etc.nprocessors}", "check", chdir: source)
+      # miscompiles GMP's code would otherwise go unnoticed. A phone's runs
+      # large arithmetic in the check's app instead (RubySpec::Phone).
+      @runner.run(env, "make", "-j#{Etc.nprocessors}", "check", chdir: source) if target.native
       @runner.run(env, "make", "install", chdir: source)
+      target.finish.each { |words| @runner.run(env, *words, @runner.path(library), chdir: source) }
       prefix
     end
 
@@ -173,13 +255,22 @@ class RubyBuilder
       File.join(@build_dir, "gmp-prefix")
     end
 
+    # The library GMP's build installed into #prefix.
+    def library
+      File.join(prefix, target.installed)
+    end
+
     # Copies the library from #prefix into the Ruby installed at +ruby+,
     # at the path the ruby holds it at, which is the name the Ruby links
     # it by, with the link a gem's -lgmp finds it by.
     def install(ruby)
-      target = TARGETS.fetch(@builder.platform.name)
-      FileUtils.cp(File.join(prefix, target.library), File.join(ruby, target.library))
+      FileUtils.cp(library, File.join(ruby, target.library))
       FileUtils.ln_sf(File.basename(target.library), File.join(ruby, target.link)) if target.link
+    end
+
+    # How GMP is built: the Target given, or the builder's platform's.
+    private def target
+      @target ||= TARGETS.fetch(@builder.platform.name)
     end
   end
 end

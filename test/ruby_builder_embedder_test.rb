@@ -19,6 +19,7 @@ class RubyBuilderEmbedderTest < Minitest::Test
     end
 
     def cc = @cc
+    def opt_in? = false
 
     def run(*command, **options)
       env = command.first.is_a?(Hash) ? command.shift : {}

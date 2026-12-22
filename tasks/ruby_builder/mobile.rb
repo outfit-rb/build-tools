@@ -147,6 +147,17 @@ class RubyBuilder
       @builder.sources.fetch("mobile").fetch(name)
     end
 
+    # How GMP is built for the Ruby of +target+, into a prefix beside it.
+    private def gmp(target)
+      Gmp.new(builder: @builder, build_dir: File.join(rubies_dir, target.name), target: Gmp::PHONES.fetch(target.name), env: gmp_environment)
+    end
+
+    # What GMP's build needs of this computer beside what BUILD.txt gives:
+    # nothing, unless a subclass's tools are in a folder of its own.
+    private def gmp_environment
+      {}
+    end
+
     # Ruby's source tarball, unpacked into the fresh folder +source+,
     # with this platform's series of Outfit's patches applied (Patches).
     # Ruby builds as a shared library, so its bundled
@@ -233,9 +244,9 @@ class RubyBuilder
       logged("#{target.name}-configure", "./configure", *configure_options(target, deps), chdir: build,
         env: environment(target))
       use_host_builtin_binary(build)
-      logged("#{target.name}-make", "make", "-j#{Etc.nprocessors}", *MAKE_VARIABLES, chdir: build, env: environment(target))
+      logged("#{target.name}-make", "make", "-j#{Etc.nprocessors}", *make_variables, chdir: build, env: environment(target))
       @extension_api = Mobile.extension_api(build)
-      logged("#{target.name}-install", "make", "install-nodoc", "DESTDIR=#{root}", *MAKE_VARIABLES, chdir: build,
+      logged("#{target.name}-install", "make", "install-nodoc", "DESTDIR=#{root}", *make_variables, chdir: build,
         env: environment(target))
       @archives ||= {}
       @archives[target] = archives(build)
@@ -278,6 +289,11 @@ class RubyBuilder
     # names -test- itself, holds.
     MAKE_VARIABLES = ["yes_cross_compiling="].freeze
 
+    # What make is told: MAKE_VARIABLES, and what a subclass adds.
+    private def make_variables
+      MAKE_VARIABLES
+    end
+
     # Ruby's gems/bundled_gems may name a commit for a bundled gem (debug,
     # irb, and prism in 4.1.0-preview1; debug at master 9edafa91ca), and
     # where the build machine has git, extract-gems clones each from
@@ -297,8 +313,8 @@ class RubyBuilder
     # SONAME, every extension a file, with the JIT the platform allows
     # (jit_options), finding its library relative to itself, built with
     # the libraries built for the target and none of the build machine's
-    # (PKG_CONFIG=false), and without GMP (LGPL) or the extensions
-    # without_extensions names.
+    # (PKG_CONFIG=false), without the extensions without_extensions names,
+    # and without GMP (LGPL) unless the ruby holds it (gmp?).
     private def configure_options(target, deps)
       [
         "--host=#{host_triple(target)}",
@@ -315,7 +331,7 @@ class RubyBuilder
         "--with-dump-ast=#{File.join(@host, 'dump_ast')}",
         "--with-openssl-dir=#{deps.fetch(:openssl)}",
         "--with-libyaml-dir=#{deps.fetch(:libyaml)}",
-        "--without-gmp",
+        *("--without-gmp" unless gmp?),
         "--with-out-ext=#{without_extensions.join(',')}",
         "PKG_CONFIG=false",
         *target_options(target, deps),
@@ -383,13 +399,23 @@ class RubyBuilder
     end
 
     # Builds libyaml, OpenSSL, and libffi, for fiddle, for +target+, once,
-    # and returns each one's prefix by name.
+    # and GMP where the ruby holds it (gmp?), and returns each one's prefix
+    # by name.
     private def build_dependencies(target)
       prefixes = {}
       prefixes[:libyaml] = build_autotools("libyaml", target)
       prefixes[:openssl] = build_openssl(target)
       prefixes[:libffi] = build_autotools("libffi", target, "--disable-docs", "--disable-multi-os-directory")
+      prefixes[:gmp] = gmp(target).build if gmp?
       prefixes
+    end
+
+    # The options that have a compiler find the headers, and the linker the
+    # libraries, of those of +deps+ whose folders configure takes no
+    # option for, or doesn't hand to every step: libffi, and GMP where the
+    # ruby holds it.
+    private def search_options(deps, option, folder)
+      deps.values_at(:libffi, :gmp).compact.map { |prefix| "#{option}#{File.join(prefix, folder)}" }.join(" ")
     end
 
     private def build_autotools(name, target, *options)

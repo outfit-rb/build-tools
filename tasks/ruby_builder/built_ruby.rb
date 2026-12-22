@@ -65,6 +65,7 @@ class RubyBuilder
         tasks/download_cache.rb
         tasks/ruby_builder.rb
         tasks/ruby_builder/built_ruby.rb
+        tasks/ruby_builder/gmp.rb
         tasks/ruby_builder/ios_cross_build.rb
         tasks/ruby_builder/mobile.rb
         tasks/ruby_builder/recipe.rb
@@ -90,7 +91,8 @@ class RubyBuilder
     OPT_IN_PINS = %w[libxcrypt glibc].freeze
 
     # The pins under mobile in inputs/sources.yml that iOS's Ruby is
-    # built from, besides Ruby's source: the libraries it links.
+    # built from, besides Ruby's source and an opt-in ruby's GMP: the
+    # libraries it links.
     IOS_LIBRARIES = %w[openssl libyaml libffi].freeze
 
     # How many archives of each platform the folder keeps: those used
@@ -124,9 +126,9 @@ class RubyBuilder
     # The pins of +sources+ (inputs/sources.yml) the Ruby of +platform+'s
     # ruby is built from, or with +opt_in+ its opt-in ruby's.
     def self.pins(sources, platform, opt_in: false)
-      return { "ruby" => sources["ruby"], **sources.fetch("mobile").slice(*IOS_LIBRARIES) } if platform.name == "ios"
-
       gmp = opt_in && Gmp.held?(platform.name, opt_in:)
+      return { **sources.slice("ruby", *(Gmp::PIN if gmp)), **sources.fetch("mobile").slice(*IOS_LIBRARIES) } if platform.name == "ios"
+
       [*PINS, *(OPT_IN_PINS if opt_in), *(Gmp::PIN if gmp)].to_h { |name| [name, sources[name]] }
     end
 

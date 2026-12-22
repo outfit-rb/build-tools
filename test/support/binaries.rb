@@ -116,6 +116,19 @@ needed: [
     { format: "elf", needed: %w[libc.so.6 libxml2.so.2], runpath: "$ORIGIN/../tmp/installdir/lib:/opt/xml/lib" },
     { format: "macho", needed: %w[/usr/lib/libSystem.B.dylib], rpath: "@loader_path/../lib" },
     { format: "macho", cpu: "x86_64", needed: %w[/usr/lib/libSystem.B.dylib], minos: "10.13" },
+    {
+      format: "macho",
+      needed: %w[/usr/lib/libSystem.B.dylib @rpath/OutfittedRubyGMP.framework/OutfittedRubyGMP],
+      platform: "ios",
+      install_name: "@rpath/OutfittedRuby.framework/OutfittedRuby",
+    },
+    {
+      format: "macho",
+      needed: %w[/usr/lib/libSystem.B.dylib],
+      platform: "ios",
+      install_name: "@rpath/OutfittedRubyGMP.framework/OutfittedRubyGMP",
+    },
+    { format: "elf", needed: %w[libgmp.so libc.so] },
   ].freeze
 
   # The processor each format's files are for unless a spec names

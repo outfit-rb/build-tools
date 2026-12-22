@@ -65,6 +65,19 @@ class RubyBuilder
     # extension's Init_ function is its own.
     HIDDEN = %w[_Init_* _InitVM_* _ruby_static_id_* *_threadptr_*].freeze
 
+    # What Ruby's framework links GMP with, whose prefix is +gmp+: its
+    # library, by the name of the framework an app holds it in
+    # (Gmp::INSTALL_NAME), and a run path to the folder that holds Ruby's
+    # framework, so that Ruby's finds GMP's beside it whatever run path
+    # the program that loads it has.
+    def self.gmp_options(gmp)
+      ["-L#{File.join(gmp, 'lib')}", "-lgmp", "-Wl,-rpath,@loader_path/.."]
+    end
+
+    # Where a slice holds GMP, beside where a shared Ruby's install puts
+    # Ruby's library (#library_line).
+    GMP = "lib/libgmp.dylib"
+
     # The list in each slice of its extensions, each with the name of the
     # framework it becomes in an app, and the folder of their privacy
     # manifests.
@@ -108,7 +121,8 @@ class RubyBuilder
         FileUtils.cp_r(File.join(root, "lib", "ruby"), File.join(slice, "lib", "ruby"))
         FileUtils.cp_r(File.join(root, "include"), File.join(slice, "include"))
         copy_certificates(File.join(slice, "libexec"))
-        list_extensions(target, slice, library_line(root))
+        copy_gmp(target, slice) if gmp?
+        list_extensions(target, slice, [library_line(root), *("#{Gmp::FRAMEWORK}\t#{GMP}\n" if gmp?)].join)
         check_embedder(target, slice)
       end
     end
@@ -161,7 +175,8 @@ class RubyBuilder
     # Ruby's own Darwin build keeps out of libruby's exports (HIDDEN);
     # its headers and Info.plist. Local
     # symbols are stripped. OpenSSL, libyaml, and libffi are linked into
-    # the extensions that use them, not here.
+    # the extensions that use them, not here, and GMP, where the ruby holds
+    # it, is a library of its own that this one needs (gmp_options).
     private def framework(target, root)
       folder = File.join(@build_dir, target.name, "package")
       FileUtils.rm_rf(folder)
@@ -171,11 +186,31 @@ class RubyBuilder
       binary = File.join(framework, FRAMEWORK)
       @builder.run(*compiler(target).split, "-dynamiclib", "-install_name", INSTALL_NAME, "-Wl,-headerpad_max_install_names",
         *HIDDEN.map { |pattern| "-Wl,-unexported_symbol,#{pattern}" },
-        *@archives.fetch(target).flat_map { |archive| ["-Wl,-force_load,#{archive}"] }, *LIBRARIES, "-o", binary)
+        *@archives.fetch(target).flat_map { |archive| ["-Wl,-force_load,#{archive}"] }, *LIBRARIES,
+        *(IOS.gmp_options(gmp(target).prefix) if gmp?), "-o", binary)
+      check_gmp(binary) if gmp?
       @builder.run("xcrun", "strip", "-x", binary)
       headers(root, framework)
       info(target, framework)
       framework
+    end
+
+    # Fails unless Ruby's library +binary+ needs GMP by the name of the
+    # framework that holds it in an app, and imports symbols from it:
+    # Ruby's configure goes on without GMP when it can't link it, and a
+    # library linked with -lgmp may need GMP and call nothing in it.
+    private def check_gmp(binary)
+      return if needed(binary).include?(Gmp::INSTALL_NAME) && @builder.capture("xcrun", "nm", "-m", "-u", binary).include?("(from #{Gmp::FRAMEWORK})")
+
+      raise "#{binary} imports nothing from #{Gmp::INSTALL_NAME}, so its Ruby doesn't use GMP"
+    end
+
+    # Copies GMP for +target+ into +slice+, as an app's build finds it at
+    # its path in LINKS, and checks it as an extension is checked.
+    private def copy_gmp(target, slice)
+      file = File.join(slice, GMP)
+      FileUtils.cp(gmp(target).library, file)
+      check_library(file)
     end
 
     # The framework's Info.plist: the keys a dynamic framework's bundle
@@ -203,9 +238,9 @@ class RubyBuilder
     # LINKS under its framework's name (IOS.extension_name), one name for
     # each file's bytes, since a bundled gem's extension is installed
     # twice; and given the privacy manifest of a library it links that
-    # Apple asks one of (MANIFESTS). LINKS begins with +library+, the
-    # line for Ruby's own library (#library_line).
-    private def list_extensions(target, slice, library)
+    # Apple asks one of (MANIFESTS). LINKS begins with +libraries+, the
+    # line for Ruby's own library (#library_line), and GMP's.
+    private def list_extensions(target, slice, libraries)
       ruby = File.join(slice, "lib", "ruby")
       libruby = @builder.capture("xcrun", "otool", "-D", shared_libruby(target)).lines.last.strip
       named = {} # : Hash[String, String]
@@ -226,28 +261,38 @@ class RubyBuilder
         @builder.run("xcrun", "strip", "-x", file)
         "#{name}\tlib/ruby/#{path}\n"
       end
-      File.write(File.join(slice, LINKS), [library, *lines].join)
+      File.write(File.join(slice, LINKS), [libraries, *lines].join)
+    end
+
+    # Fails unless +file+ is a library an app can hold (#check_library)
+    # that exports the Init function dln.c looks it up by: Init_ and the
+    # file's name up to its first dot (dln.c, lines 113 to 125 at
+    # 4.1.0-preview1).
+    private def check_extension(file)
+      check_library(file)
+      init = "_Init_#{File.basename(file)[/\A[^.]*/]}"
+      exported = @builder.capture("xcrun", "nm", "-g", "-U", "-j", file).split
+      raise "#{file} does not export #{init.delete_prefix('_')}, which Ruby looks it up by" unless exported.include?(init)
+    end
+
+    # The install names of the libraries the dynamic library +file+ needs:
+    # what otool lists after the file's name and its own install name.
+    private def needed(file)
+      @builder.capture("xcrun", "otool", "-L", file).lines.drop(2).map { |line| line.strip.split.first.to_s }
     end
 
     # Fails unless +file+ is a dynamic library (MH_DYLIB, mach-o/loader.h)
-    # that needs only Apple's libraries and Ruby's, looks up no symbol in
-    # whatever image happens to define it (-undefined dynamic_lookup), and
-    # exports the Init function dln.c looks it up by: Init_ and the file's
-    # name up to its first dot (dln.c, lines 113 to 125 at 4.1.0-preview1).
-    private def check_extension(file)
+    # that needs only Apple's libraries and Ruby's, and looks up no symbol
+    # in whatever image happens to define it (-undefined dynamic_lookup).
+    private def check_library(file)
       type = File.binread(file, 16).unpack("V4")
       raise "#{file} is not a 64-bit Mach-O dynamic library" unless type[0] == 0xfeedfacf && type[3] == 6
 
-      needed = @builder.capture("xcrun", "otool", "-L", file).lines.drop(2).map { |line| line.strip.split.first.to_s }
-      foreign = needed.reject { |library| library == INSTALL_NAME || library.start_with?("/usr/lib/", "/System/Library/") }
+      foreign = needed(file).reject { |library| library == INSTALL_NAME || library.start_with?("/usr/lib/", "/System/Library/") }
       raise "#{file} needs libraries iOS does not provide: #{foreign.join(', ')}" unless foreign.empty?
 
       looked_up = @builder.capture("xcrun", "nm", "-m", "-u", file).lines.grep(/dynamically looked up/)
       raise "#{file} looks up symbols in no named library: #{looked_up.first(3).join}" unless looked_up.empty?
-
-      init = "_Init_#{File.basename(file)[/\A[^.]*/]}"
-      exported = @builder.capture("xcrun", "nm", "-g", "-U", "-j", file).split
-      raise "#{file} does not export #{init.delete_prefix('_')}, which Ruby looks it up by" unless exported.include?(init)
     end
 
     # Writes the manifest of each library in MANIFESTS that the extension

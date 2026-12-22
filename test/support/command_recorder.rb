@@ -8,20 +8,26 @@ require_relative "../../tasks/ruby_builder"
 # command from +answers+, whose keys are the first words of a command and
 # whose values are its output, or a block that gives it from the command,
 # and calls +effect+ with each command it runs, so that a test can leave
-# what the tool would. A command no answer is for raises, so that a test
+# what the tool would. With +opt_in+, it builds the phone's opt-in ruby. A command no answer is for raises, so that a test
 # names every tool its code asks.
 class CommandRecorder
   attr_reader :ran, :captured, :platform, :sources, :host
 
-  def initialize(platform, answers: {}, host: "arm64-darwin", &effect)
+  def initialize(platform, answers: {}, host: "arm64-darwin", opt_in: false, &effect)
     @platform = RubyBuilder.platform(platform)
     @host = Outfit::Platform.find(host)
     @sources = YAML.safe_load_file(File.join(RubyBuilder::ROOT, "inputs", "sources.yml"))
     @answers = answers
+    @opt_in = opt_in
     @effect = effect
     @ran = []
     @captured = []
   end
+
+  def opt_in? = @opt_in
+
+  # The path a program this computer runs reads: the same.
+  def path(file) = file
 
   # The download +url+ names, as the file name the download cache gives it.
   def fetch(url, _sha256)

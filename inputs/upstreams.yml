@@ -269,7 +269,7 @@ watched:
     page: https://ftp.gnu.org/gnu/gmp/
     pattern: 'href="gmp-(?<version>\d+\.\d+\.\d+)\.tar\.xz"'
     names: [GMP]
-    licenses: [gmp, gmp-macos, gmp-windows, gmp-source]
+    licenses: [gmp, gmp-macos, gmp-windows, gmp-ios, gmp-android, gmp-source]
     named: [test/license_audit_test.rb]
     advisories:
       none: OSV's records of GMP are those of a distribution's packages, such as Alpine's, which name the distribution's builds and not GMP's releases.

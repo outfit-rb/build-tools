@@ -21,6 +21,15 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Added
+
+- The opt-in rubies of iOS and Android that `rubies.yml` builds hold GMP 6.3.0, which their Ruby calls for Integer arithmetic on large numbers, and `Integer::GMP_VERSION` holds its version. An app takes GMP with the steps that embed the ruby. On Android, `OutfittedRuby.aar` holds `libgmp.so` for each ABI, beside `libruby.so`, which loads it in the app and in each program the app starts. On iOS, each slice holds `lib/libgmp.dylib`, and its `outfit.links` lists it, after Ruby's library, as the framework `OutfittedRubyGMP`; an app that embeds the opt-in ruby without that framework ends as it starts. Each ruby carries GMP's source and how to replace the library in `notices/sources/gmp/`, and a release publishes the same as `ruby-VERSION.ios_optin.sources.tar.gz` and `ruby-VERSION.android_optin.sources.tar.gz`. Each such opt-in ruby is built apart from its default ruby and checked with ruby/spec, which about doubles the time of its job. A caller's build holds GMP in a phone's opt-in ruby only where its `licenses.yml` lists GMP for that ruby, as this repository's `gmp-ios`, `gmp-android`, and `gmp-source` entries and its `gmp` signature do, with the `gmp` pin, `notices/gmp/`, and texts that GMP on the desktops needs; a caller whose map doesn't list GMP for a phone builds that phone's rubies as before.
+- The check of the iOS and Android rubies in `rubies.yml` fails a ruby whose arithmetic on Integers of up to 10,000 64-bit words is wrong, or whose Ruby doesn't use GMP exactly where the license map has the ruby hold it.
+
+### Fixed
+
+- The SBOMs of the iOS and Android rubies relate each compiled file to the library of its own slice or ABI. Before, a file of one slice could depend on the other slice's `OutfittedRuby`, and a file of one ABI on the other ABI's `libruby.so`.
+
 ## [0.22.0] - 2026-12-22
 
 ### Removed

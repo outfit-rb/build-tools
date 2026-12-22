@@ -41,14 +41,14 @@ class RubyBuilderAndroidTest < Minitest::Test
     READELF.merge(changes).transform_keys { |flag| [File.join(@tools, "llvm-readelf"), flag] }
   end
 
-  def android(answers = readelf, host: "x86_64-linux", &)
-    recorder = CommandRecorder.new("android", answers:, host:, &)
+  def android(answers = readelf, host: "x86_64-linux", opt_in: false, &)
+    recorder = CommandRecorder.new("android", answers:, host:, opt_in:, &)
     [RubyBuilder::Android.new(builder: recorder, build_dir: File.join(@dir, "build")), recorder]
   end
 
   # The recipe with its NDK already unpacked.
-  def ready(answers = readelf, &)
-    recipe, recorder = android(answers, &)
+  def ready(answers = readelf, opt_in: false, &)
+    recipe, recorder = android(answers, opt_in:, &)
     recipe.instance_variable_set(:@ndk, @ndk)
     [recipe, recorder]
   end
@@ -163,6 +163,54 @@ class RubyBuilderAndroidTest < Minitest::Test
     assert_equal ["-fPIE", "-pie"], compile[1, 2]
     assert_includes compile, "-Wl,-rpath,$ORIGIN"
     assert_equal ["-o", program], compile.last(2)
+  end
+
+  # What llvm-readelf prints of a libruby.so that needs +needed+ and
+  # whose run path is +runpath+, and of every other file, READELF's.
+  def libruby_needing(needed, runpath: "$ORIGIN")
+    dynamic = needed.map { |name| " 0x0000000000000001 (NEEDED)             Shared library: [#{name}]\n" }.join +
+      " 0x000000000000001d (RUNPATH)            Library runpath: [#{runpath}]\n"
+    readelf("-dW" => -> (command) { command.last.end_with?("/libruby.so") ? dynamic : READELF.fetch("-dW") })
+  end
+
+  def link_opt_in(answers)
+    recipe, recorder = ready(answers, opt_in: true)
+    root = File.join(@dir, "root")
+    FileUtils.mkdir_p([File.join(root, "lib"), File.join(gmp = File.join(@dir, "build", "rubies", "aarch64-linux-android", "gmp-prefix", "lib"))])
+    File.write(File.join(root, "lib", "libruby.so"), "libruby")
+    File.write(File.join(gmp, "libgmp.so"), "libgmp")
+    [recipe.__send__(:link, targets.first, root), recorder]
+  end
+
+  # An opt-in ruby's GMP goes beside libruby.so, which looks for it there
+  # in a program an app starts as well as in the app.
+  def test_an_opt_in_rubys_gmp_goes_beside_the_libruby_that_needs_it
+    libraries, = link_opt_in(libruby_needing(%w[libgmp.so libc.so]))
+
+    assert_equal %w[libruby.so librubyexe.so libgmp.so], libraries.map { |path| File.basename(path) }
+    assert_equal 1, libraries.map { |path| File.dirname(path) }.uniq.size
+    assert_equal "libgmp", File.read(libraries.last)
+  end
+
+  def test_an_opt_in_ruby_whose_libruby_needs_no_gmp_or_does_not_look_beside_itself_is_refused
+    libruby = File.join(@dir, "build", "aarch64-linux-android", "package", "libruby.so")
+
+    error = assert_raises(RuntimeError) { link_opt_in(libruby_needing(%w[libc.so])) }
+    assert_equal "#{libruby} doesn't need libgmp.so, so its Ruby doesn't use GMP", error.message
+
+    error = assert_raises(RuntimeError) { link_opt_in(libruby_needing(%w[libgmp.so libc.so], runpath: "/lib")) }
+    assert_equal "#{libruby} does not look for libgmp.so beside itself: its run path is \"/lib\"", error.message
+  end
+
+  # Only the link of libruby.so takes the RUNPATH, and only where the ruby
+  # holds GMP; the default ruby's libruby.so needs nothing beside it.
+  def test_make_gives_libruby_a_run_path_to_its_own_folder_where_the_ruby_holds_gmp
+    default, = ready
+    opt_in, = ready(opt_in: true)
+
+    assert_equal ["yes_cross_compiling="], default.__send__(:make_variables)
+    assert_equal ["yes_cross_compiling=", "SOLIBS=$(MAINLIBS) -Wl,-rpath,'$$ORIGIN'"], opt_in.__send__(:make_variables)
+    assert_equal @tools, opt_in.__send__(:gmp_environment).fetch("PATH").split(File::PATH_SEPARATOR).first
   end
 
   def test_a_library_that_needs_a_library_android_does_not_provide_is_refused

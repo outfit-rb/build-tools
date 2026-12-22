@@ -134,9 +134,43 @@ module RubySpec
       text.empty? ? "(nothing)" : text.lines.last(OUTPUT_LINES).join
     end
 
-    # The longest one launch of RubyBuilder::CaOrder::SCRIPT may take, in
+    # The longest one launch of a script of the check's may take, in
     # seconds.
-    CA_ORDER_SECONDS = 300
+    SCRIPT_SECONDS = 300
+
+    # What the app runs to check its Integers, given what
+    # Integer::GMP_VERSION should hold, or "none": the app's Ruby, and on
+    # Android, which lets an app start a program, the ruby's program, name
+    # that version; and its arithmetic on Integers of 30 to 10,000 64-bit
+    # words, which Ruby hands to GMP above some 20 words, is right. GMP's
+    # own tests can't run where a phone's GMP is built, and ruby/spec's
+    # Integers are too small to reach it. Each product, quotient, and
+    # string of digits is checked by its remainder with a number that
+    # fits in one word, which Ruby computes without GMP.
+    INTEGERS_SCRIPT = <<~'RUBY'
+      version = "print defined?(Integer::GMP_VERSION) ? Integer::GMP_VERSION : 'none'"
+      started = RUBY_PLATFORM.include?("darwin") ? [] : [IO.popen([RbConfig.ruby, "-e", version], &:read)]
+      found = [defined?(Integer::GMP_VERSION) ? Integer::GMP_VERSION : "none", *started]
+      abort "Integer::GMP_VERSION is #{found.join(' and ')}, not #{ARGV.first}" unless found.uniq == ARGV
+
+      small = (1 << 31) - 1
+      random = Random.new(6)
+      [30, 100, 1_000, 10_000].each do |words|
+        a, b = [words, words / 2].map { |size| random.rand(1 << (64 * size)) | (1 << (64 * size)) }
+        rest = b / 3
+        sum = (a * b) + rest
+        digits = a.to_s
+        right = {
+          "a product" => sum % small == (((a % small) * (b % small)) + (rest % small)) % small,
+          "a quotient" => sum.divmod(b) == [a, rest],
+          "a string of digits" => digits.each_byte.inject(0) { |remainder, byte| ((remainder * 10) + byte - 48) % small } == a % small,
+          "an Integer from a string" => Integer(digits, 10) == a,
+        }
+        wrong = right.reject { |_, holds| holds }.keys
+        abort "#{wrong.join(' and ')} of #{words} words is wrong" unless wrong.empty?
+      end
+      puts "Integer::GMP_VERSION is #{found.first}, and arithmetic on Integers of up to 10,000 words is right"
+    RUBY
 
     # Raises unless the app's OpenSSL on +device+, a device of +platform+,
     # takes its CA certificates in the order every ruby's does
@@ -151,14 +185,33 @@ module RubySpec
       bundle = File.join(File.dirname(File.dirname(device.ruby)), "libexec", "cert.pem")
       RubyBuilder::CaOrder::KINDS.each do |kind|
         env, arguments = order.launch(kind, bundle:, computer: platform != "ios")
-        device.write("environment", env.compact.map { |name, value| "#{name}=#{value}\n" }.join)
-        device.write("arguments", arguments.map { |word| "#{word}\n" }.join)
-        status = device.launch(CA_ORDER_SECONDS)
-        output = device.read("output.txt")
-        raise Error, "#{device.name}'s OpenSSL takes its CA certificates out of order: #{ended(status)}, and its output ended:\n#{tail(output)}" unless status&.zero?
-
-        out.puts "#{device.name}: #{output.to_s.lines.last}"
+        run_script(device, arguments, env:, failure: "OpenSSL takes its CA certificates out of order", out:)
       end
+    end
+
+    # Raises unless the app's Ruby on +device+, a device of +platform+,
+    # uses GMP where its ruby, or with +opt_in+ its opt-in ruby, holds it,
+    # of the version that +sources+ pin, and only there, and unless its
+    # arithmetic on large Integers is right (INTEGERS_SCRIPT), and says on
+    # +out+ what it found.
+    def self.check_integers(platform, device, sources, opt_in:, out: $stdout)
+      device.write("integers.rb", INTEGERS_SCRIPT)
+      version = RubyBuilder::Gmp.version(sources, held: RubyBuilder::Gmp.held?(platform, opt_in:))
+      run_script(device, [File.join(device.folder, "integers.rb"), version], failure: "Ruby fails the check of its Integers", out:)
+    end
+
+    # Launches the app on +device+ once with Ruby's +arguments+, a script's
+    # path first, and the variables of +env+, and says on +out+ the last
+    # line it wrote. Raises, saying +failure+ of the device, unless it exits
+    # with 0.
+    def self.run_script(device, arguments, failure:, env: {}, out: $stdout)
+      device.write("environment", env.compact.map { |name, value| "#{name}=#{value}\n" }.join)
+      device.write("arguments", arguments.map { |word| "#{word}\n" }.join)
+      status = device.launch(SCRIPT_SECONDS)
+      output = device.read("output.txt")
+      raise Error, "#{device.name}'s #{failure}: #{ended(status)}, and its output ended:\n#{tail(output)}" unless status&.zero?
+
+      out.puts "#{device.name}: #{output.to_s.lines.last}"
     end
 
     # The phones whose rubies run only in an app, and the devices that
@@ -180,6 +233,7 @@ module RubySpec
       results = begin
         device.open(ruby, specs, version: sources.fetch("ruby").fetch("version")[/\A\d+\.\d+\.\d+/])
         check_ca_order(platform, device, out:)
+        check_integers(platform, device, sources, opt_in:, out:)
         run(device, left_out)
       ensure
         device.close

@@ -54,8 +54,9 @@ class RubyBuilderMobileTest < Minitest::Test
 
     MAKEFILE = "YJIT_SUPPORT=no\nZJIT_SUPPORT=no\nBUILTIN_BINARY = no\n"
 
-    def initialize(dir, jits: "YJIT_SUPPORT=no\nZJIT_SUPPORT=no\n", binary: "BUILTIN_BINARY_SIZE", makefile: MAKEFILE, failing: nil)
+    def initialize(dir, jits: "YJIT_SUPPORT=no\nZJIT_SUPPORT=no\n", binary: "BUILTIN_BINARY_SIZE", makefile: MAKEFILE, failing: nil, opt_in: false)
       @dir = dir
+      @opt_in = opt_in
       @jits = jits
       @binary = binary
       @makefile = makefile
@@ -64,6 +65,9 @@ class RubyBuilderMobileTest < Minitest::Test
       @sources = YAML.safe_load_file(File.join(RubyBuilder::ROOT, "inputs", "sources.yml"))
       @ran = []
     end
+
+    def opt_in? = @opt_in
+    def path(file) = file
 
     def fetch(url, _sha256)
       ca = url == @sources.dig("mobile", "ca-certificates", "url")
@@ -181,6 +185,36 @@ class RubyBuilderMobileTest < Minitest::Test
       installs = machine.ran.select { |command, _, _| command.first(2) == ["make", "install-nodoc"] }
       assert_includes installs.map { |command, _, _| command[2] }, "DESTDIR=#{File.join(@dir, 'build', 'rubies', target.name, 'root')}"
     end
+  end
+
+  # The opt-in ruby's Ruby is configured with the GMP built for each
+  # target, and the default ruby's without GMP.
+  def test_only_a_phones_opt_in_ruby_links_gmp_built_for_each_target
+    recipe, machine = phone(opt_in: true)
+    recipe.build(File.join(@dir, "stage"))
+    default, plain = phone
+    default.build(File.join(@dir, "stage"))
+
+    options = [machine, plain].map do |each|
+      each.ran.filter_map { |command, _, chdir| command if command.first == "./configure" && chdir.end_with?("/ruby") }
+    end
+    assert_equal [2, 2], options.map(&:size)
+    options.first.each { |command| refute_includes command, "--without-gmp" }
+    options.last.each { |command| assert_includes command, "--without-gmp" }
+    targets.each do |target|
+      folder = File.join(@dir, "build", "rubies", target.name, "gmp")
+      configure = machine.ran.find { |command, _, chdir| command.first == "./configure" && chdir == folder }
+      assert_includes configure.first, "--host=#{target.triple}"
+      assert_includes configure.first, "--prefix=#{folder}-prefix"
+    end
+    refute(plain.ran.any? { |_, _, chdir| chdir&.end_with?("/gmp") })
+  end
+
+  def test_the_compiler_and_the_linker_look_in_libffis_and_gmps_folders
+    recipe, = phone
+
+    assert_equal "-I/ffi/include -I/gmp/include", recipe.__send__(:search_options, { openssl: "/ssl", libffi: "/ffi", gmp: "/gmp" }, "-I", "include")
+    assert_equal "-L/ffi/lib", recipe.__send__(:search_options, { libffi: "/ffi" }, "-L", "lib")
   end
 
   def test_a_phones_build_writes_the_builtin_binary_the_target_would_and_has_make_keep_it

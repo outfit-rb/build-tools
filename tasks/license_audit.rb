@@ -418,18 +418,37 @@ class LicenseAudit
   # compiled file, what it needs and where each comes from.
   private def check_links(binaries, files)
     system = LicenseAudit.system_libraries(@facts.fetch("os"), map: @map)
-    by_name = files.group_by { |path| fold(File.basename(path)) }
+    by_name = frameworks(files).merge(files.group_by { |path| fold(File.basename(path)) })
     binaries.to_h do |path, binary|
       resolved = binary.needed.to_h do |library|
         next [library, :system] if system.any? { |pattern| pattern.match?(library) }
 
         local = by_name[fold(File.basename(library.sub(%r{\A@(?:rpath|loader_path|executable_path)/}, "")))]
         violate("unresolved", path, "needs #{library}, which neither the operating system nor the ruby provides") unless local
-        [library, local&.first]
+        [library, local&.max_by { |found| shared_folders(path, found) }]
       end
       check_assemblies(path, binary, files)
       [path, resolved]
     end
+  end
+
+  # How many of the folders that lead to +path+ also lead to +other+: of
+  # two libraries of one name, such as a phone's ruby has for its targets,
+  # a file loads the one of its own target.
+  private def shared_folders(path, other)
+    path.split("/").zip(other.split("/")).take_while { |mine, its| mine == its }.size
+  end
+
+  # The libraries among +files+ that an app's build makes frameworks of, by
+  # the framework's name, by which each file that needs one names it: what
+  # the outfit.links of each of the iOS ruby's slices lists, a framework's
+  # name, a tab, and the library's path in the slice. Empty for every other
+  # ruby: a line of the Android ruby's list has three fields.
+  private def frameworks(files)
+    lists = files & prefixes.map { |prefix| "#{prefix}outfit.links" }
+    lists.flat_map { |list| bytes(list).force_encoding(Encoding::UTF_8).lines(chomp: true).map { |line| [list, line.split("\t")] } }
+      .filter_map { |list, fields| [fields.first, list.sub("outfit.links", fields.last)] if fields.size == 2 }
+      .select { |_name, path| files.include?(path) }.group_by(&:first).transform_values { |found| found.map(&:last) }
   end
 
   private def check_assemblies(path, binary, files)

@@ -25,7 +25,8 @@ class RubyBuilder
     # build. What is kept is what the packing reads of Ruby's build, which
     # is the part of it that its inputs make: each target's installed
     # tree, before it is finished (Mobile#finish_tree), its static and
-    # shared libruby, and the source's list of bundled gems. A file the
+    # shared libruby, its GMP where the ruby holds it, and the source's list
+    # of bundled gems. A file the
     # packing reads from the build folder that is not among them is absent
     # from a kept Ruby (#kept_outputs).
     private def rubies
@@ -52,7 +53,7 @@ class RubyBuilder
 
     # The paths, relative to rubies_dir, of what #rubies keeps.
     private def kept_outputs
-      kept = @builder.platform.targets.flat_map { |target| [ruby_root(target), shared_libruby(target), *@archives.fetch(target)] }
+      kept = @builder.platform.targets.flat_map { |target| [ruby_root(target), shared_libruby(target), *@archives.fetch(target), *(gmp(target).prefix if gmp?)] }
       [*kept, File.join(ruby_source, "gems", "bundled_gems")].map { |path| path.delete_prefix("#{rubies_dir}/") }
     end
 
@@ -135,15 +136,14 @@ class RubyBuilder
     # XCFLAGS (lines 1024 to 1029), which extensions do not take, and an
     # extension's Init function must stay exported for dln.c's dlsym.
     private def target_options(_target, deps)
-      ffi = deps.fetch(:libffi)
       [
         *MISSING.map { |name| "ac_cv_func_#{name}=no" },
         "ac_cv_func_setpgrp_void=yes",
-        "--with-libffi-dir=#{ffi}",
+        "--with-libffi-dir=#{deps.fetch(:libffi)}",
         "LDSHARED=$(CC) -dynamiclib -Wl,-headerpad_max_install_names",
-        "CPPFLAGS=-I#{@stub} -I#{File.join(ffi, 'include')}",
+        "CPPFLAGS=-I#{@stub} #{search_options(deps, '-I', 'include')}",
         "CFLAGS=-Os",
-        "LDFLAGS=-framework Security -L#{File.join(ffi, 'lib')}",
+        "LDFLAGS=-framework Security #{search_options(deps, '-L', 'lib')}",
       ]
     end
   end

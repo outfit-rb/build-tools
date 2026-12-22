@@ -33,10 +33,10 @@ class RubyBuilderGmpTest < Minitest::Test
   # The opt-in ruby of each platform whose map lists GMP holds more than
   # its default ruby, and is built apart; the others are copies.
   def test_an_opt_in_ruby_holds_more_where_the_map_lists_gmp
-    %w[x86_64-linux x86_64-linux-musl arm64-darwin x64-mingw-ucrt].each do |platform|
+    %w[x86_64-linux x86_64-linux-musl arm64-darwin x64-mingw-ucrt ios android].each do |platform|
       assert RubyBuilder.new(platform: RubyBuilder.platform(platform), opt_in: true).recipe.opt_in_holds_more?, platform
     end
-    %w[aarch64-linux-musl aarch64-mingw-ucrt ios android].each do |platform|
+    %w[aarch64-linux-musl aarch64-mingw-ucrt].each do |platform|
       refute RubyBuilder.new(platform: RubyBuilder.platform(platform)).recipe.opt_in_holds_more?, platform
     end
   end
@@ -177,5 +177,36 @@ class RubyBuilderGmpTest < Minitest::Test
     assert_includes mac, "  MACOSX_DEPLOYMENT_TARGET=26.0 ./configure --prefix=PREFIX --build=aarch64-apple-darwin --host=aarch64-apple-darwin " \
       "--enable-shared --disable-static CC=clang\n  make\n  make check\n  make install\n"
     assert_includes mac, "copy\nPREFIX/lib/libgmp.10.dylib over the ruby's lib/libgmp.10.dylib."
+  end
+
+  # A phone's ruby holds a GMP for each of its targets, each built apart,
+  # and its text says how each is built, with none of GMP's tests, which
+  # the building computer can't run, and what the app does with it.
+  def test_the_build_text_of_a_phones_ruby_gives_each_targets_build_and_replacement
+    ios, android = %w[ios android].map { |platform| RubyBuilder::Gmp.build_text(platform, PIN, origin: "https://example.com/run") }
+
+    assert_includes ios, "OutfittedRuby.xcframework/ios-arm64/lib/libgmp.dylib in Outfit's ios opt-in ruby is GMP #{PIN.fetch('version')}"
+    assert_includes ios, "  MACOSX_DEPLOYMENT_TARGET=26.0 ./configure --prefix=PREFIX --host=aarch64-apple-darwin --enable-shared --disable-static " \
+      "CC=\"xcrun --sdk iphonesimulator clang -target arm64-apple-ios15.0-simulator\"\n  make\n  make install\n" \
+      "  install_name_tool -id @rpath/OutfittedRubyGMP.framework/OutfittedRubyGMP PREFIX/lib/libgmp.10.dylib\n  strip -x PREFIX/lib/libgmp.10.dylib\n"
+    assert_includes ios, "copy\nPREFIX/lib/libgmp.10.dylib over the ruby's OutfittedRuby.xcframework/ios-arm64-simulator/lib/libgmp.dylib."
+    assert_includes android, "copy\nPREFIX/lib/libgmp.so over the ruby's jni/arm64-v8a/libgmp.so of OutfittedRuby.aar."
+    assert_includes android, "  ./configure --prefix=PREFIX --host=x86_64-linux-android --enable-shared --disable-static --enable-fat CC=x86_64-linux-android34-clang " \
+      "AR=llvm-ar NM=llvm-nm RANLIB=llvm-ranlib STRIP=llvm-strip LDFLAGS=-Wl,-z,max-page-size=16384\n  make\n  make install\n" \
+      "  llvm-strip --strip-unneeded PREFIX/lib/libgmp.so\n"
+  end
+
+  # A phone's GMP is cross-compiled with its target's tools, whose folder
+  # the recipe puts on PATH, and its library is finished once installed.
+  def test_a_phones_gmp_builds_for_its_target_with_no_test_run
+    Dir.mktmpdir do |dir|
+      commands = Commands.new("android")
+      gmp = RubyBuilder::Gmp.new(builder: commands, build_dir: dir, target: RubyBuilder::Gmp::PHONES.fetch("aarch64-linux-android"), env: { "PATH" => "/ndk" })
+
+      assert_equal File.join(dir, "gmp-prefix"), gmp.build
+      assert_equal File.join(dir, "gmp-prefix", "lib", "libgmp.so"), gmp.library
+      refute(commands.ran.any? { |command| command.include?("check") })
+      assert_equal ["llvm-strip", "--strip-unneeded", "/msys#{gmp.library}"], commands.ran.last
+    end
   end
 end

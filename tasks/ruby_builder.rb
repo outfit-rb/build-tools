@@ -226,8 +226,7 @@ class RubyBuilder
     Mobile::PLATFORMS.fetch(name) { Outfit::Platform.find(name) }
   end
 
-  # Whether this is a phone's ruby (iOS or Android), which a release
-  # publishes without a source bundle (#assets).
+  # Whether this is a phone's ruby (iOS or Android).
   def mobile?
     platform.is_a?(Mobile::Platform)
   end
@@ -235,12 +234,12 @@ class RubyBuilder
   # The file names of what a release publishes for this ruby, built from
   # Ruby +version+ (by default the version its pin names): its archive,
   # its SPDX SBOM and NOTICES (the same files as the archive's notices/),
-  # and, but for a phone's, the source bundle of what it ships under a
-  # license that asks for its source, if it ships any (ReleaseName.assets,
+  # and the source bundle of what it ships under a license that asks for
+  # its source, if it ships any (ReleaseName.assets,
   # LicenseAudit::SourceBundle).
   def assets(version: ruby_version)
     named = ReleaseName.assets(version, platform.name, opt_in: @opt_in)
-    (mobile? || source_bundle.empty?) ? named.except(:sources) : named
+    source_bundle.empty? ? named.except(:sources) : named
   end
 
   # The version of Ruby this ruby is built from, as its pin names it
