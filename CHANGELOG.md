@@ -21,6 +21,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.22.6] - 2026-12-22
+
 ### Fixed
 
 - The build of an app that depends on `OutfittedRuby.aar` of the Android ruby that `rubies.yml` builds, and has a `minSdkVersion` below 34 (Android 14), fails with an error of Android's Gradle plugin that gives 34. Before, the build passed, and on Android 13 the ruby didn't load. The Gradle plugin also added the permissions `READ_PHONE_STATE`, `READ_EXTERNAL_STORAGE`, and `WRITE_EXTERNAL_STORAGE` to each app that depended on the AAR, and no longer does. An app that copies the AAR's libraries into its folders builds with any `minSdkVersion`, as before.
@@ -599,7 +601,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.22.5...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.22.6...HEAD
+[0.22.6]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.6
 [0.22.5]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.5
 [0.22.4]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.4
 [0.22.3]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.3
