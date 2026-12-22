@@ -305,6 +305,12 @@ class RubyBuilderAndroidTest < Minitest::Test
     assert_equal [["python3", "-m", "zipfile", "-c", File.expand_path(File.join(@dir, "stage", "OutfittedRuby.aar")), "AndroidManifest.xml", "jni"]], recorder.ran
   end
 
+  # An app's build refuses a library whose minSdkVersion is above the app's,
+  # so this is what stops an app that would fail on an older phone.
+  def test_the_aars_manifest_gives_the_oldest_android_the_ruby_runs_on
+    assert_includes RubyBuilder::Android::MANIFEST, '<uses-sdk android:minSdkVersion="34" />'
+  end
+
   # Both ABIs hold the same lib/ruby but for the folder named for each
   # platform, so a file with two contents is one build's mistake.
   def test_a_file_that_differs_between_the_two_targets_is_refused

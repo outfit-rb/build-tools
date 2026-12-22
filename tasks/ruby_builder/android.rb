@@ -64,10 +64,14 @@ class RubyBuilder
     LIBRARY = "lib#{SONAME}.so"
 
     # The AAR's one required entry (Android's "Anatomy of an AAR file"),
-    # which names the package its native libraries belong to.
+    # which names the package its native libraries belong to. Its
+    # minSdkVersion makes the build of an app with a lower one fail, where
+    # the app would be installed on an Android the libraries don't run on.
     MANIFEST = <<~XML
       <?xml version="1.0" encoding="utf-8"?>
-      <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="#{IDENTIFIER}" />
+      <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="#{IDENTIFIER}">
+        <uses-sdk android:minSdkVersion="#{ANDROID_API}" />
+      </manifest>
     XML
 
     # Play requires every native library of a 64-bit app to load on

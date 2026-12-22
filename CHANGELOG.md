@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Fixed
+
+- The build of an app that depends on `OutfittedRuby.aar` of the Android ruby that `rubies.yml` builds, and has a `minSdkVersion` below 34 (Android 14), fails with an error of Android's Gradle plugin that gives 34. Before, the build passed, and on Android 13 the ruby didn't load. The Gradle plugin also added the permissions `READ_PHONE_STATE`, `READ_EXTERNAL_STORAGE`, and `WRITE_EXTERNAL_STORAGE` to each app that depended on the AAR, and no longer does. An app that copies the AAR's libraries into its folders builds with any `minSdkVersion`, as before.
+
 ## [0.22.5] - 2026-12-22
 
 ### Added
