@@ -6,7 +6,7 @@ call its reusable workflows, are in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 for what a caller relies on: the reusable workflows `rubies.yml`,
-`source.yml`, `pins.yml`, `ruby-issues.yml`, `vulnerabilities.yml`, and
+`source.yml`, `pins.yml`, `ruby-watch.yml`, `ruby-issues.yml`, `vulnerabilities.yml`, and
 `docs.yml`,
 their inputs and secrets, the commands of `.github/scripts/ruby-source.sh`,
 the layout of what a caller declares through them, and the versions of
@@ -20,6 +20,10 @@ which a caller that declares no `pins` builds from, are not part of what
 a caller relies on.
 
 ## [Unreleased]
+
+### Added
+
+- `ruby-watch.yml`, a reusable workflow that starts your pin watch, the workflow of yours that calls `pins.yml`, when Ruby publishes a release newer than your pin of Ruby. Call it with `contents: read` and `actions: write`, on the events and schedule you choose, so that the pin doesn't wait for your pin watch's daily run.
 
 ### Fixed
 

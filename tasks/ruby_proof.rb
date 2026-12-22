@@ -73,6 +73,7 @@ class RubyProof
     .github/workflows/pin-watch.yml
     .github/workflows/pins.yml
     .github/workflows/ruby-issues.yml
+    .github/workflows/ruby-watch.yml
     .github/workflows/source.yml
     .github/workflows/vulnerabilities.yml
     .github/workflows/vulnerability-watch.yml
@@ -96,6 +97,7 @@ class RubyProof
     tasks/ruby_commit.rb
     tasks/ruby_header.rb
     tasks/ruby_issues.rb
+    tasks/ruby_watch.rb
     tasks/test_tiers.rb
     tasks/tools_pin.rb
     tasks/vulnerability_watch.rb

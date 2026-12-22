@@ -1,0 +1,89 @@
+# Starts the calling repository's pin watch, the workflow that calls
+# pins.yml, soon after Ruby publishes a release newer than the caller's
+# pin of Ruby (tasks/ruby_watch.rb). It moves and pushes nothing. A
+# repository that calls pins.yml calls this as often as it wants a
+# release noticed, at the commit of this repository it pins. The job
+# installs one tool and asks Ruby's index, and GitHub only when the pin
+# is behind.
+#
+# The run fails, and GitHub tells the account that owns the caller's
+# schedule, when Ruby's releases or the pin watch's runs could not be
+# read, or GitHub refused to start the pin watch.
+
+name: Ruby watch
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: >-
+          The commit of outfit-rb/build-tools the caller calls this workflow at,
+          whose tasks and list of upstreams read Ruby's releases.
+        type: string
+        required: true
+      pin-watch:
+        description: >-
+          The file name of the calling repository's workflow that calls
+          pins.yml; it has to take workflow_dispatch with pins.yml's push
+          as an input of its own named push.
+        type: string
+        default: pins.yml
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  watch:
+    name: Start the pin watch for a newer Ruby
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      # Reading the calling repository.
+      contents: read
+      # The pin watch's runs, and starting one.
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: outfit-rb/build-tools
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+          submodules: true
+
+      - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
+        with:
+          cache: false
+          version: 2026.10.11
+          install: false
+          env: false
+
+      # Ruby alone, with no gem: the task uses the standard library.
+      - name: Install the Ruby mise.toml pins
+        run: .github/scripts/mise-install.sh http:outfit-ruby
+
+      - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
+        name: Take the environment of the tools mise installed
+        with:
+          cache: false
+          version: 2026.10.11
+          install: false
+
+      # With its whole history, which tasks/pin_hold.rb reads for the
+      # reverted moves.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .caller
+          ref: trunk
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The token goes in on standard input, so that the task's
+      # environment holds none.
+      - name: Start the pin watch when Ruby has released past the pin
+        env:
+          TOKEN: ${{ github.token }}
+          PIN_WATCH: ${{ inputs.pin-watch }}
+        run: printf '%s' "$TOKEN" | env -u TOKEN ruby tasks/ruby_watch.rb --caller .caller --pin-watch "$PIN_WATCH" | tee -a "$GITHUB_STEP_SUMMARY"
