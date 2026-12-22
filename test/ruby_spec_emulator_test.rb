@@ -263,6 +263,15 @@ class RubySpecEmulatorTest < Minitest::Test
     assert_nil device.launch(60)
   end
 
+  # The app can write its status and end between the check's read of the
+  # status and its look for the process.
+  def test_a_launch_that_ends_as_the_check_looks_for_it_has_its_status
+    texts = ["", "", "0\n"]
+    device = opened(shell(status: -> (_) { texts.shift }, running: -> (_) { (texts.size > 1) ? "running\n" : "\n" }))
+
+    assert_equal 0, device.launch(60)
+  end
+
   def test_a_launch_that_doesnt_finish_stops_the_app
     shell = self.shell(status: :fail)
     times = ([0] * 10) + ([61] * 10)

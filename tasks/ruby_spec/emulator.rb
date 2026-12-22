@@ -202,15 +202,22 @@ module RubySpec
         adb("shell", "am start -S -W -n #{PACKAGE}/android.app.NativeActivity")
         pid = @shell.capture(*adb_command("shell", "pidof #{PACKAGE} || true"), env:).split.first
         deadline = @clock.call + seconds
-        until (status = read("status"))
-          return nil unless pid && running?(pid)
+        until (status = exit_status)
+          # The app may write its status and end after the read above.
+          return exit_status unless pid && running?(pid)
           if @clock.call >= deadline
             adb("shell", "am force-stop #{PACKAGE}")
             return nil
           end
           @sleeper.call(2)
         end
-        Integer(status)
+        status
+      end
+
+      # The status the app's launch wrote, or nil until its line is whole.
+      private def exit_status
+        text = read("status")
+        Integer(text) if text&.end_with?("\n")
       end
 
       # What the system logged of the app's crash since the launch, or nil.
