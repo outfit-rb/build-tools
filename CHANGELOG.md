@@ -21,6 +21,11 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Fixed
+
+- `rubies.yml` applies a patch that has a `diff --git` header, as `git diff` writes one. git skipped such a patch without an error, so the ruby was built without its change.
+- In the iOS ruby that `rubies.yml` builds, `Dir.getwd`, `Dir.pwd`, and `Pathname.getwd` work after a `Process.spawn` or `Kernel#system` given `chdir:`. Before, the next of those calls could end the process with `[BUG] Segmentation fault`. A caller that gives `rubies.yml` its own `patches` gets both fixes once its submodule of outfit-rb/patches has them.
+
 ## [0.22.14] - 2026-12-22
 
 ### Changed
