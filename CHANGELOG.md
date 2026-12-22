@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Added
+
+- `rubies.yml` takes `proven`, `false` by default. With `true`, each job succeeds on a Linux runner with its steps skipped, for a commit whose rubies an earlier run of the caller's built and checked from the same files. No ruby builds, no job waits for a macOS, Windows, or ARM runner, and setdef/Cutter still counts every job as passed.
+
 ## [0.22.11] - 2026-12-22
 
 ### Fixed

@@ -53,6 +53,57 @@ class WorkflowsTest < Minitest::Test
     assert_equal ["watch: actions/checkout@v7"], self.class.without_submodules(workflow)
   end
 
+  # What a step's condition holds when no step runs in a run whose caller
+  # sets rubies.yml's proven: the input itself, or something that only a
+  # run that builds has, since every job is then on Linux and the build,
+  # the check, and the key of the downloads are skipped.
+  ONLY_IN_A_BUILD = [
+    "!inputs.proven",
+    "steps.build.outcome == ",
+    "steps.check.outcome == ",
+    "steps.downloads-key.outputs.files != ''",
+    "runner.os == 'Windows'",
+    "runner.os == 'macOS'",
+  ].freeze
+
+  # The steps of the jobs of `workflow` that would run in a run whose
+  # rubies are proven, but for the one that says so.
+  def self.running_when_proven(workflow)
+    workflow.fetch("jobs").flat_map do |job_name, job|
+      steps = job.fetch("steps").reject do |step|
+        condition = step.fetch("if", "").to_s
+        condition == "inputs.proven" || ONLY_IN_A_BUILD.any? { |part| condition.include?(part) }
+      end
+      steps.map { |step| "#{job_name}: #{step['name'] || step.fetch('uses')}" }
+    end
+  end
+
+  def test_a_step_that_would_run_when_the_rubies_are_proven_is_found
+    workflow = YAML.safe_load(<<~YAML)
+      jobs:
+        build:
+          steps:
+            - if: inputs.proven
+              run: echo
+            - if: ${{ !inputs.proven && inputs.source != '' }}
+              run: echo
+            - name: Check
+              if: inputs.source != ''
+              run: echo
+            - uses: actions/checkout@v7
+    YAML
+
+    assert_equal ["build: Check", "build: actions/checkout@v7"], self.class.running_when_proven(workflow)
+  end
+
+  def test_rubies_yml_runs_no_step_and_asks_for_no_runner_but_linux_when_the_rubies_are_proven
+    rubies = YAML.safe_load_file(File.join(ROOT, ".github", "workflows", "rubies.yml"))
+
+    assert_empty self.class.running_when_proven(rubies)
+    assert_equal({ "build" => "${{ inputs.proven && 'ubuntu-24.04' || matrix.os }}", "release-files" => "ubuntu-24.04" },
+      rubies.fetch("jobs").transform_values { |job| job.fetch("runs-on") })
+  end
+
   def test_every_workflow_that_checks_this_repository_out_checks_out_its_submodules_too
     problems = Dir.glob(File.join(ROOT, ".github", "workflows", "*.yml")).flat_map do |path|
       self.class.without_submodules(YAML.safe_load_file(path)).map { |step| "#{File.basename(path)} #{step}" }
