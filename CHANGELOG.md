@@ -21,6 +21,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.22.10] - 2026-12-22
+
 ### Added
 
 - The check of the macOS ruby in `rubies.yml` has a reason, with its evidence, in `tasks/ruby_spec/failing/macos.yml` for each example of ruby/spec that the ruby skips, as the other platforms' checks have.
@@ -623,7 +625,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.22.9...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.22.10...HEAD
+[0.22.10]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.10
 [0.22.9]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.9
 [0.22.8]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.8
 [0.22.7]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.7
