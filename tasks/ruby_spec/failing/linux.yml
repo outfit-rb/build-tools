@@ -1,8 +1,8 @@
 # The examples of ruby/spec that the glibc Linux rubies may skip
 # (RubySpec::Failing).
 - because: >-
-    ruby/spec skips the example on every platform. It uses the example for two methods, and leaves it out for the
-    one in the example's name.
+    ruby/spec skips the example on every platform. It uses the example for more than one method, and leaves it out
+    for the one in the example's name.
   evidence:
     - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/library/bigdecimal/shared/quo.rb
     - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/library/socket/shared/address.rb

@@ -18,8 +18,8 @@
     "core: Kernel#system executes with `sh` if the command is executable but not binary and there is no shebang": Writes a shell script to a temporary folder of the app's and executes it.
     "core: Process.spawn uses the passed env['PATH'] to search the executable": Writes a script to a temporary folder of the app's and executes it by its name, along `PATH`.
 - because: >-
-    An Android phone has none of a compiler's tools. The paths in `RbConfig` are those of the Android NDK's, on the
-    computer that built the ruby.
+    An Android phone has none of a compiler's tools. The paths in `RbConfig` lead to the Android NDK's tools, on
+    the computer that built the ruby.
   evidence:
     - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7682727319
   examples:
@@ -35,8 +35,8 @@
     "core: IO#tty? returns true if this stream is a terminal device (TTY)": Skips itself when opening `/dev/tty` gives `ENXIO`, as it does with no terminal.
     "core: IO#tty? returns false for stdio streams if they are not connected to a terminal": Skips itself unless this process's output streams are terminals, to compare a child's with them.
 - because: >-
-    ruby/spec skips the example on every platform. It uses the example for two methods, and leaves it out for the
-    one in the example's name.
+    ruby/spec skips the example on every platform. It uses the example for more than one method, and leaves it out
+    for the one in the example's name.
   evidence:
     - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/library/bigdecimal/shared/quo.rb
     - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/library/socket/shared/address.rb

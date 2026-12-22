@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Changed
+
+- The lists in `tasks/ruby_spec/failing/`, whose examples of ruby/spec `docs.yml` copies into your pages, say what each example meets on its platform, not how the checks of `rubies.yml` run, and set code as code.
+
 ## [0.22.13] - 2026-12-22
 
 ### Added
