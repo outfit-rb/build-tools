@@ -34,15 +34,15 @@ a caller relies on.
 - The iOS check runs the six spec files it left out: those of `Process.daemon`, `Etc.getgrgid`, `Etc.getpwuid`, `Etc::Group`, `Etc::Passwd`, and `IO#expect`.
 - In the iOS check, no example can start a program of the Mac's, as no app on an iPhone can. Examples of backticks and `IO.popen` that passed by the Mac's shell count as skipped, and are listed.
 
+### Fixed
+
+- A ruby that holds GMP still builds while ftp.gnu.org is down, for a caller whose `gmp` pin lists mirrors: the build, the ruby's source bundle, and the check of a moved pin try each mirror in turn, checked against the pin's SHA-256, and `pins.yml` moves the mirrors with the pin. Add `mirrors: [https://mirrors.kernel.org/gnu/gmp/gmp-6.3.0.tar.xz]` to the `gmp` pin in your `sources.yml`.
+
 ## [0.22.4] - 2026-12-22
 
 ### Added
 
 - `ruby-issues.yml` keeps an issue in the calling repository of each example of ruby/spec that a ruby passed though `tasks/ruby_spec/failing/` lists it as failing, or that ruby/spec no longer has, as each run's checks find them, and closes it once a release's checks find none.
-
-### Fixed
-
-- A ruby that holds GMP still builds while ftp.gnu.org is down, for a caller whose `gmp` pin lists mirrors: the build, the ruby's source bundle, and the check of a moved pin try each mirror in turn, checked against the pin's SHA-256, and `pins.yml` moves the mirrors with the pin. Add `mirrors: [https://mirrors.kernel.org/gnu/gmp/gmp-6.3.0.tar.xz]` to the `gmp` pin in your `sources.yml`.
 
 ## [0.22.3] - 2026-12-22
 
