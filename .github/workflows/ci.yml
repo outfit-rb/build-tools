@@ -23,9 +23,15 @@ on:
   workflow_dispatch:
 
 # A run in progress is never canceled, since Cutter releases only from a
-# run that finished; a newer push replaces a run still waiting.
+# run that finished; a newer push replaces a run still waiting. A rerun
+# of a run's failed jobs gets a group of its own, so that no push
+# replaces it while it waits: the build cop gives a run three attempts,
+# and a replaced one uses one up and runs nothing. A run started by
+# workflow_dispatch shares its branch's group, where Cutter's
+# docs/reference/build-cop.md gives it one of its own, since it builds
+# the branch's tip, as the push that may wait beside it does.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}${{ github.run_attempt != '1' && format('-{0}-{1}', github.run_id, github.run_attempt) || '' }}
   cancel-in-progress: false
 
 permissions: {}
