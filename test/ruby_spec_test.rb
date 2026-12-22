@@ -66,30 +66,39 @@ class RubySpecTest < Minitest::Test
     assert_raises(RubySpec::Error) { RubySpec::Result.parse("core", "--- {}\n") }
   end
 
-  # Every failure needs a reason in the platform's list; a listed
-  # failure that passes is only a warning, since whether one fails can
-  # depend on the computer that runs it as well as the ruby.
-  def test_a_failure_the_list_does_not_explain_is_a_problem
-    failed = ["core: Process.kill signals the process group if the PID is zero", "core: File.lchmod changes the mode"]
-    listed = { "core: File.lchmod changes the mode" => "musl has no lchmod", "core: Dir.home works" => "no home" }
-    judged = RubySpec.judge(failed, listed)
+  LISTED = { "core: File.lchmod changes the mode" => "musl has no lchmod", "core: Dir.home works" => "no home" }.freeze
+
+  # Every failure needs a reason in the platform's list, and every
+  # example the list holds has to fail, so that the list says what the
+  # ruby does.
+  def test_a_failure_not_listed_and_a_listed_example_that_didnt_fail_are_problems
+    judged = RubySpec.judge([RubySpec::Result.parse("core", YAML_RESULTS)], LISTED)
 
     assert_equal ["core: Process.kill signals the process group if the PID is zero"], judged.unexplained
-    assert_equal ["core: Dir.home works"], judged.passing
+    assert_equal ["core: Dir.home works"], judged.unfailed
+    refute judged.pass?
+  end
+
+  # A directory that left no results ran none of its examples to the end,
+  # so its failed run is the one problem, not each example listed for it.
+  def test_a_listed_example_of_a_directory_with_no_results_is_no_problem_of_its_own
+    judged = RubySpec.judge([RubySpec::Result.unreadable("core", RubySpec::Error.new("MSpec wrote no results for core"))], LISTED)
+
+    assert_equal ["core: MSpec's run"], judged.unexplained
+    assert_empty judged.unfailed
   end
 
   def test_the_report_gives_each_directorys_counts_and_each_problem
-    results = [RubySpec::Result.parse("core", YAML_RESULTS)]
     out = StringIO.new
 
-    status = RubySpec.report("x86_64-linux", results, { "core: File.lchmod changes the mode" => "musl has no lchmod", "core: Dir.home works" => "no home" }, out:)
+    status = RubySpec.report("x86_64-linux", [RubySpec::Result.parse("core", YAML_RESULTS)], LISTED, out:)
 
     assert_equal 1, status
     assert_equal <<~TEXT, out.string
       ruby/spec on the x86_64-linux ruby:
         core: 2159 files, 23933 examples, 2 failures, 1 errors
-      ::warning::listed as failing on x86_64-linux, and passed: core: Dir.home works
-      ::error::failed on x86_64-linux, with no reason in RubySpec::FAILING: core: Process.kill signals the process group if the PID is zero
+      ::error::listed in tasks/ruby_spec/failing as failing on x86_64-linux, and didn't fail, or ruby/spec no longer has it: core: Dir.home works
+      ::error::failed on x86_64-linux, with no reason in tasks/ruby_spec/failing: core: Process.kill signals the process group if the PID is zero
           Process.kill signals the process group if the PID is zero FAILED
           Expected exit status is 0 but actual is 1
           /spec/core/process/kill_spec.rb:68
@@ -100,6 +109,14 @@ class RubySpecTest < Minitest::Test
     TEXT
   end
 
+  # The one problem fails the check with nothing else wrong.
+  def test_a_listed_example_that_didnt_fail_fails_the_check
+    nothing_failed = RubySpec::Result.parse("core", "---\nexceptions:\nfiles: 13\nexamples: 34\nfailures: 0\nerrors: 0\n")
+
+    assert_equal 1, RubySpec.report("ios", [nothing_failed], { "core: Dir.home works" => "no home" }, out: StringIO.new)
+    assert_equal 0, RubySpec.report("ios", [nothing_failed], {}, out: StringIO.new)
+  end
+
   # A directory MSpec wrote no results for fails with what went wrong.
   def test_the_report_says_why_a_directory_has_no_results
     result = RubySpec::Result.unreadable("optional", RubySpec::Error.new("MSpec wrote no results for optional"))
@@ -107,7 +124,7 @@ class RubySpecTest < Minitest::Test
 
     assert_equal 1, RubySpec.report("x64-mingw-ucrt", [result], {}, out:)
     assert_includes out.string, <<~TEXT
-      ::error::failed on x64-mingw-ucrt, with no reason in RubySpec::FAILING: optional: MSpec's run
+      ::error::failed on x64-mingw-ucrt, with no reason in tasks/ruby_spec/failing: optional: MSpec's run
           MSpec wrote no results for optional
     TEXT
   end

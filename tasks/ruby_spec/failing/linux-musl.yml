@@ -1,0 +1,9 @@
+# The examples of ruby/spec that the musl Linux rubies may fail
+# (RubySpec::Failing).
+- because: >-
+    musl's syslog() logs nothing, not even to stderr under LOG_PERROR, for a priority with a bit outside the facility
+    and the level.
+  evidence:
+    - https://git.musl-libc.org/cgit/musl/tree/src/misc/syslog.c?h=v1.2.6
+  examples:
+    "library: Syslog.log accepts undefined priorities": Logs with the priority 1337, which has such a bit, and expects the message on stderr.

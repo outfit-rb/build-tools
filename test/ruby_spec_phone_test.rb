@@ -240,9 +240,9 @@ class RubySpecPhoneTest < Minitest::Test
       Outfit::Archive.pack(File.join(root, "pack", "ruby-ios_optin"), to: File.join(root, "tmp", "ruby", "ruby-#{version}.ios_optin.tar.gz"))
       opt_in = Device.new(results: RubySpec::DIRECTORIES.to_h { |directory| [directory, NOTHING_FAILED] })
 
-      status = RubySpec::Phone.check("ios", device:, root:, work: File.join(root, "work"), downloads: DownloadCache.new(downloads), out:)
+      status = RubySpec::Phone.check("ios", device:, root:, work: File.join(root, "work"), downloads: DownloadCache.new(downloads), listed: {}, out:)
       RubySpec::Phone.check("ios", device: opt_in, root:, work: File.join(root, "work-optin"), downloads: DownloadCache.new(downloads), opt_in: true,
-        out: StringIO.new)
+        listed: {}, out: StringIO.new)
 
       assert_equal 0, status
       assert_equal File.join(root, "work-optin", "ruby", "ruby-ios_optin"), opt_in.opened.first
@@ -270,7 +270,7 @@ class RubySpecPhoneTest < Minitest::Test
     status, text = check("ios", device)
 
     assert_equal 1, status
-    assert_includes text, "::error::failed on ios, with no reason in RubySpec::FAILING: library: MSpec's run\n" \
+    assert_includes text, "::error::failed on ios, with no reason in tasks/ruby_spec/failing: library: MSpec's run\n" \
       "    MSpec wrote no results for library; the app ended without an exit status, or didn't finish within 1800 seconds, " \
       "and its output ended:\n    starting: Open3.popen3 reads\n"
     assert_includes text, "    rb_thread_call_without_gvl\n"
@@ -288,7 +288,7 @@ class RubySpecPhoneTest < Minitest::Test
       FileUtils.mkdir_p(File.join(root, "tmp", "ruby"))
       Outfit::Archive.pack(File.join(root, "pack", "ruby-#{platform}"), to: File.join(root, "tmp", "ruby", "ruby-#{version}.#{platform}.tar.gz"))
       out = StringIO.new
-      [RubySpec::Phone.check(platform, device:, root:, work: File.join(root, "work"), downloads: DownloadCache.new(downloads), out:), out.string]
+      [RubySpec::Phone.check(platform, device:, root:, work: File.join(root, "work"), downloads: DownloadCache.new(downloads), listed: {}, out:), out.string]
     end
   end
 

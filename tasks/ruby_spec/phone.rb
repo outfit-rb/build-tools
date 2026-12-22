@@ -7,8 +7,8 @@ module RubySpec
   # directory in a launch of its own, as a desktop's bin/ruby runs each
   # in a process of its own, with the same arguments and the same YAML
   # results, which the device hands back for Result.parse; so the phones'
-  # failures are judged by RubySpec::FAILING, as every other platform's
-  # are.
+  # failures are judged by their lists in RubySpec::FAILING, as every other
+  # platform's are.
   #
   # A device puts the app's files where the app reads them, and answers:
   #
@@ -221,10 +221,11 @@ module RubySpec
     # Checks +platform+'s ruby, or with +opt_in+ its opt-in ruby, which
     # the build of the checkout at +root+ left in tmp/ruby, on +device+,
     # in the folder +work+, with Ruby's tarball from +downloads+: says on
-    # +out+ what the phone leaves out and what ruby/spec found
+    # +out+ what the phone leaves out and what ruby/spec found, judged by
+    # +listed+, the examples the platform's ruby may fail
     # (RubySpec.report, which names the device), and returns the exit
     # status. The device is closed however the run ends.
-    def self.check(platform, device:, root:, work:, downloads: DownloadCache.new, opt_in: false, out: $stdout)
+    def self.check(platform, device:, root:, work:, downloads: DownloadCache.new, opt_in: false, listed: FAILING.fetch(platform), out: $stdout)
       sources = YAML.safe_load_file(File.join(root, "inputs", "sources.yml"))
       FileUtils.rm_rf(work)
       ruby = RubySpec.unpack(platform, sources, root:, work:, opt_in:)
@@ -239,7 +240,7 @@ module RubySpec
         device.close
       end
       report_left_out(platform, left_out, out:)
-      RubySpec.report(device.name, results, FAILING.fetch(platform, {}), out:)
+      RubySpec.report(device.name, results, listed, out:)
     end
 
     # The devices that run +platform+'s ruby, as inputs/phones.yml under

@@ -7,6 +7,7 @@ require_relative "download_cache"
 require_relative "release_name"
 require_relative "../lib/outfit/archive"
 require_relative "../lib/outfit/platform"
+require_relative "ruby_spec/failing"
 require_relative "ruby_spec/phone_failures"
 
 # Checks a ruby with all of ruby/spec, every directory, optional
@@ -23,10 +24,9 @@ require_relative "ruby_spec/phone_failures"
 # ruby runs it; optional's C API specs compile against the ruby's own
 # headers with the computer's compiler.
 #
-# Every example that fails needs a reason in FAILING, by platform, or the
-# check fails. A listed example that passes is only a warning: whether
-# an example fails can depend on the computer that runs it as well as on
-# the ruby.
+# Every example that fails has to be in the platform's list, with its
+# reason (Failing), and every example in the list has to fail, or the
+# check fails.
 #
 #   ruby tasks/ruby_spec.rb PLATFORM [optin]   # after ruby tasks/ruby_builder.rb PLATFORM [optin]
 #   ruby tasks/ruby_spec.rb PLATFORM released  # after building both
@@ -41,16 +41,9 @@ module RubySpec
   # ruby/spec's directories of specs: all of them.
   DIRECTORIES = %w[command_line language core library security optional].freeze
 
-  # The examples that fail on a platform's ruby, each as its directory and
-  # MSpec's description of it, with the reason it fails there.
-  FAILING = {
-    "library: Syslog.log accepts undefined priorities" =>
-      "musl's syslog() logs nothing, not even to stderr under LOG_PERROR, for a priority with a bit outside the " \
-      "facility and level (priority & ~0x3ff, in __vsyslog of src/misc/syslog.c, musl 1.2.6), and the example's " \
-      "priority, 1337, has one",
-  }.freeze.then do |musl|
-    { "x86_64-linux-musl" => musl, "aarch64-linux-musl" => musl, "ios" => PhoneFailures::IOS, "android" => PhoneFailures::ANDROID }
-  end.freeze
+  # The examples each platform's ruby may fail, each with the reason it
+  # fails there, by platform.
+  FAILING = { **Failing::LISTS.keys.to_h { |platform| [platform, Failing.on(platform)] }, "ios" => PhoneFailures::IOS }.freeze
 
   # What MSpec found in one directory: its counts, the examples that
   # failed or raised, each named for the directory and its description,
@@ -84,35 +77,51 @@ module RubySpec
       name = "#{directory}: MSpec's run"
       new(directory:, files: 0, examples: 0, failures: 0, errors: 1, failed: [name], messages: { name => error.message })
     end
+
+    # Whether MSpec ran the directory and left results to read.
+    def read?
+      files.positive?
+    end
   end
 
-  # The failures no reason explains, and the listed failures that passed.
-  Judgment = Data.define(:unexplained, :passing)
+  # The failures no reason explains, and the listed examples that didn't
+  # fail.
+  Judgment = Data.define(:unexplained, :unfailed) do
+    # Whether every failure is listed, and every listed example failed.
+    def pass?
+      unexplained.empty? && unfailed.empty?
+    end
+  end
 
-  # +failed+, the examples that failed, against +listed+, the failures a
-  # platform's list explains, by example.
-  def self.judge(failed, listed)
-    Judgment.new(unexplained: failed - listed.keys, passing: listed.keys - failed)
+  # Judges +results+ against +listed+, a platform's list by example. An
+  # example of a directory whose run left no results is judged by the
+  # failure of that run alone.
+  def self.judge(results, listed)
+    failed = results.flat_map(&:failed)
+    ran = results.select(&:read?).map(&:directory)
+    Judgment.new(unexplained: failed - listed.keys, unfailed: listed.keys.select { |example| ran.include?(example[/\A\w+/]) } - failed)
   end
 
   # Says on +out+ what +results+, the runs on +platform+'s ruby, found,
   # with GitHub's workflow commands for each failure +listed+ doesn't
-  # explain, followed by what MSpec said of it, and each listed one that
-  # passed, and returns the exit status: 1 when a failure is unexplained,
-  # and 0 otherwise.
+  # explain, followed by what MSpec said of it, and each listed example
+  # that didn't fail, and returns the exit status: 0 when there is
+  # neither, and 1 otherwise.
   def self.report(platform, results, listed, out: $stdout)
     out.puts "ruby/spec on the #{platform} ruby:"
     results.each do |result|
       out.puts "  #{result.directory}: #{result.files} files, #{result.examples} examples, #{result.failures} failures, #{result.errors} errors"
     end
-    judged = judge(results.flat_map(&:failed), listed)
-    judged.passing.each { |example| out.puts "::warning::listed as failing on #{platform}, and passed: #{example}" }
+    judged = judge(results, listed)
+    judged.unfailed.each do |example|
+      out.puts "::error::listed in #{Failing::PATH} as failing on #{platform}, and didn't fail, or ruby/spec no longer has it: #{example}"
+    end
     messages = results.map(&:messages).reduce({}, :merge)
     judged.unexplained.each do |example|
-      out.puts "::error::failed on #{platform}, with no reason in RubySpec::FAILING: #{example}"
+      out.puts "::error::failed on #{platform}, with no reason in #{Failing::PATH}: #{example}"
       out.puts indented(messages.fetch(example))
     end
-    judged.unexplained.empty? ? 0 : 1
+    judged.pass? ? 0 : 1
   end
 
   # +message+ indented four spaces, as a report gives what MSpec said, with

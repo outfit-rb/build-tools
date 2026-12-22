@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 module RubySpec
-  # The examples that fail on a phone's ruby in its app, each with the
-  # reason it fails there (RubySpec::FAILING holds them by platform).
+  # The examples that fail on the iOS ruby in its app, each with the
+  # reason it fails there (RubySpec::FAILING).
   module PhoneFailures
     # iOS: what starts a program. An app on an iPhone gets EPERM from fork,
     # posix_spawn, and execve (outfit-rb/build-tools#82), and Apple's SDK
@@ -165,27 +165,6 @@ module RubySpec
       ],
       IOS_POPEN_PID => [
         "core: IO#pid returns the ID of a process associated with stream",
-      ],
-    }.flat_map { |reason, examples| examples.map { |example| [example, reason] } }.to_h.freeze
-
-    ANDROID_DEV = "Android refuses an app's process a listing of /dev: Dir.open raised Errno::EACCES"
-
-    ANDROID_EXEC = "runs a script the example wrote in the app's folders, which an app that targets Android 10 or later can't " \
-      "execute (Android 10's behavior changes, \"Removed execute permission for app home directory\"): Errno::EACCES"
-
-    ANDROID_TOOLS = "RbConfig names the NDK's archiver and strip on the computer that built the ruby, and the phone has neither"
-
-    ANDROID = {
-      ANDROID_DEV => [
-        "core: Dir.scan handles character devices",
-      ],
-      ANDROID_EXEC => [
-        "core: Kernel#system executes with `sh` if the command is executable but not binary and there is no shebang",
-        "core: Process.spawn uses the passed env['PATH'] to search the executable",
-      ],
-      ANDROID_TOOLS => [
-        "library: RbConfig::CONFIG ['AR'] exists and can be executed",
-        "library: RbConfig::CONFIG ['STRIP'] exists and can be executed",
       ],
     }.flat_map { |reason, examples| examples.map { |example| [example, reason] } }.to_h.freeze
   end

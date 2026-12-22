@@ -1,0 +1,27 @@
+# The examples of ruby/spec that the Android ruby may fail in an app
+# (RubySpec::Failing).
+- because: >-
+    Android refuses an app's process a listing of /dev. SELinux grants an app only search on the folder, so opening it
+    to read gives EACCES.
+  evidence:
+    - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7684518191
+    - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7762930385
+  examples:
+    "core: Dir.scan handles character devices": Lists /dev to find a character device.
+- because: >-
+    An app that targets Android 10 (API level 29) or later can't execute a file in its own folders. Android refuses the
+    execve with EACCES, and an app can run only the programs it ships among its native libraries.
+  evidence:
+    - https://developer.android.com/about/versions/10/behavior-changes-10#execute-permission
+    - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7684518191
+  examples:
+    "core: Kernel#system executes with `sh` if the command is executable but not binary and there is no shebang": Writes a shell script to a temporary folder of the app's and executes it.
+    "core: Process.spawn uses the passed env['PATH'] to search the executable": Writes a script to a temporary folder of the app's and executes it by its name, along PATH.
+- because: >-
+    An Android phone has no compiler's tools, and RbConfig names the ones of the Android NDK, on the computer that built
+    the ruby.
+  evidence:
+    - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7682727319
+  examples:
+    "library: RbConfig::CONFIG ['AR'] exists and can be executed": Starts the archiver that RbConfig names.
+    "library: RbConfig::CONFIG ['STRIP'] exists and can be executed": Starts the strip that RbConfig names.

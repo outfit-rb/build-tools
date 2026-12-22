@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Changed
+
+- The check of `rubies.yml` fails a ruby that passes an example of ruby/spec listed as one its platform's ruby may fail, where it gave a warning. The lists are in `tasks/ruby_spec/failing/`. A caller whose `patches` fix a listed example gets a passing check again with the release of this repository that takes the example off its list.
+
 ## [0.22.1] - 2026-12-22
 
 ### Added
