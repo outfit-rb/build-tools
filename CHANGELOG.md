@@ -21,6 +21,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.22.11] - 2026-12-22
+
 ### Fixed
 
 - The iOS check of `rubies.yml` no longer holds a release for a new example of ruby/spec that fails because iOS refuses the program it starts with `Process.spawn`, `Kernel#system`, or `exec`. It counts as skipped, as one that starts it with backticks does, and `ruby-issues.yml` keeps it in the lists' issue. An example that raises anything but an unmet expectation, a `SystemCallError`, or an `IOError` still fails the check, whether or not it started a program.
@@ -629,7 +631,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.22.10...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.22.11...HEAD
+[0.22.11]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.11
 [0.22.10]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.10
 [0.22.9]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.9
 [0.22.8]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.8
