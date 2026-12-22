@@ -6,7 +6,7 @@
 # CI (each new download against its SHA-256, and inputs/licenses.yml's
 # entries for it), passes each commit through the gate a person's push
 # passes (bin/check, then bundle exec rake), pushes the commits to trunk,
-# and starts ci.yml on trunk, which runs the gate. It waits on no other
+# and starts ci.yml on trunk, which builds the rubies. It waits on no other
 # run. A move whose revert names the red run holds that pin back from
 # that release in the next day's watch, with an issue that gives the red
 # run's log, until its upstream releases a newer one.

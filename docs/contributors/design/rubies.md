@@ -61,12 +61,24 @@ Whatever a caller doesn't declare, the jobs take from this repository, so a call
 
 ## This repository's CI and releases
 
-This repository's CI builds no ruby. It runs the gate on each push, and setdef/Cutter releases the commit whenever the gate passed and `CHANGELOG.md` lists something new. A caller pins a release by its commit, in the `uses:` line that calls one of its workflows, such as `rubies.yml`, and in that call's `ref`.
+This repository's CI runs the gate on each push, and builds and checks every platform's default and opt-in rubies when the push holds a change that can reach one. setdef/Cutter releases the commit when every job passed and `CHANGELOG.md` lists something new. A caller pins a release by its commit, in the `uses:` line that calls one of its workflows, such as `rubies.yml`, and in that call's `ref`.
 
-- **The callers build every platform, so this repository's CI doesn't.** Building every ruby takes a runner of each of nine platforms, and a ruby that failed on one would hold back each release of the code that the other eight build with. outfit-rb/builds-dev builds Ruby's master each day with the commit of this repository it pins.
-- **The gate reads the workflows and runs none of them.** actionlint checks the reusable workflows, and shellcheck each of their `run:` scripts and the shell scripts under `.github/scripts/`. A change to how a ruby builds is proven before the push by building that ruby with `rake ruby` on each platform the change reaches, as `bin/check` says.
+- **A release waits for every ruby that its changes can reach.** That holds each such release behind the slowest of nine platforms and the runner that is hardest to get. Leaving the rubies to the callers' CI lost all the same: a fault goes out in a release, and shows up in the callers, where it can hold a release of every platform's rubies.
+- **A commit's files decide whether its rubies build, not what its push changed.** `RubyProof` (`tasks/ruby_proof.rb`) compares the commit with those whose rubies passed. A push whose run a newer push replaced, or whose run failed, leaves its change in every later commit's files, so no release goes past it. A digest of the files, kept in a cache or an artifact, lost: the runs and releases that GitHub lists already name the commits, and GitHub deletes a cache that no run reads for a week.
+- **`RubyProof::LEFT_OUT` lists the files that reach no ruby, not those that do.** A file that it lacks builds every ruby, which costs an hour; a list of the files that do reach one would let a file it lacked into a release unproven. The inputs of `RubyBuilder::Key` are such a list, and hold nothing that checks a ruby.
+- **Every platform builds, or none does.** A change to one platform's recipe builds the other eight too. A map from files to platforms would be a second list to keep true, where a mistake releases a change unproven.
+- **The rubies are jobs of the run that releases, with no job waiting for another workflow.** Cutter releases the commit its run tested, wherever trunk has moved, so pushes that keep coming can't keep a release back. A second workflow that started CI again once it passed would find trunk's tip changed. A job that waited for one would hold a runner for an hour.
+- **When GitHub has no runner for a job, the build cop runs the job again.** The run ends red and releases nothing meanwhile, and so does each later run, whose commit holds the same change. After three attempts the build cop files an issue, and the next push builds every ruby afresh.
+- **Before a push, a contributor runs `bin/check`, which builds no ruby.** The build cop reverts a commit whose rubies fail twice. `rake ruby` builds the ruby of a computer's platform sooner than CI does, for whoever has that computer.
+- **The gate reads the workflows, and CI runs one of them.** actionlint checks the reusable workflows, and shellcheck each of their `run:` scripts and the shell scripts under `.github/scripts/`. CI calls `rubies.yml` with `pins` and `patches`, as outfit-rb/builds does. Only a caller runs `source.yml`, `rubies.yml`'s `source` and `report-failures`, and the other reusable workflows.
 - **A workflow that runs this repository's code checks the `patches` submodule out with it.** `tasks/license_audit.rb` loads `patches/lib/series.rb`, and the vulnerability watch loads the audit, so a watch or a gate run from a checkout without the submodule fails at that `require`. It is easy to leave out of a workflow that builds no ruby, since nothing there applies a patch. `test/workflows_test.rb` fails when a checkout of this repository, in any workflow, leaves `submodules: true` out.
 - **A release publishes no file.** A caller runs the workflows from this repository at a commit, never from a download, and GitHub attaches the tagged tree to every release.
+
+### Traps
+
+- **A push waits for the run in progress, up to an hour while rubies build.** A newer push replaces the one that waits, and its run tests both.
+- **`ci.yml`, `tasks/ruby_proof.rb`, and `tasks/github_api.rb` have to count as files that reach a ruby.** A run from before a change to what counts as proof would otherwise stand as proof after it.
+- **The same files can fail later.** A runner's image or a server that a build downloads from can change with no commit, and a commit that is proven builds nothing that would show it.
 
 ## How a caller's pins move
 

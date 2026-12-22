@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 # Rubies take minutes to build and download a hundred megabytes, so
-# rake ruby stays out of the gate; the CI of each repository that calls
-# rubies.yml builds each platform's on that platform's own runner, and
+# rake ruby stays out of the gate; CI, here and in each repository that
+# calls rubies.yml, builds each platform's on that platform's own runner, and
 # test/integration/built_app_test.rb runs what it builds. With a PLATFORM, it builds
 # that platform's ruby, which works for Windows from macOS or Linux,
 # and with optin after it, that platform's opt-in ruby.

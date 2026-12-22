@@ -1,12 +1,23 @@
-# The pipeline, on every push to trunk: the gate, and Cutter's release of
-# the run's commit when the gate passed and CHANGELOG.md lists something
-# new (setdef/Cutter's docs/reference/release.md). A release is this
-# repository's code: the repositories that release rubies call its
-# workflows at the commit of a release, so it publishes no file.
+# The pipeline, on every push to trunk: the gate, every platform's
+# rubies, and Cutter's release of the run's commit when every job passed
+# and CHANGELOG.md lists something new (setdef/Cutter's
+# docs/reference/release.md). A release is this repository's code: the
+# repositories that release rubies call its workflows at the commit of a
+# release, so it publishes no file.
 #
-# No ruby builds here. Each caller's CI builds every platform's rubies
-# with rubies.yml, and the gate checks the workflows with actionlint and
-# their shell scripts with shellcheck (docs/contributors/design/rubies.md).
+# The rubies are built, audited, and checked with ruby/spec by rubies.yml,
+# as a caller's CI calls it, from the pins in inputs/ and the patches
+# submodule, the default ruby and the opt-in ruby of each platform. A
+# commit whose files, apart from those that reach no ruby, are those of a
+# commit whose rubies passed builds none (tasks/ruby_proof.rb), and is
+# released without waiting for one. So a contributor proves with
+# bin/check what it checks, and this run proves the rubies before any
+# release holds the change (docs/contributors/design/rubies.md, "This
+# repository's CI and releases").
+#
+# What a caller alone uses isn't run here: source.yml, rubies.yml's
+# source and report-failures, and the other reusable workflows, which the
+# gate checks with actionlint and shellcheck.
 #
 # The gate runs on the Ruby pinned in mise.toml, as bin/check does.
 # Every external input is pinned: actions and workflows by SHA,
@@ -88,13 +99,76 @@ jobs:
             exit 1
           fi
 
+  # Whether an earlier run built and checked this commit's rubies. It
+  # compares files with the commits that passed, so it needs the whole
+  # history and the tags.
+  proof:
+    name: Look for a run that proved these rubies
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # Listing the runs of this workflow.
+      actions: read
+    outputs:
+      proven: ${{ steps.proof.outputs.proven }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          submodules: true
+
+      - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
+        with:
+          cache: false
+          version: 2026.10.11
+          install: false
+          env: false
+
+      - name: Install the Ruby pinned in mise.toml
+        run: .github/scripts/mise-install.sh http:outfit-ruby
+
+      - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
+        name: Take the environment of the tools mise installed
+        with:
+          cache: false
+          version: 2026.10.11
+          install: false
+
+      # The token goes in on standard input, so that the task's environment
+      # holds none.
+      - name: Compare the commit with those whose rubies passed
+        id: proof
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: printf '%s' "$GITHUB_TOKEN" | env -u GITHUB_TOKEN ruby tasks/ruby_proof.rb | tee -a "$GITHUB_OUTPUT"
+
+  # Every platform's rubies, called as a caller's CI calls it, with the
+  # pins and the patches declared, so that taking them is run too. It
+  # waits for the gate, which fails in minutes, before it takes two macOS
+  # runners and the rest. With the rubies proven, each job succeeds with
+  # its steps skipped, since Cutter releases nothing from a run with a
+  # skipped job.
+  rubies:
+    needs: [check, proof]
+    uses: ./.github/workflows/rubies.yml
+    permissions:
+      contents: read
+    with:
+      ref: ${{ github.sha }}
+      pins: inputs
+      patches: patches
+      proven: ${{ needs.proof.outputs.proven == 'true' }}
+
   # Cutter's release workflow, which needs every other job: it releases
   # nothing unless each passed. !cancelled() starts it after a job
   # failed, so that Cutter says why it holds the release, where GitHub
-  # would skip it with no word. It names no artifact, so a release has
-  # its notes, and the source archives GitHub attaches to every release.
+  # would skip it with no word. It names no artifact, though the rubies
+  # leave one, so a release has its notes, and the source archives GitHub
+  # attaches to every release.
   release:
-    needs: [version, check]
+    needs: [version, check, proof, rubies]
     if: ${{ !cancelled() }}
     uses: setdef/Cutter/.github/workflows/release.yml@2d8c0b21393b2ef0c90fd01941f195eb7bf44e68 # v0.10.5
     permissions:

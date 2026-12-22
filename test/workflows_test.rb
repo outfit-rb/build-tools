@@ -104,6 +104,14 @@ class WorkflowsTest < Minitest::Test
       rubies.fetch("jobs").transform_values { |job| job.fetch("runs-on") })
   end
 
+  # Cutter's check of the run's jobs finds a job that is still running
+  # when the release job starts before it ends, and releases nothing.
+  def test_the_release_of_ci_yml_waits_for_every_other_job
+    jobs = YAML.safe_load_file(File.join(ROOT, ".github", "workflows", "ci.yml")).fetch("jobs")
+
+    assert_equal jobs.keys - ["release"], jobs.dig("release", "needs")
+  end
+
   def test_every_workflow_that_checks_this_repository_out_checks_out_its_submodules_too
     problems = Dir.glob(File.join(ROOT, ".github", "workflows", "*.yml")).flat_map do |path|
       self.class.without_submodules(YAML.safe_load_file(path)).map { |step| "#{File.basename(path)} #{step}" }

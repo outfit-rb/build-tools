@@ -19,9 +19,12 @@
 # else origin/trunk; a checkout with neither (one cloned without its
 # remote, say) needs it passed. With no commit since BASE, which is so
 # when BASE is HEAD or the push is already on the upstream, it fails
-# saying so, since it would lint no file; name an earlier BASE. A change to how a ruby is
-# built is proven by building it, with rake ruby, on the platforms it
-# reaches.
+# saying so, since it would lint no file; name an earlier BASE.
+#
+# It builds no ruby. CI builds and checks the rubies of every platform for
+# a change that reaches one, before any release holds the change
+# (.github/workflows/ci.yml), so a push needs no computer of any
+# platform. rake ruby builds a ruby of this computer's platform sooner.
 Dir.chdir(File.expand_path("..", __dir__))
 
 tasks = [ARGV.empty? ? "check" : "check[#{ARGV.first}]"]
