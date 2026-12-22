@@ -74,6 +74,72 @@ class RubyBuilderGmpTest < Minitest::Test
     end
   end
 
+  # A builder whose make fails: compiling GMP's tests where +fails+ holds
+  # :compile, and compiling or running them where it holds :check.
+  class FailingMake < Commands
+    def initialize(*fails)
+      super("x64-mingw-ucrt")
+      @fails = fails
+    end
+
+    def run(*command, **)
+      super
+      step = command.include?("TESTS=") ? :compile : (:check if command.include?("check"))
+      raise "Command failed with exit 2: make" if @fails.include?(step)
+    end
+
+    def makes = ran.select { |command| command.include?("check") }
+  end
+
+  JOBS = "-j#{Etc.nprocessors}".freeze
+  COMPILE = ["make", "-k", JOBS, "check", "TESTS="].freeze
+  CHECK = ["make", JOBS, "check"].freeze
+
+  def build_gmp(commands)
+    Dir.mktmpdir do |dir|
+      RubyBuilder::Gmp.new(builder: commands, build_dir: dir).build
+    end
+  end
+
+  # GMP's tests are compiled with none run, and then make check runs
+  # them, with nothing said of a compiler that did its work.
+  def test_gmps_tests_compile_before_they_run
+    commands = FailingMake.new
+    out, = capture_io { build_gmp(commands) }
+
+    assert_equal [COMPILE, CHECK], commands.makes
+    assert_empty out
+  end
+
+  # A compiler that crashes once fails no ruby: make check compiles what
+  # is missing again, and the build says that it happened.
+  def test_a_test_of_gmps_that_didnt_compile_is_compiled_again
+    commands = FailingMake.new(:compile)
+    out, = capture_io { build_gmp(commands) }
+
+    assert_equal [COMPILE, CHECK], commands.makes
+    assert_equal "::warning::x64-mingw-ucrt: some of GMP's tests didn't compile (the compiler's output is above); compiling them once more\n", out
+    assert_includes commands.ran.last, "install"
+  end
+
+  # A compile error, or a compiler that crashes every time, fails make
+  # check too, and with it the ruby.
+  def test_a_test_of_gmps_that_never_compiles_fails_the_build
+    commands = FailingMake.new(:compile, :check)
+
+    capture_io { assert_raises(RuntimeError) { build_gmp(commands) } }
+    assert_equal [COMPILE, CHECK], commands.makes
+  end
+
+  # A test of GMP's that fails is run once: a second run could hide a
+  # compiler that miscompiled GMP.
+  def test_a_failing_test_of_gmps_fails_the_build_the_first_time
+    commands = FailingMake.new(:check)
+
+    assert_raises(RuntimeError) { build_gmp(commands) }
+    assert_equal [COMPILE, CHECK], commands.makes
+  end
+
   # The Windows ruby's GMP is its DLL, in bin/ beside Ruby's, and nothing
   # links to it.
   def test_a_windows_gmp_installs_its_dll_beside_rubys

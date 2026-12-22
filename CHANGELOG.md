@@ -27,6 +27,7 @@ a caller relies on.
 
 ### Fixed
 
+- A compiler that crashes once as `rubies.yml` compiles GMP's tests for an opt-in ruby no longer fails the ruby: the build compiles the file again, and the run shows a warning that it did. A test of GMP's that fails still fails the ruby the first time, as do a compile error and a compiler that crashes every time.
 - The iOS ruby that `rubies.yml` builds has Ruby's `expect` library again, so `require "expect"` gives you `IO#expect`. `require "pty"` still raises `LoadError`, since pty needs `fork`. The library was left out with pty in 0.21.0.
 - The iOS check of `rubies.yml` fails when a spec file, or an `after :all` hook, raises an unmet expectation, a `SystemCallError`, or an `IOError` after an example whose `spawn` or `system` iOS refused. It counted the error as a skipped example, and passed.
 - The iOS check of `rubies.yml` tries a launch again, three times in all, when the Simulator never starts its app, where it failed the ruby and held the release.

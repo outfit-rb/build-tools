@@ -265,7 +265,7 @@ class RubyBuilder
       # GMP's manual asks for its tests after every build: a compiler that
       # miscompiles GMP's code would otherwise go unnoticed. A phone's runs
       # large arithmetic in the check's app instead (RubySpec::Phone).
-      @runner.run(env, "make", "-j#{Etc.nprocessors}", "check", chdir: source) if target.native
+      check_with_its_tests(source, env) if target.native
       @runner.run(env, "make", "install", chdir: source)
       target.finish.each { |words| @runner.run(env, *words, @runner.path(library), chdir: source) }
       prefix
@@ -287,6 +287,23 @@ class RubyBuilder
     def install(ruby)
       FileUtils.cp(library, File.join(ruby, target.library))
       FileUtils.ln_sf(File.basename(target.library), File.join(ruby, target.link)) if target.link
+    end
+
+    # Compiles GMP's tests (an empty TESTS has make check run none), and
+    # then has make check compile whatever is still missing and run them.
+    # A compiler on GitHub's Windows runners has crashed on a file that it
+    # compiled in other builds (docs/contributors/design/rubies.md), so a
+    # file that didn't compile is compiled a second time, and -k leaves no
+    # file for that second time to compile first. The tests run only in
+    # the second command, so none that fails is run again.
+    private def check_with_its_tests(source, env)
+      jobs = "-j#{Etc.nprocessors}"
+      begin
+        @runner.run(env, "make", "-k", jobs, "check", "TESTS=", chdir: source)
+      rescue RuntimeError
+        puts "::warning::#{@builder.platform}: some of GMP's tests didn't compile (the compiler's output is above); compiling them once more"
+      end
+      @runner.run(env, "make", jobs, "check", chdir: source)
     end
 
     # How GMP is built: the Target given, or the builder's platform's.
