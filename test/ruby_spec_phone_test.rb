@@ -189,9 +189,9 @@ class RubySpecPhoneTest < Minitest::Test
       "OpenSSL trusts /CN=Apple, of the computer's files\n", error.message
     assert_equal 1, device.launches.size
 
-    ended = Device.new(statuses: { "ca-order" => nil }, name: "android API 26")
+    ended = Device.new(statuses: { "ca-order" => nil }, name: "android API 34")
     error = assert_raises(RubySpec::Error) { RubySpec::Phone.check_ca_order("android", ended, out: StringIO.new) }
-    assert_includes error.message, "android API 26's OpenSSL takes its CA certificates out of order: the app ended without an exit status"
+    assert_includes error.message, "android API 34's OpenSSL takes its CA certificates out of order: the app ended without an exit status"
   end
 
   # Ruby's tarball, opens the device on them, and reports as the
@@ -276,6 +276,19 @@ class RubySpecPhoneTest < Minitest::Test
     assert_equal "26.1", local.first.instance_variable_get(:@runtime)
     assert_equal ["ios"], simulators.map(&:name)
     assert_equal [RubySpec::Phone::Emulator], emulators.map(&:class).uniq
+  end
+
+  # Android's ruby is checked on the oldest API level it runs on and on
+  # the newest the app is built for, each on an emulator of its own, in a
+  # folder of its own.
+  def test_android_has_an_emulator_for_the_oldest_api_level_the_ruby_runs_on_and_the_newest_the_app_is_built_for
+    root = File.expand_path("..", __dir__)
+    pins = YAML.safe_load_file(File.join(root, "inputs", "phones.yml")).fetch("android")
+
+    emulators = RubySpec::Phone.devices("android", root:, work: "/w")
+
+    assert_equal ["android API #{RubyBuilder::Mobile::ANDROID_API}", "android API #{pins.fetch('api')}"], emulators.map(&:name)
+    assert_equal %w[/w/api-34 /w/api-37], emulators.map { |each| each.instance_variable_get(:@work) }
   end
 
   # CI sets it on GitHub's runners, where nobody is at the Mac to

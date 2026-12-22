@@ -187,7 +187,7 @@ class RubyBuilderEmbedderTest < Minitest::Test
       android(builder, dir).check_embedder(target, root, "/package/libruby.so", ["/package/liboutfittedrubyext.4.1.0+5.json.so", openssl])
 
       linked = [
-        "/ndk/bin/aarch64-linux-android26-clang",
+        "/ndk/bin/aarch64-linux-android34-clang",
         "-fPIE",
         "-pie",
         *RubyBuilder::Embedder.include_options(root),

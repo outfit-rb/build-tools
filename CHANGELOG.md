@@ -21,6 +21,14 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Removed
+
+- **Breaking:** support for Android 8.0 to 13 (API levels 26 to 33) in the Android ruby that `rubies.yml` builds. The ruby needs Android 14 (API level 34) or later, the oldest Android that Google still gave security updates on 2026-12-16, so an app that supports Android 8.0 to 13 can't take it.
+
+### Changed
+
+- **Breaking:** the Android check of `rubies.yml` runs ruby/spec on the Android ruby twice, in an app on an emulator of Android 14 (API level 34) and then of Android 17 (API level 37), where it ran on Android 17 only. The check fails the Android job when ruby/spec fails on either, so a caller's build that passed before can fail until the caller's `patches` fix what fails on Android 14. The report and the errors give the API level.
+
 ## [0.21.0] - 2026-12-16
 
 ### Removed

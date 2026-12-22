@@ -109,10 +109,10 @@ class RubyBuilderAndroidTest < Minitest::Test
     arm = targets.first
 
     assert_equal "aarch64-linux-android", recipe.__send__(:host_triple, arm)
-    assert_equal File.join(@tools, "aarch64-linux-android26-clang"), recipe.compiler(arm)
+    assert_equal File.join(@tools, "aarch64-linux-android34-clang"), recipe.compiler(arm)
     assert_equal({
-"CC" => File.join(@tools, "aarch64-linux-android26-clang"),
-"CXX" => File.join(@tools, "aarch64-linux-android26-clang++"),
+"CC" => File.join(@tools, "aarch64-linux-android34-clang"),
+"CXX" => File.join(@tools, "aarch64-linux-android34-clang++"),
 "AR" => File.join(@tools, "llvm-ar"),
 "RANLIB" => File.join(@tools, "llvm-ranlib"),
 "CFLAGS" => "-O2 -fPIC",
@@ -127,7 +127,7 @@ class RubyBuilderAndroidTest < Minitest::Test
 
     assert_equal @ndk, environment.fetch("ANDROID_NDK_ROOT")
     assert_equal @tools, environment.fetch("PATH").split(File::PATH_SEPARATOR).first
-    assert_equal ["-D__ANDROID_API__=26"], recipe.__send__(:openssl_options, arm)
+    assert_equal ["-D__ANDROID_API__=34"], recipe.__send__(:openssl_options, arm)
   end
 
   def test_ruby_is_configured_for_android_with_libffi_and_16_kb_pages_and_the_ndks_jit_tools
@@ -159,7 +159,7 @@ class RubyBuilderAndroidTest < Minitest::Test
     assert_equal [File.join(package, "libruby.so"), File.join(package, "librubyexe.so")], [library, program]
     assert_equal "libruby", File.read(library)
     assert recorder.ran?(File.join(@tools, "llvm-strip"), "--strip-unneeded", library)
-    compile = recorder.ran.find { |command| command.first == File.join(@tools, "aarch64-linux-android26-clang") }
+    compile = recorder.ran.find { |command| command.first == File.join(@tools, "aarch64-linux-android34-clang") }
     assert_equal ["-fPIE", "-pie"], compile[1, 2]
     assert_includes compile, "-Wl,-rpath,$ORIGIN"
     assert_equal ["-o", program], compile.last(2)

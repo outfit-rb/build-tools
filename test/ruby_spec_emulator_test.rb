@@ -25,6 +25,7 @@ class RubySpecEmulatorTest < Minitest::Test
 
   # The images inputs/phones.yml pins, oldest first.
   IMAGES = [
+    { "api" => 34, "url" => "https://dl.google.com/x86_64-34_r04.zip", "sha256" => "7" },
     { "api" => 37, "url" => "https://dl.google.com/x86_64-37.0_r06.zip", "sha256" => "1" },
   ].freeze
 
@@ -34,7 +35,7 @@ class RubySpecEmulatorTest < Minitest::Test
     Recipe = Struct.new(:targets) do
       def compiler(target)
         targets << target
-        "/ndk/x86_64-linux-android26-clang"
+        "/ndk/x86_64-linux-android34-clang"
       end
     end
 
@@ -94,7 +95,7 @@ class RubySpecEmulatorTest < Minitest::Test
   def shell(status: "0\n", running: "running\n", crash: "F libc : fdsan\n", **)
     ShellRecorder.new({
       %w[unzip] => -> (command) { unzip(command) },
-      %w[/ndk/x86_64-linux-android26-clang] => -> (command) { write(command.last, "") },
+      %w[/ndk/x86_64-linux-android34-clang] => -> (command) { write(command.last, "") },
       [adb, "-s"] => "",
       [adb, "-s", serial, "shell", "getprop sys.boot_completed"] => "1\n",
       [adb, "-s", serial, "shell", "pm path #{package}"] => "package:/data/app/~~a==/#{package}-b==/base.apk\n",
@@ -152,6 +153,22 @@ class RubySpecEmulatorTest < Minitest::Test
     assert shell.ran?(adb, "-s", serial, "install", "-r", "-t", File.join(apk, "#{package}.apk"))
   end
 
+  # The image of the oldest Android the ruby runs on boots the same app,
+  # built for the newest API level the platform pins.
+  def test_an_emulator_of_the_oldest_image_boots_that_image_and_runs_the_same_app
+    shell = self.shell
+    device = opened(shell, image: IMAGES.first)
+
+    sdk = File.join(@work, "sdk")
+    assert_equal "android API 34", device.name
+    assert shell.ran?("unzip", "-q", "-o", "/downloads/7/x86_64-34_r04.zip", "-d", File.join(sdk, "system-images", "android-34", "default", "x86_64", ".."))
+    refute shell.ran?("unzip", "-q", "-o", "/downloads/1/x86_64-37.0_r06.zip", "-d", File.join(sdk, "system-images", "android-37", "default", "x86_64", ".."))
+    assert_includes File.read(File.join(@work, "avd", "ruby-spec.avd", "config.ini")), "image.sysdir.1=system-images/android-34/default/x86_64/\n"
+    assert_includes File.read(File.join(@work, "avd", "ruby-spec.ini")), "target=android-34\n"
+    manifest = File.read(File.join(@work, "apk", "AndroidManifest.xml"))
+    assert_includes manifest, 'android:minSdkVersion="34" android:targetSdkVersion="37"'
+  end
+
   def test_the_emulator_boots_an_avd_of_the_pinned_image_on_ports_of_its_own
     shell = self.shell
     device = opened(shell)
@@ -169,7 +186,7 @@ class RubySpecEmulatorTest < Minitest::Test
     shell = self.shell
     shell = ShellRecorder.new({
 %w[unzip] => -> (command) { unzip(command) },
-%w[/ndk/x86_64-linux-android26-clang] => -> (command) { write(command.last, "") },
+%w[/ndk/x86_64-linux-android34-clang] => -> (command) { write(command.last, "") },
 })
     times = [0, 0, 601]
     device = emulator(shell, clock: -> { times.shift || 601 })
