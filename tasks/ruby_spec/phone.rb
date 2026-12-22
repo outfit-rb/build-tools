@@ -223,9 +223,9 @@ module RubySpec
     # in the folder +work+, with Ruby's tarball from +downloads+: says on
     # +out+ what the phone leaves out and what ruby/spec found, judged by
     # +listed+, the examples the platform's ruby may fail
-    # (RubySpec.report, which names the device), and returns the exit
-    # status. The device is closed however the run ends.
-    def self.check(platform, device:, root:, work:, downloads: DownloadCache.new, opt_in: false, listed: FAILING.fetch(platform), out: $stdout)
+    # (RubySpec.report, which names the device, and adds what is out of
+    # date in the list to +record+), and returns the exit status. The device is closed however the run ends.
+    def self.check(platform, device:, root:, work:, record:, downloads: DownloadCache.new, opt_in: false, listed: FAILING.fetch(platform), out: $stdout)
       sources = YAML.safe_load_file(File.join(root, "inputs", "sources.yml"))
       FileUtils.rm_rf(work)
       ruby = RubySpec.unpack(platform, sources, root:, work:, opt_in:)
@@ -240,7 +240,7 @@ module RubySpec
         device.close
       end
       report_left_out(platform, left_out, out:)
-      RubySpec.report(device.name, results, listed, out:)
+      RubySpec.report(device.name, results, listed, record:, out:)
     end
 
     # The devices that run +platform+'s ruby, as inputs/phones.yml under

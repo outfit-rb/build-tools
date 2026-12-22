@@ -7,6 +7,14 @@ require_relative "../tasks/ruby_spec"
 # Reading what MSpec found in each directory of ruby/spec, and judging it
 # against the failures a platform's list explains.
 class RubySpecTest < Minitest::Test
+  def setup
+    @folder = Dir.mktmpdir
+  end
+
+  def teardown
+    FileUtils.rm_rf(@folder)
+  end
+
   # What MSpec's YAML formatter (-f yaml) writes, as the spec/mspec of a
   # Ruby tarball writes it, for two examples that failed, one of them
   # again in its after :each, and one that raised.
@@ -89,7 +97,7 @@ class RubySpecTest < Minitest::Test
   def test_the_report_gives_each_directorys_counts_and_each_problem
     out = StringIO.new
 
-    status = RubySpec.report("x86_64-linux", [RubySpec::Result.parse("core", YAML_RESULTS)], LISTED, out:)
+    status = RubySpec.report("x86_64-linux", [RubySpec::Result.parse("core", YAML_RESULTS)], LISTED, record: File.join(@folder, "lists", "x86_64-linux.txt"), out:)
 
     assert_equal 1, status
     assert_equal <<~TEXT, out.string
@@ -115,8 +123,13 @@ class RubySpecTest < Minitest::Test
 
     out = StringIO.new
 
-    assert_equal 0, RubySpec.report("ios", [nothing_failed], { "core: Dir.home works" => "no home" }, out:)
-    assert_includes out.string, "::warning::listed in tasks/ruby_spec/failing as failing on ios, and didn't fail, or ruby/spec no longer has it: core: Dir.home works\n"
+    record = File.join(@folder, "lists", "ios.txt")
+    found = "listed in tasks/ruby_spec/failing as failing on ios, and didn't fail, or ruby/spec no longer has it: core: Dir.home works\n"
+
+    2.times { assert_equal 0, RubySpec.report("ios", [nothing_failed], { "core: Dir.home works" => "no home" }, record:, out:) }
+
+    assert_includes out.string, "::warning::#{found}"
+    assert_equal found * 2, File.read(record), "the check of each device adds to the record"
   end
 
   # A directory MSpec wrote no results for fails with what went wrong.
@@ -124,16 +137,27 @@ class RubySpecTest < Minitest::Test
     result = RubySpec::Result.unreadable("optional", RubySpec::Error.new("MSpec wrote no results for optional"))
     out = StringIO.new
 
-    assert_equal 1, RubySpec.report("x64-mingw-ucrt", [result], {}, out:)
+    assert_equal 1, RubySpec.report("x64-mingw-ucrt", [result], {}, record: File.join(@folder, "none"), out:)
     assert_includes out.string, <<~TEXT
       ::error::failed on x64-mingw-ucrt, with no reason in tasks/ruby_spec/failing: optional: MSpec's run
           MSpec wrote no results for optional
     TEXT
   end
 
+  # A record left by an earlier check would tell of a list since put right.
+  def test_a_check_starts_with_no_record_of_an_earlier_one
+    record = RubySpec.record("ios", @folder)
+    FileUtils.mkdir_p(File.dirname(record))
+    File.write(record, "old\n")
+
+    RubySpec.command(%w[ios], root: @folder, main: -> (*, **) { 0 }, holds_more: -> (_) { false })
+
+    refute_path_exists record
+  end
+
   def test_a_report_with_every_failure_explained_passes
     status = RubySpec.report("x86_64-linux", [RubySpec::Result.parse("core", YAML_RESULTS)],
-      { "core: File.lchmod changes the mode" => "a", "core: Process.kill signals the process group if the PID is zero" => "b" }, out: StringIO.new)
+      { "core: File.lchmod changes the mode" => "a", "core: Process.kill signals the process group if the PID is zero" => "b" }, record: File.join(@folder, "none"), out: StringIO.new)
 
     assert_equal 0, status
   end

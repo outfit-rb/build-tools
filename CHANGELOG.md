@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Added
+
+- `ruby-issues.yml` keeps an issue in the calling repository of each example of ruby/spec that a ruby passed though `tasks/ruby_spec/failing/` lists it as failing, or that ruby/spec no longer has, as each run's checks find them, and closes it once a release's checks find none.
+
 ## [0.22.3] - 2026-12-22
 
 ### Fixed

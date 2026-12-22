@@ -308,12 +308,25 @@ jobs:
       # The paths of Ruby's LEGAL that the license map should name, or no
       # longer name, whose code the build placed by itself
       # (RubyBuilder#unmapped_path), which ruby-issues.yml keeps in an
-      # issue (RubyIssues#map); a build that found none leaves no file.
+      # issue (RubyIssues::TO_MAP); a build that found none leaves no file.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.build.outcome == 'success'
         with:
           name: legal-${{ matrix.platform }}
           path: tmp/ruby/legal/
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 7
+
+      # What the check found out of date in the platform's list of the
+      # examples of ruby/spec its ruby may fail (RubySpec.record), which
+      # ruby-issues.yml keeps in an issue (RubyIssues::LISTS); a check that
+      # found nothing leaves no file.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.check.outcome == 'success'
+        with:
+          name: spec-lists-${{ matrix.platform }}
+          path: tmp/ruby-spec/lists/
           if-no-files-found: ignore
           overwrite: true
           retention-days: 7

@@ -115,7 +115,7 @@ class TaskScriptsTest < Minitest::Test
     _out, err, status = TaskScript.run("ruby_issues.rb")
 
     assert_equal 1, status.exitstatus
-    assert_equal "usage: ruby tasks/ruby_issues.rb RECORDS RUN [TAG [MAPPING]] < TOKEN\n", err
+    assert_equal "usage: ruby tasks/ruby_issues.rb RECORDS RUN [TAG [MAPPING [LISTS]]] < TOKEN\n", err
   end
 
   def test_ruby_issues_needs_a_token_on_standard_input

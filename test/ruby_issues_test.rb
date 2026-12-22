@@ -174,44 +174,69 @@ class RubyIssuesTest < Minitest::Test
       File.write(File.join(folder, "ios.txt"), "b\n#{MAPPING.first}\n")
       File.binwrite(File.join(folder, "legal-source.tar.gz"), "\x1f\x8b".b)
 
-      assert_equal [MAPPING.first, "b"], RubyIssues.to_map(folder)
+      assert_equal [MAPPING.first, "b"], RubyIssues.lines(folder)
     end
-    assert_empty RubyIssues.to_map(File.join(Dir.tmpdir, "no-such-folder"))
+    assert_empty RubyIssues.lines(File.join(Dir.tmpdir, "no-such-folder"))
   end
 
   # The issue of the paths to map opens with them, follows them while it
   # is open, and closes once a release's builds find none.
   def test_the_paths_to_map_keep_one_issue_until_a_releases_builds_find_none
     opened = Repository.new([])
-    RubyIssues.new(opened, StringIO.new).map(MAPPING, "")
+    RubyIssues.new(opened, StringIO.new).keep(RubyIssues::TO_MAP, MAPPING, "")
     body = opened.changes.first.last.fetch(:body)
 
-    assert_equal [:post, "issues", RubyIssues::TO_MAP], [*opened.changes.first.first(2), opened.changes.first.last.fetch(:title)]
+    assert_equal [:post, "issues", RubyIssues::TO_MAP.title], [*opened.changes.first.first(2), opened.changes.first.last.fetch(:title)]
     assert_includes body, "- #{MAPPING.first}\n"
-    open = { "number" => 9, "title" => RubyIssues::TO_MAP, "body" => body }
+    open = { "number" => 9, "title" => RubyIssues::TO_MAP.title, "body" => body }
     same = Repository.new([open])
-    RubyIssues.new(same, StringIO.new).map(MAPPING, "")
+    RubyIssues.new(same, StringIO.new).keep(RubyIssues::TO_MAP, MAPPING, "")
     assert_empty same.changes
     changed = Repository.new([open])
-    RubyIssues.new(changed, StringIO.new).map(["another"], "")
+    RubyIssues.new(changed, StringIO.new).keep(RubyIssues::TO_MAP, ["another"], "")
     assert_equal [:patch, "issues/9"], changed.changes.first.first(2)
     kept = Repository.new([open])
-    RubyIssues.new(kept, StringIO.new).map([], "")
+    RubyIssues.new(kept, StringIO.new).keep(RubyIssues::TO_MAP, [], "")
     assert_empty kept.changes
     closed = Repository.new([open])
     out = StringIO.new
-    RubyIssues.new(closed, out).map([], "v4.1.0")
+    RubyIssues.new(closed, out).keep(RubyIssues::TO_MAP, [], "v4.1.0")
     comment = [:post, "issues/9/comments", { body: "The builds of the release v4.1.0 found nothing to map." }]
     assert_equal [comment, [:patch, "issues/9", { state: "closed", state_reason: "completed" }]], closed.changes
-    assert_includes out.string, "Closing issue 9: #{RubyIssues::TO_MAP}"
+    assert_includes out.string, "Closing issue 9: #{RubyIssues::TO_MAP.title}"
     none = Repository.new([])
-    RubyIssues.new(none, StringIO.new).map([], "v4.1.0")
+    RubyIssues.new(none, StringIO.new).keep(RubyIssues::TO_MAP, [], "v4.1.0")
     assert_empty none.changes
   end
 
+  OUTDATED = "listed in tasks/ruby_spec/failing as failing on ios, and didn't fail, or ruby/spec no longer has it: core: Dir.home works"
+
+  def test_the_examples_a_list_has_out_of_date_keep_an_issue_of_their_own
+    repository = Repository.new([{ "number" => 9, "title" => RubyIssues::TO_MAP.title, "body" => "" }])
+
+    RubyIssues.new(repository, StringIO.new).keep(RubyIssues::LISTS, [OUTDATED], "v4.1.0")
+
+    _, path, fields = repository.changes.fetch(0)
+    assert_equal ["issues", RubyIssues::LISTS.title], [path, fields.fetch(:title)]
+    assert_includes fields.fetch(:body), "\n\n- #{OUTDATED}\n\noutfit-rb/build-tools' `ruby-issues.yml` keeps this list"
+  end
+
+  # GitHub refuses an issue of more than 65,536 characters, which would
+  # fail the job that keeps the issues.
+  def test_a_long_list_is_cut_to_what_an_issue_holds_and_says_how_many_more_there_are
+    lines = Array.new(1000) { |index| format("%0200d", index) }
+
+    body = RubyIssues::LISTS.body(lines)
+
+    assert_operator body.size, :<, 65_536
+    assert_includes body, "- #{lines.first}\n"
+    assert_includes body, "- and #{1000 - body.scan(/^- 0/).size} more, which the run's artifacts hold\n"
+  end
+
   # The command reads the token from its standard input, the repository
-  # from the environment, and gives GitHub what each of its three
-  # arguments calls for, in order: the failures, the release, the paths.
+  # from the environment, and gives GitHub what each of its
+  # arguments calls for, in order: the failures, the release, the paths,
+  # the lists.
   def test_the_command_reports_closes_and_maps_with_the_repository_and_token_it_is_given
     Dir.mktmpdir do |folder|
       records = File.join(folder, "unreleased")
@@ -220,18 +245,21 @@ class RubyIssuesTest < Minitest::Test
       mapping = File.join(folder, "legal")
       Dir.mkdir(mapping)
       File.write(File.join(mapping, "android.txt"), "#{MAPPING.first}\n")
+      lists = File.join(folder, "spec-lists")
+      Dir.mkdir(lists)
+      File.write(File.join(lists, "ios.txt"), "#{OUTDATED}\n")
       repository = Repository.new([], { "v0.2.0" => { "html_url" => "https://example.test/v0.2.0", "assets" => [] } })
       made = []
       github = -> (**arguments) { repository.tap { made << arguments } }
       err = StringIO.new
 
-      status = RubyIssues.main([records, RUN, "v0.2.0", mapping], stdin: StringIO.new("a-token\n"), env: { "GITHUB_REPOSITORY" => "outfit-rb/builds-dev" }, err:, github:)
+      status = RubyIssues.main([records, RUN, "v0.2.0", mapping, lists], stdin: StringIO.new("a-token\n"), env: { "GITHUB_REPOSITORY" => "outfit-rb/builds-dev" }, err:, github:)
 
       assert_equal 0, status
       assert_equal [{ repository: "outfit-rb/builds-dev", token: "a-token" }], made
-      assert_equal [RubyIssues::Failure.new(platform: "android", step: "build", output: "boom\n").title, RubyIssues::TO_MAP],
+      assert_equal [RubyIssues::Failure.new(platform: "android", step: "build", output: "boom\n").title, RubyIssues::TO_MAP.title, RubyIssues::LISTS.title],
         repository.changes.map { |_, _, fields| fields[:title] }
-      assert_includes err.string, "Opening an issue: #{RubyIssues::TO_MAP}"
+      assert_includes err.string, "Opening an issue: #{RubyIssues::TO_MAP.title}"
     end
   end
 
@@ -248,11 +276,11 @@ class RubyIssuesTest < Minitest::Test
   end
 
   def test_the_command_says_how_it_is_called_when_it_has_no_run_or_too_many_arguments
-    [["records"], %w[records run tag mapping extra]].each do |argv|
+    [["records"], %w[records run tag mapping lists extra]].each do |argv|
       err = StringIO.new
 
       assert_equal 1, RubyIssues.main(argv, stdin: StringIO.new("a-token"), env: {}, err:)
-      assert_equal "usage: ruby tasks/ruby_issues.rb RECORDS RUN [TAG [MAPPING]] < TOKEN\n", err.string
+      assert_equal "usage: ruby tasks/ruby_issues.rb RECORDS RUN [TAG [MAPPING [LISTS]]] < TOKEN\n", err.string
     end
   end
 

@@ -5,8 +5,10 @@
 # closes it once a release that the caller published holds that
 # platform's ruby. It keeps one more issue, of the paths of Ruby's LEGAL
 # that the license map should name, or no longer name, whose code the
-# builds placed by themselves (RubyIssues#map). The caller calls it after setdef/Cutter's release
-# job, with the tag that job published, since only then is a ruby
+# builds placed by themselves (RubyIssues::TO_MAP), and one of the
+# examples of ruby/spec that a list of what a ruby may fail has out of
+# date (RubyIssues::LISTS). The caller calls it after setdef/Cutter's
+# release job, with the tag that job published, since only then is a ruby
 # released.
 #
 # Its job checks out this repository at the commit the caller names
@@ -90,6 +92,15 @@ jobs:
           merge-multiple: true
           path: ${{ runner.temp }}/legal
 
+      # What each build job of rubies.yml found out of date in its
+      # platform's list of the examples of ruby/spec a ruby may fail; a run
+      # whose checks found nothing has none.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: spec-lists-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/spec-lists
+
       # The token goes in on standard input, so that the task's environment
       # holds none.
       - name: Keep the issues
@@ -97,4 +108,4 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           RELEASED: ${{ inputs.released }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: printf '%s' "$GITHUB_TOKEN" | env -u GITHUB_TOKEN ruby tasks/ruby_issues.rb "$RUNNER_TEMP/unreleased" "$RUN" "$RELEASED" "$RUNNER_TEMP/legal"
+        run: printf '%s' "$GITHUB_TOKEN" | env -u GITHUB_TOKEN ruby tasks/ruby_issues.rb "$RUNNER_TEMP/unreleased" "$RUN" "$RELEASED" "$RUNNER_TEMP/legal" "$RUNNER_TEMP/spec-lists"

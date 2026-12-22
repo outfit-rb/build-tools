@@ -291,7 +291,7 @@ class RubyBuilder
 
   # The record of the paths of Ruby's LEGAL that the license map should
   # name, or no longer name, which the audit of this platform's rubies
-  # found, for ruby-issues.yml (RubyIssues#map): a line for each.
+  # found, for ruby-issues.yml (RubyIssues::TO_MAP): a line for each.
   def unmapped_path
     File.join(@work, "legal", "#{platform.name}.txt")
   end

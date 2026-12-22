@@ -28,7 +28,8 @@ require_relative "ruby_spec/phone_failures"
 # reason (Failing), or the check fails. A listed example that didn't fail
 # is only a warning: Ruby's tarball brings its specs, so a new Ruby can
 # fix, rename, or remove an example, which is no fault of the ruby's and
-# mustn't hold its release until a person edits a list.
+# mustn't hold its release until a person edits a list. The check records
+# it (RubySpec.record), and ruby-issues.yml keeps an issue of it.
 #
 #   ruby tasks/ruby_spec.rb PLATFORM [optin]   # after ruby tasks/ruby_builder.rb PLATFORM [optin]
 #   ruby tasks/ruby_spec.rb PLATFORM released  # after building both
@@ -102,16 +103,19 @@ module RubySpec
   # Says on +out+ what +results+, the runs on +platform+'s ruby, found,
   # with GitHub's workflow commands for each failure +listed+ doesn't
   # explain, followed by what MSpec said of it, and each listed example
-  # that didn't fail, and returns the exit status: 1 when a failure is
-  # unexplained, and 0 otherwise.
-  def self.report(platform, results, listed, out: $stdout)
+  # that didn't fail, which it adds to the file +record+ too, and returns
+  # the exit status: 1 when a failure is unexplained, and 0 otherwise.
+  def self.report(platform, results, listed, record:, out: $stdout)
     out.puts "ruby/spec on the #{platform} ruby:"
     results.each do |result|
       out.puts "  #{result.directory}: #{result.files} files, #{result.examples} examples, #{result.failures} failures, #{result.errors} errors"
     end
     judged = judge(results, listed)
-    judged.unfailed.each do |example|
-      out.puts "::warning::listed in #{Failing::PATH} as failing on #{platform}, and didn't fail, or ruby/spec no longer has it: #{example}"
+    outdated = judged.unfailed.map { |example| "listed in #{Failing::PATH} as failing on #{platform}, and didn't fail, or ruby/spec no longer has it: #{example}" }
+    outdated.each { |line| out.puts "::warning::#{line}" }
+    unless outdated.empty?
+      FileUtils.mkdir_p(File.dirname(record))
+      File.write(record, outdated.map { |line| "#{line}\n" }.join, mode: "a")
     end
     messages = results.map(&:messages).reduce({}, :merge)
     judged.unexplained.each do |example|
@@ -119,6 +123,14 @@ module RubySpec
       out.puts indented(messages.fetch(example))
     end
     judged.unexplained.empty? ? 0 : 1
+  end
+
+  # The file that holds what a check of +platform+'s rubies found out of
+  # date in its list, a line for each example, under +root+'s tmp; none
+  # when it found nothing. rubies.yml uploads it, and ruby-issues.yml
+  # keeps the lines in an issue (RubyIssues::LISTS).
+  def self.record(platform, root)
+    File.join(root, "tmp", "ruby-spec", "lists", "#{platform}.txt")
   end
 
   # +message+ indented four spaces, as a report gives what MSpec said, with
@@ -151,12 +163,13 @@ module RubySpec
   # (RubySpec.run).
   def self.main(platform, opt_in:, root:, phone: Phone, desktop: method(:run), out: $stdout)
     work = File.join(root, "tmp", "ruby-spec", opt_in ? "#{platform}-optin" : platform)
+    record = record(platform, root)
     if phone::PLATFORMS.include?(platform)
       devices = phone.devices(platform, root:, work: File.join(work, "device"))
-      return devices.map { |device| phone.check(platform, device:, root:, work: File.join(work, "check"), opt_in:, out:) }.max
+      return devices.map { |device| phone.check(platform, device:, root:, work: File.join(work, "check"), record:, opt_in:, out:) }.max
     end
 
-    report(platform, desktop.call(platform, root:, work:, opt_in:), FAILING.fetch(platform, {}), out:)
+    report(platform, desktop.call(platform, root:, work:, opt_in:), FAILING.fetch(platform, {}), record:, out:)
   end
 
   # What the command line +arguments+ name: a platform's default ruby
@@ -167,12 +180,14 @@ module RubySpec
   # Any other opt-in ruby is the default ruby's files
   # (RubyBuilder::DefaultCopy), which the default ruby's check covers.
   # Checks each with +main+ (RubySpec.main) from the checkout at +root+,
+  # with no record left of an earlier check (RubySpec.record),
   # and returns the worse exit status, or nil for arguments it can't
   # read.
   def self.command(arguments, root:, main: method(:main), holds_more: method(:holds_more?))
     platform, kind = arguments
     return nil unless platform && arguments.size <= 2 && KINDS.include?(kind)
 
+    FileUtils.rm_f(record(platform, root))
     kinds = { "optin" => [true], "released" => [false, *(true if holds_more.call(platform))] }.fetch(kind, [false])
     kinds.map { |opt_in| main.call(platform, opt_in:, root:) }.max
   end
