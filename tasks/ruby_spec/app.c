@@ -3,6 +3,10 @@
  * program that embeds the ruby, as Embedder's does on a desktop, in an
  * app for the iOS Simulator or for Android's emulator.
  *
+ * On iOS the app first makes the file "started" in that folder, by which
+ * the check tells a launch that the Simulator never started from one in
+ * which the app started and failed.
+ *
  * Each launch runs Ruby once. The app reads what to run from its own
  * folder of files, where the check wrote it: "environment", a
  * NAME=VALUE line for each variable to set, and "arguments", a line for
@@ -83,17 +87,27 @@ split_lines(char *text, const char *first, int *count)
     return lines;
 }
 
+/* Writes text as the file name in the folder. */
 static void
-write_status(int value)
+write_file(const char *name, const char *text)
 {
     char path[PATH_MAX];
     FILE *file;
 
-    snprintf(path, sizeof path, "%s/status", folder);
+    snprintf(path, sizeof path, "%s/%s", folder, name);
     if ((file = fopen(path, "w"))) {
-        fprintf(file, "%d\n", value);
+        fputs(text, file);
         fclose(file);
     }
+}
+
+static void
+write_status(int value)
+{
+    char line[16];
+
+    snprintf(line, sizeof line, "%d\n", value);
+    write_file("status", line);
 }
 
 static void *
@@ -211,6 +225,7 @@ main(void)
     *strrchr(program, '/') = '\0';
     snprintf(libruby, sizeof libruby, "%s/lib/libruby.dylib", program);
     snprintf(folder, sizeof folder, "%s", getenv("HOME"));
+    write_file("started", "");
     /* Ruby's own main() makes the process's character set that of the
      * environment's locale with setlocale, which ruby_sysinit leaves to
      * the program that embeds Ruby. iOS starts an app with no LANG, so

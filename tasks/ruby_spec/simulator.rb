@@ -57,8 +57,9 @@ module RubySpec
       # in +work+, with commands run by +shell+ (Shell). With
       # +answer_prompts+, the simulator answers macOS's local network
       # prompt for the app (see #open); without it, whoever is at the Mac
-      # does.
-      def initialize(shell:, work:, runtime:, device:, answer_prompts:)
+      # does. A launch that is tried again is warned of on +out+.
+      def initialize(shell:, work:, runtime:, device:, answer_prompts:, out: $stdout)
+        @out = out
         @shell = shell
         @answer_prompts = answer_prompts
         @work = work
@@ -143,22 +144,73 @@ module RubySpec
       # running: "found nothing to terminate".
       NOTHING_TO_TERMINATE = 3
 
+      # The file the app makes before anything else (app.c).
+      STARTED = "started"
+
+      # The longest the Simulator may take to start the app, in seconds.
+      # A launch that had started no app had still not returned after 300
+      # (outfit-rb/build-tools#118).
+      START_SECONDS = 300
+
+      # How many times a launch that started no app is tried.
+      ATTEMPTS = 3
+
+      # What a launch leaves in the app's folder, none of which the next
+      # one may be judged by.
+      LEFT = [STARTED, "status", "output.txt"].freeze
+
+      # Where simctl launch writes, in the work folder.
+      LAUNCH_OUTPUT = "launch.txt"
+
       # Launches the app, and waits for it with simctl, which returns once
-      # the app's process ends. An app still running at the deadline is
-      # sampled before it is ended. An app that ended while the check
-      # sampled it, or after the wait ran out, has nothing to end, which
-      # isn't a failure: the launch is judged by what it left.
+      # the app's process ends. A launch in which the app never started is
+      # tried again, ATTEMPTS times in all, with a warning for each, since
+      # it says nothing of the ruby; one in which the app started is judged
+      # by what it left, whatever that is.
       def launch(seconds)
-        File.delete(File.join(@folder, "status")) if File.file?(File.join(@folder, "status"))
+        ATTEMPTS.times do |attempt|
+          status = launch_once(seconds)
+          return status if File.file?(File.join(@folder, STARTED))
+
+          @out.puts "::warning::launch #{attempt + 1} of #{ATTEMPTS}: the Simulator never started the app; simctl launch wrote: #{launch_output}"
+        end
+        @log = "the Simulator never started the app in #{ATTEMPTS} launches; simctl launch wrote, the last time: #{launch_output}"
+        nil
+      end
+
+      # One launch of the app, and the status it wrote, or nil. An app
+      # still running at the deadline is sampled before it is ended. An
+      # app that ended while the check sampled it, or after the wait ran
+      # out, has nothing to end, which isn't a failure.
+      private def launch_once(seconds)
+        LEFT.each { |name| FileUtils.rm_f(File.join(@folder, name)) }
         @log = nil
-        pid = @shell.start("xcrun", "simctl", "launch", "--console-pty", "--terminate-running-process", @udid, IDENTIFIER)
-        unless @shell.wait(pid, seconds)
+        pid = @shell.start("xcrun", "simctl", "launch", "--console-pty", "--terminate-running-process", @udid, IDENTIFIER,
+          out: File.join(@work, LAUNCH_OUTPUT))
+        unless ended?(pid, seconds)
           @log = sample
           @shell.stop(pid)
           @shell.run("xcrun", "simctl", "terminate", @udid, IDENTIFIER, accepting: [NOTHING_TO_TERMINATE])
         end
         status = read("status")
         status && Integer(status)
+      end
+
+      # Whether the launch +pid+ ended within +seconds+, waiting no longer
+      # than START_SECONDS for one in which the app hasn't started.
+      private def ended?(pid, seconds)
+        start = [seconds, START_SECONDS].min
+        return true if @shell.wait(pid, start)
+
+        File.file?(File.join(@folder, STARTED)) && @shell.wait(pid, seconds - start)
+      end
+
+      # What the last simctl launch wrote, which holds what the app or
+      # dyld wrote before Ruby's output went to the app's folder.
+      private def launch_output
+        path = File.join(@work, LAUNCH_OUTPUT)
+        text = File.file?(path) ? File.read(path).strip : ""
+        text.empty? ? "(nothing)" : text
       end
 
       # The frames of the thread that runs Ruby in the app's process, as

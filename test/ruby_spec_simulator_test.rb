@@ -70,7 +70,28 @@ class RubySpecSimulatorTest < Minitest::Test
   end
 
   def simulator(shell, runtime: "24.5", answer_prompts: true)
-    RubySpec::Phone::Simulator.new(shell:, work: File.join(@root, "work"), runtime:, device: "iPhone 17", answer_prompts:)
+    @out = StringIO.new
+    RubySpec::Phone::Simulator.new(shell:, work: File.join(@root, "work"), runtime:, device: "iPhone 17", answer_prompts:, out: @out)
+  end
+
+  # What a launch does in the app: each of +launches+ in turn, the last
+  # for every launch after it, gives the files the app writes and what
+  # simctl launch writes.
+  def app_leaves(*launches)
+    -> (command) do
+      next unless command.include?("launch")
+
+      files, written = (launches.size > 1) ? launches.shift : launches.first
+      files.each { |name, text| File.write(File.join(@data, name), text) }
+      File.write(File.join(@root, "work", "launch.txt"), written.to_s)
+    end
+  end
+
+  STARTED = { "started" => "" }.freeze
+  NEVER_STARTED = [{}, "An error was encountered processing the command.\n"].freeze
+
+  def launches(shell)
+    shell.commands.count { |command| command.first(3) == %w[xcrun simctl launch] }
   end
 
   def opened(shell = self.shell, **)
@@ -197,7 +218,7 @@ class RubySpecSimulatorTest < Minitest::Test
   end
 
   def test_a_launch_waits_for_the_app_and_reads_the_status_it_wrote
-    device = opened(shell(on_start: -> (_) { File.write(File.join(@data, "status"), "1\n") }))
+    device = opened(shell(on_start: app_leaves([STARTED.merge("status" => "1\n")])))
     device.write("arguments", "-e\n")
 
     assert_equal 1, device.launch(60)
@@ -207,7 +228,7 @@ class RubySpecSimulatorTest < Minitest::Test
   end
 
   def test_a_launch_that_doesnt_finish_is_ended_and_has_no_status
-    shell = self.shell(finishes: false)
+    shell = self.shell(finishes: false, on_start: app_leaves([STARTED]))
     device = opened(shell)
     File.write(File.join(@data, "status"), "0\n")
 
@@ -217,14 +238,16 @@ class RubySpecSimulatorTest < Minitest::Test
   end
 
   def test_a_launch_whose_app_ended_as_the_wait_ran_out_has_nothing_to_end_and_is_judged_by_what_it_left
-    ended = shell(finishes: false, on_start: -> (_) { File.write(File.join(@data, "status"), "0\n") },
+    ended = shell(finishes: false, on_start: app_leaves([STARTED.merge("status" => "0\n")]),
       answers: { %w[xcrun simctl terminate] => ShellRecorder::Exits.new(3) })
 
     assert_equal 0, opened(ended).launch(60)
   end
 
   def test_a_launch_whose_app_ended_without_a_status_as_the_wait_ran_out_has_none
-    assert_nil opened(shell(finishes: false, answers: { %w[xcrun simctl terminate] => ShellRecorder::Exits.new(3) })).launch(60)
+    ended = shell(finishes: false, on_start: app_leaves([STARTED]), answers: { %w[xcrun simctl terminate] => ShellRecorder::Exits.new(3) })
+
+    assert_nil opened(ended).launch(60)
   end
 
   def test_a_launch_the_simulator_cant_end_for_another_reason_fails_the_check
@@ -262,7 +285,8 @@ class RubySpecSimulatorTest < Minitest::Test
   LAUNCHD = "PID\tStatus\tLabel\n-\t0\tcom.apple.springboard\n4242\t0\tUIKitApplication:org.setdef.outfit.RubySpec[98e7][rb-legacy]\n"
 
   def hung(sample: -> (command) { File.write(command.last, SAMPLE) }, launchd: LAUNCHD)
-    shell(finishes: false, answers: { %w[sample] => sample, %w[xcrun simctl spawn UDID launchctl list] => launchd })
+    shell(finishes: false, on_start: app_leaves([STARTED]),
+      answers: { %w[sample] => sample, %w[xcrun simctl spawn UDID launchctl list] => launchd })
   end
 
   def test_a_launch_that_doesnt_finish_gives_the_frames_of_the_thread_that_runs_ruby_before_its_ended
@@ -296,8 +320,68 @@ class RubySpecSimulatorTest < Minitest::Test
     assert_equal "the simulator's launchd listed no process of the app, so sample couldn't read its threads", device.log
   end
 
+  # The Simulator has hung on a launch without ever starting the app,
+  # which says nothing of the ruby.
+  def test_a_launch_the_simulator_never_started_is_tried_again_and_gives_the_status_of_the_one_that_started
+    shell = self.shell(on_start: app_leaves(NEVER_STARTED, [STARTED.merge("status" => "0\n")]))
+    device = opened(shell)
+
+    assert_equal 0, device.launch(60)
+    assert_equal 2, launches(shell)
+    assert_equal "::warning::launch 1 of 3: the Simulator never started the app; simctl launch wrote: " \
+      "An error was encountered processing the command.\n", @out.string
+    assert_nil device.log
+  end
+
+  def test_a_launch_the_simulator_never_starts_has_no_status_after_three_tries_and_says_why
+    shell = self.shell(on_start: app_leaves(NEVER_STARTED))
+    device = opened(shell)
+
+    assert_nil device.launch(60)
+    assert_equal 3, launches(shell)
+    assert_equal "the Simulator never started the app in 3 launches; simctl launch wrote, the last time: " \
+      "An error was encountered processing the command.", device.log
+  end
+
+  def test_a_launch_that_hangs_without_starting_the_app_is_ended_at_the_start_limit_and_tried_again
+    shell = self.shell(finishes: false, answers: { %w[xcrun simctl terminate] => ShellRecorder::Exits.new(3) })
+    device = opened(shell)
+
+    assert_nil device.launch(1800)
+    assert_equal 3, launches(shell)
+    assert_equal [300, 300, 300], shell.commands.filter_map { |command, _, seconds| seconds if command == :wait }
+    assert_includes device.log, "simctl launch wrote, the last time: (nothing)"
+  end
+
+  def test_a_launch_whose_app_started_has_the_rest_of_its_time
+    shell = self.shell(finishes: false, on_start: app_leaves([STARTED]))
+
+    opened(shell).launch(1800)
+
+    assert_equal [300, 1500], shell.commands.filter_map { |command, _, seconds| seconds if command == :wait }
+    assert_equal 1, launches(shell)
+  end
+
+  # What the app did once it started is the ruby's, however it ended.
+  def test_a_launch_whose_app_started_and_failed_or_ended_without_a_status_is_not_tried_again
+    [STARTED.merge("status" => "1\n"), STARTED].zip([1, nil]).each do |files, status|
+      shell = self.shell(on_start: app_leaves([files]))
+      device = opened(shell)
+
+      assert_equal [status, 1, ""], [device.launch(60), launches(shell), @out.string]
+    end
+  end
+
+  def test_nothing_an_earlier_launch_left_judges_the_next_one
+    device = opened(shell(on_start: app_leaves(NEVER_STARTED)))
+    %w[started status output.txt].each { |name| File.write(File.join(@data, name), "0\n") }
+
+    assert_nil device.launch(60)
+    assert_nil device.read("output.txt")
+  end
+
   def test_a_launch_that_finishes_has_nothing_to_say_of_its_end
-    device = opened
+    device = opened(shell(on_start: app_leaves([STARTED])))
 
     device.launch(60)
 

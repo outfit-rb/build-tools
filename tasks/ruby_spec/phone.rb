@@ -26,8 +26,8 @@ module RubySpec
   #   the app sees them;
   # - +temporary(directory)+, MSpec's temporary folder for +directory+;
   # - +launch(seconds)+, which runs the app once and returns Ruby's exit
-  #   status, or nil when the app didn't finish within +seconds+, or
-  #   ended without writing one;
+  #   status, or nil when the app didn't finish within +seconds+,
+  #   ended without writing one, or was never started;
   # - +log+, what the device found of how the app's last launch ended,
   #   beginning with where it came from, or nil.
   module Phone
@@ -74,13 +74,14 @@ module RubySpec
         Result.parse(directory, device.read("#{directory}.yml"))
       rescue Error => e
         log = device.log
-        Result.unreadable(directory, Error.new("#{e.message}; #{ended(status)}, and its output ended:\n#{tail(device.read('output.txt'))}#{log && "\n#{log}"}"))
+        Result.unreadable(directory, Error.new("#{e.message}; #{ended(status, LAUNCH_SECONDS)}, and its output ended:\n#{tail(device.read('output.txt'))}#{log && "\n#{log}"}"))
       end
     end
 
-    # How the launch whose Ruby exited with +status+ ended.
-    def self.ended(status)
-      status ? "the app's Ruby exited with #{status}" : "the app ended without an exit status, or didn't finish within #{LAUNCH_SECONDS} seconds"
+    # How the launch that had +seconds+, whose Ruby exited with +status+,
+    # ended.
+    def self.ended(status, seconds)
+      status ? "the app's Ruby exited with #{status}" : "the app ended without an exit status, or didn't finish within #{seconds} seconds"
     end
 
     # The last lines of +output+, or a word that there was none. Ruby's
@@ -190,7 +191,10 @@ module RubySpec
       device.write("arguments", arguments.map { |word| "#{word}\n" }.join)
       status = device.launch(SCRIPT_SECONDS)
       output = device.read("output.txt")
-      raise Error, "#{device.name}'s #{failure}: #{ended(status)}, and its output ended:\n#{tail(output)}" unless status&.zero?
+      unless status&.zero?
+        log = device.log
+        raise Error, "#{device.name}'s #{failure}: #{ended(status, SCRIPT_SECONDS)}, and its output ended:\n#{tail(output)}#{log && "\n#{log}"}"
+      end
 
       out.puts "#{device.name}: #{output.to_s.lines.last}"
     end

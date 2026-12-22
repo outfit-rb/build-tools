@@ -190,6 +190,14 @@ class RubySpecPhoneTest < Minitest::Test
     assert_includes error.message, "android API 34's OpenSSL takes its CA certificates out of order: the app ended without an exit status"
   end
 
+  def test_a_script_whose_launch_never_started_the_app_says_what_the_device_found
+    device = Device.new(statuses: { "ca-order" => nil }, log: "the Simulator never started the app in 3 launches")
+
+    error = assert_raises(RubySpec::Error) { RubySpec::Phone.check_ca_order("ios", device, out: StringIO.new) }
+
+    assert_includes error.message, "didn't finish within 300 seconds, and its output ended:\n(nothing)\nthe Simulator never started the app in 3 launches"
+  end
+
   # The app names the version of GMP its ruby should use, or none, and
   # one whose Ruby answers otherwise, or gets large arithmetic wrong,
   # fails the check with what it said.

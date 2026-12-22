@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Fixed
+
+- The iOS check of `rubies.yml` tries a launch again, three times in all, when the Simulator never starts its app, where it failed the ruby and held the release.
+
 ## [0.22.12] - 2026-12-22
 
 ### Added
