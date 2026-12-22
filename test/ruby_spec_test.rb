@@ -68,15 +68,13 @@ class RubySpecTest < Minitest::Test
 
   LISTED = { "core: File.lchmod changes the mode" => "musl has no lchmod", "core: Dir.home works" => "no home" }.freeze
 
-  # Every failure needs a reason in the platform's list, and every
-  # example the list holds has to fail, so that the list says what the
-  # ruby does.
-  def test_a_failure_not_listed_and_a_listed_example_that_didnt_fail_are_problems
+  # Every failure needs a reason in the platform's list, and an example
+  # the list holds that didn't fail makes the list out of date.
+  def test_a_failure_not_listed_and_a_listed_example_that_didnt_fail_are_told_apart
     judged = RubySpec.judge([RubySpec::Result.parse("core", YAML_RESULTS)], LISTED)
 
     assert_equal ["core: Process.kill signals the process group if the PID is zero"], judged.unexplained
     assert_equal ["core: Dir.home works"], judged.unfailed
-    refute judged.pass?
   end
 
   # A directory that left no results ran none of its examples to the end,
@@ -97,7 +95,7 @@ class RubySpecTest < Minitest::Test
     assert_equal <<~TEXT, out.string
       ruby/spec on the x86_64-linux ruby:
         core: 2159 files, 23933 examples, 2 failures, 1 errors
-      ::error::listed in tasks/ruby_spec/failing as failing on x86_64-linux, and didn't fail, or ruby/spec no longer has it: core: Dir.home works
+      ::warning::listed in tasks/ruby_spec/failing as failing on x86_64-linux, and didn't fail, or ruby/spec no longer has it: core: Dir.home works
       ::error::failed on x86_64-linux, with no reason in tasks/ruby_spec/failing: core: Process.kill signals the process group if the PID is zero
           Process.kill signals the process group if the PID is zero FAILED
           Expected exit status is 0 but actual is 1
@@ -109,12 +107,16 @@ class RubySpecTest < Minitest::Test
     TEXT
   end
 
-  # The one problem fails the check with nothing else wrong.
-  def test_a_listed_example_that_didnt_fail_fails_the_check
+  # Ruby's tarball brings its specs, so a new release of Ruby can fix,
+  # rename, or remove a listed example. The ruby has no fault, and its
+  # release waits for nobody to edit the list.
+  def test_a_listed_example_that_passes_or_that_ruby_spec_no_longer_has_doesnt_fail_the_check
     nothing_failed = RubySpec::Result.parse("core", "---\nexceptions:\nfiles: 13\nexamples: 34\nfailures: 0\nerrors: 0\n")
 
-    assert_equal 1, RubySpec.report("ios", [nothing_failed], { "core: Dir.home works" => "no home" }, out: StringIO.new)
-    assert_equal 0, RubySpec.report("ios", [nothing_failed], {}, out: StringIO.new)
+    out = StringIO.new
+
+    assert_equal 0, RubySpec.report("ios", [nothing_failed], { "core: Dir.home works" => "no home" }, out:)
+    assert_includes out.string, "::warning::listed in tasks/ruby_spec/failing as failing on ios, and didn't fail, or ruby/spec no longer has it: core: Dir.home works\n"
   end
 
   # A directory MSpec wrote no results for fails with what went wrong.

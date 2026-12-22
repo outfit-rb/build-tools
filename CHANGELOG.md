@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Fixed
+
+- The check of `rubies.yml` again passes a ruby that passes an example of ruby/spec listed as one its platform's ruby may fail, or whose ruby/spec no longer has that example, and gives a warning. In 0.22.2 it failed such a ruby, so a new release of Ruby whose ruby/spec fixes, renames, or removes a listed example couldn't be released until the list changed here.
+
 ## [0.22.2] - 2026-12-22
 
 ### Changed

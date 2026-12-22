@@ -25,8 +25,10 @@ require_relative "ruby_spec/phone_failures"
 # headers with the computer's compiler.
 #
 # Every example that fails has to be in the platform's list, with its
-# reason (Failing), and every example in the list has to fail, or the
-# check fails.
+# reason (Failing), or the check fails. A listed example that didn't fail
+# is only a warning: Ruby's tarball brings its specs, so a new Ruby can
+# fix, rename, or remove an example, which is no fault of the ruby's and
+# mustn't hold its release until a person edits a list.
 #
 #   ruby tasks/ruby_spec.rb PLATFORM [optin]   # after ruby tasks/ruby_builder.rb PLATFORM [optin]
 #   ruby tasks/ruby_spec.rb PLATFORM released  # after building both
@@ -86,12 +88,7 @@ module RubySpec
 
   # The failures no reason explains, and the listed examples that didn't
   # fail.
-  Judgment = Data.define(:unexplained, :unfailed) do
-    # Whether every failure is listed, and every listed example failed.
-    def pass?
-      unexplained.empty? && unfailed.empty?
-    end
-  end
+  Judgment = Data.define(:unexplained, :unfailed)
 
   # Judges +results+ against +listed+, a platform's list by example. An
   # example of a directory whose run left no results is judged by the
@@ -105,8 +102,8 @@ module RubySpec
   # Says on +out+ what +results+, the runs on +platform+'s ruby, found,
   # with GitHub's workflow commands for each failure +listed+ doesn't
   # explain, followed by what MSpec said of it, and each listed example
-  # that didn't fail, and returns the exit status: 0 when there is
-  # neither, and 1 otherwise.
+  # that didn't fail, and returns the exit status: 1 when a failure is
+  # unexplained, and 0 otherwise.
   def self.report(platform, results, listed, out: $stdout)
     out.puts "ruby/spec on the #{platform} ruby:"
     results.each do |result|
@@ -114,14 +111,14 @@ module RubySpec
     end
     judged = judge(results, listed)
     judged.unfailed.each do |example|
-      out.puts "::error::listed in #{Failing::PATH} as failing on #{platform}, and didn't fail, or ruby/spec no longer has it: #{example}"
+      out.puts "::warning::listed in #{Failing::PATH} as failing on #{platform}, and didn't fail, or ruby/spec no longer has it: #{example}"
     end
     messages = results.map(&:messages).reduce({}, :merge)
     judged.unexplained.each do |example|
       out.puts "::error::failed on #{platform}, with no reason in #{Failing::PATH}: #{example}"
       out.puts indented(messages.fetch(example))
     end
-    judged.pass? ? 0 : 1
+    judged.unexplained.empty? ? 0 : 1
   end
 
   # +message+ indented four spaces, as a report gives what MSpec said, with

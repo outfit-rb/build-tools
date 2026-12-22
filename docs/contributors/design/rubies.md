@@ -167,9 +167,9 @@ outfit-rb/builds releases nothing until every ruby builds and passes ruby/spec, 
 
 ## The lists of examples a ruby may fail
 
-`tasks/ruby_spec/failing/` has a list for each platform whose ruby may fail examples of ruby/spec, read by `RubySpec::Failing`. The check fails when an example fails that the platform's list lacks, and when an example in the list doesn't fail, so a list that passed the check says exactly what that platform's ruby fails.
+`tasks/ruby_spec/failing/` has a list for each platform whose ruby may fail examples of ruby/spec, read by `RubySpec::Failing`. The check fails when an example fails that the platform's list lacks. A listed example that didn't fail gets a warning.
 
-- **A listed example that passes fails the check,** where a warning would leave the entry in the list for as long as nobody read the log. An entry goes stale when a patch fixes what it failed on, and when a move of Ruby's pin renames the example or takes it out of ruby/spec.
+- **A list that is out of date doesn't fail the check.** Ruby's tarball brings its specs, so a release of Ruby, or a day of its master, can fix, rename, or remove a listed example. The ruby has no fault then, and a failed check would hold its release until a person edited a list, where the callers release a new Ruby with nobody acting.
 - **An example has a reason of its own, under the fact it rests on.** The fact, such as a call the platform refuses, is written once with its evidence, and each example's sentence says what that example does that runs into it. One reason shared by a hundred examples can be true of most and wrong for the rest with nobody noticing.
 - **The lists are YAML, apart from the code.** Something other than the check has to read them too, such as a program that writes docs of what each ruby fails, and it can then read a release's lists without running that release's code.
 - **MSpec's own tags lost.** MSpec can tag an example as failing in a file beside its spec, with a comment. It then leaves the example out of the run, so a tagged example that would pass goes unnoticed until someone runs the tagged ones apart; a comment can't contain a parenthesis; and the list would be spread over a file for each spec file.
@@ -178,7 +178,7 @@ outfit-rb/builds releases nothing until every ruby builds and passes ruby/spec, 
 ### Traps
 
 - **YAML keeps the last of two entries for one example without a word.** `test/ruby_spec_failing_test.rb` reads each list for an example listed twice.
-- **A patch that fixes a listed example needs its entry gone at the same time.** In a caller, the pins of outfit-rb/patches and of this repository move apart, so the caller's check fails from the first of the two moves to the second.
+- **An out-of-date entry shows only as a warning** in the run of a job that passed, which nobody has to read.
 
 ## ruby/spec on a phone
 
