@@ -125,10 +125,11 @@ class RubyArchiveTest < Minitest::Test
       assert_includes linux.outputs, "gmp-prefix"
       refute_includes options, "--without-gmp"
       assert_includes options, "CPPFLAGS=-I#{linux.xcrypt}/include -I#{gmp}/include"
-      [archive("x86_64-linux", dir), archive("arm64-darwin", dir), archive("aarch64-linux", dir, Commands.new(opt_in: true))].each do |without|
+      [archive("x86_64-linux", dir), archive("arm64-darwin", dir), archive("aarch64-linux", dir)].each do |without|
         refute_includes without.outputs, "gmp-prefix"
         assert_includes without.ruby_build(without.libraries).configure_options("/prefix", "/deps"), "--without-gmp"
       end
+      assert_includes archive("aarch64-linux", dir, Commands.new(opt_in: true)).outputs, "gmp-prefix"
     end
   end
 

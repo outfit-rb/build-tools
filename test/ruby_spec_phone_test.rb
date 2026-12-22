@@ -2,6 +2,7 @@
 
 require "stringio"
 require_relative "test_helper"
+require_relative "support/without_gmp"
 require_relative "support/ruby_source_tarball"
 require_relative "../tasks/ruby_spec"
 
@@ -9,6 +10,8 @@ require_relative "../tasks/ruby_spec"
 # directory, against a device that keeps the app's files in memory and
 # answers each launch from a script, so no simulator or emulator starts.
 class RubySpecPhoneTest < Minitest::Test
+  include WithoutGmp
+
   # Stands in for a Simulator or an Emulator.
   class Device
     attr_reader :files, :launches
@@ -425,6 +428,6 @@ class RubySpecPhoneTest < Minitest::Test
   # Whether an opt-in ruby holds more is its platform's recipe's answer.
   def test_whether_an_opt_in_ruby_holds_more_is_its_recipes_answer
     assert RubySpec.holds_more?("x86_64-linux")
-    refute RubySpec.holds_more?("aarch64-linux-musl")
+    without_gmp { refute RubySpec.holds_more?("ios") }
   end
 end

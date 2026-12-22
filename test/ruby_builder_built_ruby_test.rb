@@ -79,6 +79,8 @@ class RubyBuilderBuiltRubyTest < Minitest::Test
     refute_equal(key, opt_in)
     refute_equal(opt_in, builder(moved(%w[libxcrypt version], "1.2.4"), opt_in: true).ruby_key.digest)
     refute_equal(opt_in, builder(moved(%w[gmp version], "1.0.1"), opt_in: true).ruby_key.digest)
+    arm = builder(name: "aarch64-linux", opt_in: true).ruby_key.digest
+    refute_equal(arm, builder(moved(%w[gmp version], "1.0.1"), name: "aarch64-linux", opt_in: true).ruby_key.digest)
   end
 
   def test_the_key_leaves_out_pins_the_ruby_is_not_built_from
@@ -87,9 +89,6 @@ class RubyBuilderBuiltRubyTest < Minitest::Test
     assert_equal(key, builder(moved(%w[llvm-mingw version], "20261201")).ruby_key.digest)
     assert_equal(key, builder(moved(%w[libxcrypt version], "1.2.4")).ruby_key.digest)
     assert_equal(key, builder(moved(%w[gmp version], "1.0.1")).ruby_key.digest)
-    # The license map lists GMP for no aarch64-linux ruby.
-    arm = builder(name: "aarch64-linux", opt_in: true).ruby_key.digest
-    assert_equal(arm, builder(moved(%w[gmp version], "1.0.1"), name: "aarch64-linux", opt_in: true).ruby_key.digest)
   end
 
   def test_the_key_reads_the_build_of_ruby_and_not_the_license_records

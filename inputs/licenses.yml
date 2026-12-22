@@ -645,7 +645,7 @@ components:
     notice: gmp
     source: gmp
     ships: lib/libgmp.so.10, a shared library bin/ruby and lib/libruby.so load when they start
-    platforms: [x86_64-linux, x86_64-linux-musl]
+    platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
     opt_in: true
     files: [lib/libgmp.so.10, lib/libgmp.so]
     binaries: [lib/libgmp.so.10]
@@ -662,7 +662,7 @@ components:
     notice: gmp
     source: gmp
     ships: bin/libgmp-10.dll, a DLL Ruby's DLL imports
-    platforms: [x64-mingw-ucrt]
+    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     opt_in: true
     files: [bin/libgmp-10.dll]
     binaries: [bin/libgmp-10.dll]
@@ -861,7 +861,7 @@ components:
     notice: gmp
     source: gmp
     ships: notices/sources/gmp/, in every app
-    platforms: [x86_64-linux, x86_64-linux-musl, arm64-darwin, x64-mingw-ucrt, ios, android]
+    platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, arm64-darwin, x64-mingw-ucrt, aarch64-mingw-ucrt, ios, android]
     opt_in: true
     files: ["notices/sources/gmp/**"]
 

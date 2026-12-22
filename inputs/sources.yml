@@ -52,7 +52,7 @@ llvm-mingw:
 # its UCRT64 environment (GCC) for x64 and its CLANGARM64 environment
 # (clang) for ARM64, each with its dependencies, as MSYS2's package
 # databases named them on the day packages' version gives, plus MSYS2's
-# make and Perl, which OpenSSL's Configure runs, and on x64 its m4, which
+# make and Perl, which OpenSSL's Configure runs, and its m4, which
 # GMP's configure runs (RubyBuilder::Gmp); the pin watch moves the
 # set as one (inputs/upstreams.yml, msys2). MSYS2 replaces a package
 # with each new build, while repo.msys2.org keeps every version's file
@@ -118,6 +118,7 @@ msys2:
       msys/x86_64/perl-5.44.0-1-x86_64.pkg.tar.zst: {sha256: ac867944ae3ba31d50893acf8e77d03584cd8756a61d89778b8c8db8835e420b, signature: c68b35d480794d2f474eaeb0e7fffb0169bdd6d85f702d054d8ecc613ac2a45e}
     aarch64-mingw-ucrt:
       msys/x86_64/make-4.4.1-3-x86_64.pkg.tar.zst: {sha256: af0bdba17f06fe037f0194069adaa31a8fe45f1a11381501896aea1fae37bd5d, signature: 7f53c96aeb1a29d9917e2b00e9f709fbdc5b0458e6535e88b1fed69365191265}
+      msys/x86_64/m4-1.4.21-1-x86_64.pkg.tar.zst: {sha256: b561e8871c7599502d9fae7196ee965b3fed3d7af09154eb8d2f5e4d9e5e5106, signature: d38d5a7c83ef5a0ebe395bb9487e06d0067fc63f70921a23e25edfac7f34b972}
       mingw/clangarm64/mingw-w64-clang-aarch64-clang-23.1.8-1-any.pkg.tar.zst: {sha256: e627f12ab4bae3e1d225442bdef0aea06c4570af460a12011a341d99b59708d0, signature: 62973cb2f619e5ddf46d02c703464d6b1abf7006e81be59c18823439f3da3539}
       mingw/clangarm64/mingw-w64-clang-aarch64-clang-libs-23.1.8-1-any.pkg.tar.zst: {sha256: 78f1940a44a78f11743e57f8d7c3da2e546b2e7a7b72a9e26743d52fa0fc193a, signature: 4c752a8b10c85951ae93e1e506d3df2c4fb7733138ac36ad6cad9e761639ab1f}
       mingw/clangarm64/mingw-w64-clang-aarch64-compiler-rt-23.1.8-1-any.pkg.tar.zst: {sha256: 8d596f455794dea85fc765e76a75c0f042ab357328132b0e62ac535667aebcec, signature: a56098e725424e026c76cedfd67374b475d8a0470c2ef24f35d6b9c746c549e1}

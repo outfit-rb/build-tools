@@ -74,13 +74,23 @@ class RubyBuilder
       prefix = RubyBuild.new(builder: @builder, build_dir: ruby_build_dir, pins:, series: platform, openssl_target: OPENSSL_TARGETS.fetch(platform),
         openssl_options:,
         library: RubyBuild::Shared, runner: @msys2, bundle: BUNDLE, options: ["--target=#{@msys2.chost}", *CXX_OPTIONS.fetch(platform, []), *("--enable-zjit" if rust)],
-        env: rust ? { "PATH" => File.join(rust, "bin") } : {}, ldflags: [*("-static-libgcc" if platform == "x64-mingw-ucrt"), *Hardening::RUBY_LINK.fetch(:windows)].join(" "),
+        env: build_environment(rust), ldflags: [*("-static-libgcc" if platform == "x64-mingw-ucrt"), *Hardening::RUBY_LINK.fetch(:windows)].join(" "),
         library_paths: [*(gmp.prefix if gmp?)], gmp: gmp?).call
       gmp.install(prefix) if gmp?
       forget_libraries(prefix)
       strip_debug(prefix)
       check_imports(prefix)
       prefix
+    end
+
+    # What Ruby's configure and make find on PATH before MSYS2's folders:
+    # +rust+'s compiler, where Rust is installed, and GMP's DLL, where the
+    # Ruby links GMP. miniruby.exe, which make runs, loads that DLL.
+    # UCRT64's GCC brings a GMP of MSYS2's own, and CLANGARM64's clang
+    # brings none.
+    private def build_environment(rust)
+      folders = [*rust, *(gmp.prefix if gmp?)].map { |folder| File.join(folder, "bin") }
+      folders.empty? ? {} : { "PATH" => folders.join(File::PATH_SEPARATOR) }
     end
 
     # Whether the Ruby links GMP: an opt-in ruby's, where the license map

@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Added
+
+- The opt-in rubies of aarch64-linux, aarch64-linux-musl, and aarch64-mingw-ucrt that `rubies.yml` builds can hold GMP 6.3.0, as those of x86_64-linux, x86_64-linux-musl, arm64-darwin, and x64-mingw-ucrt do. A caller's build holds it where its `licenses.yml` lists GMP for that ruby: add each platform to the `platforms` of its `gmp` (both Linux platforms), `gmp-windows` (aarch64-mingw-ucrt), and `gmp-source` entries, and for aarch64-mingw-ucrt add MSYS2's `msys/x86_64` `m4` to that platform's `msys2` packages in its `sources.yml`. A caller whose map doesn't list GMP for a ruby builds it as before.
+
 ## [0.22.8] - 2026-12-22
 
 ### Added

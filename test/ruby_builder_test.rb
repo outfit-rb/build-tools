@@ -6,12 +6,15 @@ require_relative "support/linux_stage"
 require_relative "support/patched_source"
 require_relative "support/ruby_source_pin"
 require_relative "support/ruby_source_tarball"
+require_relative "support/without_gmp"
 require_relative "../tasks/ruby_builder"
 
 # The parts of rake ruby that need no compiler: the pins it reads, the
 # pruning it does, and the license audit it runs before it archives. CI's legs build real
 # rubies, and test/integration/built_app_test.rb runs them.
 class RubyBuilderTest < Minitest::Test
+  include WithoutGmp
+
   LEAKED = { "RUBYOPT" => "-rbundler/setup", "BUNDLE_GEMFILE" => "/nowhere/Gemfile", "RUBYLIB" => "/nowhere/lib" }.freeze
 
   def builder(name)
@@ -324,16 +327,18 @@ class RubyBuilderTest < Minitest::Test
   # builds the default ruby, or reuses it, and Ruby is compiled once.
   def test_an_opt_in_ruby_that_holds_what_the_default_holds_is_copied_from_the_default
     musl = Outfit::Platform.find("aarch64-linux-musl")
-    opt_in = RubyBuilder.new(platform: musl, opt_in: true)
-    recipe = opt_in.recipe
+    without_gmp do
+      opt_in = RubyBuilder.new(platform: musl, opt_in: true)
+      recipe = opt_in.recipe
 
-    assert_instance_of RubyBuilder::DefaultCopy, recipe
-    assert_equal ["aarch64-linux-musl"], recipe.hosts
-    refute_predicate recipe.default, :opt_in?
-    assert_equal [musl, opt_in.build_dir.delete_suffix("-optin")], [recipe.default.platform, recipe.default.build_dir]
-    assert_instance_of RubyBuilder::Musl, RubyBuilder.new(platform: musl).recipe
-    # The license map lists GMP for the macOS opt-in ruby, which holds more.
-    assert_instance_of RubyBuilder::Darwin, RubyBuilder.new(platform: Outfit::Platform.find("arm64-darwin"), opt_in: true).recipe
+      assert_instance_of RubyBuilder::DefaultCopy, recipe
+      assert_equal ["aarch64-linux-musl"], recipe.hosts
+      refute_predicate recipe.default, :opt_in?
+      assert_equal [musl, opt_in.build_dir.delete_suffix("-optin")], [recipe.default.platform, recipe.default.build_dir]
+      assert_instance_of RubyBuilder::Musl, RubyBuilder.new(platform: musl).recipe
+    end
+    # The license map lists GMP for the musl opt-in ruby, which holds more.
+    assert_instance_of RubyBuilder::Musl, RubyBuilder.new(platform: musl, opt_in: true).recipe
   end
 
   # glibc Linux's opt-in ruby holds libxcrypt, which its default ruby
@@ -427,7 +432,7 @@ class RubyBuilderTest < Minitest::Test
 
   # glibc Linux's opt-in ruby ships an LGPL library, libxcrypt, so its
   # releases carry its source; and where the license map lists GMP for an
-  # opt-in ruby, as for x86_64-linux-musl's and macOS's, GMP's. A default
+  # opt-in ruby, as for musl Linux's and macOS's, GMP's. A default
   # ruby of Linux or macOS ships none. Both Windows rubies hold Ruby's win32/win32.c and
   # include/ruby/win32.h, under GPL-1.0-or-later OR Artistic-1.0-Perl,
   # whose source they carry. The phones' opt-in rubies hold GMP, and
@@ -436,10 +441,10 @@ class RubyBuilderTest < Minitest::Test
     assets = RubyBuilder.release_assets
     ruby = "ruby-#{builder('x86_64-linux').ruby_version}"
 
-    assert_equal 64, assets.size
+    assert_equal 65, assets.size
     assert_equal assets.sort, assets
     refute_includes assets, "#{ruby}.arm64_linux.sources.tar.gz"
-    %w[x86_64_linux_musl_optin macos_optin ios_optin android_optin].each { |word| assert_includes assets, "#{ruby}.#{word}.sources.tar.gz" }
+    %w[x86_64_linux_musl_optin arm64_linux_musl_optin macos_optin ios_optin android_optin].each { |word| assert_includes assets, "#{ruby}.#{word}.sources.tar.gz" }
     refute_includes assets, "#{ruby}.macos.sources.tar.gz"
     %w[x86_64_windows x86_64_windows_optin arm64_windows arm64_windows_optin].each { |word| assert_includes assets, "#{ruby}.#{word}.sources.tar.gz" }
     refute_includes assets, "#{ruby}.x86_64_linux_musl.sources.tar.gz"
@@ -452,7 +457,7 @@ class RubyBuilderTest < Minitest::Test
     assert_includes assets, "#{ruby}.x86_64_linux_musl_optin.tar.gz"
     assert_includes assets, "#{ruby}.x86_64_windows_optin.notices.txt"
     assert_includes assets, "#{ruby}.android_optin.spdx.json"
-    %w[arm64_linux_musl_optin ios android].each { |word| refute_includes assets, "#{ruby}.#{word}.sources.tar.gz" }
+    %w[ios android].each { |word| refute_includes assets, "#{ruby}.#{word}.sources.tar.gz" }
   end
 
   # Every platform's opt-in ruby is published beside its default ruby,

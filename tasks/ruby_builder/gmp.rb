@@ -34,8 +34,10 @@ class RubyBuilder
     # the linker's flags, +installed+ is the library's path in GMP's
     # prefix where the ruby holds it under another, and +finish+ the
     # commands that change the installed library, run in GMP's prefix.
-    class Target < Data.define(:host, :cc, :env, :library, :link, :built, :loads, :native, :tools, :installed, :finish)
-      def self.new(library:, link: nil, env: {}, native: true, tools: [], installed: library, finish: [], **)
+    # +options+ are what configure takes beside what it takes for every
+    # target.
+    class Target < Data.define(:host, :cc, :env, :library, :link, :built, :loads, :native, :tools, :installed, :finish, :options)
+      def self.new(library:, link: nil, env: {}, native: true, tools: [], installed: library, finish: [], options: [], **)
         super
       end
     end
@@ -43,7 +45,8 @@ class RubyBuilder
     # The configure of GMP's pinned release checks each compiler with a
     # function it declares with no parameters and calls with six
     # arguments, which C23, GCC 15's default, refuses, so that configure
-    # finds no working compiler; GCC builds it as C17 instead.
+    # finds no working compiler; GCC builds it as C17 instead, and so does
+    # clang on ARM64 Windows.
     GCC = "gcc -std=gnu17"
 
     # Each platform whose ruby GMP builds for. The host is a family's
@@ -52,24 +55,41 @@ class RubyBuilder
     # own (config.guess) and tune for it alone; on x86_64, --enable-fat
     # (Gmp.configure_options) has GMP pick its code for the processor it
     # finds as it loads.
-    TARGETS = {
-      "x86_64-linux" => Target.new(host: "x86_64-pc-linux-gnu", cc: GCC, env: {}, library: "lib/libgmp.so.10", link: "lib/libgmp.so",
+    TARGETS = begin
+      linux = Target.new(host: "x86_64-pc-linux-gnu", cc: GCC, library: "lib/libgmp.so.10", link: "lib/libgmp.so",
         built: "in PyPA's manylinux_2_28 image (AlmaLinux 8) with the GCC of its gcc-toolset",
         loads: "lib/libruby.so loads it from there by its RPATH, $ORIGIN, and bin/ruby by its RPATH, $ORIGIN/../lib; both need it by its " \
-          "soname, libgmp.so.10, which every release of GMP 6 has"),
-      "x86_64-linux-musl" => Target.new(host: "x86_64-pc-linux-musl", cc: GCC, env: {}, library: "lib/libgmp.so.10", link: "lib/libgmp.so",
+          "soname, libgmp.so.10, which every release of GMP 6 has")
+      musl = linux.with(host: "x86_64-pc-linux-musl",
         built: "in Alpine Linux 3.24 (Docker Hub's ruby:4.1.0-preview1-alpine3.24), with its GCC",
         loads: "lib/libruby.so loads it from there by its RUNPATH, $ORIGIN, and bin/ruby by its RUNPATH, $ORIGIN/../lib; both need it by its " \
-          "soname, libgmp.so.10, which every release of GMP 6 has"),
-      "x64-mingw-ucrt" => Target.new(host: "x86_64-w64-mingw32", cc: GCC, env: {}, library: "bin/libgmp-10.dll", link: nil,
+          "soname, libgmp.so.10, which every release of GMP 6 has")
+      windows = Target.new(host: "x86_64-w64-mingw32", cc: GCC, library: "bin/libgmp-10.dll",
         built: "in MSYS2's UCRT64 environment, with its GCC, as outfit-rb/build-tools' inputs/sources.yml pins MSYS2's packages",
         loads: "Ruby's DLL in bin/ imports it by that name, which Windows finds in the folder of ruby.exe, or of the program beside it that " \
-          "loads Ruby's DLL"),
-      "arm64-darwin" => Target.new(host: "aarch64-apple-darwin", cc: "clang", env: { "MACOSX_DEPLOYMENT_TARGET" => Outfit::Platform::MACOS_MINIMUM },
-        library: "lib/libgmp.10.dylib", link: "lib/libgmp.dylib", built: "on macOS, with Xcode's clang",
-        loads: "Ruby's library in lib/ loads it from there as @rpath/libgmp.10.dylib, by its run path, @loader_path; Apple's linker signs " \
-          "the library it links, which macOS needs on Apple silicon"),
-    }.freeze
+          "loads Ruby's DLL")
+      # GMP's arm64 assembly takes its tables' addresses with ELF's :got:
+      # relocations, which a COFF object cannot hold, so ARM64 Windows
+      # compiles GMP's C alone, as MSYS2's own GMP does there. And the
+      # libtool of GMP's release links a long list of objects through a
+      # linker script of GNU ld's, which LLVM's lld cannot read, where
+      # the list is longer than the 8192 bytes libtool allows on Windows;
+      # a process's command line holds 32767, so it links them by name.
+      {
+        "x86_64-linux" => linux,
+        "aarch64-linux" => linux.with(host: "aarch64-unknown-linux-gnu"),
+        "x86_64-linux-musl" => musl,
+        "aarch64-linux-musl" => musl.with(host: "aarch64-unknown-linux-musl"),
+        "x64-mingw-ucrt" => windows,
+        "aarch64-mingw-ucrt" => windows.with(host: "aarch64-w64-mingw32", cc: "clang -std=gnu17",
+          built: "in MSYS2's CLANGARM64 environment, with its clang, as outfit-rb/build-tools' inputs/sources.yml pins MSYS2's packages",
+          options: ["--disable-assembly", "lt_cv_sys_max_cmd_len=32000"]),
+        "arm64-darwin" => Target.new(host: "aarch64-apple-darwin", cc: "clang", env: { "MACOSX_DEPLOYMENT_TARGET" => Outfit::Platform::MACOS_MINIMUM },
+          library: "lib/libgmp.10.dylib", link: "lib/libgmp.dylib", built: "on macOS, with Xcode's clang",
+          loads: "Ruby's library in lib/ loads it from there as @rpath/libgmp.10.dylib, by its run path, @loader_path; Apple's linker signs " \
+            "the library it links, which macOS needs on Apple silicon"),
+      }.freeze
+    end
 
     # What an app's build makes of the iOS ruby's GMP: a framework of this
     # name, since iOS loads a dynamic library in an app only from a
@@ -150,6 +170,7 @@ class RubyBuilder
         "--host=#{target.host}",
         *OPTIONS,
         *("--enable-fat" if target.host.start_with?("x86_64-")),
+        *target.options,
         "CC=#{target.cc}",
         *target.tools,
 ]

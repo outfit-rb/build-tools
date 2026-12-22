@@ -15,7 +15,8 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
   class Builder
     attr_reader :ran, :sources
 
-    def initialize(sources = SOURCES, platform: "x64-mingw-ucrt")
+    def initialize(sources = SOURCES, platform: "x64-mingw-ucrt", opt_in: false)
+      @opt_in = opt_in
       @sources = sources
       @platform = Outfit::Platform.find(platform)
       @ran = []
@@ -23,7 +24,7 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
 
     attr_reader :platform
 
-    def opt_in? = false
+    def opt_in? = @opt_in
     def fetch(url, _sha256) = File.basename(url)
     def which(*tools) = tools.first
     def path(file) = file
@@ -76,11 +77,16 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
 
   # The options RubyBuild is given for +platform+, with its build stubbed,
   # and with +rust+, if given, the folder install_rust installed Rust in.
-  def build_options(platform, rust: nil)
+  def build_options(platform, rust: nil, opt_in: false)
     Dir.mktmpdir do |dir|
       given = nil
-      windows_ruby = windows_ruby(dir, Builder.new(platform:))
+      windows_ruby = windows_ruby(dir, Builder.new(platform:, opt_in:))
       windows_ruby.define_singleton_method(:install_rust) { rust } if rust
+      if opt_in
+        gmp = Struct.new(:prefix) { def build = nil; def install(_) = nil }.new("C:/gmp")
+        windows_ruby.define_singleton_method(:gmp) { gmp }
+        windows_ruby.define_singleton_method(:forget_libraries) { |_prefix| nil }
+      end
       windows_ruby.instance_variable_get(:@msys2).define_singleton_method(:install) { nil }
       windows_ruby.define_singleton_method(:strip_debug) { |_prefix| nil }
       windows_ruby.define_singleton_method(:check_imports) { |_prefix| nil }
@@ -97,6 +103,18 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
       end
       given
     end
+  end
+
+  # Ruby's build runs miniruby.exe, which loads GMP's DLL where the Ruby
+  # links GMP, and MSYS2's folders hold a copy only where its compiler
+  # depends on one, as UCRT64's GCC does and CLANGARM64's clang doesn't.
+  def test_an_opt_in_rubys_build_finds_the_gmp_it_built
+    %w[x64-mingw-ucrt aarch64-mingw-ucrt].each do |platform|
+      assert_equal File.join("C:/gmp", "bin"), build_options(platform, opt_in: true).fetch(:env).fetch("PATH")
+      assert_empty build_options(platform).fetch(:env)
+    end
+    assert_equal ["C:/rust/bin", "C:/gmp/bin"].join(File::PATH_SEPARATOR),
+      build_options("x64-mingw-ucrt", rust: "C:/rust", opt_in: true).fetch(:env).fetch("PATH")
   end
 
   # A gem that builds a library from source for the Ruby's host, as

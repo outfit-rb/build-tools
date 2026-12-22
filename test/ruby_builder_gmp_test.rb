@@ -34,14 +34,11 @@ class RubyBuilderGmpTest < Minitest::Test
     end
   end
 
-  # The opt-in ruby of each platform whose map lists GMP holds more than
-  # its default ruby, and is built apart; the others are copies.
+  # The opt-in ruby of each platform, whose map lists GMP for it, holds
+  # more than its default ruby, and is built apart.
   def test_an_opt_in_ruby_holds_more_where_the_map_lists_gmp
-    %w[x86_64-linux x86_64-linux-musl arm64-darwin x64-mingw-ucrt ios android].each do |platform|
+    %w[x86_64-linux aarch64-linux x86_64-linux-musl aarch64-linux-musl arm64-darwin x64-mingw-ucrt aarch64-mingw-ucrt ios android].each do |platform|
       assert RubyBuilder.new(platform: RubyBuilder.platform(platform), opt_in: true).recipe.opt_in_holds_more?, platform
-    end
-    %w[aarch64-linux-musl aarch64-mingw-ucrt].each do |platform|
-      refute RubyBuilder.new(platform: RubyBuilder.platform(platform)).recipe.opt_in_holds_more?, platform
     end
   end
 
@@ -182,6 +179,19 @@ class RubyBuilderGmpTest < Minitest::Test
     error = assert_raises(RuntimeError) { windows_ruby.check_gmp("/stage") }
     assert_equal "/stage/bin/ruby.exe has none for Integer::GMP_VERSION, not #{version}", error.message
     assert_equal "/stage/bin", commands.instance_variable_get(:@asked).first.fetch("PATH").split(File::PATH_SEPARATOR).first
+  end
+
+  # GMP builds for a family's generic processor, not the building
+  # computer's, and only on x86_64 picks code for the processor as it loads.
+  def test_each_arm64_gmp_builds_for_a_generic_arm64
+    {
+      "aarch64-linux" => ["aarch64-unknown-linux-gnu", "gcc -std=gnu17", []],
+      "aarch64-linux-musl" => ["aarch64-unknown-linux-musl", "gcc -std=gnu17", []],
+      "aarch64-mingw-ucrt" => ["aarch64-w64-mingw32", "clang -std=gnu17", ["--disable-assembly", "lt_cv_sys_max_cmd_len=32000"]],
+    }.each do |platform, (host, cc, more)|
+      assert_equal ["--prefix=/p", "--build=#{host}", "--host=#{host}", "--enable-shared", "--disable-static", *more, "CC=#{cc}"],
+        RubyBuilder::Gmp.configure_options(RubyBuilder::Gmp::TARGETS.fetch(platform), "/p"), platform
+    end
   end
 
   # The source bundle says how each ruby's GMP was built, and how to
