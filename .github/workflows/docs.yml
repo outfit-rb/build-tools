@@ -6,6 +6,19 @@
 # such a repository publishes calls this on a schedule, at the commit of
 # this repository it pins.
 #
+# The job also lists, in the docs, the examples of ruby/spec that the
+# rubies of the releases repository may fail or skip. In a page, put
+# these two comments, each on a line of its own, where NAME is android,
+# ios, linux, linux-musl, macos, or windows:
+#
+#   <!-- ruby-spec-examples: NAME -->
+#   <!-- /ruby-spec-examples: NAME -->
+#
+# Each run replaces what is between them with the examples that platform's
+# list in tasks/ruby_spec/failing/ holds, with their reasons and evidence,
+# at the commit of this repository that the newest release's
+# .github/workflows/ci.yml calls rubies.yml at.
+#
 # The job reads the releases through GitHub's API with the run's token,
 # downloads only the archives of the rubies whose output the docs show,
 # each checked against the SHA-256 GitHub records for it, and pushes the
