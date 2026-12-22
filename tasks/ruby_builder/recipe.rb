@@ -52,10 +52,17 @@ class RubyBuilder
     end
 
     # Whether the platform's opt-in ruby holds more than its default
-    # ruby, so that this recipe builds it apart; where it doesn't, the
-    # opt-in ruby is the default ruby's files (DefaultCopy).
+    # ruby, so that this recipe builds it apart: GMP, where the license map
+    # lists it for that ruby (Gmp.held?), or what a recipe adds. Where it
+    # doesn't, the opt-in ruby is the default ruby's files (DefaultCopy).
     def opt_in_holds_more?
-      false
+      Gmp.held?(@builder.platform.name, opt_in: true)
+    end
+
+    # Whether this ruby's Ruby links GMP: an opt-in ruby's, where the map
+    # lists it.
+    private def gmp?
+      @builder.opt_in? && Gmp.held?(@builder.platform.name, opt_in: true)
     end
 
     # The kind of program this recipe's ruby ships, for

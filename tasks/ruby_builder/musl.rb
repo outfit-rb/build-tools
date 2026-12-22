@@ -40,12 +40,6 @@ class RubyBuilder
       check_dynamic_section(File.join(stage, "bin", "ruby"))
     end
 
-    # The opt-in ruby holds GMP where the license map lists it for that
-    # ruby (Gmp.held?), and is otherwise the default ruby's files.
-    def opt_in_holds_more?
-      Gmp.held?(@builder.platform.name, opt_in: true)
-    end
-
     # Gives each extension in +stage+ the RUNPATH of the ruby's lib from
     # the extension's own folder, in place of the one Ruby's build leaves,
     # which names the build's deps folder and a lib beside the extension.
@@ -68,12 +62,6 @@ class RubyBuilder
       prefix = ruby_build.call
       gmp.install(prefix) if gmp?
       prefix
-    end
-
-    # Whether this ruby's Ruby links GMP: an opt-in ruby's, where the map
-    # lists it (Gmp.held?).
-    private def gmp?
-      @builder.opt_in? && opt_in_holds_more?
     end
 
     # How GMP is built for the Ruby, into a prefix in the build folder.
