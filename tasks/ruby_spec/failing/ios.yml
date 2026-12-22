@@ -627,6 +627,8 @@
     "core: Process.spawn raises an Errno::ENOENT for an empty string": "Starts an empty String, and expects ENOENT, where every command gives EPERM."
     "core: Process.spawn raises an Errno::ENOENT if the command does not exist": "Starts `nonesuch`, and expects ENOENT, where every command gives EPERM."
     "core: Process.spawn raises an Errno::ENOENT if the file does not exist": "Starts `./nonesuch`, and expects ENOENT, where every command gives EPERM."
+    "core: Process.exec raises Errno::EACCES when the file does not have execute permissions": "Calls `Process.exec` with a file that isn't executable, and expects EACCES, where every command gives EPERM."
+    "core: Process.exec raises Errno::EACCES when passed a directory": "Calls `Process.exec` with a folder, and expects EACCES, where every command gives EPERM."
     "core: Process.spawn raises an Errno::EACCES when the path is a directory": "Starts `./`, and expects EACCES, where every command gives EPERM."
     "core: Process.spawn raises an Errno::EACCES when the file does not have execute permissions": "Starts a file that isn't executable, and expects EACCES, where every command gives EPERM."
     "core: Process.spawn raises an Errno::ENOENT when a non-executable file is found in PATH": "Starts a file along PATH that isn't executable, and expects ENOENT, where every command gives EPERM."
