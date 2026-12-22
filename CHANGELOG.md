@@ -21,6 +21,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.22.14] - 2026-12-22
+
 ### Changed
 
 - The lists in `tasks/ruby_spec/failing/`, whose examples of ruby/spec `docs.yml` copies into your pages, say what each example meets on its platform, not how the checks of `rubies.yml` run, and set code as code.
@@ -654,7 +656,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.22.13...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.22.14...HEAD
+[0.22.14]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.14
 [0.22.13]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.13
 [0.22.12]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.12
 [0.22.11]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.11
