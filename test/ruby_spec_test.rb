@@ -287,7 +287,7 @@ class RubySpecTest < Minitest::Test
       stage_ruby(root)
       launches = []
       launch = lambda do |env, ruby, *arguments, chdir:|
-        launches << { env:, ruby:, chdir:, specs: Dir.children(chdir), mspec: Dir.children(File.join(chdir, "..", "mspec")) }
+        launches << { env:, ruby:, arguments:, chdir:, specs: Dir.children(chdir), mspec: Dir.children(File.join(chdir, "..", "mspec")) }
         output = arguments[arguments.index("-o") + 1]
         File.write(output, "---\nexceptions:\ntime: 1.5\nfiles: 3\nexamples: 34\nfailures: 0\nerrors: 0\n") unless arguments.last == "optional"
         true
@@ -298,6 +298,8 @@ class RubySpecTest < Minitest::Test
       assert_equal RubySpec::DIRECTORIES, results.map(&:directory)
       assert_equal RubySpec::DIRECTORIES, launches.map { |each| each.fetch(:env).fetch("SPEC_TEMP_DIR").split(%r{[/\\]}).last }
       assert_equal [File.join(root, "work", "ruby", "ruby-x86_64_linux", "bin", "ruby")], launches.map { |each| each.fetch(:ruby) }.uniq
+      assert_equal [["-B", RubySpec::SKIPS_REPORTED, "core"]], launches.map { |each| each.fetch(:arguments).last(3) }.select { |last| last.last == "core" }
+      assert_equal [["GEM_HOME", nil]], launches.map { |each| each.fetch(:env).assoc("GEM_HOME") }.uniq
       assert_equal [File.join(root, "work", "source", "ruby-4.0.0", "spec", "ruby")], launches.map { |each| each.fetch(:chdir) }.uniq
       assert_equal [[%w[default.mspec], %w[README]]], launches.map { |each| each.values_at(:specs, :mspec) }.uniq
       assert_equal ([34] * 5) + [0], results.map(&:examples)

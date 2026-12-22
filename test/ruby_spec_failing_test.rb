@@ -4,7 +4,8 @@ require "psych"
 require_relative "test_helper"
 require_relative "../tasks/ruby_spec"
 
-# The lists of the examples of ruby/spec that a platform's ruby may fail.
+# The lists of the examples of ruby/spec that a platform's ruby may fail
+# or skip.
 class RubySpecFailingTest < Minitest::Test
   LISTS = RubySpec::Failing::LISTS
 
@@ -19,11 +20,18 @@ class RubySpecFailingTest < Minitest::Test
   end
 
   def test_a_platform_with_no_list_may_fail_nothing
-    assert_empty RubySpec::Failing.on("x86_64-linux")
+    assert_empty RubySpec::Failing.on("wasm32-wasi")
   end
 
   def test_the_two_musl_platforms_share_a_list
     assert_equal RubySpec::Failing.on("x86_64-linux-musl"), RubySpec::Failing.on("aarch64-linux-musl")
+  end
+
+  # ruby/spec's own code skips these on every platform.
+  def test_every_platforms_ruby_skips_what_ruby_spec_always_skips
+    skipped = "library: BigDecimal#div with precision set to 0 with Object tries to coerce the other operand to self"
+
+    LISTS.each_key { |platform| assert_includes RubySpec::Failing.on(platform).keys, skipped, platform }
   end
 
   # A platform with a file no platform reads would have a list nobody

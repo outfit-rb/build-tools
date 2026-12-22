@@ -1,5 +1,5 @@
 # The examples of ruby/spec that the musl Linux rubies may fail
-# (RubySpec::Failing).
+# or skip (RubySpec::Failing).
 - because: >-
     musl's syslog() logs nothing, not even to stderr under LOG_PERROR, for a priority with a bit outside the facility
     and the level.
@@ -7,3 +7,30 @@
     - https://git.musl-libc.org/cgit/musl/tree/src/misc/syslog.c?h=v1.2.6
   examples:
     "library: Syslog.log accepts undefined priorities": Logs with the priority 1337, which has such a bit, and expects the message on stderr.
+- because: >-
+    ruby/spec skips the example for this method on every platform, in the code that the method's examples share with
+    another method's.
+  evidence:
+    - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/library/bigdecimal/shared/quo.rb
+    - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/library/socket/shared/address.rb
+  examples:
+    "library: BigDecimal#div with precision set to 0 with Object tries to coerce the other operand to self": Divides by an object that coerces, as `BigDecimal#quo` and `BigDecimal#/` do, and skips itself for `div`.
+    "library: BasicSocket#local_address using TCPSocket can be used to connect to the server": Connects to the address of a TCP socket's other end, and skips itself for the socket's own address.
+    "library: BasicSocket#local_address using IPv6 can be used to connect to the server": Connects to the address of an IPv6 socket's other end, and skips itself for the socket's own address.
+    "library: BasicSocket#local_address using UNIXSocket can be used to connect to the server": Connects to the address of a UNIX socket's other end, and skips itself for the socket's own address.
+- because: >-
+    The check runs ruby/spec with no terminal, in CI, where nobody types to the ruby. At a terminal the example runs.
+  varies: true
+  evidence:
+    - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/core/io/tty_spec.rb
+    - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/core/io/popen_spec.rb
+  examples:
+    "core: IO.popen redirects the child's STDIN from the parent's STDOUT": Skips itself unless this process's standard output is a terminal.
+    "core: IO#tty? returns true if this stream is a terminal device (TTY)": Skips itself when opening /dev/tty gives ENXIO, as it does with no terminal.
+    "core: IO#tty? returns false for stdio streams if they are not connected to a terminal": Skips itself unless this process's output streams are terminals, to compare a child's with them.
+- because: >-
+    The system refuses a connection to a port of its own that nobody listens on at once, so Ruby never waits for it.
+  evidence:
+    - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/library/socket/tcpsocket/initialize_spec.rb
+  examples:
+    "library: TCPSocket#initialize with Fiber scheduler raises Errno::ECONNREFUSED once #io_wait returns when no server is listening": Skips itself when the connection is refused before Ruby asks the scheduler to wait.

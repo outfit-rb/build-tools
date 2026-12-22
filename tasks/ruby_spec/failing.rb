@@ -3,8 +3,8 @@
 require "yaml"
 
 module RubySpec
-  # The examples of ruby/spec that a platform's ruby may fail, or a
-  # phone's skip, from its list in failing/. A list is YAML, so that a program that isn't the
+  # The examples of ruby/spec that a platform's ruby may fail or skip,
+  # from its list in failing/. A list is YAML, so that a program that isn't the
   # check, such as one that writes docs, can read it too:
   #
   #   - because: The fact of the platform that several examples run into.
@@ -24,7 +24,16 @@ module RubySpec
 
     # The list of each platform that has one. Every other platform's ruby
     # has to pass every example.
-    LISTS = { "x86_64-linux-musl" => "linux-musl", "aarch64-linux-musl" => "linux-musl", "ios" => "ios", "android" => "android" }.freeze
+    LISTS = {
+      "x86_64-linux" => "linux",
+      "aarch64-linux" => "linux",
+      "x86_64-linux-musl" => "linux-musl",
+      "aarch64-linux-musl" => "linux-musl",
+      "x64-mingw-ucrt" => "windows",
+      "aarch64-mingw-ucrt" => "windows",
+      "ios" => "ios",
+      "android" => "android",
+    }.freeze
 
     # Why an example is listed: its own reason and the fact that rests
     # on, and whether it +varies+, so that a run in which it passes

@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Added
+
+- The checks of the Linux and Windows rubies in `rubies.yml` count the examples of ruby/spec that skip themselves, `tasks/ruby_spec/failing/` gives each of them a reason, with its evidence, and `ruby-issues.yml`'s issue of those lists holds each one that no list gives a reason for.
+
 ## [0.22.7] - 2026-12-22
 
 ### Added

@@ -254,7 +254,10 @@ module RubySpec
   # whose temporary files go in a folder of +temporary+.
   private_class_method def self.run_directory(ruby, directory, specs:, work:, temporary:, launch:)
     output = File.join(work, "#{directory}.yml")
-    launch.call(environment(ruby, File.join(temporary, directory)), ruby, *arguments(directory, output), chdir: specs)
+    # A GEM_HOME of whoever runs the check, such as the Alpine image's,
+    # makes ruby/spec skip examples of the ruby's own gems.
+    env = environment(ruby, File.join(temporary, directory)).merge("GEM_HOME" => nil)
+    launch.call(env, ruby, *arguments(directory, output).insert(-2, "-B", SKIPS_REPORTED), chdir: specs)
     Result.parse(directory, File.exist?(output) ? File.read(output) : "")
   rescue Error => e
     Result.unreadable(directory, e)
