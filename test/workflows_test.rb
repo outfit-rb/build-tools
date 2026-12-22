@@ -112,6 +112,15 @@ class WorkflowsTest < Minitest::Test
     assert_equal jobs.keys - ["release"], jobs.dig("release", "needs")
   end
 
+  # A tag that the GitHub App pushes starts the workflows of its push,
+  # and only a person's v1.0.0 has a release left to make. YAML 1.1 reads
+  # a workflow's `on` as the key true.
+  def test_ci_yml_runs_for_no_tag_that_cutter_makes
+    ci = YAML.safe_load_file(File.join(ROOT, ".github", "workflows", "ci.yml"))
+
+    assert_equal ["v1.0.0"], ci.dig(true, "push", "tags")
+  end
+
   def test_every_workflow_that_checks_this_repository_out_checks_out_its_submodules_too
     problems = Dir.glob(File.join(ROOT, ".github", "workflows", "*.yml")).flat_map do |path|
       self.class.without_submodules(YAML.safe_load_file(path)).map { |step| "#{File.basename(path)} #{step}" }

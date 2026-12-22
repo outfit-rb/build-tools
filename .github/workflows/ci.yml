@@ -28,7 +28,11 @@ name: CI
 on:
   push:
     branches: [trunk, "release/**"]
-    tags: ["v*"]
+    # No other tag: the GitHub App's push of a tag that Cutter makes
+    # starts the workflows that run on it, which would build the rubies
+    # of a release again. A person pushes v1.0.0, which Cutter never
+    # picks, and its run releases it.
+    tags: [v1.0.0]
   # Cutter starts the run of its record commit this way, since a push
   # made with a run's token starts no workflow.
   workflow_dispatch:
@@ -167,6 +171,15 @@ jobs:
   # would skip it with no word. It names no artifact, though the rubies
   # leave one, so a release has its notes, and the source archives GitHub
   # attaches to every release.
+  #
+  # GitHub refuses the run's token a tag at a commit whose workflow files
+  # differ from trunk's, as after a push moves a pin while this run goes
+  # on, so Cutter tags such a commit with a token of the GitHub App that
+  # pins.yml pushes with. Only a job that declares the environment release
+  # can read the App's key, and GitHub lets such a job run only on the refs
+  # the environment allows, which leave out the build cop's bisect/
+  # branches, so this job declares it only in a run for a ref that Cutter
+  # releases from.
   release:
     needs: [version, check, proof, rubies]
     if: ${{ !cancelled() }}
@@ -175,3 +188,8 @@ jobs:
       contents: write
       actions: write
       issues: write
+    with:
+      app-id: ${{ vars.RELEASE_APP_ID }}
+      app-environment: ${{ (github.ref == 'refs/heads/trunk' || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/tags/v')) && 'release' || '' }}
+    secrets:
+      app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
