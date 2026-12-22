@@ -97,7 +97,7 @@ class RubySpecPhoneTest < Minitest::Test
       "-B",
       "/app/files/ios.mspec",
       "-B",
-      "../phone.mspec",
+      "../skips.mspec",
       "--timeout",
       "300",
 ], arguments
@@ -112,7 +112,7 @@ class RubySpecPhoneTest < Minitest::Test
     directory, seconds, arguments, environment = device.launches.first
     assert_equal ["security", 1800], [directory, seconds]
     assert_equal "-C\n/app/files/spec/ruby\n../mspec/bin/mspec-run\n-B\ndefault.mspec\n-f\nyaml\n-o\n" \
-      "/app/files/security.yml\nsecurity\n-B\n/app/files/ios.mspec\n-B\n../phone.mspec\n--timeout\n300\n", arguments
+      "/app/files/security.yml\nsecurity\n-B\n/app/files/ios.mspec\n-B\n../skips.mspec\n--timeout\n300\n", arguments
     assert_equal "RUBY_EXE=/app/ruby/bin/ruby\nRUBY_FLAGS=\nSPEC_TEMP_DIR=/tmp/rs/security\n", environment
   end
 
@@ -282,7 +282,7 @@ class RubySpecPhoneTest < Minitest::Test
       assert_equal [:ca_order, :ca_order, :ca_order, :integers, :hashes, :hashes], device.launches.first(6).map(&:first)
       assert_equal "none", device.launches[3].last
       assert_match(/\AGMP \d/, opt_in.launches[3].last)
-      assert File.file?(File.join(specs, "phone.mspec"))
+      assert File.file?(File.join(specs, "skips.mspec"))
       assert_includes out.string, "ruby/spec on the ios ruby:\n  command_line: 13 files"
     end
   end

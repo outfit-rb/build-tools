@@ -43,13 +43,17 @@ module RubySpec
   # ruby/spec's directories of specs: all of them.
   DIRECTORIES = %w[command_line language core library security optional].freeze
 
+  # MSpec's configuration that names in its results each example that
+  # skips itself (skips.mspec).
+  SKIPS_REPORTED = File.join(__dir__, "ruby_spec", "skips.mspec")
+
   # The examples each platform's ruby may fail, or a phone's skip, each
   # with its reason (Failing::Entry), by platform.
   FAILING = Failing::LISTS.keys.to_h { |platform| [platform, Failing.on(platform)] }.freeze
 
   # What MSpec found in one directory: its counts, the examples that
   # failed or raised, and those that skipped themselves (which only a
-  # phone's MSpec reports, phone.mspec), each named for the directory and
+  # phone's MSpec reports, skips.mspec), each named for the directory and
   # its description, and what MSpec said of each, by name.
   Result = Data.define(:directory, :files, :examples, :failures, :errors, :failed, :skipped, :messages) do
     # The result in +text+, as MSpec's YAML formatter writes it, of the

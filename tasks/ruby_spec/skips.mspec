@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-# MSpec's configuration for ruby/spec in a phone's app (RubySpec::Phone),
-# which mspec-run loads after ruby/spec's default.mspec, and after the
+# MSpec's configuration for every check of ruby/spec, which mspec-run
+# loads after ruby/spec's default.mspec, and in a phone's app after the
 # device's own, so that MSpec's results name every example that skips
 # itself.
 require "mspec"

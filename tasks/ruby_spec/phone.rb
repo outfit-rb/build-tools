@@ -31,11 +31,6 @@ module RubySpec
   # - +log+, what the device found of how the app's last launch ended,
   #   beginning with where it came from, or nil.
   module Phone
-    # MSpec's configuration for every phone (phone.mspec), which the check
-    # puts beside ruby/spec's folder and MSpec's before a device takes the
-    # two.
-    CONFIGURATION = File.join(__dir__, "phone.mspec")
-
     # The longest one example may take, in seconds, before MSpec ends the
     # launch and names the example on standard error (mspec-run
     # --timeout), so that an example that never ends is reported as
@@ -50,12 +45,12 @@ module RubySpec
 
     # mspec-run's arguments for +directory+ on a phone, with the results
     # written to +output+: the desktop's, a -B for each file of the
-    # device's +configuration+ and then for every phone's, from ruby/spec's
+    # device's +configuration+ and then for every check's, from ruby/spec's
     # folder, and the example timeout.
     def self.arguments(directory, output, configuration)
       [
         *RubySpec.arguments(directory, output),
-        *[*configuration, File.join("..", File.basename(CONFIGURATION))].flat_map { |file| ["-B", file] },
+        *[*configuration, File.join("..", File.basename(SKIPS_REPORTED))].flat_map { |file| ["-B", file] },
         "--timeout",
         EXAMPLE_SECONDS.to_s,
       ]
@@ -216,7 +211,7 @@ module RubySpec
       FileUtils.rm_rf(work)
       ruby = RubySpec.unpack(platform, sources, root:, work:, opt_in:)
       specs = File.dirname(RubySpec.unpack_specs(sources.fetch("ruby"), work:, downloads:))
-      FileUtils.cp(CONFIGURATION, specs)
+      FileUtils.cp(SKIPS_REPORTED, specs)
       results = begin
         device.open(ruby, specs, version: sources.fetch("ruby").fetch("version")[/\A\d+\.\d+\.\d+/])
         check_ca_order(platform, device, out:)

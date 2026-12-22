@@ -148,7 +148,7 @@ class RubySpecTest < Minitest::Test
   end
 
   # What a phone's MSpec writes for an example that skips itself
-  # (phone.mspec), one that skips and fails too, and one that skips as a
+  # (skips.mspec), one that skips and fails too, and one that skips as a
   # list says it does.
   SKIPS = <<~YAML
     ---

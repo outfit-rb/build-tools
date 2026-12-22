@@ -4,7 +4,7 @@ require "open3"
 require "rbconfig"
 require_relative "test_helper"
 
-# MSpec's configuration for ruby/spec in a phone's app, loaded as mspec-run
+# MSpec's configuration for ruby/spec, loaded as mspec-run
 # loads it, in a process of its own, where a stand-in for MSpec
 # (test/fixtures/mspec) shows what it changes.
 class RubySpecConfigurationTest < Minitest::Test
@@ -21,7 +21,7 @@ class RubySpecConfigurationTest < Minitest::Test
   end
 
   def test_an_example_that_skips_itself_is_in_the_results_once
-    out, err, = configured("phone.mspec", <<~'RUBY')
+    out, err, = configured("skips.mspec", <<~'RUBY')
       result = MSpec.protect("outer") { MSpec.protect(nil) { raise SkippedSpecError, "requires a terminal" } }
       MSpec.reported.each { |action, state| puts "#{action} #{state.exception.class}: #{state.exception.message} (#{state.location.inspect})" }
       puts "outer passed: #{result}, skips left: #{MSpec.skips.size}"
@@ -32,7 +32,7 @@ class RubySpecConfigurationTest < Minitest::Test
   end
 
   def test_an_example_that_passes_reports_nothing
-    out, = configured("phone.mspec", "p MSpec.protect(nil) { :passed }, MSpec.reported")
+    out, = configured("skips.mspec", "p MSpec.protect(nil) { :passed }, MSpec.reported")
 
     assert_equal "true\n[]\n", out
   end
