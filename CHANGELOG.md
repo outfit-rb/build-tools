@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Added
+
+- The check of the macOS ruby in `rubies.yml` has a reason, with its evidence, in `tasks/ruby_spec/failing/macos.yml` for each example of ruby/spec that the ruby skips, as the other platforms' checks have.
+
 ## [0.22.9] - 2026-12-22
 
 ### Added

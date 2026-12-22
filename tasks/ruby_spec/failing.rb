@@ -29,6 +29,7 @@ module RubySpec
       "aarch64-linux" => "linux",
       "x86_64-linux-musl" => "linux-musl",
       "aarch64-linux-musl" => "linux-musl",
+      "arm64-darwin" => "macos",
       "x64-mingw-ucrt" => "windows",
       "aarch64-mingw-ucrt" => "windows",
       "ios" => "ios",
