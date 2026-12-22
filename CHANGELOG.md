@@ -21,6 +21,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-22
+
 ### Removed
 
 - **Breaking:** support for Android 8.0 to 13 (API levels 26 to 33) in the Android ruby that `rubies.yml` builds. The ruby needs Android 14 (API level 34) or later, the oldest Android that Google still gave security updates on 2026-12-16, so an app that supports Android 8.0 to 13 can't take it.
@@ -547,7 +549,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.21.0...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.22.0...HEAD
+[0.22.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.0
 [0.21.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.21.0
 [0.20.2]: https://github.com/outfit-rb/build-tools/releases/tag/v0.20.2
 [0.20.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.20.1
