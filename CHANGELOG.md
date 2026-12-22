@@ -21,6 +21,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.22.2] - 2026-12-22
+
 ### Changed
 
 - The check of `rubies.yml` fails a ruby that passes an example of ruby/spec listed as one its platform's ruby may fail, where it gave a warning. The lists are in `tasks/ruby_spec/failing/`. A caller whose `patches` fix a listed example gets a passing check again with the release of this repository that takes the example off its list.
@@ -564,7 +566,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.22.1...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.22.2...HEAD
+[0.22.2]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.2
 [0.22.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.1
 [0.22.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.0
 [0.21.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.21.0
