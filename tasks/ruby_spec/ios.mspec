@@ -32,18 +32,6 @@ private def ruby_exe(code = nil, options = {})
   raise SkippedSpecError, "iOS lets no app start a program: #{ruby_cmd(code, options.except(:escape))}"
 end
 
-# The iOS ruby lacks expect.rb, whose spec requires it as it loads. This
-# is the require of that file, which goes on without it, so that its
-# examples fail one by one, where a LoadError would leave MSpec to name
-# the file alone, by its path on this simulator.
-def self.require(name)
-  super
-rescue LoadError
-  raise unless name == "expect"
-
-  false
-end
-
 # Lets a spec file start a program of the Mac's outside its examples, as
 # the file loads and in before :all, and none inside one, its before :each
 # included (simulator_device.c), and knows whether the example that runs

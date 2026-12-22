@@ -131,28 +131,6 @@ class RubySpecConfigurationTest < Minitest::Test
     assert_equal "iOS lets no app start a program: ruby -n -e \"puts $_\" < names\n", out
   end
 
-  # expect_spec.rb requires expect, which the iOS ruby lacks, as it loads;
-  # any other library a file requires still has to be there.
-  WITHOUT_EXPECT = <<~RUBY
-    module Kernel
-      alias require_any require
-      def require(name) = name == "expect" ? raise(LoadError, name) : require_any(name)
-    end
-  RUBY
-
-  def test_the_spec_of_expect_loads_on_ios_without_it
-    out, = configured("ios.mspec", <<~RUBY, before: "#{WITHOUT_FORK}\n#{WITHOUT_EXPECT}")
-      puts require("expect")
-      begin
-        require "no-such-library"
-      rescue LoadError => e
-        puts e.class
-      end
-    RUBY
-
-    assert_equal "false\nLoadError\n", out
-  end
-
   def test_an_ios_ruby_that_offers_fork_doesnt_run
     _, err, passed = configured("ios.mspec", "", before: "def Process.fork; end")
 

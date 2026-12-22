@@ -49,11 +49,41 @@ class RubyBuilderIosTest < Minitest::Test
 
   # pty starts a program on a pseudo-terminal with fork, which an app on an
   # iPhone gets EPERM from, so Ruby's pty.c fails to link in a ruby built
-  # without it; expect, whose library requires pty, goes with it.
+  # without it.
   def test_the_pty_extension_is_left_out_because_it_needs_the_fork_ios_lacks
     recipe, = ios
 
     assert_equal %w[win32 win32ole -test-/* pty], recipe.__send__(:without_extensions)
+  end
+
+  # Ruby installs expect.rb, which needs no fork, only with the pty
+  # extension.
+  def test_each_targets_ruby_has_expect_though_it_is_built_without_pty
+    recipe, = ios
+    stub_compiling(recipe, library: "4.0.0+1")
+
+    root = recipe.__send__(:build_target, targets.first)
+
+    assert_equal "class IO; end\n", File.read(File.join(root, "lib", "ruby", "4.0.0+1", "expect.rb"))
+  end
+
+  # Stands in for the compiler: a source with expect.rb in the build
+  # folder, and an install of a Ruby whose library is in lib/ruby/+library+.
+  def stub_compiling(recipe, library:)
+    recipe.define_singleton_method(:build_dependencies) { |_| {} }
+    recipe.define_singleton_method(:configure_options) { |*| [] }
+    recipe.define_singleton_method(:environment) { |_| {} }
+    recipe.define_singleton_method(:use_host_builtin_binary) { |_| nil }
+    recipe.define_singleton_method(:archives) { |_| [] }
+    recipe.define_singleton_method(:prepare_source) do |source|
+      FileUtils.mkdir_p(File.join(source, "ext", "pty", "lib"))
+      File.write(File.join(source, "ext", "pty", "lib", "expect.rb"), "class IO; end\n")
+      File.write(File.join(source, "rbconfig.rb"), %(  CONFIG["ruby_version"] = "#{library}"\n  CONFIG["ENABLE_SHARED"] = "yes"\n))
+    end
+    recipe.define_singleton_method(:logged) do |_name, *command, **|
+      installed = command.grep(/\ADESTDIR=/).first
+      FileUtils.mkdir_p(File.join(installed.delete_prefix("DESTDIR="), "lib", "ruby", library)) if installed
+    end
   end
 
   def test_ruby_is_built_for_the_hosts_darwin_triple_with_the_compilers_and_the_ios_floor_in_its_environment

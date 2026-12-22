@@ -768,17 +768,3 @@
   varies: true
   examples:
     "library: TCPSocket#initialize with Fiber scheduler raises Errno::ECONNREFUSED once #io_wait returns when no server is listening": "Skips itself when the connection is refused before Ruby asks the scheduler to wait."
-- because: >-
-    This is a defect of the iOS ruby and no limit of iOS. The ruby lacks expect.rb, which Ruby installs from its pty
-    extension's folder, and it is built without that extension, whose C code needs fork. expect.rb needs neither pty
-    nor fork.
-  evidence:
-    - https://github.com/ruby/ruby/blob/v4.1.0-preview2/ext/pty/lib/expect.rb
-    - https://github.com/ruby/ruby/blob/v4.1.0-preview2/ext/pty/depend
-  examples:
-    "library: IO#expect matches data against a Regexp": "Calls `IO#expect` with a Regexp on a pipe."
-    "library: IO#expect matches data against a String": "Calls `IO#expect` with a String on a pipe."
-    "library: IO#expect returns any captures of the Regexp": "Calls `IO#expect` with a Regexp that has groups on a pipe."
-    "library: IO#expect returns raises IOError if the IO is closed": "Calls `IO#expect` on a closed pipe, and expects an IOError."
-    "library: IO#expect returns nil if eof is hit": "Calls `IO#expect` on a pipe that ends before the text it looks for."
-    "library: IO#expect yields the result if a block is given": "Calls `IO#expect` with a block on a pipe."

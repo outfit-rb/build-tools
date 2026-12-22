@@ -91,6 +91,15 @@ class RubyBuilder
       super
     end
 
+    # Ruby's install puts expect.rb, which needs neither pty nor fork, in
+    # lib/ruby with the pty extension, which iOS leaves out
+    # (without_extensions), so it is copied there from the source.
+    private def build_target(target)
+      root = super
+      FileUtils.cp(File.join(ruby_build(target), "ext", "pty", "lib", "expect.rb"), File.join(root, "lib", "ruby", @extension_api))
+      root
+    end
+
     # pty starts a program on a pseudo-terminal with fork, which an app on
     # an iPhone can't call, so Ruby's pty.c, which needs the fork that
     # MISSING turns off, doesn't link.

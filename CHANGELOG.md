@@ -23,6 +23,7 @@ a caller relies on.
 
 ### Fixed
 
+- The iOS ruby that `rubies.yml` builds has Ruby's `expect` library again, so `require "expect"` gives you `IO#expect`. `require "pty"` still raises `LoadError`, since pty needs `fork`. The library was left out with pty in 0.21.0.
 - The iOS check of `rubies.yml` tries a launch again, three times in all, when the Simulator never starts its app, where it failed the ruby and held the release.
 
 ## [0.22.12] - 2026-12-22
