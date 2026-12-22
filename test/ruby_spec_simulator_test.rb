@@ -118,22 +118,23 @@ class RubySpecSimulatorTest < Minitest::Test
   # mobile, so Libc's getgroups fails and the examples of Process.groups and
   # Process.euid= that need one fail with it. dyld applies a library's
   # replacements to every library the app loads, and never those of the
-  # app's program, so they are a library that the app is linked with.
-  def test_the_app_is_linked_with_a_library_that_answers_for_the_user_an_iphone_app_has_and_the_simulator_lacks
+  # app's program, so they are a library that the app is linked with. The
+  # library fails each start of a program too, as an iPhone does.
+  def test_the_app_is_linked_with_a_library_that_answers_as_an_iphone_does_where_the_simulator_doesnt
     shell = self.shell
     opened(shell)
 
-    library = File.join(app, "Frameworks", "libSimulatorUser.dylib")
-    made = shell.commands.index { |command| command.include?(RubySpec::Phone::Simulator::USER_SOURCE) }
-    assert_equal ["-dynamiclib", "-install_name", "@rpath/libSimulatorUser.dylib", RubySpec::Phone::Simulator::USER_SOURCE, "-o", library],
+    library = File.join(app, "Frameworks", "libSimulatorDevice.dylib")
+    made = shell.commands.index { |command| command.include?(RubySpec::Phone::Simulator::DEVICE_SOURCE) }
+    assert_equal ["-dynamiclib", "-install_name", "@rpath/libSimulatorDevice.dylib", RubySpec::Phone::Simulator::DEVICE_SOURCE, "-o", library],
       shell.commands.fetch(made).last(6)
     program = shell.commands.index { |command| command.last == File.join(app, "RubySpec") }
     assert_operator made, :<, program
-    assert_includes shell.commands.fetch(program), "-Wl,-needed-lSimulatorUser"
+    assert_includes shell.commands.fetch(program), "-Wl,-needed-lSimulatorDevice"
     assert_includes shell.commands.fetch(program), "-L#{File.dirname(library)}"
     assert_includes shell.commands.fetch(program), "-Wl,-rpath,@executable_path/Frameworks"
     assert_operator shell.commands.index(["codesign", "--force", "--sign", "-", library]), :<, shell.commands.index(["codesign", "--force", "--sign", "-", app])
-    assert File.file?(RubySpec::Phone::Simulator::USER_SOURCE)
+    assert File.file?(RubySpec::Phone::Simulator::DEVICE_SOURCE)
   end
 
   # macOS asks whether the Simulator's app may use the local network at

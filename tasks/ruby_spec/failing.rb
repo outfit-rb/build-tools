@@ -3,8 +3,8 @@
 require "yaml"
 
 module RubySpec
-  # The examples of ruby/spec that a platform's ruby may fail, from its
-  # list in failing/. A list is YAML, so that a program that isn't the
+  # The examples of ruby/spec that a platform's ruby may fail, or a
+  # phone's skip, from its list in failing/. A list is YAML, so that a program that isn't the
   # check, such as one that writes docs, can read it too:
   #
   #   - because: The fact of the platform that several examples run into.
@@ -15,7 +15,8 @@ module RubySpec
   #
   # Each example is named as Result names one: ruby/spec's directory, and
   # MSpec's description. It is listed by itself, with a reason of its own,
-  # under the fact that reason rests on.
+  # under the fact that reason rests on. A fact with `varies: true` makes
+  # its examples fail or skip on some computers or in some runs only.
   module Failing
     # Where the lists are, from the repository's root and on the disk.
     PATH = "tasks/ruby_spec/failing"
@@ -23,12 +24,18 @@ module RubySpec
 
     # The list of each platform that has one. Every other platform's ruby
     # has to pass every example.
-    LISTS = { "x86_64-linux-musl" => "linux-musl", "aarch64-linux-musl" => "linux-musl", "android" => "android" }.freeze
+    LISTS = { "x86_64-linux-musl" => "linux-musl", "aarch64-linux-musl" => "linux-musl", "ios" => "ios", "android" => "android" }.freeze
 
-    # The examples listed for +platform+, each with its reason: its own,
-    # and the fact it rests on.
+    # Why an example is listed: its own reason and the fact that rests
+    # on, and whether it +varies+, so that a run in which it passes
+    # says nothing against the list.
+    Entry = Data.define(:reason, :varies)
+
+    # The Entry of each example listed for +platform+, by example.
     def self.on(platform)
-      facts(platform).flat_map { |fact| fact.fetch("examples").map { |example, reason| [example, "#{reason} #{fact.fetch('because')}"] } }.to_h
+      facts(platform).flat_map do |fact|
+        fact.fetch("examples").map { |example, reason| [example, Entry.new(reason: "#{reason} #{fact.fetch('because')}", varies: fact.fetch("varies", false))] }
+      end.to_h
     end
 
     # What the list of +platform+ holds, as its file does: the facts, each

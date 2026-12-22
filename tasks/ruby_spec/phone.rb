@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "stringio"
+
 module RubySpec
   # All of ruby/spec on a phone's ruby, which runs only inside a program
   # that embeds it: in an app (app.c) on the iOS Simulator (Simulator) or
@@ -19,8 +21,9 @@ module RubySpec
   # - +specs+, ruby/spec's folder, as the app sees it;
   # - +ruby+, the Ruby under test as RbConfig.ruby names it, for MSpec's
   #   RUBY_EXE;
-  # - +configuration+, the files of MSpec configuration a launch loads
-  #   after ruby/spec's default.mspec (mspec-run -B), as the app sees them;
+  # - +configuration+, the device's own files of MSpec configuration, which
+  #   a launch loads after ruby/spec's default.mspec (mspec-run -B), as
+  #   the app sees them;
   # - +temporary(directory)+, MSpec's temporary folder for +directory+;
   # - +launch(seconds)+, which runs the app once and returns Ruby's exit
   #   status, or nil when the app didn't finish within +seconds+, or
@@ -28,38 +31,10 @@ module RubySpec
   # - +log+, what the device found of how the app's last launch ended,
   #   beginning with where it came from, or nil.
   module Phone
-    # What a phone leaves out of ruby/spec, which no app there can run:
-    # +files+, spec files and folders relative to ruby/spec's folder, a
-    # whole directory among them, and the examples whose descriptions hold
-    # one of +examples+ (mspec-run -E), for +reason+.
-    LeftOut = Data.define(:reason, :files, :examples)
-
-    # What each phone leaves out, and why: what ends the app's process,
-    # which would take every later example of its directory with it.
-    LEFT_OUT = {
-      "ios" => [
-        LeftOut.new(
-          reason: "each starts a program of the system's (sw_vers, or id) as it loads or before its examples, which fails " \
-            "in the app as each example that starts one does (PhoneFailures::IOS_PROGRAM), and MSpec names that failure by " \
-            "the file's path, which differs from one simulator to the next",
-          files: %w[
-            core/process/daemon_spec.rb
-            library/etc/getgrgid_spec.rb
-            library/etc/getpwuid_spec.rb
-            library/etc/struct_group_spec.rb
-            library/etc/struct_passwd_spec.rb
-          ],
-          examples: [],
-        ),
-        LeftOut.new(
-          reason: "requires expect, which the iOS ruby leaves out with pty, whose C file needs the fork that the iOS ruby is " \
-            "built without, and MSpec names that failure by the file's path, which differs from one simulator to the next",
-          files: %w[library/expect/expect_spec.rb],
-          examples: [],
-        ),
-      ],
-      "android" => [],
-    }.freeze
+    # MSpec's configuration for every phone (phone.mspec), which the check
+    # puts beside ruby/spec's folder and MSpec's before a device takes the
+    # two.
+    CONFIGURATION = File.join(__dir__, "phone.mspec")
 
     # The longest one example may take, in seconds, before MSpec ends the
     # launch and names the example on standard error (mspec-run
@@ -73,45 +48,32 @@ module RubySpec
     # The lines of the app's output a failed launch's report gives.
     OUTPUT_LINES = 40
 
-    # mspec-run's arguments for +directory+ on a phone that leaves out
-    # +left_out+, with the results written to +output+: the desktop's, a
-    # -B for each file of +configuration+, the example timeout, an -E for
-    # each example left out, and a ^ for each file of the directory left
-    # out, which MSpec subtracts from the directory's files
-    # (MSpecScript#files).
-    def self.arguments(directory, output, left_out, configuration = [])
-      files = left_out.flat_map(&:files).select { |file| file.start_with?("#{directory}/") }
+    # mspec-run's arguments for +directory+ on a phone, with the results
+    # written to +output+: the desktop's, a -B for each file of the
+    # device's +configuration+ and then for every phone's, from ruby/spec's
+    # folder, and the example timeout.
+    def self.arguments(directory, output, configuration)
       [
         *RubySpec.arguments(directory, output),
-        *configuration.flat_map { |file| ["-B", file] },
+        *[*configuration, File.join("..", File.basename(CONFIGURATION))].flat_map { |file| ["-B", file] },
         "--timeout",
         EXAMPLE_SECONDS.to_s,
-        *left_out.flat_map(&:examples).flat_map { |example| ["-E", example] },
-        *files.map { |file| "^#{file}" },
       ]
     end
 
-    # Whether +left_out+ leaves out the whole of +directory+, which then
-    # doesn't run: MSpec refuses a run with no files.
-    def self.whole?(directory, left_out)
-      left_out.any? { |each| each.files.include?(directory) }
-    end
-
-    # Runs every directory of ruby/spec in the app on +device+, leaving
-    # out +left_out+, and returns each directory's Result.
-    def self.run(device, left_out)
-      DIRECTORIES.map { |directory| run_directory(device, directory, left_out) }
+    # Runs every directory of ruby/spec in the app on +device+, and
+    # returns each directory's Result.
+    def self.run(device)
+      DIRECTORIES.map { |directory| run_directory(device, directory) }
     end
 
     # The Result of one launch of the app on +device+ that runs
-    # +directory+, or of none where +left_out+ leaves it all out.
-    def self.run_directory(device, directory, left_out)
-      return Result.new(directory:, files: 0, examples: 0, failures: 0, errors: 0, failed: [], messages: {}) if whole?(directory, left_out)
-
+    # +directory+.
+    def self.run_directory(device, directory)
       output = File.join(device.folder, "#{directory}.yml")
       environment = RubySpec.environment(device.ruby, device.temporary(directory))
       device.write("environment", environment.map { |name, value| "#{name}=#{value}\n" }.join)
-      device.write("arguments", ["-C", device.specs, *arguments(directory, output, left_out, device.configuration)].map { |word| "#{word}\n" }.join)
+      device.write("arguments", ["-C", device.specs, *arguments(directory, output, device.configuration)].map { |word| "#{word}\n" }.join)
       status = device.launch(LAUNCH_SECONDS)
       begin
         Result.parse(directory, device.read("#{directory}.yml"))
@@ -200,6 +162,30 @@ module RubySpec
       run_script(device, [File.join(device.folder, "integers.rb"), version], failure: "Ruby fails the check of its Integers", out:)
     end
 
+    # Prints the hash of each object whose hash ruby/spec's examples of
+    # CVE-2011-4815 compare with a second Ruby's.
+    HASHES_SCRIPT = <<~RUBY
+      objects = [Object.new, 14, 10**29, 3.14, Rational(1, 2), Complex(1, 2), "abc", :a, [1, 2, 3], { a: 1, b: 2, c: 3 }]
+      puts objects.map { |object| "\#{object.class}:\#{object.hash}" }.join(" ")
+    RUBY
+
+    # Raises unless the hashes of the app's Ruby on +device+ differ from one
+    # launch to the next, so that nobody who learns them once can choose
+    # keys that collide, and says so on +out+. ruby/spec's own examples of it
+    # (security/cve_2011_4815_spec.rb) start a second Ruby, which no app on
+    # an iPhone can do.
+    def self.check_hashes(device, out: $stdout)
+      device.write("hashes.rb", HASHES_SCRIPT)
+      first, second = Array.new(2) do
+        run_script(device, [File.join(device.folder, "hashes.rb")], failure: "Ruby can't print its hashes", out: StringIO.new)
+        device.read("output.txt").split
+      end
+      same = first & second
+      raise Error, "#{device.name}'s Ruby gives the same hash in two launches: #{same.join(', ')}" unless same.empty?
+
+      out.puts "#{device.name}: #{first.size} objects have other hashes in a second launch"
+    end
+
     # Launches the app on +device+ once with Ruby's +arguments+, a script's
     # path first, and the variables of +env+, and says on +out+ the last
     # line it wrote. Raises, saying +failure+ of the device, unless it exits
@@ -221,25 +207,25 @@ module RubySpec
     # Checks +platform+'s ruby, or with +opt_in+ its opt-in ruby, which
     # the build of the checkout at +root+ left in tmp/ruby, on +device+,
     # in the folder +work+, with Ruby's tarball from +downloads+: says on
-    # +out+ what the phone leaves out and what ruby/spec found, judged by
-    # +listed+, the examples the platform's ruby may fail
-    # (RubySpec.report, which names the device, and adds what is out of
-    # date in the list to +record+), and returns the exit status. The device is closed however the run ends.
+    # +out+ what ruby/spec found, judged by +listed+, the examples the
+    # platform's ruby may fail or skip (RubySpec.report, which names the
+    # device, and adds what is out of date in the list to +record+), and
+    # returns the exit status. The device is closed however the run ends.
     def self.check(platform, device:, root:, work:, record:, downloads: DownloadCache.new, opt_in: false, listed: FAILING.fetch(platform), out: $stdout)
       sources = YAML.safe_load_file(File.join(root, "inputs", "sources.yml"))
       FileUtils.rm_rf(work)
       ruby = RubySpec.unpack(platform, sources, root:, work:, opt_in:)
       specs = File.dirname(RubySpec.unpack_specs(sources.fetch("ruby"), work:, downloads:))
-      left_out = LEFT_OUT.fetch(platform)
+      FileUtils.cp(CONFIGURATION, specs)
       results = begin
         device.open(ruby, specs, version: sources.fetch("ruby").fetch("version")[/\A\d+\.\d+\.\d+/])
         check_ca_order(platform, device, out:)
         check_integers(platform, device, sources, opt_in:, out:)
-        run(device, left_out)
+        check_hashes(device, out:) if platform == "ios"
+        run(device)
       ensure
         device.close
       end
-      report_left_out(platform, left_out, out:)
       RubySpec.report(device.name, results, listed, record:, out:)
     end
 
@@ -262,14 +248,6 @@ module RubySpec
         pins.fetch("images").map do |image|
           Emulator.new(shell:, builder:, work: File.join(work, "api-#{image.fetch('api')}"), pins:, image:)
         end
-      end
-    end
-
-    # Says on +out+ what +left_out+ leaves out on +platform+, and why.
-    def self.report_left_out(platform, left_out, out: $stdout)
-      left_out.each do |each|
-        out.puts "left out on #{platform}: #{[*each.files, *each.examples].join(', ')}"
-        out.puts "  since #{each.reason}"
       end
     end
   end

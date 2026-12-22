@@ -15,12 +15,13 @@ class RubySpecPhoneTest < Minitest::Test
 
     attr_reader :log, :opened, :closed, :name
 
-    def initialize(results: {}, statuses: {}, output: "", log: nil, name: "ios")
+    def initialize(results: {}, statuses: {}, output: "", log: nil, name: "ios", hashes: ["String:1 Symbol:2\n", "String:3 Symbol:4\n"])
       @name = name
       @results = results
       @statuses = statuses
       @output = output
       @log = log
+      @hashes = hashes.dup
       @files = {}
       @launches = []
     end
@@ -36,7 +37,7 @@ class RubySpecPhoneTest < Minitest::Test
     end
 
     def read(name)
-      return @output if name == "output.txt"
+      return @printed || @output if name == "output.txt"
 
       @files[name]
     end
@@ -53,11 +54,19 @@ class RubySpecPhoneTest < Minitest::Test
       words = @files.fetch("arguments").lines(chomp: true)
       return ca_order(words, seconds) if words.first == "/app/files/ca-order.rb"
       return integers(words) if words.first == "/app/files/integers.rb"
+      return hashes if words.first == "/app/files/hashes.rb"
 
       directory = words[words.index("-o") + 2]
+      @printed = nil
       @launches << [directory, seconds, @files.fetch("arguments"), @files.fetch("environment")]
       @files["#{directory}.yml"] = @results[directory] if @results.key?(directory)
       @statuses.fetch(directory, 0)
+    end
+
+    private def hashes
+      @launches << [:hashes]
+      @printed = @hashes.shift
+      0
     end
 
     private def integers(words)
@@ -73,11 +82,8 @@ class RubySpecPhoneTest < Minitest::Test
 
   NOTHING_FAILED = "---\nexceptions:\ntime: 1.5\nfiles: 13\nexamples: 34\nexpectations: 35\nfailures: 0\nerrors: 0\ntagged: 0\n"
 
-  IOS = RubySpec::Phone::LeftOut.new(reason: "iOS lets no app start a program", files: ["command_line", "core/process/spawn_spec.rb"],
-    examples: ["Process.kill signals the process group"])
-
-  def test_the_app_runs_mspec_on_one_directory_as_a_desktop_does_with_what_the_phone_leaves_out
-    arguments = RubySpec::Phone.arguments("core", "/app/files/core.yml", [IOS], ["/app/files/ios.mspec"])
+  def test_the_app_runs_mspec_on_one_directory_as_a_desktop_does_with_the_configuration_of_the_device_and_of_every_phone
+    arguments = RubySpec::Phone.arguments("core", "/app/files/core.yml", ["/app/files/ios.mspec"])
 
     assert_equal [
       "../mspec/bin/mspec-run",
@@ -90,33 +96,23 @@ class RubySpecPhoneTest < Minitest::Test
       "core",
       "-B",
       "/app/files/ios.mspec",
+      "-B",
+      "../phone.mspec",
       "--timeout",
       "300",
-      "-E",
-      "Process.kill signals the process group",
-      "^core/process/spawn_spec.rb",
 ], arguments
-  end
-
-  def test_a_directory_left_out_whole_doesnt_run_and_finds_nothing
-    device = Device.new
-
-    result = RubySpec::Phone.run_directory(device, "command_line", [IOS])
-
-    assert_empty device.launches
-    assert_equal ["command_line", 0, 0, []], [result.directory, result.files, result.examples, result.failed]
   end
 
   def test_each_launch_gets_its_arguments_and_environment_and_hands_back_mspecs_results
     device = Device.new(results: { "security" => NOTHING_FAILED })
 
-    result = RubySpec::Phone.run_directory(device, "security", [])
+    result = RubySpec::Phone.run_directory(device, "security")
 
     assert_equal 34, result.examples
     directory, seconds, arguments, environment = device.launches.first
     assert_equal ["security", 1800], [directory, seconds]
     assert_equal "-C\n/app/files/spec/ruby\n../mspec/bin/mspec-run\n-B\ndefault.mspec\n-f\nyaml\n-o\n" \
-      "/app/files/security.yml\nsecurity\n-B\n/app/files/ios.mspec\n--timeout\n300\n", arguments
+      "/app/files/security.yml\nsecurity\n-B\n/app/files/ios.mspec\n-B\n../phone.mspec\n--timeout\n300\n", arguments
     assert_equal "RUBY_EXE=/app/ruby/bin/ruby\nRUBY_FLAGS=\nSPEC_TEMP_DIR=/tmp/rs/security\n", environment
   end
 
@@ -126,7 +122,7 @@ class RubySpecPhoneTest < Minitest::Test
   def test_a_launch_with_no_results_says_how_the_app_ended_and_what_it_wrote
     device = Device.new(statuses: { "core" => 2 }, output: "Example took longer than the configured timeout of 300.0s:\nIO.select waits\n")
 
-    result = RubySpec::Phone.run_directory(device, "core", [])
+    result = RubySpec::Phone.run_directory(device, "core")
 
     assert_equal ["core: MSpec's run"], result.failed
     assert_equal "MSpec wrote no results for core; the app's Ruby exited with 2, and its output ended:\n" \
@@ -138,7 +134,7 @@ class RubySpecPhoneTest < Minitest::Test
   def test_a_launch_that_ended_without_a_status_gives_the_systems_log_of_the_crash
     device = Device.new(statuses: { "core" => nil }, log: "The system logged:\nF libc    : fdsan: failed to exchange ownership of file descriptor\n")
 
-    result = RubySpec::Phone.run_directory(device, "core", [])
+    result = RubySpec::Phone.run_directory(device, "core")
 
     assert_equal "MSpec wrote no results for core; the app ended without an exit status, or didn't finish within 1800 seconds, " \
       "and its output ended:\n(nothing)\nThe system logged:\nF libc    : fdsan: failed to exchange ownership of file descriptor\n",
@@ -148,19 +144,10 @@ class RubySpecPhoneTest < Minitest::Test
   def test_every_directory_runs_in_a_launch_of_its_own
     device = Device.new(results: RubySpec::DIRECTORIES.to_h { |directory| [directory, NOTHING_FAILED] })
 
-    results = RubySpec::Phone.run(device, [])
+    results = RubySpec::Phone.run(device)
 
     assert_equal RubySpec::DIRECTORIES, results.map(&:directory)
     assert_equal RubySpec::DIRECTORIES, device.launches.map(&:first)
-  end
-
-  def test_the_report_says_what_the_phone_leaves_out_and_why
-    out = StringIO.new
-
-    RubySpec::Phone.report_left_out("ios", [IOS], out:)
-
-    assert_equal "left out on ios: command_line, core/process/spawn_spec.rb, Process.kill signals the process group\n" \
-      "  since iOS lets no app start a program\n", out.string
   end
 
   # The check unpacks the phone's ruby the build left and ruby/spec from
@@ -222,6 +209,48 @@ class RubySpecPhoneTest < Minitest::Test
       "Integer::GMP_VERSION is none, not GMP 1.2.3\n", error.message
   end
 
+  # ruby/spec's examples that each process has hashes of its own start a
+  # second Ruby, which no app on an iPhone can do, so the check launches
+  # the app twice instead.
+  def test_an_ios_app_has_other_hashes_at_each_launch
+    device = Device.new
+    out = StringIO.new
+
+    RubySpec::Phone.check_hashes(device, out:)
+
+    assert_equal [[:hashes]] * 2, device.launches
+    assert_equal RubySpec::Phone::HASHES_SCRIPT, device.files.fetch("hashes.rb")
+    assert_equal "ios: 2 objects have other hashes in a second launch\n", out.string
+  end
+
+  # An app on Android can start a second Ruby, so ruby/spec's own
+  # examples run there.
+  def test_the_android_check_leaves_the_hashes_to_ruby_spec
+    device = Device.new(results: RubySpec::DIRECTORIES.to_h { |directory| [directory, NOTHING_FAILED] }, name: "android API 34")
+
+    status, = check("android", device)
+
+    assert_equal 0, status
+    refute_includes device.launches, [:hashes]
+  end
+
+  def test_a_hash_that_two_launches_share_fails_the_check
+    device = Device.new(hashes: ["String:1 Symbol:2\n", "String:3 Symbol:2\n"])
+
+    error = assert_raises(RubySpec::Error) { RubySpec::Phone.check_hashes(device, out: StringIO.new) }
+
+    assert_equal "ios's Ruby gives the same hash in two launches: Symbol:2", error.message
+  end
+
+  # What the app runs prints the hash of each of the ten objects, which
+  # differs from one Ruby to the next.
+  def test_the_script_prints_ten_hashes_that_differ_between_two_rubies
+    first, second = Array.new(2) { IO.popen([RbConfig.ruby, "-e", RubySpec::Phone::HASHES_SCRIPT], &:read).split }
+
+    assert_equal %w[Object Integer Integer Float Rational Complex String Symbol Array Hash], first.map { |each| each[/\A\w+/] }
+    assert_empty first & second
+  end
+
   # Ruby's tarball, opens the device on them, and reports as the
   # desktops' check does; the device is closed however the run ends.
   def test_the_check_runs_the_phones_ruby_on_its_device_and_reports
@@ -250,10 +279,10 @@ class RubySpecPhoneTest < Minitest::Test
       assert_equal [File.join(root, "work", "ruby", "ruby-ios"), version[/\A\d+\.\d+\.\d+/]], [ruby, opened_version]
       assert File.file?(File.join(specs, "mspec", "bin", "mspec-run"))
       assert device.closed
-      assert_equal [:ca_order, :ca_order, :ca_order, :integers], device.launches.first(4).map(&:first)
+      assert_equal [:ca_order, :ca_order, :ca_order, :integers, :hashes, :hashes], device.launches.first(6).map(&:first)
       assert_equal "none", device.launches[3].last
       assert_match(/\AGMP \d/, opt_in.launches[3].last)
-      assert_includes out.string, "left out on ios: core/process/daemon_spec.rb"
+      assert File.file?(File.join(specs, "phone.mspec"))
       assert_includes out.string, "ruby/spec on the ios ruby:\n  command_line: 13 files"
     end
   end

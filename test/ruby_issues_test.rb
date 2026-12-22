@@ -209,7 +209,7 @@ class RubyIssuesTest < Minitest::Test
     assert_empty none.changes
   end
 
-  OUTDATED = "listed in tasks/ruby_spec/failing as failing on ios, and didn't fail, or ruby/spec no longer has it: core: Dir.home works"
+  OUTDATED = "listed in tasks/ruby_spec/failing for ios, and passed, or ruby/spec no longer has it: core: Dir.home works"
 
   def test_the_examples_a_list_has_out_of_date_keep_an_issue_of_their_own
     repository = Repository.new([{ "number" => 9, "title" => RubyIssues::TO_MAP.title, "body" => "" }])

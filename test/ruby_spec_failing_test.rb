@@ -11,9 +11,11 @@ class RubySpecFailingTest < Minitest::Test
   # An example's reason says what it does that fails, and then the fact
   # of the platform that makes it fail.
   def test_an_example_is_listed_with_its_reason_and_the_fact_it_rests_on
-    reason = RubySpec::Failing.on("android").fetch("core: Dir.scan handles character devices")
+    entry = RubySpec::Failing.on("android").fetch("core: Dir.scan handles character devices")
 
-    assert_match(/\ALists .+\. Android refuses .+\.\z/, reason)
+    assert_match(/\ALists .+\. Android refuses .+\.\z/, entry.reason)
+    refute entry.varies
+    assert RubySpec::Failing.on("ios").fetch("core: Process.groups gets an Array of the gids of groups in the supplemental group access list").varies
   end
 
   def test_a_platform_with_no_list_may_fail_nothing
@@ -36,8 +38,10 @@ class RubySpecFailingTest < Minitest::Test
   def test_every_fact_has_evidence_and_every_example_a_sentence_of_its_own
     LISTS.each_key do |platform|
       RubySpec::Failing.facts(platform).each do |fact|
-        assert_equal %w[because evidence examples], fact.keys, platform
+        assert_equal %w[because evidence examples], fact.keys - %w[varies], platform
         assert_match(/\A[A-Za-z].+\.\z/, fact.fetch("because"))
+        assert_equal true, fact.fetch("varies", true)
+        refute_empty fact.fetch("evidence")
         fact.fetch("evidence").each { |url| assert_match %r{\Ahttps://\S+\z}, url }
         fact.fetch("examples").each { |example, reason| assert_match(/\A[A-Z].+\.\z/, reason, example) }
       end

@@ -163,9 +163,9 @@ class RubyIssues
 
   # The issue of the examples of ruby/spec that a list has out of date.
   LISTS = Kept.new(
-    title: "Update the lists of ruby/spec examples that a ruby may fail",
+    title: "Update the lists of ruby/spec examples that a ruby may fail or skip",
     intro: <<~MARKDOWN,
-      The checks of the rubies found the lists in outfit-rb/build-tools' `tasks/ruby_spec/failing/` out of date with the ruby/spec of the Ruby they are built from. The rubies passed, since a list out of date is no fault of theirs. Take each of these examples off its list, or correct its name there:
+      The checks of the rubies found the lists in outfit-rb/build-tools' `tasks/ruby_spec/failing/` out of date with the ruby/spec of the Ruby they are built from. The rubies passed, since a list out of date is no fault of theirs. Give each of these examples that was skipped a reason in its platform's list, and take each that passed off its list, or correct its name there:
 
     MARKDOWN
     footer: "outfit-rb/build-tools' `ruby-issues.yml` keeps this list as each run's checks find it, and closes this issue once a release's checks find none.",

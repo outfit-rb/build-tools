@@ -74,7 +74,10 @@ class RubySpecTest < Minitest::Test
     assert_raises(RubySpec::Error) { RubySpec::Result.parse("core", "--- {}\n") }
   end
 
-  LISTED = { "core: File.lchmod changes the mode" => "musl has no lchmod", "core: Dir.home works" => "no home" }.freeze
+  # The entry of an example that +varies+ or fails in every run.
+  def self.entry(reason, varies: false) = RubySpec::Failing::Entry.new(reason:, varies:)
+
+  LISTED = { "core: File.lchmod changes the mode" => entry("musl has no lchmod"), "core: Dir.home works" => entry("no home") }.freeze
 
   # Every failure needs a reason in the platform's list, and an example
   # the list holds that didn't fail makes the list out of date.
@@ -82,7 +85,7 @@ class RubySpecTest < Minitest::Test
     judged = RubySpec.judge([RubySpec::Result.parse("core", YAML_RESULTS)], LISTED)
 
     assert_equal ["core: Process.kill signals the process group if the PID is zero"], judged.unexplained
-    assert_equal ["core: Dir.home works"], judged.unfailed
+    assert_equal ["core: Dir.home works"], judged.passing
   end
 
   # A directory that left no results ran none of its examples to the end,
@@ -91,7 +94,7 @@ class RubySpecTest < Minitest::Test
     judged = RubySpec.judge([RubySpec::Result.unreadable("core", RubySpec::Error.new("MSpec wrote no results for core"))], LISTED)
 
     assert_equal ["core: MSpec's run"], judged.unexplained
-    assert_empty judged.unfailed
+    assert_empty judged.passing
   end
 
   def test_the_report_gives_each_directorys_counts_and_each_problem
@@ -103,7 +106,7 @@ class RubySpecTest < Minitest::Test
     assert_equal <<~TEXT, out.string
       ruby/spec on the x86_64-linux ruby:
         core: 2159 files, 23933 examples, 2 failures, 1 errors
-      ::warning::listed in tasks/ruby_spec/failing as failing on x86_64-linux, and didn't fail, or ruby/spec no longer has it: core: Dir.home works
+      ::warning::listed in tasks/ruby_spec/failing for x86_64-linux, and passed, or ruby/spec no longer has it: core: Dir.home works
       ::error::failed on x86_64-linux, with no reason in tasks/ruby_spec/failing: core: Process.kill signals the process group if the PID is zero
           Process.kill signals the process group if the PID is zero FAILED
           Expected exit status is 0 but actual is 1
@@ -124,9 +127,9 @@ class RubySpecTest < Minitest::Test
     out = StringIO.new
 
     record = File.join(@folder, "lists", "ios.txt")
-    found = "listed in tasks/ruby_spec/failing as failing on ios, and didn't fail, or ruby/spec no longer has it: core: Dir.home works\n"
+    found = "listed in tasks/ruby_spec/failing for ios, and passed, or ruby/spec no longer has it: core: Dir.home works\n"
 
-    2.times { assert_equal 0, RubySpec.report("ios", [nothing_failed], { "core: Dir.home works" => "no home" }, record:, out:) }
+    2.times { assert_equal 0, RubySpec.report("ios", [nothing_failed], { "core: Dir.home works" => entry("no home") }, record:, out:) }
 
     assert_includes out.string, "::warning::#{found}"
     assert_equal found * 2, File.read(record), "the check of each device adds to the record"
@@ -144,6 +147,56 @@ class RubySpecTest < Minitest::Test
     TEXT
   end
 
+  # What a phone's MSpec writes for an example that skips itself
+  # (phone.mspec), one that skips and fails too, and one that skips as a
+  # list says it does.
+  SKIPS = <<~YAML
+    ---
+    exceptions:
+    - "The -n command line option runs the code ERROR\\nSkippedSpecError: iOS lets no app start a program: ruby -n\\n/spec/command_line/dash_n_spec.rb:9"
+    - "Process.kill signals ERROR\\nSkippedSpecError: iOS lets no app start a program: ruby kill.rb\\n/spec/kill_spec.rb:9"
+    - "An exception occurred during: after :each\\nProcess.kill signals ERROR\\nNoMethodError: undefined method 'cleanup' for nil\\n/spec/kill_spec.rb:9"
+    - "IO#tty? returns true ERROR\\nSkippedSpecError: no terminal\\n/spec/tty_spec.rb:9"
+    files: 13
+    examples: 34
+    failures: 0
+    errors: 4
+  YAML
+
+  def test_an_example_that_only_skipped_itself_is_no_failure_and_no_error
+    result = RubySpec::Result.parse("core", SKIPS)
+
+    assert_equal ["core: Process.kill signals"], result.failed
+    assert_equal ["core: IO#tty? returns true", "core: The -n command line option runs the code"], result.skipped
+    assert_equal 1, result.errors
+  end
+
+  # A new Ruby can bring an example that starts a Ruby of its own, which
+  # no app on an iPhone can do. The ruby has no fault, so its release
+  # doesn't wait for a person to list the example.
+  def test_a_skipped_example_that_isnt_listed_is_recorded_and_doesnt_fail_the_check
+    record = File.join(@folder, "lists", "ios.txt")
+    out = StringIO.new
+
+    status = RubySpec.report("ios", [RubySpec::Result.parse("core", SKIPS)],
+      { "core: Process.kill signals" => entry("a"), "core: IO#tty? returns true" => entry("b") }, record:, out:)
+
+    assert_equal 0, status
+    assert_includes out.string, "  core: 13 files, 34 examples, 0 failures, 1 errors, 2 skipped\n"
+    assert_equal "skipped on ios, with no reason in tasks/ruby_spec/failing: core: The -n command line option runs the code " \
+      "(iOS lets no app start a program: ruby -n)\n", File.read(record)
+  end
+
+  # An example that fails on some computers only is right to be listed
+  # where it passes too.
+  def test_a_listed_example_that_varies_may_pass
+    varying = { "core: Process.groups gets the groups" => entry("on some Macs", varies: true) }
+
+    assert_empty RubySpec.judge([RubySpec::Result.parse("core", SKIPS)], varying).passing
+  end
+
+  def entry(...) = self.class.entry(...)
+
   # A record left by an earlier check would tell of a list since put right.
   def test_a_check_starts_with_no_record_of_an_earlier_one
     record = RubySpec.record("ios", @folder)
@@ -157,7 +210,7 @@ class RubySpecTest < Minitest::Test
 
   def test_a_report_with_every_failure_explained_passes
     status = RubySpec.report("x86_64-linux", [RubySpec::Result.parse("core", YAML_RESULTS)],
-      { "core: File.lchmod changes the mode" => "a", "core: Process.kill signals the process group if the PID is zero" => "b" }, record: File.join(@folder, "none"), out: StringIO.new)
+      { "core: File.lchmod changes the mode" => entry("a"), "core: Process.kill signals the process group if the PID is zero" => entry("b") }, record: File.join(@folder, "none"), out: StringIO.new)
 
     assert_equal 0, status
   end
@@ -262,9 +315,9 @@ class RubySpecTest < Minitest::Test
   def test_every_listed_failure_has_a_reason
     RubySpec::FAILING.each do |platform, failing|
       assert_includes [*Outfit::Platform.names, *RubySpec::Phone::PLATFORMS], platform
-      failing.each do |example, reason|
+      failing.each do |example, entry|
         assert_includes RubySpec::DIRECTORIES, example[/\A\w+(?=: )/], example
-        refute_empty reason.to_s.strip, example
+        refute_empty entry.reason.strip, example
       end
     end
   end

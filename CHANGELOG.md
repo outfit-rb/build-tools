@@ -21,6 +21,17 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Added
+
+- `ruby-issues.yml`'s issue of the lists in `tasks/ruby_spec/failing/` holds each example of ruby/spec that a phone's ruby skipped and no list gives a reason for, too.
+- The iOS and Android checks of `rubies.yml` count the examples of ruby/spec that skip themselves, and `tasks/ruby_spec/failing/` gives each of them a reason of its own, with its evidence: 565 on iOS, most of which start a second Ruby, which no app on an iPhone can do, and 8 on Android. Before, no list named them.
+- The iOS check fails a ruby whose hashes are the same in two launches of its app, which ruby/spec's own examples of CVE-2011-4815 can't check there, since they start a second Ruby.
+
+### Changed
+
+- The iOS check runs the six spec files it left out: those of `Process.daemon`, `Etc.getgrgid`, `Etc.getpwuid`, `Etc::Group`, `Etc::Passwd`, and `IO#expect`.
+- In the iOS check, no example can start a program of the Mac's, as no app on an iPhone can. Examples of backticks and `IO.popen` that passed by the Mac's shell count as skipped, and are listed.
+
 ## [0.22.4] - 2026-12-22
 
 ### Added
