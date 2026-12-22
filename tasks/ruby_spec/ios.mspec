@@ -37,8 +37,12 @@ end
 # included (simulator_device.c), and knows whether the example that runs
 # had a program refused.
 class Programs
+  # MSpec calls this before each spec file, and #after after each example.
+  # The status an earlier example left says nothing of what runs next,
+  # outside any example.
   def load
     ENV["SPEC_PROGRAMS"] = "start"
+    @status = Process.last_status
   end
 
   def before(_state)

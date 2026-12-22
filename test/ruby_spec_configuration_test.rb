@@ -117,6 +117,14 @@ class RubySpecConfigurationTest < Minitest::Test
     assert_equal "SpecExpectationNotMetError: unmet\n", reported(failure, example: "$status = Status.new(4242)")
   end
 
+  # MSpec runs an after :all, and loads the next spec file, outside any
+  # example.
+  def test_a_failure_after_an_example_fails_though_that_example_spawned
+    failure = "SpecExpectationNotMetError.new('unmet')"
+
+    assert_equal "SpecExpectationNotMetError: unmet\n", reported(failure, example: "refused_spawn\nhooks.call(:after, nil)")
+  end
+
   # Each example that calls MSpec's ruby_exe skips itself, and says what it
   # would have started, for whoever lists it.
   def test_an_example_that_starts_a_ruby_skips_itself_on_ios_and_says_which
