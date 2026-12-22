@@ -46,11 +46,8 @@ end
 
 # Lets a spec file start a program of the Mac's outside its examples, as
 # the file loads and in before :all, and none inside one, its before :each
-# included (simulator_device.c). An example whose program was refused and
-# that then fails is a skipped one: what it would have found the program
-# do says nothing of the ruby, and a new Ruby's example that starts a
-# program mustn't hold that Ruby's release. One that passes without its
-# program passes.
+# included (simulator_device.c), and knows whether the example that runs
+# had a program refused.
 class Programs
   def load
     ENV["SPEC_PROGRAMS"] = "start"
@@ -58,20 +55,43 @@ class Programs
 
   def before(_state)
     ENV.delete("SPEC_PROGRAMS")
+    @status = Process.last_status
   end
 
   def after(_state)
     load
   end
-end
-Programs.new.then { |programs| %i[load before after].each { |action| MSpec.register action, programs } }
 
+  # simulator_device.c says when it refused a program. Ruby's spawn and
+  # system reach none of its calls: the iOS ruby, built without fork, fails
+  # them itself (outfit-rb/patches' process-spawn-without-system), and
+  # leaves a status with the pid -1, which no program that started has.
+  def refused?
+    status = Process.last_status
+    ENV["SPEC_PROGRAMS"] == "refused" || (status&.pid == -1 && !status.equal?(@status))
+  end
+end
+PROGRAMS = Programs.new
+%i[load before after].each { |action| MSpec.register action, PROGRAMS }
+
+# An example whose program was refused, and that then fails for want of
+# it, is a skipped one: what it would have found the program do says
+# nothing of the ruby, and a new Ruby's example that starts a program
+# mustn't hold that Ruby's release. One that passes without its program
+# passes. A program that never ran leaves an expectation unmet, or none
+# reached, or a call that the system refuses or that finds no program at
+# the other end. Any other exception is a failure, as it is elsewhere.
 module RefusedProgramSkips
   def actions(action, *arguments)
-    return super unless action == :exception && ENV["SPEC_PROGRAMS"] == "refused"
+    return super unless action == :exception && PROGRAMS.refused?
 
-    skip = SkippedSpecError.new("iOS lets no app start a program, and without it: #{arguments.first.message.lines(chomp: true).join(' ')}")
-    super(:exception, ExceptionState.new(current&.state, nil, skip))
+    case arguments.first.exception
+    when SpecExpectationNotMetError, SpecExpectationNotFoundError, SystemCallError, IOError
+      skip = SkippedSpecError.new("iOS lets no app start a program, and without it: #{arguments.first.message.lines(chomp: true).join(' ')}")
+      super(:exception, ExceptionState.new(current&.state, nil, skip))
+    else
+      super
+    end
   end
 end
 MSpec.singleton_class.prepend(RefusedProgramSkips)

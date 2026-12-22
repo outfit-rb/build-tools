@@ -6,6 +6,8 @@
 # lib/mspec/runner/mspec.rb and lib/mspec/helpers/ruby_exe.rb in Ruby's
 # source).
 class SkippedSpecError < StandardError; end
+class SpecExpectationNotMetError < StandardError; end
+class SpecExpectationNotFoundError < StandardError; end
 
 # The command MSpec's own gives, with the program's name alone.
 def ruby_cmd(code, options) = ["ruby", options[:options], ("-e #{code.inspect}" if code), options[:args]].compact.join(" ")

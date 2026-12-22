@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Fixed
+
+- The iOS check of `rubies.yml` no longer holds a release for a new example of ruby/spec that fails because iOS refuses the program it starts with `Process.spawn`, `Kernel#system`, or `exec`. It counts as skipped, as one that starts it with backticks does, and `ruby-issues.yml` keeps it in the lists' issue. An example that raises anything but an unmet expectation, a `SystemCallError`, or an `IOError` still fails the check, whether or not it started a program.
+
 ## [0.22.10] - 2026-12-22
 
 ### Added

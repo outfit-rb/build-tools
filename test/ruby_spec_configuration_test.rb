@@ -57,19 +57,64 @@ class RubySpecConfigurationTest < Minitest::Test
     assert_equal "starting: Etc.getgrgid raises\n", err
   end
 
-  # simulator_device.c says when it refused a program.
-  def test_an_example_that_fails_once_its_program_was_refused_is_a_skipped_one
-    out, = configured("ios.mspec", <<~'RUBY', before: WITHOUT_FORK)
-      failed = ExceptionState.new(nil, nil, RuntimeError.new("Expected \"\" ==\n\"foo\""))
-      MSpec.actions(:exception, failed)
-      ENV["SPEC_PROGRAMS"] = "refused"
-      MSpec.actions(:exception, failed)
-      MSpec.actions(:leave)
-      MSpec.reported.each { |action, state| puts "#{action} #{state && "#{state.exception.class}: #{state.exception.message}"}" }
+  # Runs, under ios.mspec, the hooks MSpec runs before and after an
+  # example around +example+, then reports +failure+, an exception, as
+  # that example's, and returns what was reported of it.
+  private def reported(failure, example:, before: "")
+    out, err, passed = configured("ios.mspec", <<~RUBY, before: "#{WITHOUT_FORK}\n#{LAST_STATUS}\n#{before}")
+      hooks = ->(action, *arguments) { MSpec.registered.each { |registered, object| object.public_send(action, *arguments) if registered == action } }
+      hooks.call(:load)
+      hooks.call(:before, Struct.new(:description).new("an example"))
+      #{example}
+      MSpec.actions(:exception, ExceptionState.new(nil, nil, #{failure}))
+      MSpec.reported.each { |_, state| puts "\#{state.exception.class}: \#{state.exception.message}" }
     RUBY
+    assert passed, err
+    out
+  end
 
-    assert_equal "exception RuntimeError: Expected \"\" ==\n\"foo\"\n" \
-      "exception SkippedSpecError: iOS lets no app start a program, and without it: Expected \"\" == \"foo\"\nleave \n", out
+  # Process.last_status, which a test sets to what a spawn that Ruby
+  # failed itself leaves, or to what a program that ran leaves.
+  LAST_STATUS = <<~RUBY
+    Status = Struct.new(:pid)
+    def Process.last_status = $status
+    def refused_spawn = $status = Status.new(-1)
+  RUBY
+
+  # simulator_device.c sets this when it refuses a program, and Ruby's
+  # spawn and system, which reach none of its calls, leave a status with
+  # the pid -1.
+  REFUSALS = { "by simulator_device.c" => 'ENV["SPEC_PROGRAMS"] = "refused"', "by Ruby" => "refused_spawn" }.freeze
+
+  def test_an_example_that_fails_for_want_of_its_refused_program_is_a_skipped_one
+    failures = [
+      'SpecExpectationNotMetError.new("Expected nil ==\ntrue")',
+      "SpecExpectationNotFoundError.new('no expectation')",
+      "Errno::EPERM.new('echo')",
+      "IOError.new('closed stream')",
+    ]
+
+    REFUSALS.each do |refusal, program|
+      failures.each do |failure|
+        assert_match(/\ASkippedSpecError: iOS lets no app start a program, and without it: /, reported(failure, example: program), "#{failure} #{refusal}")
+      end
+    end
+    assert_equal "SkippedSpecError: iOS lets no app start a program, and without it: Expected nil == true\n",
+      reported('SpecExpectationNotMetError.new("Expected nil ==\ntrue")', example: "refused_spawn")
+  end
+
+  def test_an_example_that_fails_for_another_reason_after_its_program_was_refused_still_fails
+    REFUSALS.each do |refusal, program|
+      assert_equal "TypeError: no implicit conversion\n", reported("TypeError.new('no implicit conversion')", example: program), refusal
+    end
+  end
+
+  def test_an_example_that_starts_no_program_fails_whatever_an_earlier_one_started
+    earlier = "refused_spawn\nENV['SPEC_PROGRAMS'] = 'refused'"
+    failure = "SpecExpectationNotMetError.new('unmet')"
+
+    assert_equal "SpecExpectationNotMetError: unmet\n", reported(failure, example: "", before: earlier)
+    assert_equal "SpecExpectationNotMetError: unmet\n", reported(failure, example: "$status = Status.new(4242)")
   end
 
   # Each example that calls MSpec's ruby_exe skips itself, and says what it

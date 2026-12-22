@@ -21,6 +21,16 @@
  * popen returns a stream with nothing in it, and pclose exit status 127
  * (Libc's gen/FreeBSD/popen.c).
  *
+ * execve and the calls that end in it return EPERM to such an app too,
+ * where the Simulator would replace the app with the Mac's program, which
+ * ends the launch. Ruby's exec makes them, so this library refuses them
+ * whatever SPEC_PROGRAMS says, since a program that takes the app's place
+ * sets nothing up.
+ *
+ * Ruby's spawn and system call none of these: the iOS ruby, built without
+ * fork, fails them itself (outfit-rb/patches'
+ * process-spawn-without-system), and ios.mspec sees that in $?.
+ *
  * A spec file may still start a program of the Mac's while it sets up,
  * before its examples or between them, when ios.mspec sets SPEC_PROGRAMS
  * to "start": some ask id for the process's group as they load, and run
@@ -144,6 +154,14 @@ getgroups_of_app(int size, gid_t groups[])
 /* The Mac's programs, found by name, with none of the variables the Simulator gives an app. */
 static char *const setup_environment[] = {(char *)"PATH=/usr/bin:/bin", NULL};
 
+/* Says that a program was refused, and returns the error each call that starts one gives. */
+static int
+refuse(void)
+{
+    setenv("SPEC_PROGRAMS", "refused", 1);
+    return EPERM;
+}
+
 static int
 posix_spawn_of_app(pid_t *pid, const char *path, const posix_spawn_file_actions_t *actions, const posix_spawnattr_t *attributes,
     char *const argv[], char *const envp[])
@@ -151,13 +169,54 @@ posix_spawn_of_app(pid_t *pid, const char *path, const posix_spawn_file_actions_
     const char *programs = getenv("SPEC_PROGRAMS");
 
     (void)envp;
-    if (!programs || strcmp(programs, "start") != 0) {
-        setenv("SPEC_PROGRAMS", "refused", 1);
-        return EPERM;
-    }
+    if (!programs || strcmp(programs, "start") != 0) return refuse();
     return posix_spawn(pid, path, actions, attributes, argv, setup_environment);
 }
 
+static int
+refuse_exec(void)
+{
+    errno = refuse();
+    return -1;
+}
+
+static int
+execve_of_app(const char *path, char *const argv[], char *const envp[])
+{
+    (void)path;
+    (void)argv;
+    (void)envp;
+    return refuse_exec();
+}
+
+static int
+execv_of_app(const char *path, char *const argv[])
+{
+    (void)path;
+    (void)argv;
+    return refuse_exec();
+}
+
+static int
+execl_of_app(const char *path, const char *first, ...)
+{
+    (void)path;
+    (void)first;
+    return refuse_exec();
+}
+
+static int
+execle_of_app(const char *path, const char *first, ...)
+{
+    (void)path;
+    (void)first;
+    return refuse_exec();
+}
+
+INTERPOSE(execve_of_app, execve);
+INTERPOSE(execv_of_app, execv);
+INTERPOSE(execl_of_app, execl);
+INTERPOSE(execle_of_app, execle);
 INTERPOSE(getpwuid_of_app, getpwuid);
 INTERPOSE(getpwnam_of_app, getpwnam);
 INTERPOSE(getpwuid_r_of_app, getpwuid_r);
