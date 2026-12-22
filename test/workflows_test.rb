@@ -162,6 +162,14 @@ class WorkflowsTest < Minitest::Test
     assert_equal ["v1.0.0"], self.class.triggers(self.class.load("ci.yml")).dig("push", "tags")
   end
 
+  # Two events can start ruby-watch.yml at once, and each of the two runs
+  # would find no run of the pin watch, and start one.
+  def test_ruby_watch_yml_runs_one_watch_at_a_time
+    concurrency = self.class.load("ruby-watch.yml").dig("jobs", "watch", "concurrency")
+
+    assert_equal({ "group" => "outfit-ruby-watch-${{ inputs.pin-watch }}", "cancel-in-progress" => false }, concurrency)
+  end
+
   def test_the_build_cop_follows_both_workflows_of_a_push
     build_cop = self.class.load("build-cop.yml")
     names = %w[ci.yml fast.yml].map { |name| self.class.load(name).fetch("name") }

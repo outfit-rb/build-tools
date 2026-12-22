@@ -4,7 +4,10 @@
 # repository that calls pins.yml calls this as often as it wants a
 # release noticed, at the commit of this repository it pins. The job
 # installs one tool and asks Ruby's index, and GitHub only when the pin
-# is behind.
+# is behind. A repository that gives pins.yml snapshot doesn't call this:
+# its pin watch leaves Ruby's pin, so each run here would start another.
+# Runs that call this wait for one another, and GitHub cancels one that
+# waits when a newer one arrives.
 #
 # The run fails, and GitHub tells the account that owns the caller's
 # schedule, when Ruby's releases or the pin watch's runs could not be
@@ -40,6 +43,11 @@ jobs:
     name: Start the pin watch for a newer Ruby
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    # Two events can start the caller at once, and each run would find no
+    # run of the pin watch, and start one.
+    concurrency:
+      group: outfit-ruby-watch-${{ inputs.pin-watch }}
+      cancel-in-progress: false
     permissions:
       # Reading the calling repository.
       contents: read
