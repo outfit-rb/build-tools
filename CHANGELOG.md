@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Added
+
+- `docs.yml` fills each region of a Markdown page between `<!-- ruby-spec-examples: NAME -->` and `<!-- /ruby-spec-examples: NAME -->` with the examples of ruby/spec in `tasks/ruby_spec/failing/NAME.yml` of the outfit-rb/build-tools that built the newest release, with their reasons and evidence. A release built with a version that has no such lists leaves the regions as they are.
+
 ## [0.22.6] - 2026-12-22
 
 ### Fixed

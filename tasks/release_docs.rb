@@ -4,6 +4,7 @@ require "rubygems/package"
 require "zlib"
 require_relative "download_cache"
 require_relative "github_api"
+require_relative "release_docs/examples"
 require_relative "release_name"
 
 # Keeps Markdown docs showing the newest releases of two repositories
@@ -27,6 +28,10 @@ require_relative "release_name"
 # holds stays as it is, and none of its rubies is downloaded, so a run
 # between releases downloads nothing.
 #
+# It also fills each region of the docs that lists the examples of
+# ruby/spec that the releases repository's rubies may fail or skip
+# (Examples).
+#
 #   ruby -r ./tasks/release_docs -e 'exit ReleaseDocs.main(ARGV)' -- --message FILE RELEASES MASTER FOLDER... < TOKEN
 class ReleaseDocs
   # No recent release could stand for a repository, or a ruby lacked a
@@ -43,6 +48,10 @@ class ReleaseDocs
   # The platform whose ruby gives the facts every ruby of a release
   # shares: its description, its ABI, and its OpenSSL.
   SHARED = "x86_64-linux"
+
+  # The repository whose lists the docs' regions of examples are filled
+  # from.
+  TOOLS = "outfit-rb/build-tools"
 
   # The word of every ruby in file names, default and opt-in.
   WORDS = ReleaseName::PLATFORMS.values.flat_map { |word| [word + ReleaseName::OPT_IN, word] }.sort_by { -it.size }.join("|")
@@ -119,40 +128,65 @@ class ReleaseDocs
     def archive(word) = assets.fetch(file(word, ".tar.gz"))
   end
 
-  def initialize(releases:, master:, cache:, out:)
+  # +tools+ is the Repository that the docs' regions of examples take
+  # their lists from.
+  def initialize(releases:, master:, tools:, cache:, out:)
     @repositories = { releases:, master: }
+    @tools = tools
     @cache = cache
     @out = out
   end
 
   # Rewrites each file of +paths+ to show the newest releases, and
-  # returns a line for each repository whose newest release's tag the
-  # docs' URLs didn't all hold, such as "outfit-rb/builds v0.3.0, Ruby
-  # 4.1.0". Raises
-  # Error when no recent release of a repository holds every file the
-  # docs name of it.
+  # returns a line for each repository whose release a file now shows and
+  # didn't before, such as "outfit-rb/builds v0.3.0, Ruby
+  # 4.1.0". Raises Error when no recent release of a repository holds
+  # every file the docs name of it.
   def update(paths)
     pages = paths.to_h { |path| [path, File.read(path)] }
     needs = Needs.new(names)
-    pages.each_value { |text| Rules.apply(text, needs) }
-    shown = @repositories.each_key.filter_map { |kind| show(kind, needs) }.to_h
-    facts = Facts.new(shown, names)
-    pages.each do |path, text|
-      rewritten = Rules.apply(text, facts)
+    pages.each_value { |text| Rules.apply(Examples.outside(text), needs) }
+    listing = pages.each_value.any? { |text| !Examples.regions(text).empty? }
+    found = found(needs, listing:)
+    shown = found.filter_map { |kind, release| show(kind, release, needs) }.to_h
+    changed = shown.keys
+    changed |= [:releases] if rewrite(pages, Facts.new(shown, names), examples(found, listing:))
+    found.keys.intersection(changed).map { |kind| "#{@repositories.fetch(kind).name} #{found[kind].tag}, Ruby #{found[kind].version}" }
+  end
+
+  # The newest release of each repository that the docs show anything of,
+  # by kind, and of the releases repository when they are +listing+
+  # examples of ruby/spec.
+  private def found(needs, listing:)
+    kinds = @repositories.keys.select { |kind| needs.asked?(kind) || (listing && kind == :releases) }
+    kinds.to_h { |kind| [kind, newest(kind, (needs.files(kind) + needs.words(kind).map { |word| [word, ".tar.gz"] }).uniq)] }
+  end
+
+  # What fills the docs' regions of examples.
+  private def examples(found, listing:)
+    return Examples.new(nil) unless listing
+
+    Examples.read(releases: @repositories.fetch(:releases), tools: @tools, tag: found.fetch(:releases).tag, out: @out)
+  end
+
+  # Writes each page of +pages+ that +facts+ and +examples+ change, and
+  # returns whether a region of examples changed.
+  private def rewrite(pages, facts, examples)
+    pages.count do |path, text|
+      rewritten = examples.fill(Rules.apply(text, facts), original: text)
       File.write(path, rewritten) unless rewritten == text
-    end
-    shown.map { |kind, (release, _rubies)| "#{@repositories.fetch(kind).name} #{release.tag}, Ruby #{release.version}" }
+      Examples.regions(rewritten) != Examples.regions(text)
+    end.positive?
   end
 
   private def names = @repositories.transform_values(&:name)
 
-  # The pair of +kind+'s release the docs are to show and the rubies
-  # they show of it, by word; nil when they show nothing of the
-  # repository, or its newest release already.
-  private def show(kind, needs)
+  # The pair of +kind+ and the pair of +release+, the one the docs are to
+  # show, and the rubies they show of it, by word; nil when they show
+  # nothing of the repository, or its newest release already.
+  private def show(kind, release, needs)
     return unless needs.asked?(kind)
 
-    release = newest(kind, (needs.files(kind) + needs.words(kind).map { |word| [word, ".tar.gz"] }).uniq)
     tags = needs.tags(kind)
     return if !tags.empty? && tags.all?(release.tag)
 
@@ -311,8 +345,9 @@ class ReleaseDocs
     <<~MESSAGE
       docs: show the rubies of the newest releases
 
-      The docs' download links, file names, and example output show these
-      releases, the newest that hold every ruby the docs name:
+      The docs' download links, file names, example output, and lists of
+      ruby/spec examples show these releases, the newest that hold every
+      ruby the docs name:
 
       #{lines.map { |line| "- #{line}" }.join("\n")}
     MESSAGE
@@ -334,7 +369,7 @@ class ReleaseDocs
 
     token = stdin.read.strip
     api ||= -> (name) { GitHubAPI.new(repository: name, token: (token unless token.empty?)) }
-    repositories = { releases:, master: }.transform_values { |name| Repository.new(name:, github: api.call(name)) }
+    repositories = { releases:, master:, tools: TOOLS }.transform_values { |name| Repository.new(name:, github: api.call(name)) }
     shown = new(**repositories, cache:, out: err).update(folders.flat_map { |folder| Dir.glob("**/*.md", base: folder).sort.map { |path| File.join(folder, path) } })
     File.write(path, message(shown)) unless shown.empty?
     err.puts(shown.empty? ? "The docs show the newest releases already" : shown)

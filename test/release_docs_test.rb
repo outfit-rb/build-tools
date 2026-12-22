@@ -284,18 +284,19 @@ class ReleaseDocsTest < Minitest::Test
     message = File.join(@folder, "message.txt")
     err = StringIO.new
     asked = []
-    api = -> (name) { asked << name and { RELEASES => releases, MASTER => master }.fetch(name) }
+    api = -> (name) { asked << name and { RELEASES => releases, MASTER => master }.fetch(name, nil) }
 
     status = ReleaseDocs.main(["--message", message, RELEASES, MASTER, File.join(@folder, "docs"), File.join(@folder, "profile")], stdin: StringIO.new("token\n"), err:, cache: Cache.new(@archives), api:)
 
     assert_equal 0, status
-    assert_equal [RELEASES, MASTER], asked
+    assert_equal [RELEASES, MASTER, ReleaseDocs::TOOLS], asked
     assert_includes File.read(File.join(@folder, "docs/how-to/page.md")), "releases/download/v0.2.3/"
     assert_equal <<~MESSAGE, File.read(message)
       docs: show the rubies of the newest releases
 
-      The docs' download links, file names, and example output show these
-      releases, the newest that hold every ruby the docs name:
+      The docs' download links, file names, example output, and lists of
+      ruby/spec examples show these releases, the newest that hold every
+      ruby the docs name:
 
       - outfit-rb/builds v0.2.3, Ruby 5.0.0-preview2
     MESSAGE
@@ -340,7 +341,7 @@ class ReleaseDocsTest < Minitest::Test
   end
 
   private def docs(releases, master = Repository.new([]), cache: Cache.new(@archives))
-    ReleaseDocs.new(releases: ReleaseDocs::Repository.new(name: RELEASES, github: releases), master: ReleaseDocs::Repository.new(name: MASTER, github: master), cache:, out: StringIO.new)
+    ReleaseDocs.new(releases: ReleaseDocs::Repository.new(name: RELEASES, github: releases), master: ReleaseDocs::Repository.new(name: MASTER, github: master), tools: nil, cache:, out: StringIO.new)
   end
 
   private def page(name, text)
