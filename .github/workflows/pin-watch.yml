@@ -6,10 +6,10 @@
 # CI (each new download against its SHA-256, and inputs/licenses.yml's
 # entries for it), passes each commit through the gate a person's push
 # passes (bin/check, then bundle exec rake), pushes the commits to trunk,
-# and starts ci.yml on trunk, which builds the rubies. It waits on no other
-# run. A move whose revert names the red run holds that pin back from
-# that release in the next day's watch, with an issue that gives the red
-# run's log, until its upstream releases a newer one.
+# and starts fast.yml and ci.yml, which builds the rubies, on trunk. It
+# waits on no other run. A move whose revert names the red run holds that
+# pin back from that release in the next day's watch, with an issue that
+# gives the red run's log, until its upstream releases a newer one.
 #
 # The run fails, and GitHub tells the account that owns its schedule,
 # only when a person is needed: an upstream could not be read or listed
@@ -52,7 +52,7 @@ jobs:
       # One issue for each pin held back.
       issues: write
       # Reading the failed log of the run that a revert names, and
-      # starting CI on the moves.
+      # starting CI and the fast run on the moves.
       actions: write
     steps:
       # trunk with its whole history, which tasks/pin_hold.rb reads for
@@ -102,7 +102,7 @@ jobs:
       # Cutter's release starts CI on its record commit. When trunk's
       # tip is no longer the commit this run started from, it holds the
       # moves, even when the script failed after pushing some of them, or
-      # someone else's push, on which CI then runs twice.
+      # someone else's push, on which the two then run twice.
       - name: Start CI on the moves
         if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.push) }}
         env:
@@ -110,6 +110,7 @@ jobs:
         run: |
           git fetch --quiet origin trunk
           if [ "$(git rev-parse FETCH_HEAD)" != "$GITHUB_SHA" ]; then
+            gh workflow run fast.yml --repo "$GITHUB_REPOSITORY" --ref trunk
             gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref trunk
           fi
 

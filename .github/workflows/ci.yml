@@ -1,9 +1,9 @@
-# The pipeline, on every push to trunk: the gate, every platform's
-# rubies, and Cutter's release of the run's commit when every job passed
-# and CHANGELOG.md lists something new (setdef/Cutter's
-# docs/reference/release.md). A release is this repository's code: the
-# repositories that release rubies call its workflows at the commit of a
-# release, so it publishes no file.
+# The pipeline, on the pushes to trunk, in batches: the gate, every
+# platform's rubies, and Cutter's release of the run's commit when every
+# job passed and CHANGELOG.md lists something new (setdef/Cutter's
+# docs/reference/release.md). fast.yml judges each push alone. A release
+# is this repository's code: the repositories that release rubies call its
+# workflows at the commit of a release, so it publishes no file.
 #
 # The rubies are built, audited, and checked with ruby/spec by rubies.yml,
 # as a caller's CI calls it, from the pins in inputs/ and the patches
@@ -33,20 +33,19 @@ on:
     # of a release again. A person pushes v1.0.0, which Cutter never
     # picks, and its run releases it.
     tags: [v1.0.0]
-  # Cutter starts the run of its record commit this way, since a push
-  # made with a run's token starts no workflow.
+  # Cutter starts the run of its record commit this way, as the build cop
+  # and pin-watch.yml start theirs, since a push made with a run's token
+  # starts no workflow.
   workflow_dispatch:
 
 # A run in progress is never canceled, since Cutter releases only from a
-# run that finished; a newer push replaces a run still waiting. A rerun
-# of a run's failed jobs gets a group of its own, so that no push
-# replaces it while it waits: the build cop gives a run three attempts,
-# and a replaced one uses one up and runs nothing. A run started by
-# workflow_dispatch shares its branch's group, where Cutter's
-# docs/reference/build-cop.md gives it one of its own, since it builds
-# the branch's tip, as the push that may wait beside it does.
+# run that finished; a newer push replaces a run still waiting, so each
+# run tests the pushes made since the last one. A run started by
+# workflow_dispatch, and a rerun of a run's failed jobs, each get a group
+# of their own, so that neither waits for a push and no push replaces it
+# (setdef/Cutter's docs/reference/build-cop.md).
 concurrency:
-  group: ci-${{ github.ref }}${{ github.run_attempt != '1' && format('-{0}-{1}', github.run_id, github.run_attempt) || '' }}
+  group: ci-${{ github.ref }}${{ (github.event_name == 'workflow_dispatch' || github.run_attempt != '1') && format('-{0}-{1}', github.run_id, github.run_attempt) || '' }}
   cancel-in-progress: false
 
 permissions: {}
@@ -165,7 +164,7 @@ jobs:
       patches: patches
       proven: ${{ needs.proof.outputs.proven == 'true' }}
 
-  # Cutter's release workflow, which needs every other job: it releases
+  # Cutter's release workflow, which needs every job before it: it releases
   # nothing unless each passed. !cancelled() starts it after a job
   # failed, so that Cutter says why it holds the release, where GitHub
   # would skip it with no word. It names no artifact, though the rubies
@@ -193,3 +192,20 @@ jobs:
       app-environment: ${{ (github.ref == 'refs/heads/trunk' || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/tags/v')) && 'release' || '' }}
     secrets:
       app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+  # Cutter starts only this workflow on the record commit, and the build
+  # cop judges a red run of fast.yml alone only when the run before it is
+  # its parent's. It needs the release job, so it is no job of those
+  # Cutter's check reads.
+  record:
+    name: Start the fast run of the record commit
+    needs: release
+    if: ${{ needs.release.outputs.record == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run fast.yml --repo "$GITHUB_REPOSITORY" --ref trunk

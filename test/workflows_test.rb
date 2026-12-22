@@ -3,10 +3,12 @@
 require "yaml"
 require_relative "test_helper"
 
-# The workflows that run this repository's code. tasks/license_audit.rb
-# loads outfit-rb/patches' series (patches/lib/series.rb), so any run of
-# this repository's code that starts from a checkout without the
-# `patches` submodule dies with a LoadError.
+# This repository's workflows. tasks/license_audit.rb loads
+# outfit-rb/patches' series (patches/lib/series.rb), so any run of this
+# repository's code that starts from a checkout without the `patches`
+# submodule dies with a LoadError. A mistake in when a workflow runs, or
+# in what waits for it, shows only as a run or a release that never
+# comes, so the tests read those settings.
 class WorkflowsTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
   THIS_REPOSITORY = "outfit-rb/build-tools"
@@ -104,21 +106,66 @@ class WorkflowsTest < Minitest::Test
       rubies.fetch("jobs").transform_values { |job| job.fetch("runs-on") })
   end
 
-  # Cutter's check of the run's jobs finds a job that is still running
-  # when the release job starts before it ends, and releases nothing.
-  def test_the_release_of_ci_yml_waits_for_every_other_job
-    jobs = YAML.safe_load_file(File.join(ROOT, ".github", "workflows", "ci.yml")).fetch("jobs")
+  def self.load(name) = YAML.safe_load_file(File.join(ROOT, ".github", "workflows", name))
 
-    assert_equal jobs.keys - ["release"], jobs.dig("release", "needs")
+  # A workflow's `on`, which YAML 1.1 reads as the key true.
+  def self.triggers(workflow) = workflow.fetch(true)
+
+  # Cutter's check of the run's jobs finds a job that is still running
+  # when the release job starts before it ends, and releases nothing. A
+  # job that needs the release job starts after it.
+  def test_the_release_of_ci_yml_waits_for_every_other_job
+    jobs = self.class.load("ci.yml").fetch("jobs")
+    before = jobs.reject { |name, job| name == "release" || Array(job["needs"]).include?("release") }
+
+    assert_equal before.keys, jobs.dig("release", "needs")
+  end
+
+  # GitHub starts no workflow for the record commit's push, and Cutter
+  # starts only ci.yml on it. The build cop judges a fast run alone only
+  # against its parent's.
+  def test_ci_yml_starts_the_fast_run_of_the_record_commit
+    job = self.class.load("ci.yml").dig("jobs", "record")
+
+    assert_equal ["release", "${{ needs.release.outputs.record == 'true' }}"], job.values_at("needs", "if")
+    assert_includes job.fetch("steps").map { |step| step["run"] }.join, "gh workflow run fast.yml"
+  end
+
+  def test_fast_yml_judges_the_pushes_ci_yml_does
+    fast, ci = %w[fast.yml ci.yml].map { |name| self.class.triggers(self.class.load(name)) }
+
+    assert_equal ci.dig("push", "branches"), fast.dig("push", "branches")
+    assert fast.key?("workflow_dispatch")
+  end
+
+  def test_no_push_replaces_the_fast_run_of_another
+    concurrency = self.class.load("fast.yml").fetch("concurrency")
+
+    assert_includes concurrency.fetch("group"), "github.sha"
+    refute concurrency.fetch("cancel-in-progress")
+  end
+
+  def test_a_rerun_and_a_started_run_wait_for_no_push
+    %w[fast.yml ci.yml].each do |name|
+      group = self.class.load(name).dig("concurrency", "group")
+
+      assert_includes group, "github.event_name == 'workflow_dispatch' || github.run_attempt != '1'", name
+      assert_includes group, "github.run_id, github.run_attempt", name
+    end
   end
 
   # A tag that the GitHub App pushes starts the workflows of its push,
-  # and only a person's v1.0.0 has a release left to make. YAML 1.1 reads
-  # a workflow's `on` as the key true.
+  # and only a person's v1.0.0 has a release left to make.
   def test_ci_yml_runs_for_no_tag_that_cutter_makes
-    ci = YAML.safe_load_file(File.join(ROOT, ".github", "workflows", "ci.yml"))
+    assert_equal ["v1.0.0"], self.class.triggers(self.class.load("ci.yml")).dig("push", "tags")
+  end
 
-    assert_equal ["v1.0.0"], ci.dig(true, "push", "tags")
+  def test_the_build_cop_follows_both_workflows_of_a_push
+    build_cop = self.class.load("build-cop.yml")
+    names = %w[ci.yml fast.yml].map { |name| self.class.load(name).fetch("name") }
+
+    assert_equal names, self.class.triggers(build_cop).dig("workflow_run", "workflows")
+    assert_equal "fast.yml", build_cop.dig("jobs", "build-cop", "with", "per-push-workflow")
   end
 
   def test_every_workflow_that_checks_this_repository_out_checks_out_its_submodules_too

@@ -61,8 +61,9 @@ Whatever a caller doesn't declare, the jobs take from this repository, so a call
 
 ## This repository's CI and releases
 
-This repository's CI runs the gate on each push, and builds and checks every platform's default and opt-in rubies when the push holds a change that can reach one. setdef/Cutter releases the commit when every job passed and `CHANGELOG.md` lists something new. A caller pins a release by its commit, in the `uses:` line that calls one of its workflows, such as `rubies.yml`, and in that call's `ref`.
+This repository's CI has two tiers. `fast.yml` runs the lint and the unit tests on each push. `ci.yml` tests the pushes in batches: it runs the whole gate, and builds and checks every platform's default and opt-in rubies when a batch holds a change that can reach one. setdef/Cutter releases the commit when every job of its `ci.yml` run passed and `CHANGELOG.md` lists something new. A caller pins a release by its commit, in the `uses:` line that calls one of its workflows, such as `rubies.yml`, and in that call's `ref`.
 
+- **Whatever pushes to trunk with a run's token starts `fast.yml` and `ci.yml` itself.** GitHub starts no workflow for such a push, and the build cop judges a red fast run by its one commit only when the fast run before it is its parent's. So the pin watch and the build cop start both, and a job of `ci.yml` starts `fast.yml` after Cutter records a release, since Cutter starts `ci.yml` alone.
 - **A release waits for every ruby that its changes can reach.** That holds each such release behind the slowest of nine platforms and the runner that is hardest to get. Leaving the rubies to the callers' CI lost all the same: a fault goes out in a release, and shows up in the callers, where it can hold a release of every platform's rubies.
 - **A commit's files decide whether its rubies build, not what its push changed.** `RubyProof` (`tasks/ruby_proof.rb`) compares the commit with those whose rubies passed. A push whose run a newer push replaced, or whose run failed, leaves its change in every later commit's files, so no release goes past it. A digest of the files, kept in a cache or an artifact, lost: the runs and releases that GitHub lists already name the commits, and GitHub deletes a cache that no run reads for a week.
 - **`RubyProof::LEFT_OUT` lists the files that reach no ruby, not those that do.** A file that it lacks builds every ruby, which costs an hour; a list of the files that do reach one would let a file it lacked into a release unproven. The inputs of `RubyBuilder::Key` are such a list, and hold nothing that checks a ruby.
@@ -76,7 +77,8 @@ This repository's CI runs the gate on each push, and builds and checks every pla
 
 ### Traps
 
-- **A push waits for the run in progress, up to an hour while rubies build.** A newer push replaces the one that waits, and its run tests both.
+- **A push's `ci.yml` run waits for the one in progress, up to an hour while rubies build.** A newer push replaces the one that waits, and its run tests both.
+- **The build cop leaves some red fast runs to `ci.yml`'s.** A run of several commits pushed together, or one whose parent has no fast run that passed or failed, shows no single commit to blame.
 - **`ci.yml`, `tasks/ruby_proof.rb`, and `tasks/github_api.rb` have to count as files that reach a ruby.** A run from before a change to what counts as proof would otherwise stand as proof after it.
 - **The same files can fail later.** A runner's image or a server that a build downloads from can change with no commit, and a commit that is proven builds nothing that would show it.
 

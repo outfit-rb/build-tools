@@ -1,0 +1,100 @@
+# The fast tier: on every push to trunk and a release branch, the lint
+# and the unit tests, so that each push gets a verdict of its own in
+# minutes, while ci.yml, whose run that builds rubies takes about an
+# hour, tests the pushes in batches. The build cop judges a red run by
+# the one commit it ran (build-cop.yml).
+#
+# It is a workflow of its own because GitHub ends a run only when its
+# slowest job ends.
+#
+# It runs some of what ci.yml's gate runs, over again, on the Linux the
+# gate runs on. The gate stays whole, since setdef/Cutter releases a
+# commit only on the jobs of its own run.
+#
+# A push made with a run's token starts no workflow, so the build cop
+# starts this one with workflow_dispatch after its revert, pin-watch.yml
+# after its moves, and ci.yml after Cutter records a release. The next
+# push's run then has a run of its parent to be compared with.
+
+name: Fast
+
+on:
+  push:
+    branches: [trunk, "release/**"]
+  workflow_dispatch:
+
+# A group for each commit of each branch, so that no push waits behind
+# another's run or replaces it. A run started by workflow_dispatch, and a
+# rerun, each get a group of their own, so that neither waits behind a
+# run of the same commit (setdef/Cutter's docs/reference/build-cop.md).
+concurrency:
+  group: fast-${{ github.ref }}-${{ github.sha }}${{ (github.event_name == 'workflow_dispatch' || github.run_attempt != '1') && format('-{0}-{1}', github.run_id, github.run_attempt) || '' }}
+  cancel-in-progress: false
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # The gate's lints, with lint:fix first, as in the gate, so that a file
+  # it changes fails here too.
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # outfit-rb/patches, whose series the linted code loads.
+          submodules: true
+
+      - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
+        with:
+          cache: false
+          version: 2026.10.11
+          install: false
+
+      - name: Set up the checkout
+        run: mise x -- ruby tasks/setup.rb
+
+      - name: Lint
+        run: |
+          mise x -- bundle exec rake lint:fix lint steep
+          changes=$(git status --porcelain)
+          if [ -n "$changes" ]; then
+            echo "$changes"
+            git diff
+            echo "::error::bundle exec rake lint:fix changed files; run it locally and commit what it changes"
+            exit 1
+          fi
+
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # outfit-rb/patches, whose series the tests load.
+          submodules: true
+
+      - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
+        with:
+          cache: false
+          version: 2026.10.11
+          install: false
+
+      # With the LLVM tools the tests read compiled files with.
+      - name: Set up the checkout
+        run: mise x -- ruby tasks/setup.rb --readers
+
+      - name: Run the unit tests
+        run: mise x -- bundle exec rake test

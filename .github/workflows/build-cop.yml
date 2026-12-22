@@ -1,8 +1,9 @@
 # The build cop: setdef/Cutter's reusable workflow, at the commit ci.yml
-# pins Cutter at (Cutter's docs/reference/build-cop.md). When a run of CI
-# on trunk or a release branch fails, it runs the failed jobs again, and
-# when they fail again, finds the commit that broke the branch, on
-# bisect/ branches for a run that tested several, and reverts it; a
+# pins Cutter at (Cutter's docs/reference/build-cop.md). When a run of
+# ci.yml or fast.yml on trunk or a release branch fails, it runs the
+# failed jobs again, and when they fail again, reverts the commit that
+# broke the branch: the one commit of a run of fast.yml, or, for a run of
+# ci.yml that tested several, the one it finds on bisect/ branches. A
 # branch it can't put right gets an issue. A job that got no runner is
 # run again and blamed on no commit. The next run of pin-watch.yml holds
 # a reverted move of a pin back, with an issue, until a newer version
@@ -14,17 +15,17 @@
 # environment release can read. Cutter mints the App's token only for
 # such a step.
 #
-# It runs when a run of CI on trunk or a release branch ends, and every
-# half hour. GitHub sends no workflow_run when a run that a run's token
-# started with workflow_dispatch ends, such as the run after a revert or
-# on a bisect/ branch, so its watch job waits for such a run to end and
-# then starts this workflow again.
+# It runs when a run of either on trunk or a release branch ends, and
+# every half hour. GitHub sends no workflow_run when a run that a run's
+# token started with workflow_dispatch ends, such as the run after a
+# revert or on a bisect/ branch, so its watch job waits for such a run
+# to end and then starts this workflow again.
 
 name: Build cop
 
 on:
   workflow_run:
-    workflows: [CI]
+    workflows: [CI, Fast]
     types: [completed]
     branches: [trunk, "release/**"]
   schedule:
@@ -39,8 +40,8 @@ jobs:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.event != 'pull_request'
     uses: setdef/Cutter/.github/workflows/build-cop.yml@2d8c0b21393b2ef0c90fd01941f195eb7bf44e68 # v0.10.5
     # Pushing reverts and bisect/ branches, running failed jobs again,
-    # starting CI and this workflow, and filing an issue for a person
-    # (Cutter's "Permissions").
+    # starting CI, the fast run, and this workflow, and filing an issue
+    # for a person (Cutter's "Permissions").
     permissions:
       contents: write
       actions: write
@@ -48,8 +49,9 @@ jobs:
     with:
       revert: true
       watch: true
-      # The branches ci.yml runs on for each push.
+      # The branches ci.yml and fast.yml run on for each push.
       branches: trunk release/*
+      per-push-workflow: fast.yml
       app-id: ${{ vars.RELEASE_APP_ID }}
       app-environment: release
     secrets:

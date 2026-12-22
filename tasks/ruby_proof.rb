@@ -69,6 +69,7 @@ class RubyProof
     inputs/upstreams.yml
     .github/workflows/build-cop.yml
     .github/workflows/docs.yml
+    .github/workflows/fast.yml
     .github/workflows/pin-watch.yml
     .github/workflows/pins.yml
     .github/workflows/ruby-issues.yml
