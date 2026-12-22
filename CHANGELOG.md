@@ -21,6 +21,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.22.12] - 2026-12-22
+
 ### Added
 
 - `rubies.yml` takes `proven`, `false` by default. With `true`, each job succeeds on a Linux runner with its steps skipped, for a commit whose rubies an earlier run of the caller's built and checked from the same files. No ruby builds, no job waits for a macOS, Windows, or ARM runner, and setdef/Cutter still counts every job as passed.
@@ -635,7 +637,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.22.11...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.22.12...HEAD
+[0.22.12]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.12
 [0.22.11]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.11
 [0.22.10]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.10
 [0.22.9]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.9
