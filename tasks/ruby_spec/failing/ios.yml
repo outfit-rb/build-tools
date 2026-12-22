@@ -463,8 +463,7 @@
     "library: Binding#irb creates an IRB session with the binding in scope": "Starts a Ruby with `IO.popen` that runs IRB, and types to it."
 - because: >-
     The example compares this process with a second Ruby. An app on an iPhone can't start a program: iOS answers fork,
-    posix_spawn, and execve with EPERM. An iOS app's hashes do differ from one process to the next: the check launches
-    its app twice and compares them.
+    posix_spawn, and execve with EPERM. The hashes themselves do differ each time an app starts.
   evidence:
     - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7684651856
     - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7762930385
@@ -738,8 +737,8 @@
     "core: IO#tty? returns true if this stream is a terminal device (TTY)": "Skips itself when opening /dev/tty gives ENXIO, as it does with no terminal."
     "core: IO#tty? returns false for stdio streams if they are not connected to a terminal": "Skips itself unless this process's output streams are terminals, to compare a child's with them."
 - because: >-
-    ruby/spec skips the example for this method on every platform, in the code that the method's examples share with
-    another method's.
+    ruby/spec skips the example on every platform. It uses the example for two methods, and leaves it out for the one in
+    the example's name.
   evidence:
     - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/library/bigdecimal/shared/quo.rb
     - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/library/socket/shared/address.rb
@@ -749,8 +748,8 @@
     "library: BasicSocket#local_address using IPv6 can be used to connect to the server": "Connects to the address of an IPv6 socket's other end, and skips itself for the socket's own address."
     "library: BasicSocket#local_address using UNIXSocket can be used to connect to the server": "Connects to the address of a UNIX socket's other end, and skips itself for the socket's own address."
 - because: >-
-    The example needs to know the groups of the user that runs the app, who in the iOS Simulator is the user of the
-    Mac, so it passes on one Mac and not on another.
+    What the example does depends on the groups of the user that runs the app. In the iOS Simulator that is the Mac's
+    user, so the example passes on one Mac and not on another.
   evidence:
     - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/core/process/groups_spec.rb
     - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/shared/file/grpowned.rb
@@ -761,8 +760,8 @@
     "core: FileTest.grpowned? takes non primary groups into account": "Gives a file to another group of the user's before it calls `FileTest.grpowned?`, and skips itself where the user has one group."
     "core: Process.groups gets an Array of the gids of groups in the supplemental group access list": "Compares `Process.groups` with what `id -G` prints, which is nothing, since no app on an iPhone can start it, and passes where the user has one group."
 - because: >-
-    The system can refuse a connection to a port of its own that nobody listens on before Ruby has to wait for it, and
-    does in some runs.
+    When nobody listens on a port of the phone, iOS refuses a connection to it, in some runs before Ruby has to
+    wait for it.
   evidence:
     - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/library/socket/tcpsocket/initialize_spec.rb
   varies: true

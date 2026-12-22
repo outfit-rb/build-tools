@@ -18,13 +18,13 @@
     "core: Kernel#system executes with `sh` if the command is executable but not binary and there is no shebang": Writes a shell script to a temporary folder of the app's and executes it.
     "core: Process.spawn uses the passed env['PATH'] to search the executable": Writes a script to a temporary folder of the app's and executes it by its name, along PATH.
 - because: >-
-    An Android phone has no compiler's tools, and RbConfig names the ones of the Android NDK, on the computer that built
-    the ruby.
+    An Android phone has none of a compiler's tools. The paths in RbConfig are those of the Android NDK's, on the
+    computer that built the ruby.
   evidence:
     - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7682727319
   examples:
-    "library: RbConfig::CONFIG ['AR'] exists and can be executed": Starts the archiver that RbConfig names.
-    "library: RbConfig::CONFIG ['STRIP'] exists and can be executed": Starts the strip that RbConfig names.
+    "library: RbConfig::CONFIG ['AR'] exists and can be executed": Starts the archiver at the path in `RbConfig::CONFIG["AR"]`.
+    "library: RbConfig::CONFIG ['STRIP'] exists and can be executed": Starts the program at the path in `RbConfig::CONFIG["STRIP"]`, which removes symbols from compiled code.
 - because: >-
     An app has no terminal: Android starts it with none, and nobody types to it.
   evidence:
@@ -35,8 +35,8 @@
     "core: IO#tty? returns true if this stream is a terminal device (TTY)": Skips itself when opening /dev/tty gives ENXIO, as it does with no terminal.
     "core: IO#tty? returns false for stdio streams if they are not connected to a terminal": Skips itself unless this process's output streams are terminals, to compare a child's with them.
 - because: >-
-    ruby/spec skips the example for this method on every platform, in the code that the method's examples share with
-    another method's.
+    ruby/spec skips the example on every platform. It uses the example for two methods, and leaves it out for the one in
+    the example's name.
   evidence:
     - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/library/bigdecimal/shared/quo.rb
     - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/library/socket/shared/address.rb
@@ -46,7 +46,8 @@
     "library: BasicSocket#local_address using IPv6 can be used to connect to the server": Connects to the address of an IPv6 socket's other end, and skips itself for the socket's own address.
     "library: BasicSocket#local_address using UNIXSocket can be used to connect to the server": Connects to the address of a UNIX socket's other end, and skips itself for the socket's own address.
 - because: >-
-    The system refuses a connection to a port of its own that nobody listens on at once, so Ruby never waits for it.
+    When nobody listens on a port of the phone, Android refuses a connection to it at once, so Ruby never waits
+    for it.
   evidence:
     - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/library/socket/tcpsocket/initialize_spec.rb
   examples:

@@ -1,8 +1,8 @@
 # The examples of ruby/spec that the macOS ruby may skip
 # (RubySpec::Failing).
 - because: >-
-    ruby/spec skips the example for this method on every platform, in the code that the method's examples share with
-    another method's.
+    ruby/spec skips the example on every platform. It uses the example for two methods, and leaves it out for the one in
+    the example's name.
   evidence:
     - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/library/bigdecimal/shared/quo.rb
     - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/library/socket/shared/address.rb
@@ -12,7 +12,7 @@
     "library: BasicSocket#local_address using IPv6 can be used to connect to the server": Connects to the address of an IPv6 socket's other end, and skips itself for the socket's own address.
     "library: BasicSocket#local_address using UNIXSocket can be used to connect to the server": Connects to the address of a UNIX socket's other end, and skips itself for the socket's own address.
 - because: >-
-    The check runs ruby/spec with no terminal, in CI, where nobody types to the ruby. At a terminal the example runs.
+    The example runs only at a terminal. Where ruby/spec runs without one, as in CI, the example skips itself.
   varies: true
   evidence:
     - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/core/io/tty_spec.rb
