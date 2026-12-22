@@ -123,11 +123,13 @@ class WorkflowsTest < Minitest::Test
 
   # GitHub starts no workflow for the record commit's push, and Cutter
   # starts only ci.yml on it. The build cop judges a fast run alone only
-  # against its parent's.
+  # against its parent's. A run that holds its release can still record an
+  # earlier one, and without !cancelled() GitHub skips every job after one
+  # that failed.
   def test_ci_yml_starts_the_fast_run_of_the_record_commit
     job = self.class.load("ci.yml").dig("jobs", "record")
 
-    assert_equal ["release", "${{ needs.release.outputs.record == 'true' }}"], job.values_at("needs", "if")
+    assert_equal ["release", "${{ !cancelled() && needs.release.outputs.record == 'true' }}"], job.values_at("needs", "if")
     assert_includes job.fetch("steps").map { |step| step["run"] }.join, "gh workflow run fast.yml"
   end
 

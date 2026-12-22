@@ -174,7 +174,7 @@ jobs:
   # GitHub refuses the run's token a tag at a commit whose workflow files
   # differ from trunk's, as after a push moves a pin while this run goes
   # on, so Cutter tags such a commit with a token of the GitHub App that
-  # pins.yml pushes with. Only a job that declares the environment release
+  # build-cop.yml takes. Only a job that declares the environment release
   # can read the App's key, and GitHub lets such a job run only on the refs
   # the environment allows, which leave out the build cop's bisect/
   # branches, so this job declares it only in a run for a ref that Cutter
@@ -196,11 +196,13 @@ jobs:
   # Cutter starts only this workflow on the record commit, and the build
   # cop judges a red run of fast.yml alone only when the run before it is
   # its parent's. It needs the release job, so it is no job of those
-  # Cutter's check reads.
+  # Cutter's check reads. A run that holds its release can still record an
+  # earlier one, and without !cancelled() GitHub skips every job after one
+  # that failed.
   record:
     name: Start the fast run of the record commit
     needs: release
-    if: ${{ needs.release.outputs.record == 'true' }}
+    if: ${{ !cancelled() && needs.release.outputs.record == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
