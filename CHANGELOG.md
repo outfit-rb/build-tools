@@ -21,6 +21,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.22.8] - 2026-12-22
+
 ### Added
 
 - The checks of the Linux and Windows rubies in `rubies.yml` count the examples of ruby/spec that skip themselves, `tasks/ruby_spec/failing/` gives each of them a reason, with its evidence, and `ruby-issues.yml`'s issue of those lists holds each one that no list gives a reason for.
@@ -611,7 +613,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.22.7...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.22.8...HEAD
+[0.22.8]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.8
 [0.22.7]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.7
 [0.22.6]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.6
 [0.22.5]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.5
