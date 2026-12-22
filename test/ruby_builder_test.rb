@@ -232,9 +232,10 @@ class RubyBuilderTest < Minitest::Test
 
   # A pin names mirrors only where RubyBuilder#fetch_pin reads it, so
   # that a mirror is tried: RubyBuilder::Msys2, which reads
-  # MSYS2's base archive, its signature, and the keyring, and
+  # MSYS2's base archive, its signature, and the keyring;
   # .github/scripts/glibc-ruby.sh, which reads the AlmaLinux 10 Perl
-  # packages through .github/scripts/fetch_pin.rb.
+  # packages through .github/scripts/fetch_pin.rb; and RubyBuilder::Gmp,
+  # whose pin LicenseAudit::SourceBundle reads with its mirrors too.
   def test_only_the_pins_fetch_pin_reads_name_mirrors_and_each_is_https
     sources = builder("x86_64-linux").sources
     mirrored = mirrored_pins(sources)
@@ -242,7 +243,7 @@ class RubyBuilderTest < Minitest::Test
       pin.key?("platforms") ? pin.fetch("platforms").keys.map { |platform| ["almalinux-10-perl", name, "platforms", platform] } : [["almalinux-10-perl", name]]
     end
 
-    assert_equal [%w[msys2 base], %w[msys2 base signature], %w[msys2 keyring], *perls].sort, mirrored.keys.sort
+    assert_equal [%w[gmp], %w[msys2 base], %w[msys2 base signature], %w[msys2 keyring], *perls].sort, mirrored.keys.sort
     mirrored.each_value do |urls|
       refute_empty urls
       urls.each { |url| assert_match(%r{\Ahttps://}, url) }

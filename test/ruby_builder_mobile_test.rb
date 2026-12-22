@@ -69,6 +69,8 @@ class RubyBuilderMobileTest < Minitest::Test
     def opt_in? = @opt_in
     def path(file) = file
 
+    def fetch_pin(pin) = fetch(pin.fetch("url"), pin.fetch("sha256"))
+
     def fetch(url, _sha256)
       ca = url == @sources.dig("mobile", "ca-certificates", "url")
       path = File.join(@dir, "downloads", ca ? "cacert.pem" : File.basename(url))

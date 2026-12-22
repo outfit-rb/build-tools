@@ -175,7 +175,7 @@ class LicenseAudit
       pin = @sources.fetch(entry.fetch("source"))
       source = pin.fetch("source", pin)
       FileUtils.mkdir_p(folder)
-      FileUtils.cp(fetch(source.fetch("url"), source.fetch("sha256")), folder)
+      FileUtils.cp(fetch(source.fetch("url"), source.fetch("sha256"), mirrors: source.fetch("mirrors", [])), folder)
       FileUtils.cp(Dir.glob(File.join(Notices::NOTICES, entry.fetch("notice"), "*")), folder)
       linked = linked(entry, relink)
       linked.each do |path, objects|

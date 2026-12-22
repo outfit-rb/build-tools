@@ -30,6 +30,8 @@ class RubyArchiveTest < Minitest::Test
       @ran << command
     end
 
+    def fetch_pin(pin) = fetch(pin.fetch("url"), pin.fetch("sha256"))
+
     def fetch(url, _sha256)
       File.basename(url)
     end

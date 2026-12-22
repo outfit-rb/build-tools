@@ -233,7 +233,7 @@ class RubyBuilder
     # returns the prefix.
     def build
       pin = @builder.sources.fetch(PIN)
-      tarball = @builder.fetch(pin.fetch("url"), pin.fetch("sha256"))
+      tarball = @builder.fetch_pin(pin)
       source = File.join(@build_dir, "gmp")
       env = target.env.merge(@env)
       FileUtils.rm_rf([source, prefix])

@@ -44,8 +44,8 @@ class PinCheck
   # Each file new to inputs/sources.yml, downloaded and checked.
   private def downloads
     old = pinned(YAML.safe_load(@before.fetch("inputs/sources.yml")))
-    (pinned(YAML.safe_load(@after.fetch("inputs/sources.yml"))) - old).uniq.filter_map do |url, sha256|
-      @cache.fetch(url, sha256)
+    (pinned(YAML.safe_load(@after.fetch("inputs/sources.yml"))) - old).uniq.filter_map do |url, sha256, mirrors|
+      @cache.fetch(url, sha256, mirrors: mirrors.to_a)
       nil
     rescue Outfit::Error => e
       "#{url} is not the file whose SHA-256 the pin records as #{sha256}: #{e.message}"
@@ -68,7 +68,8 @@ class PinCheck
     end
   end
 
-  # Every URL and SHA-256 +sources+ pins: those of its mappings, and for
+  # Every URL and SHA-256 +sources+ pins, with the mirrors of one that
+  # names them: those of its mappings, and for
   # an MSYS2 set, which names its files by path alone, each package's file
   # and signature below the entry's mirror.
   private def pinned(sources)
@@ -84,7 +85,7 @@ class PinCheck
   private def files(node)
     return [] unless node.is_a?(Hash)
 
-    here = (node.key?("url") && node.key?("sha256")) ? [node.values_at("url", "sha256")] : []
+    here = (node.key?("url") && node.key?("sha256")) ? [node.values_at("url", "sha256", "mirrors")] : []
     here + node.values.flat_map { |value| files(value) }
   end
 

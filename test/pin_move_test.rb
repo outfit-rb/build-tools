@@ -154,6 +154,27 @@ class PinMoveTest < Minitest::Test
     end
   end
 
+  # A pin's mirrors serve the file its URL does, so they move with it.
+  def test_a_move_rewrites_a_pins_mirrors_with_its_url
+    mirrored = SOURCES.sub("url: https://github.com/libffi", "mirrors: [https://mirror.example.com/libffi-3.5.2.tar.gz]\n    url: https://github.com/libffi")
+    checkout("inputs/sources.yml" => mirrored) do |root|
+      move = mover(root, Answers.new(LIBFFI => libffi_releases))
+      move.call(finding("libffi", "3.5.2", "3.8.1"))
+      move.save
+
+      assert_includes File.read(File.join(root, "inputs/sources.yml")), "mirrors: [https://mirror.example.com/libffi-3.8.1.tar.gz]\n"
+    end
+  end
+
+  def test_a_mirror_that_does_not_name_the_version_stops_the_move
+    mirrored = SOURCES.sub("url: https://github.com/libffi", "mirrors: [https://mirror.example.com/libffi.tar.gz]\n    url: https://github.com/libffi")
+    checkout("inputs/sources.yml" => mirrored) do |root|
+      error = assert_raises(PinMove::Error) { mover(root, Answers.new(LIBFFI => libffi_releases)).call(finding("libffi", "3.5.2", "3.8.1")) }
+
+      assert_equal "https://mirror.example.com/libffi.tar.gz mirrors a file of 3.5.2 and does not name that version, so a move cannot know what it becomes", error.message
+    end
+  end
+
   # outfit-rb/build-tools' changelog is its callers', and records no move
   # of the pins in its inputs/.
   def test_a_move_given_no_changelog_records_the_move_in_none

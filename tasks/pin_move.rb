@@ -41,7 +41,7 @@ class PinMove
   # The keys of a mapping whose URL moves that the move knows how to
   # write: anything else in it, such as the SHA-256 of a file inside the
   # download, it would leave false.
-  MOVED = %w[url sha256].freeze
+  MOVED = %w[url sha256 mirrors].freeze
 
   # A container image pinned by tag and digest.
   IMAGE = /\A(?<repository>[^\s:@]+):(?<tag>[^\s@]+)@sha256:(?<digest>\h{64})\z/
@@ -376,7 +376,17 @@ class PinMove
     raise Error, "#{url} stands beside #{stray.join(', ')}, which a move cannot know" unless stray.empty?
 
     new_url = url.gsub(from, to)
-    { url => new_url, mapping.fetch("sha256") => sha256(new_url, entry, upstream, to) }
+    { url => new_url, **mirrors(mapping, from, to), mapping.fetch("sha256") => sha256(new_url, entry, upstream, to) }
+  end
+
+  # Each mirror of +mapping+ with the URL that replaces it. A mirror
+  # serves the file the mapping's URL does, so it has to name the version.
+  private def mirrors(mapping, from, to)
+    mapping.fetch("mirrors", []).to_h do |mirror|
+      next [mirror, mirror.gsub(from, to)] if mirror.include?(from)
+
+      raise Error, "#{mirror} mirrors a file of #{from} and does not name that version, so a move cannot know what it becomes"
+    end
   end
 
   # The SHA-256 of +url+, the release +to+'s file, from upstream's record

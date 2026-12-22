@@ -20,9 +20,10 @@ class PinCheckTest < Minitest::Test
       @asked = []
     end
 
-    def fetch(url, sha256)
+    def fetch(url, sha256, mirrors: [])
       @asked << url
-      raise Outfit::Error, "the SHA-256 of #{url} is not #{sha256}" unless @good.include?(url)
+      @asked.concat(mirrors)
+      raise Outfit::Error, "the SHA-256 of #{url} is not #{sha256}" if ([url, *mirrors] & @good).empty?
 
       "/cache/#{sha256}"
     end
@@ -43,6 +44,19 @@ class PinCheckTest < Minitest::Test
 
     assert_empty check(cache)
     assert_equal [NEW], cache.asked, "only the files the move put in the pins are downloaded, each once"
+  end
+
+  # A move's check downloads as a build does, from a mirror when the URL
+  # can't serve the file.
+  def test_a_new_file_is_checked_from_a_mirror_of_its_pin_too
+    mirror = "https://mirror.example.com/libffi-3.8.1.tar.gz"
+    pins = -> (url, sha256, mirrors) { "other:\n  url: #{url}\n  sha256: #{sha256}\n  mirrors: [#{mirrors}]\n" }
+    before = { "inputs/sources.yml" => pins.call(OLD, "aa", ""), "inputs/licenses.yml" => licenses("3.5.2") }
+    after = { "inputs/sources.yml" => pins.call(NEW, "bb", mirror), "inputs/licenses.yml" => licenses("3.8.1") }
+    cache = Cache.new(mirror)
+
+    assert_empty PinCheck.new(before:, after:, entry: { "pins" => ["other"] }, cache:).problems("3.8.1")
+    assert_equal [NEW, mirror], cache.asked
   end
 
   def test_a_new_file_that_does_not_match_its_sha256_fails

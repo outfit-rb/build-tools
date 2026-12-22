@@ -3,6 +3,7 @@
 # SPDX-FileComment: Adapted from test/license_audit_test.rb on Fledge's
 #   spike/permissive branch (58edf27d27912d062ccfa5c4960533a220c9eb24).
 require_relative "test_helper"
+require_relative "support/loopback_server"
 require_relative "support/license_audit_tree"
 require_relative "support/ruby_source_pin"
 require_relative "support/ruby_source_tarball"
@@ -1419,16 +1420,31 @@ class LicenseAuditTest < Minitest::Test
     end
   end
 
-  def linux_bundle(directory)
+  # GMP's source comes from a mirror of its pin when its URL can't serve
+  # it, so that one server's outage stops no build.
+  def test_the_source_bundle_takes_a_pins_source_from_a_mirror_when_its_url_cannot_serve_it
+    server = LoopbackServer.new({ "/mirror/gmp-6.3.0.tar.xz" => [200, {}, "pretend gmp-6.3.0.tar.xz"] })
+    Dir.mktmpdir do |directory|
+      bundle = linux_bundle(directory, gmp: { "url" => server.url("/gone/gmp-6.3.0.tar.xz"), "mirrors" => [server.url("/mirror/gmp-6.3.0.tar.xz")] })
+      capture_io { bundle.copy_into(@tree) }
+
+      assert_equal "pretend gmp-6.3.0.tar.xz", File.read(File.join(@tree, "notices/sources/gmp/gmp-6.3.0.tar.xz"))
+    end
+  ensure
+    server.stop
+  end
+
+  def linux_bundle(directory, gmp: {})
     downloads = File.join(directory, "downloads")
     pin = lambda do |name|
       in_download_cache(downloads, name, "pretend #{name}")
       { "url" => "https://example.com/#{name}", "sha256" => Digest::SHA256.hexdigest("pretend #{name}") }
     end
     sources = File.join(directory, "sources.yml")
+    gmp_pin = gmp.empty? ? pin.call("gmp-6.3.0.tar.xz") : { "sha256" => Digest::SHA256.hexdigest("pretend gmp-6.3.0.tar.xz"), **gmp }
     File.write(sources, {
       "libxcrypt" => { "version" => "4.5.2", **pin.call("libxcrypt-4.5.2.tar.xz") },
-      "gmp" => { "version" => "6.3.0", **pin.call("gmp-6.3.0.tar.xz") },
+      "gmp" => { "version" => "6.3.0", **gmp_pin },
     }.to_yaml)
     LicenseAudit::SourceBundle.new(platform: "x86_64-linux", sources:, downloads:, opt_in: true, origin: ORIGIN)
   end

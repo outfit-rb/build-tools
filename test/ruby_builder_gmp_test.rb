@@ -12,7 +12,7 @@ class RubyBuilderGmpTest < Minitest::Test
 
   # Records the commands it is asked to run, as a builder or an Msys2.
   class Commands
-    attr_reader :ran, :platform
+    attr_reader :ran, :platform, :fetched
 
     def initialize(platform, opt_in: true)
       @platform = RubyBuilder.platform(platform)
@@ -22,8 +22,12 @@ class RubyBuilderGmpTest < Minitest::Test
 
     def opt_in? = @opt_in
     def sources = SOURCES
-    def fetch(url, _sha256) = File.basename(url)
     def path(file) = "/msys#{file}"
+
+    def fetch_pin(pin)
+      @fetched = pin
+      File.basename(pin.fetch("url"))
+    end
 
     def run(*command, **)
       @ran << command.reject { |word| word.is_a?(Hash) }
@@ -38,6 +42,17 @@ class RubyBuilderGmpTest < Minitest::Test
     end
     %w[aarch64-linux-musl aarch64-mingw-ucrt].each do |platform|
       refute RubyBuilder.new(platform: RubyBuilder.platform(platform)).recipe.opt_in_holds_more?, platform
+    end
+  end
+
+  # One server's outage holds no build: GMP's download takes the pin's
+  # mirrors with its URL.
+  def test_gmps_download_takes_the_pins_mirrors
+    Dir.mktmpdir do |dir|
+      commands = Commands.new("x86_64-linux")
+      RubyBuilder::Gmp.new(builder: commands, build_dir: dir).build
+
+      refute_empty commands.fetched.fetch("mirrors")
     end
   end
 

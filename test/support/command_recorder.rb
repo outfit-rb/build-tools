@@ -30,6 +30,8 @@ class CommandRecorder
   def path(file) = file
 
   # The download +url+ names, as the file name the download cache gives it.
+  def fetch_pin(pin) = fetch(pin.fetch("url"), pin.fetch("sha256"))
+
   def fetch(url, _sha256)
     File.join("downloads", File.basename(url))
   end

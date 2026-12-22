@@ -157,9 +157,14 @@ libxcrypt:
 # GNU's FTP server publishes the same tarball as gmplib.org, and the
 # SHA-256 is that of the tarball whose signature checked against the key
 # gmplib.org gives, 343C 2FF0 FBEE 5EC2 EDBE F399 F359 9FF8 28C6 7298.
+# When that server can't serve it, a build takes the same file from
+# kernel.org's copy of GNU's folder. gmplib.org is no mirror here: on
+# 2026-12-22 GitHub's macOS and Windows runners couldn't connect to it,
+# and on an earlier try its Windows runners got another file from it.
 gmp:
   version: 6.3.0
   url: https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz
+  mirrors: [https://mirrors.kernel.org/gnu/gmp/gmp-6.3.0.tar.xz]
   sha256: a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898
 
 # The images the glibc Linux rubies are built in
