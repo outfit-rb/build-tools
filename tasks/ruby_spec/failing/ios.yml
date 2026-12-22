@@ -1,9 +1,9 @@
 # The examples of ruby/spec that the iOS ruby may fail or skip in an app
 # (RubySpec::Failing).
 - because: >-
-    What a Ruby makes of its options, its main script, and its environment, and the state it starts with, show only in
-    a Ruby started with them. An app on an iPhone can't start a program: iOS answers fork, posix_spawn, and execve
-    with EPERM.
+    What a Ruby makes of its options, its main script, and its environment, and the state it starts with, show only
+    in a Ruby started with them. An app on an iPhone can't start a program: iOS answers `fork`, `posix_spawn`, and
+    `execve` with `EPERM`.
   evidence:
     - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7684651856
     - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7762930385
@@ -67,7 +67,7 @@
     "command_line: ruby -E sets the internal encoding with '-E :internal'": "Starts a Ruby with `-E :SHIFT_JIS`."
     "command_line: ruby -E sets the external and internal encodings with '-E external:internal'": "Starts a Ruby with `-E euc-jp:SHIFT_JIS`."
     "command_line: ruby -E raises a RuntimeError if used with -U": "Starts a Ruby with `-Eascii:ascii -U`, and reads the error."
-    "command_line: ruby -E doesn't raise a RuntimeError if used with -U in RUBYOPT": "Starts a Ruby with `-E ascii:ascii` and `-U` in RUBYOPT."
+    "command_line: ruby -E doesn't raise a RuntimeError if used with -U in RUBYOPT": "Starts a Ruby with `-E ascii:ascii` and `-U` in `RUBYOPT`."
     "command_line: the -F command line option specifies the field separator pattern for -a": "Starts a Ruby with `-naF:` that prints the first field of each line it reads."
     "command_line: The -I command line option adds the path to the load path ($:)": "Starts a Ruby with `-I fixtures`, and reads that its `$LOAD_PATH` has the folder."
     "command_line: The -I command line option adds the path at the front of $LOAD_PATH": "Starts a Ruby with `-I fixtures`, and reads where in its `$LOAD_PATH` the folder is."
@@ -85,16 +85,16 @@
     "command_line: The -K command line option sets __ENCODING__ and Encoding.default_external to Encoding::UTF_8 with -KU": "Starts a Ruby with `-KU`."
     "command_line: The -K command line option sets __ENCODING__ and Encoding.default_external to Encoding::Windows_31J with -Ks": "Starts a Ruby with `-Ks`."
     "command_line: The -K command line option sets __ENCODING__ and Encoding.default_external to Encoding::Windows_31J with -KS": "Starts a Ruby with `-KS`."
-    "command_line: The -S command line option runs launcher found in RUBYPATH, but only code after the first /#!.*ruby.*/-ish line in target file": "Starts a Ruby with `-S hybrid_launcher.sh`, which it finds along RUBYPATH."
-    "command_line: The -S command line option runs launcher found in PATH, but only code after the first /#!.*ruby.*/-ish line in target file": "Starts a Ruby with `-S hybrid_launcher.sh`, which it finds along PATH."
-    "command_line: The -S command line option runs launcher found in RUBYPATH": "Starts a Ruby with `-S launcher.rb`, which it finds along RUBYPATH."
-    "command_line: The -S command line option runs launcher found in PATH": "Starts a Ruby with `-S launcher.rb`, which it finds along PATH."
-    "command_line: The -S command line option runs launcher found in RUBYPATH and sets the exit status to 1 if it fails": "Starts a Ruby with `-S dash_s_fail`, which it finds along RUBYPATH and which fails."
-    "command_line: The -S command line option runs launcher found in PATH and sets the exit status to 1 if it fails": "Starts a Ruby with `-S dash_s_fail`, which it finds along PATH and which fails."
-    "command_line: The -S command line option if the script name contains separator does not search launcher in RUBYPATH": "Starts a Ruby with `-S bin/launcher.rb`, which it doesn't look for along RUBYPATH."
-    "command_line: The -S command line option if the script name contains separator does not search launcher in PATH": "Starts a Ruby with `-S bin/launcher.rb`, which it doesn't look for along PATH."
+    "command_line: The -S command line option runs launcher found in RUBYPATH, but only code after the first /#!.*ruby.*/-ish line in target file": "Starts a Ruby with `-S hybrid_launcher.sh`, which it finds along `RUBYPATH`."
+    "command_line: The -S command line option runs launcher found in PATH, but only code after the first /#!.*ruby.*/-ish line in target file": "Starts a Ruby with `-S hybrid_launcher.sh`, which it finds along `PATH`."
+    "command_line: The -S command line option runs launcher found in RUBYPATH": "Starts a Ruby with `-S launcher.rb`, which it finds along `RUBYPATH`."
+    "command_line: The -S command line option runs launcher found in PATH": "Starts a Ruby with `-S launcher.rb`, which it finds along `PATH`."
+    "command_line: The -S command line option runs launcher found in RUBYPATH and sets the exit status to 1 if it fails": "Starts a Ruby with `-S dash_s_fail`, which it finds along `RUBYPATH` and which fails."
+    "command_line: The -S command line option runs launcher found in PATH and sets the exit status to 1 if it fails": "Starts a Ruby with `-S dash_s_fail`, which it finds along `PATH` and which fails."
+    "command_line: The -S command line option if the script name contains separator does not search launcher in RUBYPATH": "Starts a Ruby with `-S bin/launcher.rb`, which it doesn't look for along `RUBYPATH`."
+    "command_line: The -S command line option if the script name contains separator does not search launcher in PATH": "Starts a Ruby with `-S bin/launcher.rb`, which it doesn't look for along `PATH`."
     "command_line: ruby -U sets Encoding.default_internal to UTF-8": "Starts a Ruby with `-U` that prints `Encoding.default_internal`."
-    "command_line: ruby -U sets Encoding.default_internal to UTF-8 when RUBYOPT is empty or only spaces": "Starts a Ruby with `-U` and an empty RUBYOPT, and one whose RUBYOPT is two spaces."
+    "command_line: ruby -U sets Encoding.default_internal to UTF-8 when RUBYOPT is empty or only spaces": "Starts a Ruby with `-U` and an empty `RUBYOPT`, and one whose `RUBYOPT` is two spaces."
     "command_line: ruby -U does nothing different if specified multiple times": "Starts a Ruby with `-U -U`."
     "command_line: ruby -U is overruled by Encoding.default_internal=": "Starts a Ruby with `-U` that then sets `Encoding.default_internal`."
     "command_line: ruby -U does not affect the default external encoding": "Starts a Ruby with `-U` that sets and prints `Encoding.default_external`."
@@ -139,45 +139,45 @@
     "command_line: With neither --enable-frozen-string-literal nor --disable-frozen-string-literal flag set if file has no frozen_string_literal comment produce different mutable strings each time": "Starts a Ruby with neither option to run `string_literal_raw.rb`."
     "command_line: The --debug flag produces debugging info on attempted frozen string modification": "Starts a Ruby with `--enable-frozen-string-literal --debug` that changes a frozen String, and reads the error."
     "command_line: The --debug flag produces debugging info on mutating chilled string": "Starts a Ruby with `-w --debug` that changes a String literal, and reads the warning."
-    "command_line: The RUBYLIB environment variable adds a directory to $LOAD_PATH": "Starts a Ruby with RUBYLIB set to a folder, and reads its `$LOAD_PATH`."
-    "command_line: The RUBYLIB environment variable adds a File::PATH_SEPARATOR-separated list of directories to $LOAD_PATH": "Starts a Ruby with RUBYLIB set to two folders, and reads their order in its `$LOAD_PATH`."
-    "command_line: The RUBYLIB environment variable adds the directory at the front of $LOAD_PATH": "Starts a Ruby with RUBYLIB set to a folder, and reads where in its `$LOAD_PATH` the folder is."
-    "command_line: The RUBYLIB environment variable adds the directory after directories added by -I": "Starts a Ruby with RUBYLIB set to a folder and `-I` with another, and reads their order in its `$LOAD_PATH`."
-    "command_line: The RUBYLIB environment variable adds the directory after directories added by -I within RUBYOPT": "Starts a Ruby with RUBYLIB set to a folder and RUBYOPT to `-I` with another, and reads their order in its `$LOAD_PATH`."
-    "command_line: The RUBYLIB environment variable keeps spaces in the value": "Starts a Ruby with RUBYLIB set to a name with spaces around it, and reads its `$LOAD_PATH`."
-    "command_line: Processing RUBYOPT adds the -I path to $LOAD_PATH": "Starts a Ruby with RUBYOPT set to `-Ioptrubyspecincl`, and reads its `$LOAD_PATH`."
-    "command_line: Processing RUBYOPT sets $DEBUG to true for '-d'": "Starts a Ruby with RUBYOPT set to `-d` that prints `$DEBUG`."
-    "command_line: Processing RUBYOPT sets $VERBOSE to true for '-w'": "Starts a Ruby with RUBYOPT set to `-w` that prints `$VERBOSE`."
-    "command_line: Processing RUBYOPT sets $VERBOSE to true for '-W'": "Starts a Ruby with RUBYOPT set to `-W` that prints `$VERBOSE`."
-    "command_line: Processing RUBYOPT sets $VERBOSE to nil for '-W0'": "Starts a Ruby with RUBYOPT set to `-W0` that prints `$VERBOSE`."
-    "command_line: Processing RUBYOPT sets $VERBOSE to false for '-W1'": "Starts a Ruby with RUBYOPT set to `-W1` that prints `$VERBOSE`."
-    "command_line: Processing RUBYOPT sets $VERBOSE to true for '-W2'": "Starts a Ruby with RUBYOPT set to `-W2` that prints `$VERBOSE`."
-    "command_line: Processing RUBYOPT is overwritten by a cli switch": "Starts a Ruby with `-W0` and RUBYOPT set to `-W2` that prints `$VERBOSE`."
-    "command_line: Processing RUBYOPT suppresses deprecation warnings for '-W:no-deprecated'": "Starts a Ruby with RUBYOPT set to `-W:no-deprecated` that uses what is deprecated, and reads that it prints nothing."
-    "command_line: Processing RUBYOPT suppresses experimental warnings for '-W:no-experimental'": "Starts a Ruby with RUBYOPT set to `-W:no-experimental` that uses what is experimental, and reads that it prints nothing."
-    "command_line: Processing RUBYOPT suppresses deprecation and experimental warnings for '-W:no-deprecated -W:no-experimental'": "Starts a Ruby with RUBYOPT set to `-W:no-deprecated -W:no-experimental`, and reads that it prints nothing."
-    "command_line: Processing RUBYOPT requires the file for '-r'": "Starts a Ruby with RUBYOPT set to `-r` and a file, and reads that the file ran."
-    "command_line: Processing RUBYOPT requires from CLI -r first and then from RUBYOPT -r": "Starts a Ruby with `-r` and RUBYOPT set to `-r` with another file, and reads the order they ran in."
-    "command_line: Processing RUBYOPT raises a RuntimeError for '-a'": "Starts a Ruby with RUBYOPT set to `-a`, and reads the error."
-    "command_line: Processing RUBYOPT raises a RuntimeError for '-p'": "Starts a Ruby with RUBYOPT set to `-p`, and reads the error."
-    "command_line: Processing RUBYOPT raises a RuntimeError for '-n'": "Starts a Ruby with RUBYOPT set to `-n`, and reads the error."
-    "command_line: Processing RUBYOPT raises a RuntimeError for '-y'": "Starts a Ruby with RUBYOPT set to `-y`, and reads the error."
-    "command_line: Processing RUBYOPT raises a RuntimeError for '-c'": "Starts a Ruby with RUBYOPT set to `-c`, and reads the error."
-    "command_line: Processing RUBYOPT raises a RuntimeError for '-s'": "Starts a Ruby with RUBYOPT set to `-s`, and reads the error."
-    "command_line: Processing RUBYOPT raises a RuntimeError for '-h'": "Starts a Ruby with RUBYOPT set to `-h`, and reads the error."
-    "command_line: Processing RUBYOPT raises a RuntimeError for '--help'": "Starts a Ruby with RUBYOPT set to `--help`, and reads the error."
-    "command_line: Processing RUBYOPT raises a RuntimeError for '-l'": "Starts a Ruby with RUBYOPT set to `-l`, and reads the error."
-    "command_line: Processing RUBYOPT raises a RuntimeError for '-S'": "Starts a Ruby with RUBYOPT set to `-S irb`, and reads the error."
-    "command_line: Processing RUBYOPT raises a RuntimeError for '-e'": "Starts a Ruby with RUBYOPT set to `-e0`, and reads the error."
-    "command_line: Processing RUBYOPT raises a RuntimeError for '-i'": "Starts a Ruby with RUBYOPT set to `-i.bak`, and reads the error."
-    "command_line: Processing RUBYOPT raises a RuntimeError for '-x'": "Starts a Ruby with RUBYOPT set to `-x`, and reads the error."
-    "command_line: Processing RUBYOPT raises a RuntimeError for '-C'": "Starts a Ruby with RUBYOPT set to `-C`, and reads the error."
-    "command_line: Processing RUBYOPT raises a RuntimeError for '-X'": "Starts a Ruby with RUBYOPT set to `-X.`, and reads the error."
-    "command_line: Processing RUBYOPT raises a RuntimeError for '-F'": "Starts a Ruby with RUBYOPT set to `-F`, and reads the error."
-    "command_line: Processing RUBYOPT raises a RuntimeError for '-0'": "Starts a Ruby with RUBYOPT set to `-0`, and reads the error."
-    "command_line: Processing RUBYOPT raises a RuntimeError for '--copyright'": "Starts a Ruby with RUBYOPT set to `--copyright`, and reads the error."
-    "command_line: Processing RUBYOPT raises a RuntimeError for '--version'": "Starts a Ruby with RUBYOPT set to `--version`, and reads the error."
-    "command_line: Processing RUBYOPT raises a RuntimeError for '--yydebug'": "Starts a Ruby with RUBYOPT set to `--yydebug`, and reads the error."
+    "command_line: The RUBYLIB environment variable adds a directory to $LOAD_PATH": "Starts a Ruby with `RUBYLIB` set to a folder, and reads its `$LOAD_PATH`."
+    "command_line: The RUBYLIB environment variable adds a File::PATH_SEPARATOR-separated list of directories to $LOAD_PATH": "Starts a Ruby with `RUBYLIB` set to two folders, and reads their order in its `$LOAD_PATH`."
+    "command_line: The RUBYLIB environment variable adds the directory at the front of $LOAD_PATH": "Starts a Ruby with `RUBYLIB` set to a folder, and reads where in its `$LOAD_PATH` the folder is."
+    "command_line: The RUBYLIB environment variable adds the directory after directories added by -I": "Starts a Ruby with `RUBYLIB` set to a folder and `-I` with another, and reads their order in its `$LOAD_PATH`."
+    "command_line: The RUBYLIB environment variable adds the directory after directories added by -I within RUBYOPT": "Starts a Ruby with `RUBYLIB` set to a folder and `RUBYOPT` to `-I` with another, and reads their order in its `$LOAD_PATH`."
+    "command_line: The RUBYLIB environment variable keeps spaces in the value": "Starts a Ruby with `RUBYLIB` set to a name with spaces around it, and reads its `$LOAD_PATH`."
+    "command_line: Processing RUBYOPT adds the -I path to $LOAD_PATH": "Starts a Ruby with `RUBYOPT` set to `-Ioptrubyspecincl`, and reads its `$LOAD_PATH`."
+    "command_line: Processing RUBYOPT sets $DEBUG to true for '-d'": "Starts a Ruby with `RUBYOPT` set to `-d` that prints `$DEBUG`."
+    "command_line: Processing RUBYOPT sets $VERBOSE to true for '-w'": "Starts a Ruby with `RUBYOPT` set to `-w` that prints `$VERBOSE`."
+    "command_line: Processing RUBYOPT sets $VERBOSE to true for '-W'": "Starts a Ruby with `RUBYOPT` set to `-W` that prints `$VERBOSE`."
+    "command_line: Processing RUBYOPT sets $VERBOSE to nil for '-W0'": "Starts a Ruby with `RUBYOPT` set to `-W0` that prints `$VERBOSE`."
+    "command_line: Processing RUBYOPT sets $VERBOSE to false for '-W1'": "Starts a Ruby with `RUBYOPT` set to `-W1` that prints `$VERBOSE`."
+    "command_line: Processing RUBYOPT sets $VERBOSE to true for '-W2'": "Starts a Ruby with `RUBYOPT` set to `-W2` that prints `$VERBOSE`."
+    "command_line: Processing RUBYOPT is overwritten by a cli switch": "Starts a Ruby with `-W0` and `RUBYOPT` set to `-W2` that prints `$VERBOSE`."
+    "command_line: Processing RUBYOPT suppresses deprecation warnings for '-W:no-deprecated'": "Starts a Ruby with `RUBYOPT` set to `-W:no-deprecated` that uses what is deprecated, and reads that it prints nothing."
+    "command_line: Processing RUBYOPT suppresses experimental warnings for '-W:no-experimental'": "Starts a Ruby with `RUBYOPT` set to `-W:no-experimental` that uses what is experimental, and reads that it prints nothing."
+    "command_line: Processing RUBYOPT suppresses deprecation and experimental warnings for '-W:no-deprecated -W:no-experimental'": "Starts a Ruby with `RUBYOPT` set to `-W:no-deprecated -W:no-experimental`, and reads that it prints nothing."
+    "command_line: Processing RUBYOPT requires the file for '-r'": "Starts a Ruby with `RUBYOPT` set to `-r` and a file, and reads that the file ran."
+    "command_line: Processing RUBYOPT requires from CLI -r first and then from RUBYOPT -r": "Starts a Ruby with `-r` and `RUBYOPT` set to `-r` with another file, and reads the order they ran in."
+    "command_line: Processing RUBYOPT raises a RuntimeError for '-a'": "Starts a Ruby with `RUBYOPT` set to `-a`, and reads the error."
+    "command_line: Processing RUBYOPT raises a RuntimeError for '-p'": "Starts a Ruby with `RUBYOPT` set to `-p`, and reads the error."
+    "command_line: Processing RUBYOPT raises a RuntimeError for '-n'": "Starts a Ruby with `RUBYOPT` set to `-n`, and reads the error."
+    "command_line: Processing RUBYOPT raises a RuntimeError for '-y'": "Starts a Ruby with `RUBYOPT` set to `-y`, and reads the error."
+    "command_line: Processing RUBYOPT raises a RuntimeError for '-c'": "Starts a Ruby with `RUBYOPT` set to `-c`, and reads the error."
+    "command_line: Processing RUBYOPT raises a RuntimeError for '-s'": "Starts a Ruby with `RUBYOPT` set to `-s`, and reads the error."
+    "command_line: Processing RUBYOPT raises a RuntimeError for '-h'": "Starts a Ruby with `RUBYOPT` set to `-h`, and reads the error."
+    "command_line: Processing RUBYOPT raises a RuntimeError for '--help'": "Starts a Ruby with `RUBYOPT` set to `--help`, and reads the error."
+    "command_line: Processing RUBYOPT raises a RuntimeError for '-l'": "Starts a Ruby with `RUBYOPT` set to `-l`, and reads the error."
+    "command_line: Processing RUBYOPT raises a RuntimeError for '-S'": "Starts a Ruby with `RUBYOPT` set to `-S irb`, and reads the error."
+    "command_line: Processing RUBYOPT raises a RuntimeError for '-e'": "Starts a Ruby with `RUBYOPT` set to `-e0`, and reads the error."
+    "command_line: Processing RUBYOPT raises a RuntimeError for '-i'": "Starts a Ruby with `RUBYOPT` set to `-i.bak`, and reads the error."
+    "command_line: Processing RUBYOPT raises a RuntimeError for '-x'": "Starts a Ruby with `RUBYOPT` set to `-x`, and reads the error."
+    "command_line: Processing RUBYOPT raises a RuntimeError for '-C'": "Starts a Ruby with `RUBYOPT` set to `-C`, and reads the error."
+    "command_line: Processing RUBYOPT raises a RuntimeError for '-X'": "Starts a Ruby with `RUBYOPT` set to `-X.`, and reads the error."
+    "command_line: Processing RUBYOPT raises a RuntimeError for '-F'": "Starts a Ruby with `RUBYOPT` set to `-F`, and reads the error."
+    "command_line: Processing RUBYOPT raises a RuntimeError for '-0'": "Starts a Ruby with `RUBYOPT` set to `-0`, and reads the error."
+    "command_line: Processing RUBYOPT raises a RuntimeError for '--copyright'": "Starts a Ruby with `RUBYOPT` set to `--copyright`, and reads the error."
+    "command_line: Processing RUBYOPT raises a RuntimeError for '--version'": "Starts a Ruby with `RUBYOPT` set to `--version`, and reads the error."
+    "command_line: Processing RUBYOPT raises a RuntimeError for '--yydebug'": "Starts a Ruby with `RUBYOPT` set to `--yydebug`, and reads the error."
     "command_line: The interpreter prints an error when given a file with invalid syntax": "Starts a Ruby with a file that doesn't parse, and reads the error."
     "command_line: The interpreter prints an error when given code via -e with invalid syntax": "Starts a Ruby with `-e` and code that doesn't parse, and reads the error."
     "language: The BEGIN keyword returns the top-level script's filename for __FILE__": "Starts a Ruby with `begin_file.rb` as its main script, whose `BEGIN` prints `__FILE__`."
@@ -261,12 +261,12 @@
     "core: Kernel#require provided features are already required": "Starts a Ruby with `--disable-gems`, and reads the `$LOADED_FEATURES` it starts with."
     "core: Kernel#require ($LOADED_FEATURES) unicode_normalize is part of core and not $LOADED_FEATURES": "Starts a Ruby with `--disable-gems`, and reads that the `$LOADED_FEATURES` it starts with lack `unicode_normalize`."
     "core: Kernel#srand returns the system-initialized seed value on the first call": "Starts a Ruby whose first call of `srand` returns the seed it started with."
-    "core: Kernel#warn :uplevel keyword argument shows the caller of #require and not #require itself without RubyGems": "Starts a Ruby with `--disable-gems`, whose `require` RubyGems hasn't replaced, and reads the line a warning names."
-    "core: Kernel#warn :uplevel keyword argument shows the caller of #require and not #require itself with RubyGems loaded": "Starts a Ruby with `-rrubygems`, and reads the line that a warning from a required file names."
-    "core: Kernel#warn :uplevel keyword argument skips <internal: core library methods defined in Ruby": "Starts a Ruby with `--disable-gems`, and reads the lines that warnings from inside Ruby's own methods name."
+    "core: Kernel#warn :uplevel keyword argument shows the caller of #require and not #require itself without RubyGems": "Starts a Ruby with `--disable-gems`, whose `require` RubyGems hasn't replaced, and reads which line a warning is for."
+    "core: Kernel#warn :uplevel keyword argument shows the caller of #require and not #require itself with RubyGems loaded": "Starts a Ruby with `-rrubygems`, and reads which line a warning from a required file is for."
+    "core: Kernel#warn :uplevel keyword argument skips <internal: core library methods defined in Ruby": "Starts a Ruby with `--disable-gems`, and reads which lines the warnings from inside Ruby's methods are for."
     "core: Process.argv0 is the path given as the main script and the same as __FILE__": "Starts a Ruby with `argv0.rb` as its main script, which prints `Process.argv0`."
     "core: Set is available without explicit requiring": "Starts a Ruby with `--disable-gems`, and reads that `Set` is there before anything requires it."
-    "core: Signal.trap returns 'DEFAULT' for the initial SIGINT handler": "Starts a Ruby, and reads the handler of SIGINT it starts with."
+    "core: Signal.trap returns 'DEFAULT' for the initial SIGINT handler": "Starts a Ruby, and reads the handler of `SIGINT` it starts with."
     "core: Thread::Backtrace.limit returns maximum backtrace length set by --backtrace-limit command-line option": "Starts a Ruby with `--backtrace-limit=2`, and reads its `Thread::Backtrace.limit`."
     "core: Thread::Backtrace.limit returns -1 when --backtrace-limit command-line option is not set": "Starts a Ruby without `--backtrace-limit`, and reads its `Thread::Backtrace.limit`."
     "core: Thread::Backtrace::Location#absolute_path returns an absolute path when using a relative main script path": "Starts a Ruby with a relative path to its main script, `absolute_path_main.rb`, and reads the absolute path it finds."
@@ -289,7 +289,7 @@
     "library: RbConfig::CONFIG contains no frozen strings even with --enable-frozen-string-literal": "Starts a Ruby with `--enable-frozen-string-literal`, and reads whether any String of `RbConfig::CONFIG` is frozen."
 - because: >-
     What a Ruby does as its process ends shows only to another process, which started it. An app on an iPhone can't
-    start a program: iOS answers fork, posix_spawn, and execve with EPERM.
+    start a program: iOS answers `fork`, `posix_spawn`, and `execve` with `EPERM`.
   evidence:
     - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7684651856
     - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7762930385
@@ -310,11 +310,11 @@
     "language: The END keyword END blocks and at_exit callbacks are mixed runs them all in reverse order of registration": "Starts a Ruby with two `END` blocks and two `at_exit` handlers, and reads the order they ran in."
     "core: Binding#clone copies the finalizer": "Starts a Ruby that clones a Binding with a finalizer, and counts the finalizers that run as it ends."
     "core: Binding#dup copies the finalizer": "Starts a Ruby that copies a Binding with a finalizer, and counts the finalizers that run as it ends."
-    "core: Interrupt is raised on the main Thread by the default SIGINT handler": "Starts a Ruby that sends itself SIGINT and rescues the Interrupt in its main thread, which in this process is MSpec's."
-    "core: SignalException can be rescued": "Starts a Ruby that raises a SignalException for SIGKILL and rescues it, and reads its exit status."
-    "core: SignalException runs after at_exit": "Starts a Ruby that raises a SignalException for SIGKILL, and reads that its `at_exit` handler ran before the signal ended it."
-    "core: SignalException cannot be trapped with Signal.trap": "Starts a Ruby that traps SIGPROF and raises a SignalException for it, and reads the signal that ended it."
-    "core: SignalException self-signals for USR1": "Starts a Ruby that raises a SignalException for SIGUSR1, and reads the signal that ended it."
+    "core: Interrupt is raised on the main Thread by the default SIGINT handler": "Starts a Ruby that sends itself `SIGINT` and rescues the Interrupt in its main thread, which in this process is MSpec's."
+    "core: SignalException can be rescued": "Starts a Ruby that raises a SignalException for `SIGKILL` and rescues it, and reads its exit status."
+    "core: SignalException runs after at_exit": "Starts a Ruby that raises a SignalException for `SIGKILL`, and reads that its `at_exit` handler ran before the signal ended it."
+    "core: SignalException cannot be trapped with Signal.trap": "Starts a Ruby that traps `SIGPROF` and raises a SignalException for it, and reads the signal that ended it."
+    "core: SignalException self-signals for USR1": "Starts a Ruby that raises a SignalException for `SIGUSR1`, and reads the signal that ended it."
     "core: SystemExit sets the exit status and exits silently when raised": "Starts a Ruby that raises `SystemExit.new(7)`, and reads its exit status."
     "core: SystemExit sets the exit status and exits silently when raised when subclassed": "Starts a Ruby that raises an instance of a subclass of SystemExit, and reads its exit status."
     "core: An Exception reaching the top level is printed on STDERR": "Starts a Ruby that no code rescues an exception in, and reads what it prints on standard error."
@@ -364,12 +364,12 @@
     "core: Process.exit! skips at_exit handlers": "Starts a Ruby that registers an `at_exit` handler and calls `exit!(21)`, and reads that the handler didn't run."
     "core: Process.exit! skips ensure clauses": "Starts a Ruby that calls `exit!(21)` inside a `begin` with an `ensure`, and reads that the `ensure` didn't run."
     "core: Process.exit! overrides the original exception and exit status when called from #at_exit": "Starts a Ruby that ends with an exception and whose `at_exit` handler calls `exit!(21)`, and reads its exit status."
-    "core: Signal.trap accepts 'SYSTEM_DEFAULT' and uses the OS handler for SIGPIPE": "Starts a Ruby that gives SIGPIPE back to the system and writes to a closed pipe, and reads the signal that ended it."
+    "core: Signal.trap accepts 'SYSTEM_DEFAULT' and uses the OS handler for SIGPIPE": "Starts a Ruby that gives `SIGPIPE` back to the system and writes to a closed pipe, and reads the signal that ended it."
     "core: Signal.trap the special EXIT signal code accepts the EXIT code": "Starts a Ruby that traps `EXIT`, and reads what the handler prints."
     "core: Signal.trap the special EXIT signal code runs the proc before at_exit handlers": "Starts a Ruby that traps `EXIT` between two `at_exit` handlers, and reads the order they ran in."
     "core: Signal.trap the special EXIT signal code can unset the handler": "Starts a Ruby that traps `EXIT` and takes the handler away, and reads that nothing ran."
-    "core: Thread.handle_interrupt defers the default SIGINT Interrupt until exiting the handle_interrupt block": "Starts a Ruby that sends itself SIGINT inside `Thread.handle_interrupt`, since the exception goes to the main thread, which in this process is MSpec's."
-    "core: Thread.handle_interrupt defers the default SIGTERM SignalException until exiting the handle_interrupt block": "Starts a Ruby that sends itself SIGTERM inside `Thread.handle_interrupt`, since the exception goes to the main thread, which in this process is MSpec's."
+    "core: Thread.handle_interrupt defers the default SIGINT Interrupt until exiting the handle_interrupt block": "Starts a Ruby that sends itself `SIGINT` inside `Thread.handle_interrupt`, since the exception goes to the main thread, which in this process is MSpec's."
+    "core: Thread.handle_interrupt defers the default SIGTERM SignalException until exiting the handle_interrupt block": "Starts a Ruby that sends itself `SIGTERM` inside `Thread.handle_interrupt`, since the exception goes to the main thread, which in this process is MSpec's."
     "core: UnboundMethod#clone copies the finalizer": "Starts a Ruby that clones an UnboundMethod with a finalizer, and counts the finalizers that run as it ends."
     "core: UnboundMethod#dup copies the finalizer": "Starts a Ruby that copies an UnboundMethod with a finalizer, and counts the finalizers that run as it ends."
     "optional: CApiFinalizerSpecs rb_define_finalizer defines a finalizer on the object": "Starts a Ruby that gives an object a finalizer from C, and reads that it ran as the Ruby ended."
@@ -378,7 +378,7 @@
     "optional: C-API Kernel function ruby_vm_at_exit runs a C function after the VM is terminated": "Starts a Ruby whose C extension calls `ruby_vm_at_exit`, and reads what the function prints as the Ruby ends."
 - because: >-
     The example runs its code in a Ruby of its own, apart from the one that runs MSpec. An app on an iPhone can't
-    start a program: iOS answers fork, posix_spawn, and execve with EPERM.
+    start a program: iOS answers `fork`, `posix_spawn`, and `execve` with `EPERM`.
   evidence:
     - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7684651856
     - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7762930385
@@ -436,8 +436,8 @@
     "library: require \"objspace/trace\" shows object allocation sites": "Starts a Ruby that requires `objspace/trace`, which traces every allocation from then on and replaces `p`."
     "optional: C-API Encoding function rb_define_dummy_encoding raises EncodingError if too many encodings": "Starts a Ruby that defines encodings until there is room for no more, which nothing can undo."
 - because: >-
-    The example gives a Ruby of its own a standard input, or files to read as its arguments. An app on an iPhone can't
-    start a program: iOS answers fork, posix_spawn, and execve with EPERM.
+    The example gives a Ruby of its own a standard input, or files to read as its arguments. An app on an iPhone
+    can't start a program: iOS answers `fork`, `posix_spawn`, and `execve` with `EPERM`.
   evidence:
     - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7684651856
     - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7762930385
@@ -462,8 +462,8 @@
     "core: ARGF.rewind resets ARGF.lineno to 0": "Starts a Ruby with two files as arguments, and reads `ARGF.lineno` before and after it rewinds."
     "library: Binding#irb creates an IRB session with the binding in scope": "Starts a Ruby with `IO.popen` that runs IRB, and types to it."
 - because: >-
-    The example compares this process with a second Ruby. An app on an iPhone can't start a program: iOS answers fork,
-    posix_spawn, and execve with EPERM. The hashes themselves do differ each time an app starts.
+    The example compares this process with a second Ruby. An app on an iPhone can't start a program: iOS answers
+    `fork`, `posix_spawn`, and `execve` with `EPERM`. The hashes themselves do differ each time an app starts.
   evidence:
     - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7684651856
     - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7762930385
@@ -480,9 +480,9 @@
     "security: Hash#hash resists CVE-2011-4815 by having different hash codes in different processes": "Compares the hash of a Hash with the one a second Ruby gives."
 - because: >-
     What the example checks is a program that the ruby starts: how it starts, what it writes, how it ends, or who
-    waits for it. An app on an iPhone can't start a program: iOS answers fork, posix_spawn, and execve with EPERM.
-    Process.spawn raises Errno::EPERM, Kernel#system returns nil, and backticks and IO.popen give no output and exit
-    status 127.
+    waits for it. An app on an iPhone can't start a program: iOS answers `fork`, `posix_spawn`, and `execve` with
+    `EPERM`. `Process.spawn` raises `Errno::EPERM`, `Kernel#system` returns nil, and backticks and `IO.popen` give
+    an empty output and exit status 127.
   evidence:
     - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7684651856
     - https://github.com/apple-oss-distributions/Libc/blob/Libc-1752.120.2/gen/FreeBSD/popen.c
@@ -490,20 +490,20 @@
   examples:
     "language: `` returns the output of the executed sub-process": "Runs `echo disc world` with backticks, and reads what it prints."
     "language: %x is the same as ``": "Runs `echo disc world` with `%x`, and reads what it prints."
-    "core: Interrupt shows the backtrace and has a signaled exit status": "Starts a Ruby with `IO.popen` that sends itself SIGINT, and reads its error and the signal that ended it."
+    "core: Interrupt shows the backtrace and has a signaled exit status": "Starts a Ruby with `IO.popen` that sends itself `SIGINT`, and reads its error and the signal that ended it."
     "core: File#flock returns false if trying to lock an exclusively locked file": "Locks a file, and starts a Ruby that tries to lock it too."
     "core: File#flock blocks if trying to lock an exclusively locked file": "Locks a file, and starts a Ruby whose thread waits for the lock."
-    "core: IO#close_read closes the read end of a duplex I/O stream": "Calls `close_read` on a stream of `IO.popen` to `cat`, which raises ENOTCONN, since `cat` never started."
-    "core: IO#close_read does nothing on subsequent invocations": "Calls `close_read` twice on a stream of `IO.popen` to `cat`, the first of which raises ENOTCONN, since `cat` never started."
-    "core: IO#close_read allows subsequent invocation of close": "Calls `close_read` and then `close` on a stream of `IO.popen` to `cat`, the first of which raises ENOTCONN, since `cat` never started."
+    "core: IO#close_read closes the read end of a duplex I/O stream": "Calls `close_read` on a stream of `IO.popen` to `cat`, which raises `ENOTCONN`, since `cat` never started."
+    "core: IO#close_read does nothing on subsequent invocations": "Calls `close_read` twice on a stream of `IO.popen` to `cat`, the first of which raises `ENOTCONN`, since `cat` never started."
+    "core: IO#close_read allows subsequent invocation of close": "Calls `close_read` and then `close` on a stream of `IO.popen` to `cat`, the first of which raises `ENOTCONN`, since `cat` never started."
     "core: IO#close on an IO.popen stream sets $?": "Starts a Ruby with `IO.popen` that exits with 0 and one that exits with 1, and reads `$?` after it closes each stream."
-    "core: IO#close_write closes the write end of a duplex I/O stream": "Calls `close_write` on a stream of `IO.popen` to `cat`, which raises ENOTCONN, since `cat` never started."
-    "core: IO#close_write does nothing on subsequent invocations": "Calls `close_write` twice on a stream of `IO.popen` to `cat`, the first of which raises ENOTCONN, since `cat` never started."
-    "core: IO#close_write allows subsequent invocation of close": "Calls `close_write` and then `close` on a stream of `IO.popen` to `cat`, the first of which raises ENOTCONN, since `cat` never started."
-    "core: IO#close_write flushes and closes the write stream": "Writes to a stream of `IO.popen` to `cat`, which raises EPIPE, since `cat` never started."
+    "core: IO#close_write closes the write end of a duplex I/O stream": "Calls `close_write` on a stream of `IO.popen` to `cat`, which raises `ENOTCONN`, since `cat` never started."
+    "core: IO#close_write does nothing on subsequent invocations": "Calls `close_write` twice on a stream of `IO.popen` to `cat`, the first of which raises `ENOTCONN`, since `cat` never started."
+    "core: IO#close_write allows subsequent invocation of close": "Calls `close_write` and then `close` on a stream of `IO.popen` to `cat`, the first of which raises `ENOTCONN`, since `cat` never started."
+    "core: IO#close_write flushes and closes the write stream": "Writes to a stream of `IO.popen` to `cat`, which raises `EPIPE`, since `cat` never started."
     "core: IO.copy_stream does not use buffering when writing to STDOUT": "Starts a Ruby with `IO.popen` that copies its standard input to its standard output, and reads that nothing waits in a buffer."
-    "core: IO#lineno raises an IOError on a duplexed stream with the read side closed": "Calls `close_read` on a stream of `IO.popen` to `cat` before `lineno`, which raises ENOTCONN, since `cat` never started."
-    "core: IO#lineno= raises an IOError on a duplexed stream with the read side closed": "Calls `close_read` on a stream of `IO.popen` to `cat` before `lineno=`, which raises ENOTCONN, since `cat` never started."
+    "core: IO#lineno raises an IOError on a duplexed stream with the read side closed": "Calls `close_read` on a stream of `IO.popen` to `cat` before `lineno`, which raises `ENOTCONN`, since `cat` never started."
+    "core: IO#lineno= raises an IOError on a duplexed stream with the read side closed": "Calls `close_read` on a stream of `IO.popen` to `cat` before `lineno=`, which raises `ENOTCONN`, since `cat` never started."
     "core: IO#pid returns the ID of a process associated with stream": "Reads the pid of a stream of `IO.popen`, which is nil, since the C library's `popen` gives Ruby none."
     "core: IO.popen reads a read-only pipe": "Starts `echo foo` with `IO.popen`, and reads what it prints."
     "core: IO.popen raises IOError when writing a read-only pipe": "Starts `echo foo` with `IO.popen` in the mode `r`, and reads what it prints after a write to it fails."
@@ -513,7 +513,7 @@
     "core: IO.popen does not throw an exception if child exited and has been waited for": "Starts a Ruby with `IO.popen` that sleeps, kills it, and closes its stream."
     "core: IO.popen accepts a path using the chdir: keyword argument": "Starts a Ruby with `IO.popen` in the folder that `chdir:` gives, which it prints."
     "core: IO.popen accepts a path using the chdir: keyword argument and a coercible path": "Starts a Ruby with `IO.popen` in the folder that `chdir:` gives as an object with `to_path`."
-    "core: IO.popen starts returns a forked process if the command is -": "Calls `IO.popen` with `-`, which forks this process; the iOS ruby is built without fork and raises NotImplementedError."
+    "core: IO.popen starts returns a forked process if the command is -": "Calls `IO.popen` with `-`, which forks this process; the iOS ruby is built without `fork` and raises NotImplementedError."
     "core: IO.popen with a leading ENV Hash accepts a single String command": "Starts `echo $FOO` with `IO.popen` and `FOO` set, and reads what it prints."
     "core: IO.popen with a leading ENV Hash accepts a single String command, and an IO mode": "Starts `echo $FOO` with `IO.popen`, `FOO` set, and the mode `r`, and reads what it prints."
     "core: IO.popen with a leading ENV Hash accepts a single String command with a trailing Hash of Process.exec options": "Starts a Ruby with `IO.popen` as one String, with `FOO` set and its standard error sent to its standard output, which Ruby refuses with an ArgumentError where it starts programs with the C library's `popen`."
@@ -531,10 +531,10 @@
     "core: IO.popen with a leading Array argument accepts '[env, command, arg1, arg2, ..., exec options], mode, IO options'": "Starts a Ruby with `IO.popen` as an Array of a Hash that sets `FOO`, the command, and options, and gives the mode and an encoding."
     "core: IO.popen with a leading Array argument accepts '[env, command, arg1, arg2, ...], mode, IO + exec options'": "Starts a Ruby with `IO.popen` as an Array of a Hash that sets `FOO` and the command, and gives the mode, an encoding, and `err:`."
     "core: IO#reopen with a String affects exec/system/fork performed after it": "Starts a Ruby that reopens its standard output on a file, and then calls `system` and `exec`."
-    "core: IO#write on STDOUT raises SignalException SIGPIPE if the stream is closed instead of Errno::EPIPE like other IOs": "Starts a Ruby with `IO.popen` that writes to a stream the example closes, and reads that SIGPIPE ended it."
+    "core: IO#write on STDOUT raises SignalException SIGPIPE if the stream is closed instead of Errno::EPIPE like other IOs": "Starts a Ruby with `IO.popen` that writes to a stream the example closes, and reads that `SIGPIPE` ended it."
     "core: Kernel#` returns the standard output of the executed sub-process": "Runs `echo disc world` with backticks, and reads what it prints."
     "core: Kernel#` lets the standard error stream pass through to the inherited stderr": "Runs a Ruby with backticks that writes to standard error, and reads that this process's standard error got it."
-    "core: Kernel#` raises an Errno::ENOENT if the command is not executable": "Runs a command that doesn't exist with backticks, and expects ENOENT, where backticks raise nothing."
+    "core: Kernel#` raises an Errno::ENOENT if the command is not executable": "Runs a command that doesn't exist with backticks, and expects `ENOENT`, where backticks raise nothing."
     "core: Kernel#` handles invalid UTF-8 bytes in command": "Runs an `echo` of a String that isn't valid UTF-8 with backticks, and reads what it prints."
     "core: Kernel#` sets $? to the exit status of the executed sub-process": "Runs a command that exits with 0 and one that exits with 99 with backticks, and reads `$?` after each."
     "core: Kernel.` tries to convert the given argument to String using #to_str": "Calls `` Kernel.` `` with an object whose `to_str` gives `echo test`, and reads what it prints."
@@ -544,7 +544,7 @@
     "core: Kernel#system returns true when the command exits with a zero exit status": "Calls `system` with a Ruby that exits with 0, and expects true."
     "core: Kernel#system returns false when the command exits with a non-zero exit status": "Calls `system` with a Ruby that exits with 1, and expects false."
     "core: Kernel#system raises RuntimeError when `exception: true` is given and the command exits with a non-zero exit status": "Calls `system` with `exception: true` and a Ruby that exits with 1, and expects a RuntimeError about its status."
-    "core: Kernel#system raises Errno::ENOENT when `exception: true` is given and the specified command does not exist": "Calls `system` with `exception: true` and a command that doesn't exist, and expects ENOENT, where every command gives EPERM."
+    "core: Kernel#system raises Errno::ENOENT when `exception: true` is given and the specified command does not exist": "Calls `system` with `exception: true` and a command that doesn't exist, and expects `ENOENT`, where every command gives `EPERM`."
     "core: Kernel#system executes with `sh` if the command contains shell characters": "Calls `system` with `echo $0`, and reads which shell ran it."
     "core: Kernel#system ignores SHELL env var and always uses `sh`": "Calls `system` with `echo $0` and another shell in `SHELL`, and reads which shell ran it."
     "core: Kernel#system executes with `sh` if the command is executable but not binary and there is no shebang": "Calls `system` with a script that has no `#!` line, and reads what it prints."
@@ -572,14 +572,14 @@
     "core: Process.exec with an options Hash with Integer option keys maps the key to a file descriptor in the child that inherits the file descriptor from the parent specified by the value": "Starts a Ruby that calls `Process.exec` with a Ruby whose file descriptor is another of the first's."
     "core: Process.exec with an options Hash with Integer option keys lets the process after exec have specified file descriptor despite close_on_exec": "Starts a Ruby that calls `Process.exec` with a Ruby that keeps a file descriptor marked to close."
     "core: Process.exec with an options Hash with Integer option keys sets close_on_exec to false on specified fd even when it fails": "Starts a Ruby whose `Process.exec` of `/` fails, and reads the flag of the file descriptor it was to keep."
-    "core: Process.kill raises Errno::ESRCH if the process does not exist": "Starts a Ruby, kills it, and sends its pid SIGKILL again once it has ended."
-    "core: Process.kill accepts a Symbol as a signal name": "Starts a Ruby that waits for a signal, and sends it SIGTERM by a Symbol."
-    "core: Process.kill accepts a String as signal name": "Starts a Ruby that waits for a signal, and sends it SIGTERM by a String."
-    "core: Process.kill accepts a signal name without the 'SIG' prefix": "Starts a Ruby that waits for a signal, and sends it SIGTERM by its name without `SIG`."
-    "core: Process.kill accepts a signal name with the 'SIG' prefix": "Starts a Ruby that waits for a signal, and sends it SIGTERM by its name with `SIG`."
-    "core: Process.kill accepts an Integer as a signal value": "Starts a Ruby that waits for a signal, and sends it SIGTERM by its number."
-    "core: Process.kill calls #to_int to coerce the pid to an Integer": "Starts a Ruby that waits for a signal, and sends it SIGTERM to a pid that is an object with `to_int`."
-    "core: Process.kill signals multiple processes": "Starts two Rubies that wait for a signal, and sends both SIGTERM in one call."
+    "core: Process.kill raises Errno::ESRCH if the process does not exist": "Starts a Ruby, kills it, and sends its pid `SIGKILL` again once it has ended."
+    "core: Process.kill accepts a Symbol as a signal name": "Starts a Ruby that waits for a signal, and sends it `SIGTERM` by a Symbol."
+    "core: Process.kill accepts a String as signal name": "Starts a Ruby that waits for a signal, and sends it `SIGTERM` by a String."
+    "core: Process.kill accepts a signal name without the 'SIG' prefix": "Starts a Ruby that waits for a signal, and sends it `SIGTERM` by its name without `SIG`."
+    "core: Process.kill accepts a signal name with the 'SIG' prefix": "Starts a Ruby that waits for a signal, and sends it `SIGTERM` by its name with `SIG`."
+    "core: Process.kill accepts an Integer as a signal value": "Starts a Ruby that waits for a signal, and sends it `SIGTERM` by its number."
+    "core: Process.kill calls #to_int to coerce the pid to an Integer": "Starts a Ruby that waits for a signal, and sends it `SIGTERM` to a pid that is an object with `to_int`."
+    "core: Process.kill signals multiple processes": "Starts two Rubies that wait for a signal, and sends both `SIGTERM` in one call."
     "core: Process.kill returns the number of processes signaled": "Starts two Rubies that wait for a signal, and reads how many `Process.kill` says it signaled."
     "core: Process.kill signals the process group if the PID is zero": "Starts a Ruby, which starts another to signal their process group with the pid 0."
     "core: Process.kill signals the process group if the signal number is negative": "Starts a Ruby, which starts another to signal their process group with a negative signal number."
@@ -592,7 +592,7 @@
     "core: Process.spawn returns immediately": "Starts a Ruby that sleeps for 10 seconds, and reads that `Process.spawn` didn't wait for it."
     "core: Process.spawn sets environment variables in the child environment": "Starts `echo $FOO` with `FOO` set, and reads what it prints."
     "core: Process.spawn unsets environment variables whose value is nil": "Starts a Ruby with `FOO` set to nil, and reads that it has none."
-    "core: Process.spawn uses the passed env['PATH'] to search the executable": "Starts a script that it wrote in a folder of the PATH it gives."
+    "core: Process.spawn uses the passed env['PATH'] to search the executable": "Starts a script that it wrote in a folder of the `PATH` it gives."
     "core: Process.spawn calls #to_hash to convert the environment": "Starts `echo $FOO` with an environment that is an object with `to_hash`."
     "core: Process.spawn calls #to_str to convert the environment keys": "Starts `echo $FOO` with an environment whose name is an object with `to_str`."
     "core: Process.spawn calls #to_str to convert the environment values": "Starts `echo $FOO` with an environment whose value is an object with `to_str`."
@@ -623,15 +623,15 @@
     "core: Process.spawn closes STDERR in the child if :err => :close": "Starts a Ruby with `:err => :close`, and reads that its standard error is closed."
     "core: Process.spawn redirects non-default file descriptor to itself": "Starts a Ruby that writes to a file descriptor given as itself."
     "core: Process.spawn redirects default file descriptor to itself": "Starts a Ruby that writes to its standard output, given as itself."
-    "core: Process.spawn raises an Errno::ENOENT for an empty string": "Starts an empty String, and expects ENOENT, where every command gives EPERM."
-    "core: Process.spawn raises an Errno::ENOENT if the command does not exist": "Starts `nonesuch`, and expects ENOENT, where every command gives EPERM."
-    "core: Process.spawn raises an Errno::ENOENT if the file does not exist": "Starts `./nonesuch`, and expects ENOENT, where every command gives EPERM."
-    "core: Process.exec raises Errno::EACCES when the file does not have execute permissions": "Calls `Process.exec` with a file that isn't executable, and expects EACCES, where every command gives EPERM."
-    "core: Process.exec raises Errno::EACCES when passed a directory": "Calls `Process.exec` with a folder, and expects EACCES, where every command gives EPERM."
-    "core: Process.spawn raises an Errno::EACCES when the path is a directory": "Starts `./`, and expects EACCES, where every command gives EPERM."
-    "core: Process.spawn raises an Errno::EACCES when the file does not have execute permissions": "Starts a file that isn't executable, and expects EACCES, where every command gives EPERM."
-    "core: Process.spawn raises an Errno::ENOENT when a non-executable file is found in PATH": "Starts a file along PATH that isn't executable, and expects ENOENT, where every command gives EPERM."
-    "core: Process.spawn raises an Errno::EACCES or Errno::EISDIR when passed a directory": "Starts a folder by its path, and expects EACCES or EISDIR, where every command gives EPERM."
+    "core: Process.spawn raises an Errno::ENOENT for an empty string": "Starts an empty String, and expects `ENOENT`, where every command gives `EPERM`."
+    "core: Process.spawn raises an Errno::ENOENT if the command does not exist": "Starts `nonesuch`, and expects `ENOENT`, where every command gives `EPERM`."
+    "core: Process.spawn raises an Errno::ENOENT if the file does not exist": "Starts `./nonesuch`, and expects `ENOENT`, where every command gives `EPERM`."
+    "core: Process.exec raises Errno::EACCES when the file does not have execute permissions": "Calls `Process.exec` with a file that isn't executable, and expects `EACCES`, where every command gives `EPERM`."
+    "core: Process.exec raises Errno::EACCES when passed a directory": "Calls `Process.exec` with a folder, and expects `EACCES`, where every command gives `EPERM`."
+    "core: Process.spawn raises an Errno::EACCES when the path is a directory": "Starts `./`, and expects `EACCES`, where every command gives `EPERM`."
+    "core: Process.spawn raises an Errno::EACCES when the file does not have execute permissions": "Starts a file that isn't executable, and expects `EACCES`, where every command gives `EPERM`."
+    "core: Process.spawn raises an Errno::ENOENT when a non-executable file is found in PATH": "Starts a file along `PATH` that isn't executable, and expects `ENOENT`, where every command gives `EPERM`."
+    "core: Process.spawn raises an Errno::EACCES or Errno::EISDIR when passed a directory": "Starts a folder by its path, and expects `EACCES` or `EISDIR`, where every command gives `EPERM`."
     "core: Process.spawn with a single argument subjects the specified command to shell expansion": "Starts `echo *` as one String, and reads that a shell expanded it."
     "core: Process.spawn with a single argument creates an argument array with shell parsing semantics for whitespace": "Starts `echo a b  c   d` as one String, and reads that a shell split it."
     "core: Process.spawn with a single argument calls #to_str to convert the argument to a String": "Starts an object with `to_str` that gives `echo foo`."
@@ -670,10 +670,10 @@
     "core: Process::Status#success? for a child that exited with a non zero status returns false": "Starts a Ruby that exits with 42, and calls `success?` on its status."
     "core: Process::Status#success? for a child that was terminated returns nil": "Starts a Ruby that kills itself, and reads that its `success?` is nil."
     "core: Process::Status#termsig for a child that exited normally returns nil": "Starts a Ruby that exits with 0, and reads that its `termsig` is nil."
-    "core: Process::Status#termsig for a child that raised SignalException returns the signal": "Starts a Ruby that raises a SignalException for SIGTERM, and reads its `termsig`."
+    "core: Process::Status#termsig for a child that raised SignalException returns the signal": "Starts a Ruby that raises a SignalException for `SIGTERM`, and reads its `termsig`."
     "core: Process::Status#termsig for a child that was sent a signal returns the signal": "Starts a Ruby that kills itself, and reads its `termsig`."
     "core: Process::Status#to_i returns an integer when the child exits": "Starts a Ruby that exits with 48, and reads its status as an Integer."
-    "core: Process::Status#to_i returns an integer when the child is signaled": "Starts a Ruby that SIGTERM ends, and reads its status as an Integer."
+    "core: Process::Status#to_i returns an integer when the child is signaled": "Starts a Ruby that `SIGTERM` ends, and reads its status as an Integer."
     "core: Process::Status.wait returns a status with its child pid": "Starts a Ruby, and reads its pid from the status that `Process::Status.wait` returns."
     "core: Process::Status.wait should not set $? to the Process::Status": "Starts a Ruby, and reads that `Process::Status.wait` leaves `$?` alone."
     "core: Process::Status.wait should not change the value of $?": "Starts a Ruby and waits for it, and reads that `Process::Status.wait` keeps its status in `$?`."
@@ -683,9 +683,9 @@
     "core: Process::Status.wait waits for a child whose process group ID is that of the calling process": "Starts a Ruby in a process group of its own and one in this process's, and waits for the second by its group."
     "core: Process::Status.wait always accepts flags=0": "Starts a Ruby, and waits for it with the flags 0."
     "core: Process.wait2 returns the pid and status of child process": "Starts a Ruby that exits with 99, and reads its pid and status from `Process.wait2`."
-    "core: Process.wait2 returns nil if the child process is still running when given the WNOHANG flag": "Starts a Ruby with `IO.popen` that waits for a byte, and calls `Process.wait2` with WNOHANG and its pid."
+    "core: Process.wait2 returns nil if the child process is still running when given the WNOHANG flag": "Starts a Ruby with `IO.popen` that waits for a byte, and calls `Process.wait2` with `WNOHANG` and its pid."
     "core: Process.wait returns its child pid": "Starts a Ruby, and reads its pid from `Process.wait`."
-    "core: Process.wait returns nil when the process has not yet completed and WNOHANG is specified": "Starts `sleep 5`, and calls `Process.wait` with WNOHANG while it runs."
+    "core: Process.wait returns nil when the process has not yet completed and WNOHANG is specified": "Starts `sleep 5`, and calls `Process.wait` with `WNOHANG` while it runs."
     "core: Process.wait sets $? to a Process::Status": "Starts a Ruby, waits for it, and reads its status from `$?`."
     "core: Process.wait waits for any child process if no pid is given": "Starts a Ruby, and waits for whichever child ends."
     "core: Process.wait waits for a specific child if a pid is given": "Starts two Rubies, and waits for each by its pid."
@@ -700,8 +700,8 @@
     "library: Open3.popen3 executes a process with a pipe to read stderr": "Starts a Ruby with `Open3.popen3`, and reads its standard error."
     "library: Open3.popen3 executes a process with a pipe to write stdin": "Starts a Ruby with `Open3.popen3`, and writes to its standard input."
 - because: >-
-    The example asks one of the system's programs for the answer it expects of the ruby, or has one prepare its file.
-    An app on an iPhone can't start a program: iOS answers fork, posix_spawn, and execve with EPERM.
+    The example asks one of the system's programs for the answer it expects of the ruby, or has one prepare its
+    file. An app on an iPhone can't start a program: iOS answers `fork`, `posix_spawn`, and `execve` with `EPERM`.
   evidence:
     - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7684651856
     - https://github.com/apple-oss-distributions/Libc/blob/Libc-1752.120.2/gen/FreeBSD/popen.c
@@ -734,11 +734,11 @@
     - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/core/io/popen_spec.rb
   examples:
     "core: IO.popen redirects the child's STDIN from the parent's STDOUT": "Skips itself unless this process's standard output is a terminal."
-    "core: IO#tty? returns true if this stream is a terminal device (TTY)": "Skips itself when opening /dev/tty gives ENXIO, as it does with no terminal."
+    "core: IO#tty? returns true if this stream is a terminal device (TTY)": "Skips itself when opening `/dev/tty` gives `ENXIO`, as it does with no terminal."
     "core: IO#tty? returns false for stdio streams if they are not connected to a terminal": "Skips itself unless this process's output streams are terminals, to compare a child's with them."
 - because: >-
-    ruby/spec skips the example on every platform. It uses the example for two methods, and leaves it out for the one in
-    the example's name.
+    ruby/spec skips the example on every platform. It uses the example for two methods, and leaves it out for the
+    one in the example's name.
   evidence:
     - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/library/bigdecimal/shared/quo.rb
     - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/library/socket/shared/address.rb
@@ -748,8 +748,8 @@
     "library: BasicSocket#local_address using IPv6 can be used to connect to the server": "Connects to the address of an IPv6 socket's other end, and skips itself for the socket's own address."
     "library: BasicSocket#local_address using UNIXSocket can be used to connect to the server": "Connects to the address of a UNIX socket's other end, and skips itself for the socket's own address."
 - because: >-
-    What the example does depends on the groups of the user that runs the app. In the iOS Simulator that is the Mac's
-    user, so the example passes on one Mac and not on another.
+    What the example does depends on the groups of the user that runs the app. In the iOS Simulator that is the
+    Mac's user, so the example passes on one Mac and not on another.
   evidence:
     - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/core/process/groups_spec.rb
     - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/shared/file/grpowned.rb
@@ -760,8 +760,8 @@
     "core: FileTest.grpowned? takes non primary groups into account": "Gives a file to another group of the user's before it calls `FileTest.grpowned?`, and skips itself where the user has one group."
     "core: Process.groups gets an Array of the gids of groups in the supplemental group access list": "Compares `Process.groups` with what `id -G` prints, which is nothing, since no app on an iPhone can start it, and passes where the user has one group."
 - because: >-
-    When nobody listens on a port of the phone, iOS refuses a connection to it, in some runs before Ruby has to
-    wait for it.
+    When nobody listens on a port of the phone, iOS refuses a connection to it, in some runs before Ruby has to wait
+    for it.
   evidence:
     - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/library/socket/tcpsocket/initialize_spec.rb
   varies: true

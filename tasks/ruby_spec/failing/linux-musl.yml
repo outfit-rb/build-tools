@@ -1,15 +1,15 @@
 # The examples of ruby/spec that the musl Linux rubies may fail
 # or skip (RubySpec::Failing).
 - because: >-
-    musl's syslog() logs nothing, not even to stderr under LOG_PERROR, for a priority with a bit outside the facility
-    and the level.
+    musl's `syslog()` logs nothing, not even to stderr under `LOG_PERROR`, for a priority with a bit outside the
+    facility and the level.
   evidence:
     - https://git.musl-libc.org/cgit/musl/tree/src/misc/syslog.c?h=v1.2.6
   examples:
     "library: Syslog.log accepts undefined priorities": Logs with the priority 1337, which has such a bit, and expects the message on stderr.
 - because: >-
-    ruby/spec skips the example on every platform. It uses the example for two methods, and leaves it out for the one in
-    the example's name.
+    ruby/spec skips the example on every platform. It uses the example for two methods, and leaves it out for the
+    one in the example's name.
   evidence:
     - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/library/bigdecimal/shared/quo.rb
     - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/library/socket/shared/address.rb
@@ -26,7 +26,7 @@
     - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/core/io/popen_spec.rb
   examples:
     "core: IO.popen redirects the child's STDIN from the parent's STDOUT": Skips itself unless this process's standard output is a terminal.
-    "core: IO#tty? returns true if this stream is a terminal device (TTY)": Skips itself when opening /dev/tty gives ENXIO, as it does with no terminal.
+    "core: IO#tty? returns true if this stream is a terminal device (TTY)": Skips itself when opening `/dev/tty` gives `ENXIO`, as it does with no terminal.
     "core: IO#tty? returns false for stdio streams if they are not connected to a terminal": Skips itself unless this process's output streams are terminals, to compare a child's with them.
 - because: >-
     When nobody listens on a port of the computer, the system refuses a connection to it at once, so Ruby never

@@ -1,24 +1,24 @@
 # The examples of ruby/spec that the Android ruby may fail or skip in an app
 # (RubySpec::Failing).
 - because: >-
-    Android refuses an app's process a listing of /dev. SELinux grants an app only search on the folder, so opening it
-    to read gives EACCES.
+    Android refuses an app's process a listing of `/dev`. SELinux grants an app only search on the folder, so
+    opening it to read gives `EACCES`.
   evidence:
     - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7684518191
     - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7762930385
   examples:
-    "core: Dir.scan handles character devices": Lists /dev to find a character device.
+    "core: Dir.scan handles character devices": Lists `/dev` to find a character device.
 - because: >-
-    An app that targets Android 10 (API level 29) or later can't execute a file in its own folders. Android refuses the
-    execve with EACCES, and an app can run only the programs it ships among its native libraries.
+    An app that targets Android 10 (API level 29) or later can't execute a file in its own folders. Android refuses
+    the `execve` with `EACCES`, and an app can run only the programs it ships among its native libraries.
   evidence:
     - https://developer.android.com/about/versions/10/behavior-changes-10#execute-permission
     - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7684518191
   examples:
     "core: Kernel#system executes with `sh` if the command is executable but not binary and there is no shebang": Writes a shell script to a temporary folder of the app's and executes it.
-    "core: Process.spawn uses the passed env['PATH'] to search the executable": Writes a script to a temporary folder of the app's and executes it by its name, along PATH.
+    "core: Process.spawn uses the passed env['PATH'] to search the executable": Writes a script to a temporary folder of the app's and executes it by its name, along `PATH`.
 - because: >-
-    An Android phone has none of a compiler's tools. The paths in RbConfig are those of the Android NDK's, on the
+    An Android phone has none of a compiler's tools. The paths in `RbConfig` are those of the Android NDK's, on the
     computer that built the ruby.
   evidence:
     - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7682727319
@@ -32,11 +32,11 @@
     - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/core/io/popen_spec.rb
   examples:
     "core: IO.popen redirects the child's STDIN from the parent's STDOUT": Skips itself unless this process's standard output is a terminal.
-    "core: IO#tty? returns true if this stream is a terminal device (TTY)": Skips itself when opening /dev/tty gives ENXIO, as it does with no terminal.
+    "core: IO#tty? returns true if this stream is a terminal device (TTY)": Skips itself when opening `/dev/tty` gives `ENXIO`, as it does with no terminal.
     "core: IO#tty? returns false for stdio streams if they are not connected to a terminal": Skips itself unless this process's output streams are terminals, to compare a child's with them.
 - because: >-
-    ruby/spec skips the example on every platform. It uses the example for two methods, and leaves it out for the one in
-    the example's name.
+    ruby/spec skips the example on every platform. It uses the example for two methods, and leaves it out for the
+    one in the example's name.
   evidence:
     - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/library/bigdecimal/shared/quo.rb
     - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/library/socket/shared/address.rb
@@ -46,8 +46,8 @@
     "library: BasicSocket#local_address using IPv6 can be used to connect to the server": Connects to the address of an IPv6 socket's other end, and skips itself for the socket's own address.
     "library: BasicSocket#local_address using UNIXSocket can be used to connect to the server": Connects to the address of a UNIX socket's other end, and skips itself for the socket's own address.
 - because: >-
-    When nobody listens on a port of the phone, Android refuses a connection to it at once, so Ruby never waits
-    for it.
+    When nobody listens on a port of the phone, Android refuses a connection to it at once, so Ruby never waits for
+    it.
   evidence:
     - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/library/socket/tcpsocket/initialize_spec.rb
   examples:
