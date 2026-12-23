@@ -26,6 +26,12 @@
 SimpleCov.configure do
   enable_coverage :branch
 
+  # Every result is the run's own, since test/support/task_script.rb
+  # removes an earlier run's, so none is too old to count. SimpleCov's
+  # default, ten minutes, drops what a longer run's first processes
+  # covered.
+  merge_timeout 24 * 60 * 60
+
   # SimpleCov's default skips drop .github, as a hidden folder; the globs
   # of cover list every file counted.
   no_default_skips
