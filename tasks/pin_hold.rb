@@ -3,6 +3,7 @@
 require "json"
 require "open3"
 require "yaml"
+require_relative "caller_workflows"
 require_relative "pin_watch"
 
 # Holds a pin back from the release a reverted move took it to.
@@ -22,12 +23,20 @@ require_relative "pin_watch"
 # once the pin has reached or passed its release, as a move to a newer
 # one does.
 #
+# A calling repository's history also records what each move of Ruby was
+# built with: its pin of build-tools and its submodule of patches. A
+# release of Ruby is held only while both are still those, since a
+# refreshed series or a newer build-tools may build it.
+#
 #   holds = PinHold.read(".")                  # what the history calls for
 #   text = PinHold.render(text, holds)         # inputs/upstreams.yml with them
 class PinHold
   # The trailer of a move's commit that names the upstream and the
   # release it moved to.
   MOVED = "Pin-moved"
+
+  # The upstream of Ruby's releases.
+  RUBY = "ruby"
 
   # The line of Cutter's build cop's revert that links the red run, after
   # its failed jobs, or when CI never started there (Cutter's
@@ -42,8 +51,8 @@ class PinHold
   LIST = /^reverted:.*\z/m
 
   # One reverted move: the upstream, the release it moved to, the red
-  # run that the revert names, and the revert.
-  class Revert < Data.define(:name, :version, :run, :revert)
+  # run that the revert names, the revert, and the move it reverts.
+  class Revert < Data.define(:name, :version, :run, :revert, :moved)
     # The hold, as inputs/upstreams.yml's reverted list gives it.
     def to_h
       { "version" => version, "run" => run, "revert" => revert }.compact
@@ -59,7 +68,7 @@ class PinHold
     watch = PinWatch.load(root, tools:)
     current = watch.upstreams.to_h { |upstream| [upstream.name, watch.current(upstream)] }
     held = PinWatch.own?(root, tools) ? watch.upstreams.select(&:reverted).to_h { |upstream| [upstream.name, upstream.reverted] } : {}
-    holds(held, reverts(root, ref), current)
+    holds(held, standing(root, ref, reverts(root, ref)), current)
   end
 
   # Each hold of +held+, and of +reverts+, that is for a release newer
@@ -88,7 +97,7 @@ class PinHold
     moves = moved.split("\x1e").map(&:strip).reject(&:empty?).to_h { |record| record.split("\x1f", 2).map(&:strip) }
     found.filter_map do |reverted, sha, run|
       name, version = moves[reverted].to_s.split(" ", 2)
-      Revert.new(name:, version:, run:, revert: sha) if version
+      Revert.new(name:, version:, run:, revert: sha, moved: reverted) if version
     end
   end
 
@@ -124,6 +133,16 @@ class PinHold
     holds = listing ? listed(File.read(path)) : read(root, tools:)
     File.write(path, render(File.read(path), holds)) unless listing
     holds.sort.each { |name, hold| out.puts line(name, hold) }
+  end
+
+  # +reverts+ without those of a move of Ruby built with a pin of
+  # build-tools or patches other than +ref+'s. They are the move commit's,
+  # which CI built, since the revert's may hold a later move of either.
+  private_class_method def self.standing(root, ref, reverts)
+    now = nil
+    reverts.reject do |revert|
+      revert.name == RUBY && CallerWorkflows.build(root, revert.moved) != (now ||= CallerWorkflows.build(root, ref))
+    end
   end
 
   private_class_method def self.newer?(version, than)

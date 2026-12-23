@@ -30,7 +30,8 @@
 # back: NAME VERSION", with the red run's failed log, and closes the
 # issue of each hold that is gone: in a caller, the holds of its pin of
 # build-tools and its submodule of patches too, which no file of inputs/
-# lists.
+# lists. A release held again after its issue was closed, by a revert
+# that no issue of it names, gets a new one.
 #
 # It exits 1, after doing all it can, when a person is needed: an
 # upstream could not be read, a pin held for a person is overdue, a
@@ -244,12 +245,18 @@ if [ -n "$caller" ]; then
   ruby tasks/tools_pin.rb "${calling[@]}" --held >>tmp/pin-holds.txt || status=1
   ruby tasks/patches_pin.rb "${calling[@]}" --held >>tmp/pin-holds.txt || status=1
 fi
-gh issue list --repo "$GITHUB_REPOSITORY" --state all --limit 200 --search "in:title \"$title\"" --json number,title,state >tmp/pin-issues.json
+gh issue list --repo "$GITHUB_REPOSITORY" --state all --limit 200 --search "in:title \"$title\"" --json number,title,state,body >tmp/pin-issues.json
 while IFS=$'\t' read -r name version source; do
   heading="$title $name $version"
-  jq -e --arg t "$heading" 'any(.[]; .title == $t)' tmp/pin-issues.json >/dev/null && continue
+  # An open issue of this hold, or a closed one that names this red run
+  # or revert at the end of a line.
+  jq -e --arg t "$heading" --arg s "$source" 'any(.[]; .title == $t and (.state == "OPEN" or ((.body | gsub("\r"; "")) + "\n" | contains($s + "\n"))))' tmp/pin-issues.json >/dev/null && continue
+  ends="$name has a newer one"
+  if [ -n "$caller" ] && [ "$name" = ruby ]; then
+    ends="$ends, or this repository's submodule of outfit-rb/patches or its pin of outfit-rb/build-tools moves"
+  fi
   {
-    echo "The pin watch moved $name to $version, the move was reverted on trunk, and the watch holds the pin back from $version until $name has a newer one ($holds)."
+    echo "The pin watch moved $name to $version, the move was reverted on trunk, and the watch holds the pin back from $version until $ends ($holds)."
     echo
     case "$source" in
     "$server"/*/actions/runs/*)

@@ -27,6 +27,7 @@ a caller relies on.
 
 ### Fixed
 
+- `pins.yml` tries a release of Ruby that it holds back after a reverted move again once your submodule of outfit-rb/patches or your pin of outfit-rb/build-tools differs from the one the move was built with, and `ruby-watch.yml` starts your pin watch for that release again. Before, the hold lasted until Ruby published a newer release. A release that fails again is held again, with a new issue.
 - The watches of `pins.yml`, `vulnerabilities.yml`, and `ruby-watch.yml` report a host name they can't look up as they report any other request that failed, and `pins.yml` still moves your other pins. Before, the failed lookup ended the watch, and `pins.yml` moved no pin of your `inputs/`.
 - `rubies.yml` applies a patch that has a `diff --git` header, as `git diff` writes one. git skipped such a patch without an error, so the ruby was built without its change.
 - In the iOS ruby that `rubies.yml` builds, `Dir.getwd`, `Dir.pwd`, and `Pathname.getwd` work after a `Process.spawn` or `Kernel#system` given `chdir:`. Before, the next of those calls could end the process with `[BUG] Segmentation fault`. A caller that gives `rubies.yml` its own `patches` gets both fixes once its submodule of outfit-rb/patches has them.

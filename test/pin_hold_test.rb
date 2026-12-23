@@ -10,7 +10,7 @@ class PinHoldTest < Minitest::Test
   RUN = "https://github.com/outfit-rb/build-tools/actions/runs/1"
 
   def revert(name, version, run: RUN, sha: "a" * 40)
-    PinHold::Revert.new(name:, version:, run:, revert: sha)
+    PinHold::Revert.new(name:, version:, run:, revert: sha, moved: "c" * 40)
   end
 
   def test_a_reverted_move_ahead_of_its_pin_holds_the_pin_back
@@ -105,6 +105,77 @@ class PinHoldTest < Minitest::Test
     end
   end
 
+  # A release of Ruby that failed may build with other patches, or with
+  # another release of build-tools, so the calling repository's move of
+  # either ends the hold, and a release that fails with the new ones is
+  # held by the new revert.
+  def test_a_held_ruby_is_tried_again_once_the_callers_patches_move
+    calling_repository do |history|
+      history.revert(history.move("ruby", "99.0.0"), run: "#{RUN}1")
+      history.commit("fix: a change that moves nothing a ruby is built with")
+
+      assert_equal "#{RUN}1", history.holds.dig("ruby", "run")
+
+      history.commit("chore: move outfit-rb/patches", patches: "2" * 40)
+
+      assert_empty history.holds
+
+      history.revert(history.move("ruby", "99.0.0"), run: "#{RUN}2")
+
+      assert_equal({ "version" => "99.0.0", "run" => "#{RUN}2" }, history.holds.fetch("ruby").slice("version", "run"))
+    end
+  end
+
+  def test_a_held_ruby_is_tried_again_once_the_callers_pin_of_build_tools_moves
+    calling_repository do |history|
+      history.revert(history.move("ruby", "99.0.0"), run: RUN)
+
+      assert_equal ["ruby"], history.holds.keys
+
+      history.commit("chore: move outfit-rb/build-tools", tools: "2" * 40)
+
+      assert_empty history.holds
+    end
+  end
+
+  # The caller's pins that count are those of the move's commit, which CI
+  # built, not those of the revert, which may follow a move of them.
+  def test_patches_that_moved_before_the_revert_end_the_hold_of_ruby
+    calling_repository do |history|
+      moved = history.move("ruby", "99.0.0")
+      history.commit("chore: move outfit-rb/patches", patches: "2" * 40)
+      history.revert(moved, run: RUN)
+
+      assert_empty history.holds
+    end
+  end
+
+  def test_a_move_of_the_callers_patches_ends_no_other_upstreams_hold
+    calling_repository do |history|
+      history.revert(history.move("ruby", "99.0.0"), run: RUN)
+      history.revert(history.move("libffi", "99.0.0"), run: RUN)
+      history.commit("chore: move outfit-rb/patches", patches: "2" * 40)
+
+      assert_equal ["libffi"], history.holds.keys
+    end
+  end
+
+  # A caller that declares no patches builds with those of its release of
+  # build-tools, and a submodule of its own that no call of rubies.yml
+  # gives is none of what builds a ruby.
+  def test_a_caller_that_declares_no_patches_holds_ruby_until_its_pin_of_build_tools_moves
+    calling_repository(declares: nil) do |history|
+      history.revert(history.move("ruby", "99.0.0"), run: RUN)
+      history.commit("chore: move a submodule of the caller's own", patches: "2" * 40)
+
+      assert_equal ["ruby"], history.holds.keys
+
+      history.commit("chore: move outfit-rb/build-tools", tools: "2" * 40)
+
+      assert_empty history.holds
+    end
+  end
+
   # The line pin-watch.sh reads each hold from, to keep its issue.
   def test_a_holds_line_gives_the_name_the_release_and_the_red_run_or_else_the_revert
     assert_equal "libffi\t3.7.3\t#{RUN}", PinHold.line("libffi", "version" => "3.7.3", "run" => RUN, "revert" => "a" * 40)
@@ -144,6 +215,12 @@ class PinHoldTest < Minitest::Test
     assert_match(/\Agit log failed: /, error.message)
   end
 
+  def test_workflows_git_cannot_read_are_an_error
+    error = assert_raises(PinWatch::Error) { CallerWorkflows.at(ROOT, "no-such-ref") }
+
+    assert_match(/\Agit ls-tree failed: /, error.message)
+  end
+
   # The task rewrites the list in the checkout it is in, so it runs on a
   # folder of its own. The hold of the release the pin has passed goes,
   # and the hold of one ahead of it stays.
@@ -171,5 +248,51 @@ class PinHoldTest < Minitest::Test
     text = File.read(File.join(ROOT, "inputs/upstreams.yml"))
 
     assert_equal text, PinHold.render(text, PinHold.listed(text))
+  end
+
+  # A calling repository's history, whose call of rubies.yml pins
+  # build-tools at a commit and gives its submodule +declares+ as patches.
+  class CallingRepository
+    def initialize(root, declares:)
+      @root = root
+      @declares = declares
+      @tools = "1" * 40
+      git("init", "--quiet")
+      FileUtils.mkdir_p(File.join(root, "inputs"))
+      FileUtils.cp(File.join(ROOT, "inputs/sources.yml"), File.join(root, "inputs"))
+      git("add", "inputs")
+      commit("chore: start", patches: "1" * 40)
+    end
+
+    # Commits what the pins move to, when given, and returns the commit.
+    def commit(message, tools: @tools, patches: nil)
+      @tools = tools
+      workflow = File.join(@root, ".github/workflows/ci.yml")
+      FileUtils.mkdir_p(File.dirname(workflow))
+      File.write(workflow, <<~YAML)
+        jobs:
+          rubies:
+            uses: outfit-rb/build-tools/.github/workflows/rubies.yml@#{@tools} # v0.1.0
+            #{@declares ? "with: {patches: #{@declares}}" : 'with: {}'}
+      YAML
+      git("add", ".github")
+      git("update-index", "--add", "--cacheinfo", "160000,#{patches},patches") if patches
+      git("commit", "--quiet", "--allow-empty", "-m", message)
+      IO.popen(["git", "-C", @root, "rev-parse", "HEAD"], &:read).strip
+    end
+
+    # The pin watch's commit of a move, which the revert takes back with
+    # no change to the pin that the holds read.
+    def move(name, version) = commit("chore: move #{name}\n\nPin-moved: #{name} #{version}")
+
+    def revert(moved, run:) = commit("Revert it\n\nThis reverts commit #{moved}.\n\nFailed jobs, in #{run}:")
+
+    def holds = PinHold.read(@root, tools: ROOT)
+
+    private def git(*) = system("git", "-C", @root, "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", *, exception: true)
+  end
+
+  private def calling_repository(declares: "patches")
+    Dir.mktmpdir { |root| yield CallingRepository.new(root, declares:) }
   end
 end

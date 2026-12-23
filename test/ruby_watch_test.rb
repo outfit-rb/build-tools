@@ -134,6 +134,19 @@ class RubyWatchTest < Minitest::Test
     assert_includes @out.string, "held back: its move to that release was reverted"
   end
 
+  def test_a_reverted_release_starts_the_pin_watch_once_the_pin_of_build_tools_has_moved
+    commit("chore: move Ruby to 9.1.1\n\nPin-moved: ruby 9.1.1", pins("9.1.1"))
+    moved = head
+    commit("Revert \"chore: move Ruby to 9.1.1\"\n\nThis reverts commit #{moved}.", pins(PINNED))
+    FileUtils.mkdir_p(File.join(@root, ".github/workflows"))
+    File.write(File.join(@root, ".github/workflows/pins.yml"), "jobs:\n  pins:\n    uses: outfit-rb/build-tools/.github/workflows/pins.yml@#{'2' * 40}\n")
+    commit("chore: move outfit-rb/build-tools", pins(PINNED))
+
+    watch(releases: ["9.1.1"])
+
+    refute_empty @github.posted
+  end
+
   def test_a_release_after_a_reverted_one_starts_the_pin_watch
     commit("chore: move Ruby to 9.1.1\n\nPin-moved: ruby 9.1.1", pins("9.1.1"))
     moved = head

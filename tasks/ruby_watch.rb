@@ -20,7 +20,7 @@ require_relative "pin_watch"
 #   ruby tasks/ruby_watch.rb --caller DIR [--pin-watch FILE] < TOKEN
 class RubyWatch
   # The upstream of inputs/upstreams.yml whose releases it watches.
-  UPSTREAM = "ruby"
+  UPSTREAM = PinHold::RUBY
 
   # The caller's pin watch, a workflow file of its repository's, on
   # GitHub.
