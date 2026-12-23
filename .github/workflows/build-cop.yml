@@ -38,7 +38,7 @@ jobs:
   build-cop:
     name: Build cop
     if: github.event_name != 'workflow_run' || github.event.workflow_run.event != 'pull_request'
-    uses: setdef/Cutter/.github/workflows/build-cop.yml@2d8c0b21393b2ef0c90fd01941f195eb7bf44e68 # v0.10.5
+    uses: setdef/Cutter/.github/workflows/build-cop.yml@ab11889d12074912bafeddcb0cf864a040d59f1c # v0.10.16
     # Pushing reverts and bisect/ branches, running failed jobs again,
     # starting CI, the fast run, and this workflow, and filing an issue
     # for a person (Cutter's "Permissions").
