@@ -21,13 +21,18 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Fixed
+
+- `pins.yml` moves a pin whose upstream has an entry of the license map that your `licenses.yml` lacks, and rewrites the entries you have. Before, the move failed. A release of this repository can add such an entry for code that your rubies don't hold until you change your pins.
+
+## [0.23.0] - 2026-12-23
+
 ### Changed
 
 - **Breaking:** the build of each Windows ruby in `rubies.yml` fails unless an extension compiled with 64-bit String and Array lengths (`-DSIZEOF_RB_LEN_T=8`), as rake-compiler-dock compiles gems for Ruby 4.1 on Windows, gets right lengths in the ruby. The build of every ruby fails unless Ruby's headers alone give a program that embeds the ruby an `rb_len_t` as wide as a pointer. A caller's `patches` needs outfit-rb/patches at 73e1ebf or a later commit, whose Windows series make those lengths 64 bits; at an earlier commit the Windows rubies fail. With it, tell the people who use your Windows rubies that extensions, and programs that embed Ruby, compiled against an earlier one of Ruby 4.1 have to be compiled again: Ruby loads them with no error, and they read wrong lengths and indices.
 
 ### Fixed
 
-- `pins.yml` moves a pin whose upstream has an entry of the license map that your `licenses.yml` lacks, and rewrites the entries you have. Before, the move failed. A release of this repository can add such an entry for code that your rubies don't hold until you change your pins.
 - `pins.yml` tries a release of Ruby that it holds back after a reverted move again once your submodule of outfit-rb/patches or your pin of outfit-rb/build-tools differs from the one the move was built with, and `ruby-watch.yml` starts your pin watch for that release again. Before, the hold lasted until Ruby published a newer release. A release that fails again is held again, with a new issue.
 - The watches of `pins.yml`, `vulnerabilities.yml`, and `ruby-watch.yml` report a host name they can't look up as they report any other request that failed, and `pins.yml` still moves your other pins. Before, the failed lookup ended the watch, and `pins.yml` moved no pin of your `inputs/`.
 - `rubies.yml` applies a patch that has a `diff --git` header, as `git diff` writes one. git skipped such a patch without an error, so the ruby was built without its change.
@@ -668,7 +673,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.22.14...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.23.0...HEAD
+[0.23.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.23.0
 [0.22.14]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.14
 [0.22.13]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.13
 [0.22.12]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.12
