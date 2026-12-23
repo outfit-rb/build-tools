@@ -138,7 +138,7 @@ outfit-rb/builds releases nothing until every ruby builds and passes ruby/spec, 
 ### Traps
 
 - **A caller that sets `report-failures` and doesn't call `ruby-issues.yml` leaves a ruby out of its release,** and only the run's artifact and the step's log show it. The two go together, and `rubies.yml` can't see whether its caller calls the other.
-- **In a caller with setdef/Cutter's build cop, a run whose issues job fails is a red run.** The build cop runs the job again, and after the run's third attempt reverts a commit the run built, or reports one, though the release went out or was held as the build jobs decided. GitHub's answer that fails the task once, such as a 5xx, passes on a rerun; one that fails it every time, such as issues turned off, is the caller's setup to put right.
+- **In a caller with setdef/Cutter's build cop, a run whose issues job fails is a red run.** The build cop runs the job again, and when it fails again, reverts a commit the run built, or reports one, though the release went out or was held as the build jobs decided. GitHub's answer that fails the task once, such as a 5xx, passes on a rerun; one that fails it every time, such as issues turned off, is the caller's setup to put right.
 - **If no ruby builds,** the release's files job fails: a release of no ruby is no release, and the check finds no platform's files.
 
 ## Known vulnerabilities in published rubies
