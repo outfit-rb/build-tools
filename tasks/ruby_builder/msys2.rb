@@ -69,6 +69,7 @@ class RubyBuilder
       @root = File.join(build_dir, "msys64")
       @pins = builder.sources.fetch("msys2")
       @msystem, @folder, @chost = ENVIRONMENTS.fetch(builder.platform.name)
+      @added = []
     end
 
     attr_reader :root, :folder, :chost
@@ -90,6 +91,14 @@ class RubyBuilder
       @root
     end
 
+    # Has every later #run find the programs of +folder+, after the
+    # environment's own and Windows': a Rust compiler's folder, which holds
+    # DLLs of GCC's names, such as libwinpthread-1.dll, that GCC's cc1.exe
+    # would load in place of its own if the folder came first.
+    def add_to_path(folder)
+      @added << folder
+    end
+
     # Runs +command+ in the environment, from the folder +chdir+, as
     # RubyBuilder#run runs one: through MSYS2's bash, with MSYSTEM set,
     # PATH holding only the environment's programs, MSYS2's own, and
@@ -102,7 +111,7 @@ class RubyBuilder
     # Windows build mingw64 where Ruby's architecture is mingw-ucrt. The rest of the
     # computer's variables reach the command, as every program's do. A
     # Hash before the command adds to the environment, and a PATH in it
-    # goes before the environment's (a Rust compiler's folder, say).
+    # goes before the environment's (GMP's folder, say).
     def run(*command, chdir:, out: $stdout, err: $stderr)
       env = command.first.is_a?(Hash) ? command.shift : {}
       env = environment.merge(env) { |name, ours, theirs| (name == "PATH") ? [theirs, ours].join(File::PATH_SEPARATOR) : theirs }
@@ -135,7 +144,7 @@ class RubyBuilder
         "MSYSTEM_CHOST" => @chost,
         "CONFIG_SITE" => File.join(@root, "etc", "config.site"),
         "CHERE_INVOKING" => "1",
-        "PATH" => [File.join(@root, @folder, "bin"), File.join(@root, "usr", "bin"), system32].join(File::PATH_SEPARATOR),
+        "PATH" => [File.join(@root, @folder, "bin"), File.join(@root, "usr", "bin"), system32, *@added].join(File::PATH_SEPARATOR),
       }
     end
 

@@ -24,6 +24,7 @@ class RubyBuilder
       @built.check_embedder(stage)
       @built.check_ca_order(stage)
       @built.check_gmp(stage)
+      @built.check_yjit(stage)
     end
 
     def hardening_kind

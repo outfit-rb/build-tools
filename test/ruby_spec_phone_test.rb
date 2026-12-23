@@ -378,15 +378,15 @@ class RubySpecPhoneTest < Minitest::Test
   # desktops' check, each in its folder of tmp/ruby-spec.
   def test_main_checks_a_phone_on_its_device_and_any_other_ruby_as_the_desktops_do
     stub = Struct.new(:calls) do
-      def call(platform, root:, work:, opt_in:)
-        calls << [platform, root, work, opt_in]
+      def call(platform, root:, work:, opt_in:, flags:)
+        calls << [platform, root, work, opt_in, flags]
         [RubySpec::Result.parse("security", RubySpecPhoneTest::NOTHING_FAILED)]
       end
     end.new([])
     out = StringIO.new
 
     assert_equal 0, RubySpec.main("x86_64-linux", opt_in: true, root: "/r", phone: RubySpec::Phone, desktop: stub, out:)
-    assert_equal [["x86_64-linux", "/r", "/r/tmp/ruby-spec/x86_64-linux-optin", true]], stub.calls
+    assert_equal [["x86_64-linux", "/r", "/r/tmp/ruby-spec/x86_64-linux-optin", true, []]], stub.calls
     assert_includes out.string, "ruby/spec on the x86_64-linux ruby:"
     checked = []
     records = []

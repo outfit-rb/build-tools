@@ -34,8 +34,10 @@ require_relative "ruby_spec/failing"
 #   ruby tasks/ruby_spec.rb PLATFORM released  # after building both
 #
 # checks PLATFORM's default ruby, or with optin its opt-in ruby, against
-# the same list; with released, the default ruby, and the opt-in ruby
-# too where it holds more (RubySpec.command).
+# the same list, and a Windows ruby that holds YJIT a second time, with
+# YJIT compiling every method (RubySpec.passes); with released, the
+# default ruby, and the opt-in ruby too where it holds more
+# (RubySpec.command).
 module RubySpec
   # MSpec wrote no results Outfit can read.
   class Error < StandardError; end
@@ -126,9 +128,10 @@ module RubySpec
   # explain, followed by what MSpec said of it, and each line of what is
   # out of date in the list, which it adds to the file +record+ too, and
   # returns the exit status: 1 when a failure is unexplained, and 0
-  # otherwise.
-  def self.report(platform, results, listed, record:, out: $stdout)
-    out.puts "ruby/spec on the #{platform} ruby:"
+  # otherwise. +flags+ are the options Ruby ran with, which it names.
+  def self.report(platform, results, listed, record:, flags: [], out: $stdout)
+    with = " with #{flags.join(' ')}" unless flags.empty?
+    out.puts "ruby/spec on the #{platform} ruby#{with}:"
     results.each do |result|
       out.puts "  #{result.directory}: #{result.files} files, #{result.examples} examples, #{result.failures} failures, #{result.errors} errors" \
         "#{", #{result.skipped.size} skipped" unless result.skipped.empty?}"
@@ -142,7 +145,7 @@ module RubySpec
       File.write(record, outdated.map { |line| "#{line}\n" }.join, mode: "a")
     end
     judged.unexplained.each do |example|
-      out.puts "::error::failed on #{platform}, with no reason in #{Failing::PATH}: #{example}"
+      out.puts "::error::failed on #{platform}#{with}, with no reason in #{Failing::PATH}: #{example}"
       out.puts indented(messages.fetch(example))
     end
     judged.unexplained.empty? ? 0 : 1
@@ -166,15 +169,16 @@ module RubySpec
   # +opt_in+ its opt-in ruby, which the build of the checkout at +root+
   # left in tmp/ruby, in the folder +work+, with Ruby's tarball from
   # +downloads+, and returns each directory's Result. +launch+ starts
-  # each directory's MSpec as Kernel.system does.
-  def self.run(platform, root:, work:, downloads: DownloadCache.new, opt_in: false, launch: Kernel.method(:system))
+  # each directory's MSpec as Kernel.system does, and +flags+ are options
+  # that every Ruby of the run starts with.
+  def self.run(platform, root:, work:, downloads: DownloadCache.new, opt_in: false, flags: [], launch: Kernel.method(:system))
     sources = YAML.safe_load_file(File.join(root, "inputs", "sources.yml"))
     FileUtils.rm_rf(work)
     ruby = program(platform, sources, root:, work:, opt_in:)
     specs = unpack_specs(sources.fetch("ruby"), work:, downloads:)
     base = temporary_base(tmp: "/tmp", writable: File.writable?("/tmp"), windows: Gem.win_platform?, system: Dir.tmpdir)
     Dir.mktmpdir("rs", base) do |temporary|
-      DIRECTORIES.map { |directory| run_directory(ruby, directory, specs:, work:, temporary:, launch:) }
+      DIRECTORIES.map { |directory| run_directory(ruby, directory, specs:, work:, temporary:, flags:, launch:) }
     end
   end
 
@@ -183,7 +187,7 @@ module RubySpec
   # tmp/ruby-spec, and returns the exit status (RubySpec.report): a
   # phone's in an app on each of its devices (+phone+, Phone), the worse
   # status being the check's, and any other's with +desktop+
-  # (RubySpec.run).
+  # (RubySpec.run), once for each of its .passes.
   def self.main(platform, opt_in:, root:, phone: Phone, desktop: method(:run), out: $stdout)
     work = File.join(root, "tmp", "ruby-spec", opt_in ? "#{platform}-optin" : platform)
     record = record(platform, root)
@@ -192,7 +196,21 @@ module RubySpec
       return devices.map { |device| phone.check(platform, device:, root:, work: File.join(work, "check"), record:, opt_in:, out:) }.max
     end
 
-    report(platform, desktop.call(platform, root:, work:, opt_in:), FAILING.fetch(platform, {}), record:, out:)
+    passes(platform, root).map do |flags|
+      report(platform, desktop.call(platform, root:, work:, opt_in:, flags:), FAILING.fetch(platform, {}), record:, flags:, out:)
+    end.max
+  end
+
+  # The options Ruby starts with in each run of ruby/spec that checks the
+  # desktop +platform+'s ruby, built from the pins of the checkout at
+  # +root+: none, and for a Windows ruby that holds YJIT, a second run with
+  # every method compiled. Ruby's maintainers test YJIT on the other
+  # platforms, and on Windows only in builds made with Microsoft's compiler.
+  def self.passes(platform, root)
+    return [[]] unless Outfit::Platform.find(platform).windows?
+
+    yjit = RubyBuilder::Yjit.rust(YAML.safe_load_file(File.join(root, "inputs", "sources.yml")), platform)
+    [[], *([RubyBuilder::Yjit::EVERY_METHOD] if yjit)]
   end
 
   # What the command line +arguments+ name: a platform's default ruby
@@ -235,12 +253,12 @@ module RubySpec
   end
 
   # The environment mspec-run runs in: the Ruby under test, +ruby+, as
-  # RUBY_EXE, with no RUBY_FLAGS, which fixtures start it with, and which
-  # MSpec sets only from a target and flags (MSpecScript#setup_env) that
-  # ruby/spec's default.mspec doesn't give; and +temporary+ as the folder
-  # for temporary files.
-  def self.environment(ruby, temporary)
-    { "RUBY_EXE" => ruby, "RUBY_FLAGS" => "", "SPEC_TEMP_DIR" => temporary }
+  # RUBY_EXE, with +flags+ as RUBY_FLAGS, which fixtures start it with, and
+  # which MSpec sets only from a target and flags (MSpecScript#setup_env)
+  # that ruby/spec's default.mspec doesn't give; and +temporary+ as the
+  # folder for temporary files.
+  def self.environment(ruby, temporary, flags = [])
+    { "RUBY_EXE" => ruby, "RUBY_FLAGS" => flags.join(" "), "SPEC_TEMP_DIR" => temporary }
   end
 
   # What the Ruby under test is given to run +directory+ of ruby/spec,
@@ -251,13 +269,14 @@ module RubySpec
   end
 
   # The Result of MSpec's run of +directory+ of +specs+ with +ruby+,
-  # whose temporary files go in a folder of +temporary+.
-  private_class_method def self.run_directory(ruby, directory, specs:, work:, temporary:, launch:)
+  # started with +flags+, whose temporary files go in a folder of
+  # +temporary+.
+  private_class_method def self.run_directory(ruby, directory, specs:, work:, temporary:, flags:, launch:)
     output = File.join(work, "#{directory}.yml")
     # A GEM_HOME of whoever runs the check, such as the Alpine image's,
     # makes ruby/spec skip examples of the ruby's own gems.
-    env = environment(ruby, File.join(temporary, directory)).merge("GEM_HOME" => nil)
-    launch.call(env, ruby, *arguments(directory, output).insert(-2, "-B", SKIPS_REPORTED), chdir: specs)
+    env = environment(ruby, File.join(temporary, directory), flags).merge("GEM_HOME" => nil)
+    launch.call(env, ruby, *flags, *arguments(directory, output).insert(-2, "-B", SKIPS_REPORTED), chdir: specs)
     Result.parse(directory, File.exist?(output) ? File.read(output) : "")
   rescue Error => e
     Result.unreadable(directory, e)

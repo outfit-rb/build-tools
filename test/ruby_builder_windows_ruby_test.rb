@@ -75,13 +75,25 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
     end
   end
 
-  # The options RubyBuild is given for +platform+, with its build stubbed,
-  # and with +rust+, if given, the folder install_rust installed Rust in.
-  def build_options(platform, rust: nil, opt_in: false)
+  # The pins with no Rust for a Windows ruby, as a caller of rubies.yml
+  # may have them, and with one for each.
+  WITHOUT_RUST = SOURCES.merge("ruby-build" => { "rust" => { "platforms" => {} } }).freeze
+  WITH_RUST = SOURCES.merge(
+    "ruby-build" => {
+      "rust" => {
+        "platforms" => %w[x64-mingw-ucrt aarch64-mingw-ucrt].to_h do |platform|
+          [platform, %w[rustc rust-std].to_h { |name| [name, { "url" => "https://example.test/#{name}.tar.xz", "sha256" => "0" * 64 }] }]
+        end,
+      },
+    },
+  ).freeze
+
+  # The options RubyBuild is given for +platform+, built from +sources+,
+  # with its build stubbed.
+  def build_options(platform, sources: WITHOUT_RUST, opt_in: false)
     Dir.mktmpdir do |dir|
       given = nil
-      windows_ruby = windows_ruby(dir, Builder.new(platform:, opt_in:))
-      windows_ruby.define_singleton_method(:install_rust) { rust } if rust
+      windows_ruby = windows_ruby(dir, Builder.new(sources, platform:, opt_in:))
       if opt_in
         gmp = Struct.new(:prefix) { def build = nil; def install(_) = nil }.new("C:/gmp")
         windows_ruby.define_singleton_method(:gmp) { gmp }
@@ -113,8 +125,6 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
       assert_equal File.join("C:/gmp", "bin"), build_options(platform, opt_in: true).fetch(:env).fetch("PATH")
       assert_empty build_options(platform).fetch(:env)
     end
-    assert_equal ["C:/rust/bin", "C:/gmp/bin"].join(File::PATH_SEPARATOR),
-      build_options("x64-mingw-ucrt", rust: "C:/rust", opt_in: true).fetch(:env).fetch("PATH")
   end
 
   # A gem that builds a library from source for the Ruby's host, as
@@ -129,16 +139,58 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
     assert_includes build_options("aarch64-mingw-ucrt").fetch(:options), "--target=aarch64-w64-mingw32"
   end
 
-  # A platform whose ruby-build pins a Rust builds Ruby with ZJIT, with the
-  # Rust compiler's folder first on the build's PATH.
-  def test_the_ruby_is_built_with_zjit_and_the_rust_compiler_where_a_rust_is_installed
-    with = build_options("x64-mingw-ucrt", rust: "/rust")
-    without = build_options("x64-mingw-ucrt")
+  # A Ruby is built with YJIT, and never with ZJIT, whose Rust doesn't
+  # compile for Windows, where the pins give a Rust for its platform.
+  def test_the_ruby_is_built_with_yjit_alone_where_the_pins_give_a_rust
+    %w[x64-mingw-ucrt aarch64-mingw-ucrt].each do |platform|
+      assert_equal ["--enable-yjit"], build_options(platform, sources: WITH_RUST).fetch(:options).grep(/jit/), platform
+      assert_empty build_options(platform).fetch(:options).grep(/jit/), platform
+    end
+  end
 
-    assert_includes with.fetch(:options), "--enable-zjit"
-    assert_equal({ "PATH" => File.join("/rust", "bin") }, with.fetch(:env))
-    refute_includes without.fetch(:options), "--enable-zjit"
-    assert_empty without.fetch(:env)
+  # Rust and its standard library are installed with their own installers,
+  # in the MSYS2. Rust's folder holds DLLs of the names of GCC's, which
+  # cc1.exe would load in place of its own from a folder ahead of MSYS2's
+  # on PATH.
+  def test_rust_is_installed_from_its_pins_and_found_after_msys2s_programs
+    Dir.mktmpdir do |dir|
+      builder = EnvironmentBuilder.new(WITH_RUST)
+      windows_ruby = windows_ruby(dir, builder)
+
+      windows_ruby.__send__(:install_rust)
+      windows_ruby.instance_variable_get(:@msys2).run("rustc", "--version", chdir: dir)
+
+      *installs, last = builder.runs
+      install = ["sh", "install.sh", "--prefix=#{RubyBuilder::Msys2.new(builder:, build_dir: dir).path(File.join(dir, 'rust'))}"]
+      assert_equal [%w[tar -xJf rustc.tar.xz], install, %w[tar -xJf rust-std.tar.xz], install], installs.map { |run| run.fetch(:command)[5, 3] }
+      folders = last.fetch(:env).fetch("PATH").split(File::PATH_SEPARATOR)
+      assert_equal File.join(dir, "msys64", "ucrt64", "bin"), folders.first
+      assert_equal File.join(dir, "rust", "bin"), folders.last
+    end
+  end
+
+  # On ARM64, clang takes the flag for LLVM's libunwind, which YJIT's Rust
+  # calls, and which a program that embeds the ruby would otherwise have to
+  # ship as a DLL.
+  def test_each_windows_ruby_links_its_compilers_runtime_statically
+    %w[x64-mingw-ucrt aarch64-mingw-ucrt].each do |platform|
+      assert_equal "-static-libgcc -Wl,--dynamicbase,--high-entropy-va,--nxcompat", build_options(platform).fetch(:ldflags), platform
+    end
+  end
+
+  # The build of each Windows ruby runs its ruby.exe as a computer without
+  # MSYS2 runs it, to show that YJIT compiles where the ruby holds it.
+  def test_each_windows_ruby_shows_yjit_compile_where_the_pins_give_a_rust
+    { WITH_RUST => [RubyBuilder::Yjit::ENABLING, RubyBuilder::Yjit::ENABLED], WITHOUT_RUST => [RubyBuilder::Yjit::ABSENT] }.each do |sources, scripts|
+      builder = EnvironmentBuilder.new(sources)
+
+      capture_io { windows_ruby("/b", builder).check_yjit("/b/stage") }
+
+      assert_equal scripts, builder.runs.map { |run| run.fetch(:command).last }
+      assert_equal ["/b/stage/bin/ruby.exe"], builder.runs.map { |run| run.fetch(:command).first }.uniq
+      outside = RubyBuilder::MiniatureExtension.environment
+      assert_equal ["/b/stage/bin", outside.fetch("PATH")].join(File::PATH_SEPARATOR), builder.runs.first.fetch(:env).fetch("PATH")
+    end
   end
 
   # mkmf compiles and links a gem's C++ with rbconfig.rb's CXX, which
@@ -364,7 +416,7 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
       built = Object.new
       built.define_singleton_method(:tree) { FileUtils.mkdir_p(File.join(dir, "tree")).first }
       built.define_singleton_method(:bundled_gems) { [] }
-      %i[add_dlls add_gem_libraries check_extensions check_embedder check_ca_order check_gmp].each { |step| built.define_singleton_method(step) { |_stage| steps << step } }
+      %i[add_dlls add_gem_libraries check_extensions check_embedder check_ca_order check_gmp check_yjit].each { |step| built.define_singleton_method(step) { |_stage| steps << step } }
       recipe = RubyBuilder::Windows.new(builder: Builder.new, build_dir: dir)
       recipe.define_singleton_method(:toolchain) { dir }
       recipe.define_singleton_method(:readers) { nil }
@@ -373,7 +425,7 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
 
       recipe.build(File.join(dir, "stage"))
 
-      assert_equal %i[add_dlls add_gem_libraries check_extensions check_embedder check_ca_order check_gmp], steps
+      assert_equal %i[add_dlls add_gem_libraries check_extensions check_embedder check_ca_order check_gmp check_yjit], steps
     ensure
       windows_ruby.remove_method(:new)
     end
@@ -627,24 +679,6 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
     }
 
     assert_equal ["lib/ruby/4.1.0+5/x64-mingw-ucrt/openssl.so: libcrypto-3-x64.dll"], RubyBuilder::WindowsRuby.foreign_imports(binaries)
-  end
-
-  # ruby-build pins a Rust for a platform whose Ruby builds ZJIT: none for
-  # Windows means no JIT, and a pin installs rustc and its standard
-  # library with their own installers, in the MSYS2.
-  def test_rust_is_installed_only_where_ruby_build_pins_one
-    Dir.mktmpdir do |dir|
-      assert_nil windows_ruby(dir).__send__(:install_rust)
-
-      rust = { "rustc" => { "url" => "https://example.com/rustc.tar.xz", "sha256" => "0" * 64 } }
-      sources = SOURCES.merge("ruby-build" => SOURCES.fetch("ruby-build").merge("rust" => { "platforms" => { "x64-mingw-ucrt" => rust } }))
-      builder = Builder.new(sources)
-
-      assert_equal File.join(dir, "rust"), windows_ruby(dir, builder).__send__(:install_rust)
-      commands = builder.ran.map { |command| command.drop(5) }
-      assert_equal [["tar", "-xJf", "rustc.tar.xz"], ["sh", "install.sh", "--prefix=#{RubyBuilder::Msys2.new(builder:, build_dir: dir).path(File.join(dir, 'rust'))}"]],
-        commands.map { |command| command.first(3) }
-    end
   end
 
   # llvm-mingw's Windows release is a zip file with one top folder, which

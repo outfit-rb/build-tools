@@ -236,6 +236,53 @@ class RubySpecTest < Minitest::Test
       RubySpec.environment("/r/bin/ruby", File.join("/tmp/rs1", "core")))
   end
 
+  # The pins of a checkout that give a Rust for the platform named
+  # +platform+.
+  def pin_rust(root, platform)
+    FileUtils.mkdir_p(File.join(root, "inputs"))
+    File.write(File.join(root, "inputs", "sources.yml"), "ruby-build:\n  rust:\n    platforms:\n      #{platform}: {rustc: {}}\n")
+  end
+
+  # Ruby's maintainers support YJIT in no build of a Windows ruby's kind,
+  # so the check runs all of ruby/spec again with every method compiled.
+  def test_a_windows_ruby_that_holds_yjit_is_checked_again_with_every_method_compiled
+    pin_rust(@folder, "x64-mingw-ucrt")
+    launched = []
+    desktop = lambda do |platform, flags:, **|
+      launched << [platform, flags]
+      [RubySpec::Result.parse("core", flags.empty? ? YAML_RESULTS.sub(/^exceptions:.*(?=^time)/m, "exceptions:\n") : YAML_RESULTS)]
+    end
+    out = StringIO.new
+
+    assert_equal 1, RubySpec.main("x64-mingw-ucrt", opt_in: false, root: @folder, desktop:, out:)
+
+    assert_equal [["x64-mingw-ucrt", []], ["x64-mingw-ucrt", %w[--yjit --yjit-call-threshold=1]]], launched
+    assert_includes out.string, "ruby/spec on the x64-mingw-ucrt ruby:\n"
+    assert_includes out.string, "ruby/spec on the x64-mingw-ucrt ruby with --yjit --yjit-call-threshold=1:\n"
+    assert_includes out.string, "::error::failed on x64-mingw-ucrt with --yjit --yjit-call-threshold=1, with no reason in tasks/ruby_spec/failing: core: File.lchmod changes the mode\n"
+    refute_includes out.string, "::error::failed on x64-mingw-ucrt, with"
+  end
+
+  def test_any_other_ruby_is_checked_once
+    pin_rust(@folder, "x86_64-linux")
+
+    assert_equal [[]], RubySpec.passes("x86_64-linux", @folder)
+    assert_equal [[]], RubySpec.passes("aarch64-mingw-ucrt", @folder), "its pins give no Rust"
+  end
+
+  # A fixture starts the Ruby under test with the options the check gives
+  # it.
+  def test_each_ruby_of_a_run_starts_with_its_options
+    assert_equal "--yjit --yjit-call-threshold=1", RubySpec.environment("/r/bin/ruby", "/tmp", RubyBuilder::Yjit::EVERY_METHOD).fetch("RUBY_FLAGS")
+    stage_ruby(@folder)
+    launches = []
+
+    RubySpec.run("x86_64-linux", root: @folder, work: File.join(@folder, "work"), downloads: Tarballs.new(File.join(@folder, "ruby-4.0.0.tar.gz")), flags: %w[--yjit],
+      launch: -> (env, _ruby, *arguments, **) { launches << [env.fetch("RUBY_FLAGS"), *arguments.first(2)] })
+
+    assert_equal [["--yjit", "--yjit", "../mspec/bin/mspec-run"]], launches.uniq
+  end
+
   # The check runs a platform's default ruby, or its opt-in ruby, from
   # the archive the build left in tmp/ruby.
   def test_the_ruby_under_test_is_the_default_or_the_opt_in_ruby_from_its_archive

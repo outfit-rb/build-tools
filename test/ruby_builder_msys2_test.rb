@@ -135,7 +135,7 @@ class RubyBuilderMsys2Test < Minitest::Test
   def test_run_runs_a_command_in_the_environment
     Dir.mktmpdir do |dir|
       builder = Builder.new(SOURCES)
-      msys2(dir, builder).run({ "CFLAGS" => "-O2", "PATH" => "/rust/bin" }, "make", "-j2", chdir: "C:/work/zlib")
+      msys2(dir, builder).run({ "CFLAGS" => "-O2", "PATH" => "/gmp/bin" }, "make", "-j2", chdir: "C:/work/zlib")
 
       env, bash, *rest = builder.ran.last
       assert_equal File.join(dir, "msys64", "usr", "bin", "bash.exe"), bash
@@ -145,7 +145,23 @@ class RubyBuilderMsys2Test < Minitest::Test
       assert_equal File.join(dir, "msys64", "etc", "config.site"), env.fetch("CONFIG_SITE")
       assert_equal "-O2", env.fetch("CFLAGS")
       assert_equal [nil, nil, nil], env.fetch_values("CC", "PKG_CONFIG_PATH", "RUBYOPT")
-      assert_equal ["/rust/bin", File.join(dir, "msys64", "ucrt64", "bin")], env.fetch("PATH").split(File::PATH_SEPARATOR).first(2)
+      assert_equal ["/gmp/bin", File.join(dir, "msys64", "ucrt64", "bin")], env.fetch("PATH").split(File::PATH_SEPARATOR).first(2)
+    end
+  end
+
+  # A program whose folder holds DLLs of MSYS2's names is found after
+  # MSYS2's own, so that MSYS2's load theirs.
+  def test_run_finds_an_added_folders_programs_last
+    Dir.mktmpdir do |dir|
+      builder = Builder.new(SOURCES)
+      msys2 = msys2(dir, builder)
+
+      msys2.add_to_path("/rust/bin")
+      msys2.run({ "PATH" => "/gmp/bin" }, "make", chdir: "C:/work/ruby")
+
+      folders = builder.ran.last.first.fetch("PATH").split(File::PATH_SEPARATOR)
+      assert_equal ["/gmp/bin", File.join(dir, "msys64", "ucrt64", "bin")], folders.first(2)
+      assert_equal "/rust/bin", folders.last
     end
   end
 

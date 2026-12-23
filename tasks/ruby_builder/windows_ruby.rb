@@ -57,6 +57,12 @@ class RubyBuilder
       @msys2 = Msys2.new(builder:, build_dir:)
     end
 
+    # What every Ruby's DLL and extensions link with. -static-libgcc has
+    # GCC link its helpers into them, and has ARM64's clang link LLVM's
+    # libunwind, which YJIT's Rust calls, into Ruby's DLL: a program that
+    # embeds the ruby would otherwise have to ship libunwind.dll with it.
+    LINK_FLAGS = ["-static-libgcc", *Hardening::RUBY_LINK.fetch(:windows)].freeze
+
     # Builds the Ruby and returns the prefix it installed into. An opt-in
     # ruby's Ruby links GMP where the license map lists it (Gmp.held?),
     # whose DLL goes in bin/ beside Ruby's.
@@ -64,7 +70,7 @@ class RubyBuilder
       @msys2.install
       sources = @builder.sources
       pins = sources.fetch("musl-ruby").merge("ruby" => sources.fetch("ruby"))
-      rust = install_rust
+      install_rust if yjit?
       gmp.build if gmp?
       # --target gives rbconfig.rb a host_alias, which a gem that builds a
       # library for the Ruby's host reads before host (nokogiri's
@@ -73,8 +79,8 @@ class RubyBuilder
       # GCC's C++ driver on x64 (CXX_OPTIONS).
       prefix = RubyBuild.new(builder: @builder, build_dir: ruby_build_dir, pins:, series: platform, openssl_target: OPENSSL_TARGETS.fetch(platform),
         openssl_options:,
-        library: RubyBuild::Shared, runner: @msys2, bundle: BUNDLE, options: ["--target=#{@msys2.chost}", *CXX_OPTIONS.fetch(platform, []), *("--enable-zjit" if rust)],
-        env: build_environment(rust), ldflags: [*("-static-libgcc" if platform == "x64-mingw-ucrt"), *Hardening::RUBY_LINK.fetch(:windows)].join(" "),
+        library: RubyBuild::Shared, runner: @msys2, bundle: BUNDLE, options: ["--target=#{@msys2.chost}", *CXX_OPTIONS.fetch(platform, []), *("--enable-yjit" if yjit?)],
+        env: build_environment, ldflags: LINK_FLAGS.join(" "),
         library_paths: [*(gmp.prefix if gmp?)], gmp: gmp?).call
       gmp.install(prefix) if gmp?
       forget_libraries(prefix)
@@ -84,13 +90,17 @@ class RubyBuilder
     end
 
     # What Ruby's configure and make find on PATH before MSYS2's folders:
-    # +rust+'s compiler, where Rust is installed, and GMP's DLL, where the
-    # Ruby links GMP. miniruby.exe, which make runs, loads that DLL.
-    # UCRT64's GCC brings a GMP of MSYS2's own, and CLANGARM64's clang
-    # brings none.
-    private def build_environment(rust)
-      folders = [*rust, *(gmp.prefix if gmp?)].map { |folder| File.join(folder, "bin") }
-      folders.empty? ? {} : { "PATH" => folders.join(File::PATH_SEPARATOR) }
+    # GMP's DLL, where the Ruby links GMP. miniruby.exe, which make runs,
+    # loads that DLL. UCRT64's GCC brings a GMP of MSYS2's own, and
+    # CLANGARM64's clang brings none.
+    private def build_environment
+      gmp? ? { "PATH" => File.join(gmp.prefix, "bin") } : {}
+    end
+
+    # Whether the Ruby has YJIT: where the pins give a Rust for its
+    # platform (Yjit.rust).
+    def yjit?
+      !Yjit.rust(@builder.sources, platform).nil?
     end
 
     # Whether the Ruby links GMP: an opt-in ruby's, where the license map
@@ -206,6 +216,13 @@ class RubyBuilder
       Gmp.check(@builder, File.join(stage, "bin", "ruby.exe"), held: gmp?, env: outside(stage))
     end
 
+    # Fails unless the ruby at +stage+, run as a computer without MSYS2
+    # runs it, compiles code with YJIT where it holds it, and only there
+    # (Yjit.check).
+    def check_yjit(stage)
+      Yjit.check(@builder, File.join(stage, "bin", "ruby.exe"), held: yjit?, env: outside(stage))
+    end
+
     # The environment of a computer without MSYS2, with the ruby's bin,
     # which holds Ruby's DLL, first on PATH.
     private def outside(stage)
@@ -263,15 +280,15 @@ class RubyBuilder
 
     # Installs rustc and the Rust standard library from ruby-build's Rust
     # pins for this platform, as RubyArchive installs them, with the
-    # installer each tarball carries, run in the MSYS2, and returns the
-    # prefix; or nil where nothing is pinned for this platform, and the
-    # Ruby then has no JIT: Ruby's configure refuses YJIT on MinGW, and
-    # builds ZJIT there only when asked (configure.ac, YJIT_SUPPORT and
-    # JIT_TARGET_OK).
+    # installer each tarball carries, run in the MSYS2, whose later
+    # commands find rustc by its name, which rbconfig.rb then holds in
+    # place of a folder of the build. Outfit's patches have Ruby's configure
+    # take YJIT on MinGW. It builds ZJIT there only when asked
+    # (configure.ac, JIT_TARGET_OK), and ZJIT's Rust doesn't compile for
+    # Windows.
     private def install_rust
-      pins = @builder.sources.dig("ruby-build", "rust", "platforms", platform) or return nil
       rust = File.join(@build_dir, "rust")
-      pins.each do |name, pin|
+      Yjit.rust(@builder.sources, platform).each do |name, pin|
         source = File.join(@build_dir, "sources", name)
         FileUtils.rm_rf(source)
         FileUtils.mkdir_p(source)
@@ -279,7 +296,7 @@ class RubyBuilder
         @msys2.run("tar", "-xJf", @msys2.path(tarball), "-C", @msys2.path(source), "--strip-components=1", "--no-same-owner", chdir: source)
         @msys2.run("sh", "install.sh", "--prefix=#{@msys2.path(rust)}", "--disable-ldconfig", chdir: source)
       end
-      rust
+      @msys2.add_to_path(File.join(rust, "bin"))
     end
 
     # Fails unless every compiled file of the Ruby at +prefix+ imports
