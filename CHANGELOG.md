@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Fixed
+
+- The notices and SBOM of each macOS, Linux, and Android ruby that `rubies.yml` builds give the Rust standard library's full license, `MIT AND Apache-2.0 WITH LLVM-exception AND (MIT OR Apache-2.0)`, with the license texts of its `compiler_builtins`. Before, they gave `MIT OR Apache-2.0` and left those texts out. A caller that declares its own `pins` needs the same license and notice on its Rust entries in `licenses.yml`.
+
 ## [0.23.2] - 2026-12-23
 
 ### Added

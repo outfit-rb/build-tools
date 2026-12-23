@@ -181,13 +181,16 @@ components:
 
   # Outfit's build of Ruby compiles YJIT and ZJIT with the Rust
   # inputs/sources.yml pins under ruby-build, whose commit names it.
+  # Of Rust's standard library, its compiler_builtins gives the license of
+  # every ruby's entry, whose last part is the rest's, and has license texts
+  # of its own.
   - id: rust-std-macos-linux
     name: The Rust standard library, compiled into Ruby's YJIT and ZJIT
     version: 1.100.1
-    license: MIT OR Apache-2.0
+    license: MIT AND Apache-2.0 WITH LLVM-exception AND (MIT OR Apache-2.0)
     kind: program
     download: https://github.com/rust-lang/rust/tree/1.100.1
-    notice: rust
+    notice: [rust, compiler-builtins]
     ships: compiled into the shared libruby in lib/
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
     embedded:
@@ -195,8 +198,6 @@ components:
         evidence: /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/
 
   # The same Rust compiles YJIT into the Windows rubies (RubyBuilder::Yjit).
-  # Of Rust's standard library, its compiler_builtins gives this license,
-  # whose last part is the rest's, and has license texts of its own.
   - id: rust-std-windows
     name: The Rust standard library, compiled into Ruby's YJIT
     version: 1.100.1
@@ -321,10 +322,10 @@ components:
   - id: rust-std-musl
     name: The Rust standard library, compiled into Ruby's YJIT and ZJIT
     version: 1.96.1
-    license: MIT OR Apache-2.0
+    license: MIT AND Apache-2.0 WITH LLVM-exception AND (MIT OR Apache-2.0)
     kind: program
     download: https://github.com/rust-lang/rust/tree/1.96.1
-    notice: rust
+    notice: [rust, compiler-builtins]
     ships: compiled into the shared libruby in lib/
     platforms: [x86_64-linux-musl, aarch64-linux-musl]
     embedded:
@@ -603,10 +604,10 @@ components:
   - id: rust-std-android
     name: The Rust standard library, compiled into Ruby's YJIT and ZJIT
     version: 1.100.1
-    license: MIT OR Apache-2.0
+    license: MIT AND Apache-2.0 WITH LLVM-exception AND (MIT OR Apache-2.0)
     kind: program
     download: https://github.com/rust-lang/rust/tree/1.100.1
-    notice: rust
+    notice: [rust, compiler-builtins]
     ships: compiled into libruby.so
     platforms: [android]
     embedded:

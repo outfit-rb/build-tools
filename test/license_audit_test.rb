@@ -1708,6 +1708,19 @@ class LicenseAuditTest < Minitest::Test
     .select { |component| Array(component["platforms"]).include?("ios") }
     .flat_map { |component| Array(component["embedded"]).map { |embedded| embedded["evidence"] } }.compact.join(" ")
 
+  # Rust's compiler_builtins, part of the standard library that every ruby
+  # with a JIT holds, gives a license and texts of its own.
+  def test_each_rust_standard_library_gives_the_license_of_its_compiler_builtins
+    entries = YAML.safe_load_file(File.expand_path("../inputs/licenses.yml", __dir__)).fetch("components")
+      .select { |component| component.fetch("id").start_with?("rust-std-") }
+
+    assert_equal %w[rust-std-android rust-std-macos-linux rust-std-musl rust-std-windows], entries.map { |entry| entry.fetch("id") }.sort
+    entries.each do |entry|
+      assert_equal ["MIT AND Apache-2.0 WITH LLVM-exception AND (MIT OR Apache-2.0)", %w[rust compiler-builtins]],
+        entry.values_at("license", "notice"), entry.fetch("id")
+    end
+  end
+
   # What inputs/licenses.yml says marks the library +id+ in a phone's
   # ruby, which moves with its pin.
   def mobile_evidence(id)
