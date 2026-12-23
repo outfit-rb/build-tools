@@ -49,8 +49,9 @@ module TaskScript
 
   # Whether the run of the tests this is in measures coverage. A run that
   # does forgets the results an earlier run left, which would otherwise
-  # merge into this one's for ten minutes, as this file loads: before any
-  # test starts a process, so that no process's result is forgotten.
+  # merge into this one's until merge_timeout (.simplecov) has passed, as
+  # this file loads: before any test starts a process, so that no
+  # process's result is forgotten.
   MEASURING = defined?(Coverage) && Coverage.running?
   FileUtils.rm_f(File.join(SimpleCov.coverage_path, ".resultset.json")) if MEASURING
 
