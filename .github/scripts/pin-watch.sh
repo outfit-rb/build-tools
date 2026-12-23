@@ -248,6 +248,9 @@ fi
 gh issue list --repo "$GITHUB_REPOSITORY" --state all --limit 200 --search "in:title \"$title\"" --json number,title,state,body >tmp/pin-issues.json
 while IFS=$'\t' read -r name version source; do
   heading="$title $name $version"
+  # The tasks end each line with CRLF on Windows, where the script's test
+  # runs.
+  source=${source%$'\r'}
   # An open issue of this hold, or a closed one that names this red run
   # or revert at the end of a line.
   jq -e --arg t "$heading" --arg s "$source" 'any(.[]; .title == $t and (.state == "OPEN" or ((.body | gsub("\r"; "")) + "\n" | contains($s + "\n"))))' tmp/pin-issues.json >/dev/null && continue

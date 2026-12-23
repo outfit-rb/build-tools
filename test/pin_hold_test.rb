@@ -289,7 +289,9 @@ class PinHoldTest < Minitest::Test
 
     def holds = PinHold.read(@root, tools: ROOT)
 
-    private def git(*) = system("git", "-C", @root, "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", *, exception: true)
+    private def git(*)
+      system("git", "-C", @root, "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", *, exception: true)
+    end
   end
 
   private def calling_repository(declares: "patches")
