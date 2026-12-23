@@ -445,7 +445,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
           raise Error, "#{url} answered #{response.code}#{spent(response)}"
         end
       end
-    rescue SystemCallError, IOError, Timeout::Error, OpenSSL::SSL::SSLError => e
+    rescue SystemCallError, IOError, SocketError, Timeout::Error, OpenSSL::SSL::SSLError => e
       raise Error, "#{url} could not be read: #{e.message}"
     end
 

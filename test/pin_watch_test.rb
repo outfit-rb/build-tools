@@ -856,6 +856,24 @@ class PinWatchTest < Minitest::Test
     server&.stop
   end
 
+  # DNS takes no label longer than 63 characters, so the lookup of this
+  # host fails without a query leaving the computer.
+  def test_an_upstream_whose_host_cannot_be_looked_up_fails_alone
+    server = LoopbackServer.new("/releases" => [200, {}, "v2.0"])
+    gone = "https://#{'a' * 64}.invalid/releases"
+    upstreams = { "gone" => gone, "here" => server.url("/releases") }.to_h do |name, url|
+      [name, { "pins" => [name], "page" => url, "pattern" => 'v(?<version>\d+\.\d+)' }]
+    end
+
+    failed, moved = watch({ "gone" => "1.0", "here" => "1.0" }, upstreams).run(PinWatch::Fetch.new(timeout: 5))
+
+    assert_equal ["gone", :error], [failed.name, failed.status]
+    assert_match(/\A#{Regexp.escape(gone)} could not be read: /, failed.error)
+    assert_equal [:newer, "2.0"], [moved.status, moved.newer]
+  ensure
+    server&.stop
+  end
+
   # +programs+ are the tools a computer has, which record their calls and
   # print nothing, and the only ones on the PATH the fetch is given.
   def unpacked_with(*programs, statuses: {})
