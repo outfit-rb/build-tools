@@ -21,6 +21,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.23.2] - 2026-12-23
+
 ### Added
 
 - `rubies.yml` builds YJIT into the x64 and ARM64 Windows rubies, off until a program turns it on with `--yjit` or `RubyVM::YJIT.enable`, when your pins give a Rust for them. The build of each then fails unless YJIT compiles code in it, and its check runs all of ruby/spec a second time, with every method compiled on its first call. Without the pins, your Windows rubies are as before. To take it, change these in one commit, as this repository's `inputs/` has them, with your `patches` at outfit-rb/patches fdc8b7b or a later commit, which has `4.1/configure-windows-yjit.patch`:
@@ -682,7 +684,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.23.1...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.23.2...HEAD
+[0.23.2]: https://github.com/outfit-rb/build-tools/releases/tag/v0.23.2
 [0.23.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.23.1
 [0.23.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.23.0
 [0.22.14]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.14
