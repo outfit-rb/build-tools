@@ -21,6 +21,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.23.1] - 2026-12-23
+
 ### Fixed
 
 - `pins.yml` moves a pin whose upstream has an entry of the license map that your `licenses.yml` lacks, and rewrites the entries you have. Before, the move failed. A release of this repository can add such an entry for code that your rubies don't hold until you change your pins.
@@ -673,7 +675,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.23.0...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.23.1...HEAD
+[0.23.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.23.1
 [0.23.0]: https://github.com/outfit-rb/build-tools/releases/tag/v0.23.0
 [0.22.14]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.14
 [0.22.13]: https://github.com/outfit-rb/build-tools/releases/tag/v0.22.13
