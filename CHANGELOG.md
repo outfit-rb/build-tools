@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** the build of each Windows ruby in `rubies.yml` fails unless an extension compiled with 64-bit String and Array lengths (`-DSIZEOF_RB_LEN_T=8`), as rake-compiler-dock compiles gems for Ruby 4.1 on Windows, gets right lengths in the ruby. The build of every ruby fails unless Ruby's headers alone give a program that embeds the ruby an `rb_len_t` as wide as a pointer. A caller's `patches` needs outfit-rb/patches at 73e1ebf or a later commit, whose Windows series make those lengths 64 bits; at an earlier commit the Windows rubies fail. With it, tell the people who use your Windows rubies that extensions, and programs that embed Ruby, compiled against an earlier one of Ruby 4.1 have to be compiled again: Ruby loads them with no error, and they read wrong lengths and indices.
+
 ### Fixed
 
 - The watches of `pins.yml`, `vulnerabilities.yml`, and `ruby-watch.yml` report a host name they can't look up as they report any other request that failed, and `pins.yml` still moves your other pins. Before, the failed lookup ended the watch, and `pins.yml` moved no pin of your `inputs/`.

@@ -270,9 +270,9 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
     end
   end
 
-  # The build of a Windows ruby compiles and loads a C++ extension, and
-  # one that imports the DLLs the ruby holds for gems, against the
-  # finished ruby, each in a folder of the build's own.
+  # The build of a Windows ruby compiles and loads a C++ extension, one
+  # that imports the DLLs the ruby holds for gems, and one with 64-bit
+  # lengths, against the finished ruby, each in a folder of the build's own.
   def test_the_build_checks_its_extensions_against_the_ruby
     Dir.mktmpdir do |dir|
       builder = MakingBuilder.new(platform: "aarch64-mingw-ucrt")
@@ -282,8 +282,9 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
 
       assert_path_exists File.join(dir, "cxx-extension", "median.cpp")
       assert_path_exists File.join(dir, "gem-dll-extension", "gem_dlls.c")
-      assert_equal [[ruby, "-I", ".", "-e", RubyBuilder::CxxExtension::USE], [ruby, "-I", ".", "-e", RubyBuilder::GemDllExtension::USE]],
-        builder.ran.select { |command| command.first == ruby }
+      assert_path_exists File.join(dir, "len-width-extension", "len_width.c")
+      uses = [RubyBuilder::CxxExtension, RubyBuilder::GemDllExtension, RubyBuilder::LenWidthExtension].map { |extension| extension::USE }
+      assert_equal uses.map { |use| [ruby, "-I", ".", "-e", use] }, builder.ran.select { |command| command.first == ruby }
     end
   end
 
@@ -435,6 +436,42 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
 
       assert_equal "#{File.join(dir, 'gem-dll-extension', 'gem_dlls.so')} imports no libffi-8.dll, so loading it would prove nothing of it", error.message
       assert_equal 2, builder.ran.size
+    end
+  end
+
+  # The extension is compiled with 64-bit lengths whatever the ruby's
+  # headers say, as a gem published compiled is, so that it fails in a ruby
+  # whose lengths are 32 bits.
+  def test_the_extension_with_64_bit_lengths_is_compiled_as_a_published_gem_is
+    Dir.mktmpdir do |dir|
+      builder = EnvironmentBuilder.new
+      msys2 = RubyBuilder::Msys2.new(builder:, build_dir: dir)
+      ruby = File.join(dir, "stage", "bin", "ruby.exe")
+      folder = File.join(dir, "len-width-extension")
+
+      RubyBuilder::LenWidthExtension.new(builder:, msys2:, folder:, platform: "x64-mingw-ucrt").check(File.join(dir, "stage"))
+
+      assert_equal [msys2.path(ruby), "extconf.rb"], builder.runs.first.fetch(:command).drop(5)
+      assert_includes File.read(File.join(folder, "extconf.rb")), %($CPPFLAGS << " -DSIZEOF_RB_LEN_T=8")
+      assert_includes File.read(File.join(folder, "len_width.c")), "rb_range_beg_len("
+    end
+  end
+
+  # What the ruby runs with the extension fails on what an extension with
+  # 64-bit lengths reads where a ruby wrote 32 bits: the upper half stays
+  # as the extension left it.
+  def test_a_ruby_that_gives_the_extension_wrong_lengths_fails
+    Dir.mktmpdir do |dir|
+      use = -> (found) do
+        File.write(File.join(dir, "len_width.rb"), "def range_in(_range, _array) = #{found}")
+        Open3.capture2e(RbConfig.ruby, "-I", dir, "-e", RubyBuilder::LenWidthExtension::USE)
+      end
+
+      assert_predicate use.call([43, 5]).last, :success?
+      out, status = use.call([-4_294_967_253, -4_294_967_291])
+
+      refute_predicate status, :success?
+      assert_includes out, "got [-4294967253, -4294967291] from rb_range_beg_len, not [43, 5]"
     end
   end
 

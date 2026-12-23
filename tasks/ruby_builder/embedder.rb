@@ -24,11 +24,15 @@ class RubyBuilder
     # The program: it names the file in its first argument as the CA file,
     # then starts Ruby with the rest as Ruby's main.c starts it
     # (ruby_sysinit, ruby_init, ruby_options, and ruby_run_node). It takes its arguments after ruby_sysinit, which on
-    # Windows reads them again from the command line.
+    # Windows reads them again from the command line. It compiles only where
+    # Ruby's headers alone give rb_len_t the width of a pointer, which it has
+    # in every ruby: an app's build gets none of the flags in rbconfig.rb, so
+    # a width that only a flag gave would leave the app with another.
     SOURCE = <<~C
       #include <ruby.h>
 
       RUBY_EXTERN const char *#{VARIABLE};
+      _Static_assert(sizeof(rb_len_t) == sizeof(void *), "Ruby's headers don't give rb_len_t the width of a pointer");
 
       int
       main(int argc, char **argv)

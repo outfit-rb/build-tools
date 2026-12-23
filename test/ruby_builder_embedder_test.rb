@@ -41,6 +41,7 @@ class RubyBuilderEmbedderTest < Minitest::Test
       program = File.read(source)
       assert_operator program.index("ruby_embed_ssl_cert_file = argv[1];"), :<, program.index("ruby_init();")
       assert_includes program, "RUBY_EXTERN const char *ruby_embed_ssl_cert_file;"
+      assert_includes program, "_Static_assert(sizeof(rb_len_t) == sizeof(void *)"
       assert_equal RubyBuilder::Embedder::SCRIPT, File.read(File.join(folder, "script.rb"))
       assert_equal %w[embedder.c script.rb], Dir.children(folder).sort
     end
