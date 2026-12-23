@@ -2,6 +2,7 @@
 
 require "json"
 require "rubygems"
+require_relative "caller_workflows"
 require_relative "changelog"
 require_relative "pin_hold"
 require_relative "pin_watch"
@@ -27,7 +28,7 @@ class ToolsPin
   class Error < StandardError; end
 
   # The repository the callers pin.
-  REPOSITORY = "outfit-rb/build-tools"
+  REPOSITORY = CallerWorkflows::REPOSITORY
 
   # The name of the pin in a move's Pin-moved trailer and in the holds a
   # revert of one calls for (tasks/pin_hold.rb).
@@ -39,13 +40,6 @@ class ToolsPin
 
   # The tag Cutter gives each release.
   TAG = /\Av(?<version>\d+\.\d+\.\d+)\z/
-
-  # A line that pins build-tools: a call of one of its workflows, with
-  # the commit, and the version a move writes beside it.
-  USES = %r{^\s*uses: #{Regexp.escape(REPOSITORY)}/\.github/workflows/[\w.-]+@(?<commit>\h{40})(?: # v(?<version>\d+\.\d+\.\d+))?\s*$}
-
-  # Where a caller keeps its workflows.
-  WORKFLOWS = ".github/workflows"
 
   # What the move found: the pin's commit, the release its comment names
   # (nil for a pin of no release), the newest release of its line to move
@@ -63,8 +57,7 @@ class ToolsPin
 
   # The pin in the workflows of the checkout at +root+.
   def self.load(root)
-    paths = Dir.glob(File.join(root, WORKFLOWS, "*.{yml,yaml}"))
-    new(paths.to_h { |path| [path.delete_prefix("#{root}/"), File.read(path)] })
+    new(CallerWorkflows.in(root).texts)
   end
 
   # The pin in +texts+, each workflow's text by its path.
@@ -141,9 +134,9 @@ class ToolsPin
   # The commit and the release's version of every line that pins
   # build-tools, which have to be one.
   private def pin
-    pins = texts.values.flat_map { |text| text.to_enum(:scan, USES).map { Regexp.last_match.values_at(:commit, :version) } }.uniq
-    raise Error, "no workflow in #{WORKFLOWS} calls a workflow of #{REPOSITORY}" if pins.empty?
-    raise Error, "the workflows in #{WORKFLOWS} name more than one commit of #{REPOSITORY}: #{pins.map(&:compact).map { |each| each.join(' v') }.join(', ')}" unless pins.one?
+    pins = CallerWorkflows.new(texts).pins
+    raise Error, "no workflow in #{CallerWorkflows::DIRECTORY} calls a workflow of #{REPOSITORY}" if pins.empty?
+    raise Error, "the workflows in #{CallerWorkflows::DIRECTORY} name more than one commit of #{REPOSITORY}: #{pins.map(&:compact).map { |each| each.join(' v') }.join(', ')}" unless pins.one?
 
     pins.first
   end

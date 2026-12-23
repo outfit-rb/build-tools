@@ -2,7 +2,7 @@
 
 require "json"
 require "open3"
-require "yaml"
+require_relative "caller_workflows"
 require_relative "changelog"
 require_relative "pin_hold"
 require_relative "pin_watch"
@@ -52,9 +52,6 @@ class PatchesPin
   # place on trunk orders them instead.
   PASSED = "#{API}/actions/workflows/#{File.basename(CHECK)}/runs?branch=trunk&status=success&per_page=100".freeze
 
-  # The workflow a call of which gives the submodule as its patches.
-  RUBIES = %r{\Aoutfit-rb/build-tools/\.github/workflows/rubies\.yml@}
-
   # What the move found: the submodule's path and commit, the commit it
   # moves to (nil when it stays), and a newer commit that passed CI which
   # a reverted move holds it back from.
@@ -70,8 +67,7 @@ class PatchesPin
   # its workflows give rubies.yml, at the commit its HEAD pins; nil when
   # they give none, and every ruby is built with build-tools' own.
   def self.load(root)
-    texts = Dir.glob(File.join(root, ToolsPin::WORKFLOWS, "*.{yml,yaml}")).to_h { |file| [file, File.read(file)] }
-    path = declared(texts).first or return nil
+    path = declared(CallerWorkflows.in(root).texts).first or return nil
 
     out, status = Open3.capture2("git", "-C", root, "ls-tree", "HEAD", "--", path)
     mode, kind, commit = out.split(/\s+/, 4)
@@ -95,12 +91,8 @@ class PatchesPin
   # each workflow's text, give as their patches input: at most one, which
   # has to lie inside the caller.
   def self.declared(texts)
-    paths = texts.values.flat_map do |text|
-      (YAML.safe_load(text, aliases: true)&.fetch("jobs", nil) || {}).values.filter_map do |job|
-        job.fetch("with", {})["patches"].to_s if job["uses"].to_s.match?(RUBIES)
-      end
-    end.reject(&:empty?).uniq.sort
-    raise Error, "the calls of rubies.yml in #{ToolsPin::WORKFLOWS} name more than one submodule of #{REPOSITORY}: #{paths.join(', ')}" if paths.size > 1
+    paths = CallerWorkflows.new(texts).patches_paths
+    raise Error, "the calls of rubies.yml in #{CallerWorkflows::DIRECTORY} name more than one submodule of #{REPOSITORY}: #{paths.join(', ')}" if paths.size > 1
 
     paths.each { |path| raise Error, "#{path} is not a path inside the calling repository" if path.start_with?("/") || path.include?("\\") || path.split("/").include?("..") }
   end

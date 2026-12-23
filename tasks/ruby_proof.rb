@@ -81,6 +81,7 @@ class RubyProof
     .github/scripts/release-docs.sh
     .github/scripts/ruby-source.sh
     tasks/*.rake
+    tasks/caller_workflows.rb
     tasks/changelog.rb
     tasks/coverage_floors.rb
     tasks/fast_check.rb
