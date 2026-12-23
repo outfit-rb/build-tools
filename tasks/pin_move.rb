@@ -72,7 +72,10 @@ class PinMove
     file = YAML.safe_load_file(File.join(tools, UPSTREAMS))
     holds = file["reverted"] || {}
     entries = PinWatch.watched(file.fetch("watched"), YAML.safe_load_file(File.join(root, "inputs/sources.yml")))
-    return new(root, entries.transform_values { |entry| PinWatch.calling(entry) }, fetch, changelog:) unless PinWatch.own?(root, tools)
+    unless PinWatch.own?(root, tools)
+      map = PinWatch.license_map(root)
+      return new(root, entries.transform_values { |entry| PinWatch.calling(entry, map) }, fetch, changelog:)
+    end
 
     new(root, entries.to_h { |name, entry| [name, entry.merge({ "reverted" => holds[name] }.compact)] }, fetch, changelog:)
   end

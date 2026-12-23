@@ -531,11 +531,28 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
     entry.key?("also")
   end
 
-  # +entry+, an upstream's entry, as it moves a calling repository's
-  # pins: without the files of build-tools' own that name the version
-  # (OWN_FILES).
-  def self.calling(entry)
-    entry.except(*OWN_FILES)
+  # +entry+, an upstream's entry, as it moves the pins of a calling
+  # repository whose license map is +map+: without the files of
+  # build-tools' own that name the version (OWN_FILES), and without the
+  # license entries that the map lacks (licenses, licensed, and release's
+  # licenses). The map lists what the caller's rubies hold, and a release
+  # of build-tools can list an entry for code that they don't yet.
+  def self.calling(entry, map)
+    ids = map.fetch("components").map { |component| component.fetch("id") }
+    entry.except(*OWN_FILES).to_h do |key, value|
+      case key
+      when "licenses" then [key, value & ids]
+      when "licensed" then [key, value.slice(*ids)]
+      when "release" then [key, calling(value, map)]
+      else [key, value]
+      end
+    end
+  end
+
+  # The license map of the checkout at +root+, as PinWatch.calling takes
+  # it.
+  def self.license_map(root)
+    YAML.safe_load_file(File.join(root, "inputs/licenses.yml"))
   end
 
   # The upstreams of inputs/upstreams.yml's +entries+, by name, of which

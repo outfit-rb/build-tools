@@ -445,7 +445,7 @@ class PinMoveTest < Minitest::Test
     url = "https://static.crates.io/crates/webpki-root-certs/webpki-root-certs-1.0.1.crate"
     answers = Answers.new(CRATES => crates_index("1.0.1" => Digest::SHA256.hexdigest(crate)), url => crate)
     checkout("inputs/sources.yml" => CRATE_SOURCES, "inputs/licenses.yml" => CRATE_LICENSES) do |root|
-      entry = PinWatch.calling(CRATE.merge("made" => "ca-bundle", "fixtures" => [CRATE_FIXTURE], "licenses" => ["ca-certificates"]))
+      entry = PinWatch.calling(CRATE.merge("made" => "ca-bundle", "fixtures" => [CRATE_FIXTURE], "licenses" => ["ca-certificates"]), PinWatch.license_map(root))
       move = PinMove.new(root, { "ca-certificates" => entry }, answers)
       changed = move.call(finding("ca-certificates", "1.0.0", "1.0.1"))
 
@@ -623,6 +623,29 @@ class PinMoveTest < Minitest::Test
       assert_equal %w[CHANGELOG.md inputs/licenses.yml inputs/sources.yml], changed.keys.sort
       assert_includes move.read("inputs/sources.yml"), "rustc-1.100.1-aarch64-apple-darwin.tar.xz\n          sha256: #{'a3' * 32}"
     end
+  end
+
+  # A release of build-tools can list an entry of the license map that a
+  # caller's rubies need no code of yet, as Rust's was for the Windows
+  # rubies. The caller's map lacks it until its pins need it, and its pins
+  # still move.
+  def test_a_calling_repositorys_move_leaves_the_license_entries_its_map_lacks
+    entry = {
+      "pins" => ["musl-ruby.libffi"],
+      "licenses" => %w[libffi-musl libffi-windows],
+      "licensed" => { "zlib-msys2-dll" => "mingw-w64-zlib", "libunwind-windows" => "mingw-w64-libc++" },
+      "release" => { "field" => "release", "licenses" => %w[compiler-rt-ndk zlib-msys2-dll] },
+      "also" => { "mise.toml" => [] },
+    }
+    map = { "components" => [{ "id" => "libffi-musl" }, { "id" => "zlib-msys2-dll" }] }
+
+    assert_equal({
+      "pins" => ["musl-ruby.libffi"],
+      "licenses" => ["libffi-musl"],
+      "licensed" => { "zlib-msys2-dll" => "mingw-w64-zlib" },
+      "release" => { "field" => "release", "licenses" => ["zlib-msys2-dll"] },
+    }, PinWatch.calling(entry, map))
+    assert_equal({ "pins" => ["agp"] }, PinWatch.calling({ "pins" => ["agp"] }, map))
   end
 
   MSYS2_SOURCES = <<~YAML

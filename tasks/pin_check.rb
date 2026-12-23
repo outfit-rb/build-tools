@@ -124,7 +124,7 @@ class PinCheck
   private_class_method def self.entry(root, tools, name)
     file = YAML.safe_load_file(File.join(tools, "inputs/upstreams.yml"))
     entry = PinWatch.watched(file.fetch("watched"), YAML.safe_load_file(File.join(root, "inputs/sources.yml"))).fetch(name)
-    PinWatch.own?(root, tools) ? entry : PinWatch.calling(entry)
+    PinWatch.own?(root, tools) ? entry : PinWatch.calling(entry, PinWatch.license_map(root))
   end
 
   # The texts of PATHS at HEAD of the checkout at +root+, which has not
