@@ -572,6 +572,16 @@ class PinMoveTest < Minitest::Test
         evidence: /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/panicking.rs
   YAML
 
+  # A license map that lists the Rust of the Windows rubies too, as
+  # build-tools' own does and a caller's may not.
+  RUST_LICENSES_WITH_WINDOWS = <<~YAML
+    #{RUST_LICENSES}
+      - id: rust-std-windows
+        version: 1.99.1
+        download: https://github.com/rust-lang/rust/tree/1.99.1
+        evidence: /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/
+  YAML
+
   RUST_FILES = {
     "mise.toml" => "# (channel-rust-1.99.1.toml).\nrust = { version = \"1.99.1\", profile = \"minimal\", os = [\"linux\", \"macos\"] }\n",
   }.freeze
@@ -590,12 +600,12 @@ class PinMoveTest < Minitest::Test
       "#{dist}/rustc-1.100.1-aarch64-apple-darwin.tar.xz.sha256" => "#{'a3' * 32}  rustc-1.100.1-aarch64-apple-darwin.tar.xz\n",
       "#{dist}/rust-std-1.100.1-aarch64-apple-darwin.tar.xz.sha256" => "#{'a4' * 32}  rust-std-1.100.1-aarch64-apple-darwin.tar.xz\n"
     )
-    checkout(RUST_FILES.merge("inputs/sources.yml" => RUST_SOURCES, "inputs/licenses.yml" => RUST_LICENSES)) do |root|
+    checkout(RUST_FILES.merge("inputs/sources.yml" => RUST_SOURCES, "inputs/licenses.yml" => RUST_LICENSES_WITH_WINDOWS)) do |root|
       move = PinMove.new(root, entries, answers, changelog: "CHANGELOG.md")
       changed = move.call(finding("rust", "1.99.1", "1.100.1"))
 
       assert_equal RUST_SOURCES.gsub("1.99.1", "1.100.1").sub("a1" * 32, "a3" * 32).sub("a2" * 32, "a4" * 32), move.read("inputs/sources.yml")
-      assert_equal RUST_LICENSES.gsub("1.99.1", "1.100.1").gsub("58cf8f9c35b355199727627d07ae34a4e2846d67", "20ddd01716a87c0fcf06ae4752d85a4abc15bcdf"),
+      assert_equal RUST_LICENSES_WITH_WINDOWS.gsub("1.99.1", "1.100.1").gsub("58cf8f9c35b355199727627d07ae34a4e2846d67", "20ddd01716a87c0fcf06ae4752d85a4abc15bcdf"),
         move.read("inputs/licenses.yml")
       RUST_FILES.each { |path, text| assert_equal text.gsub("1.99.1", "1.100.1"), move.read(path), path }
       assert_includes changed.fetch("CHANGELOG.md"), "- Rust 1.100.1, from 1.99.1.\n"

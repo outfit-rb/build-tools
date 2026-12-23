@@ -63,7 +63,7 @@ system_libraries:
     - /\A(?:libc|libm|libdl|liblog|libz)\.so\z/
   windows:
     - /\Aapi-ms-win-[a-z0-9-]+\.dll\z/i
-    - /\A(?:advapi32|bcrypt|comctl32|comdlg32|crypt32|dbghelp|gdi32|imagehlp|iphlpapi|kernel32|msvcrt|ncrypt|ntdll|ole32|oleaut32|rpcrt4|secur32|shell32|shlwapi|user32|userenv|uxtheme|version|winmm|ws2_32|wsock32)\.dll\z/i
+    - /\A(?:advapi32|bcrypt|bcryptprimitives|comctl32|comdlg32|crypt32|dbghelp|gdi32|imagehlp|iphlpapi|kernel32|msvcrt|ncrypt|ntdll|ole32|oleaut32|rpcrt4|secur32|shell32|shlwapi|user32|userenv|uxtheme|version|winmm|ws2_32|wsock32)\.dll\z/i
 
 platforms:
   arm64-darwin: {os: darwin, arch: arm64-darwin25, gem_arch: arm64-darwin-25, so: bundle}
@@ -192,6 +192,22 @@ components:
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
     embedded:
       - files: ["{prefix}lib/libruby{.so.*.*.*,.*.dylib}"]
+        evidence: /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/
+
+  # The same Rust compiles YJIT into the Windows rubies (RubyBuilder::Yjit).
+  # Of Rust's standard library, its compiler_builtins gives this license,
+  # whose last part is the rest's, and has license texts of its own.
+  - id: rust-std-windows
+    name: The Rust standard library, compiled into Ruby's YJIT
+    version: 1.100.1
+    license: MIT AND Apache-2.0 WITH LLVM-exception AND (MIT OR Apache-2.0)
+    kind: program
+    download: https://github.com/rust-lang/rust/tree/1.100.1
+    notice: [rust, compiler-builtins]
+    ships: compiled into Ruby's DLL in bin/
+    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
+    embedded:
+      - files: ["{prefix}bin/*-ruby*.dll"]
         evidence: /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/
 
   # The glibc rubies link the GCC of the image each is built in
@@ -1311,6 +1327,22 @@ components:
     embedded:
       - files: ["{prefix}bin/{libc++,libunwind}.dll"]
         evidence: llvm-project-23.1.8.src/
+
+  # LLVM's libunwind, which YJIT's Rust unwinds its stack with, from the
+  # static library of the CLANGARM64 MSYS2 that built the ARM64 Ruby
+  # (RubyBuilder::WindowsRuby::LINK_FLAGS), under LLVM's exception, which
+  # asks nothing of a binary that holds it. On x64, libgcc unwinds it
+  # (gcc-runtime-msys2).
+  - id: libunwind-windows
+    name: LLVM's libunwind, linked into Ruby's DLL, from MSYS2's libc++ 23.1.8-1
+    version: 23.1.8
+    license: Apache-2.0 WITH LLVM-exception
+    kind: program
+    download: https://repo.msys2.org/mingw/sources/mingw-w64-libc++-23.1.8-1.src.tar.zst
+    ships: compiled into Ruby's DLL in bin/
+    platforms: [aarch64-mingw-ucrt]
+    embedded:
+      - files: ["{prefix}bin/*-ruby*.dll"]
 
 # The text of each license and exception the components above, their
 # legal parts, and the gems a ruby holds are under, by identifier: the

@@ -545,8 +545,11 @@ musl-ruby:
 # builds in its own build: it is built from ruby's source (above), with
 # musl-ruby's OpenSSL, libyaml, libffi, zlib, and
 # CA certificates, and rust the Rust compiler and standard library that
-# compile YJIT and ZJIT, the release the mise.toml Rust names, from
+# compile YJIT and ZJIT, and YJIT alone into the Windows rubies
+# (RubyBuilder::Yjit), the release the mise.toml Rust names, from
 # static.rust-lang.org, whose SHA-256s are those its .sha256 files give.
+# Windows' are the targets that link with the MSYS2 of each platform's
+# build: GCC's for x64, and LLVM's for ARM64.
 ruby-build:
   rust:
     version: 1.100.1
@@ -572,6 +575,20 @@ ruby-build:
         rust-std:
           url: https://static.rust-lang.org/dist/rust-std-1.100.1-aarch64-apple-darwin.tar.xz
           sha256: 8095a1b29a4ea8cc9233515a47aacc7708c2ff79a5b9b914242ce4dff1627b84
+      x64-mingw-ucrt:
+        rustc:
+          url: https://static.rust-lang.org/dist/rustc-1.100.1-x86_64-pc-windows-gnu.tar.xz
+          sha256: d22d212fae56034ed225dc690816add8c5c66e79ef9b1bf2099487abec7a7e35
+        rust-std:
+          url: https://static.rust-lang.org/dist/rust-std-1.100.1-x86_64-pc-windows-gnu.tar.xz
+          sha256: 3a0f58898d137dd68c8cfc3533989914420d7f4135cde62fbefec2d9a83058d6
+      aarch64-mingw-ucrt:
+        rustc:
+          url: https://static.rust-lang.org/dist/rustc-1.100.1-aarch64-pc-windows-gnullvm.tar.xz
+          sha256: ba7438b999a3b7e663d6fdb9fade908c1b9fec5d3c2159665bb5ae26f4e429f5
+        rust-std:
+          url: https://static.rust-lang.org/dist/rust-std-1.100.1-aarch64-pc-windows-gnullvm.tar.xz
+          sha256: 5cf0d379646dcbf7bcb21339d93dd97eaad81e7a442120b4b5ce627b52488a83
 
 # What each ruby ships, under which license, and with which notice,
 # is inputs/licenses.yml's: the license audit derives it from each built

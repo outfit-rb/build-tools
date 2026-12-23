@@ -21,6 +21,13 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Added
+
+- `rubies.yml` builds YJIT into the x64 and ARM64 Windows rubies, off until a program turns it on with `--yjit` or `RubyVM::YJIT.enable`, when your pins give a Rust for them. The build of each then fails unless YJIT compiles code in it, and its check runs all of ruby/spec a second time, with every method compiled on its first call. Without the pins, your Windows rubies are as before. To take it, change these in one commit, as this repository's `inputs/` has them, with your `patches` at outfit-rb/patches fdc8b7b or a later commit, which has `4.1/configure-windows-yjit.patch`:
+  - in `sources.yml`, the pins `x64-mingw-ucrt` and `aarch64-mingw-ucrt` under `ruby-build`, `rust`, `platforms`;
+  - in `licenses.yml`, the entries `rust-std-windows` and `libunwind-windows`, and `bcryptprimitives` in `system_libraries`;
+  - in `notices/`, the folder `compiler-builtins`.
+
 ## [0.23.1] - 2026-12-23
 
 ### Fixed

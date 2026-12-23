@@ -132,6 +132,12 @@ SPDX-FileCopyrightText = "Yukihiro Matsumoto <matz@netlab.jp>"
 SPDX-License-Identifier = "Ruby OR BSD-2-Clause"
 
 [[annotations]]
+path = "inputs/notices/compiler-builtins/**"
+precedence = "override"
+SPDX-FileCopyrightText = "The compiler-builtins contributors"
+SPDX-License-Identifier = "MIT AND Apache-2.0 WITH LLVM-exception AND (MIT OR Apache-2.0)"
+
+[[annotations]]
 path = "inputs/notices/rust/**"
 precedence = "override"
 SPDX-FileCopyrightText = "The Rust Project Developers"
