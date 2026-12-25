@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Fixed
+
+- The license audit no longer fails your rubies when outfit-rb/patches copies a patch that holds another project's code into a new line, such as the 4.2 line of Ruby's patches. A patch that your `licenses.yml` lists under `patches` as `4.1/x.patch` also covers `4.2/x.patch`, and `openssl/3.5/y.patch` covers `openssl/3.6/y.patch`, so you don't need to edit your map. A patch that gives a license or a copyright that the entry doesn't cover still fails the audit.
+
 ## [0.23.3] - 2026-12-23
 
 ### Fixed

@@ -128,7 +128,10 @@ signatures:
 #              audit fails a ruby whose build applied a patch with such a
 #              snippet unless a component it holds lists the patch under
 #              the snippet's license, and its notice carries each of the
-#              snippet's copyright lines
+#              snippet's copyright lines. The line a patch is in (4.1/,
+#              openssl/3.5/) doesn't count: 4.1/x.patch also lists
+#              4.2/x.patch, and openssl/3.5/y.patch lists
+#              openssl/3.6/y.patch
 #   build_files: the files of this repository's code that builds rubies
 #              (tasks/ruby_builder/), by their paths from its root, that
 #              hold the component's code as snippets, which the audit

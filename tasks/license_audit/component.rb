@@ -20,9 +20,13 @@ class LicenseAudit
         build_files: Array(entry["build_files"]))
     end
 
-    # Whether the entry lists +path+ among its patches or build files.
+    # Whether the entry lists +path+ among its patches or build files. The
+    # folder of a patch's line (4.1/, openssl/3.5/) counts on neither side,
+    # since outfit-rb/patches copies a patch into each new line.
     def lists?(path)
-      [*patches, *build_files].include?(path)
+      [*patches, *build_files].any? { |listed| without_line(listed) == without_line(path) }
     end
+
+    private def without_line(path) = path.sub(%r{\A(openssl/)?\d+\.\d+/}, '\1')
   end
 end

@@ -252,8 +252,10 @@ class LicenseAuditTest < Minitest::Test
   # jdx/ruby's code, or with +bare+ neither file, against
   # inputs/licenses.yml with the entry jdx-ruby-certificates changed by
   # +change+, and the notices written from it. +root+ holds the code that
-  # builds the ruby (LicenseAudit::BUILD_CODE).
-  def audit_musl(bare: false, root: LicenseAudit::ROOT, &change)
+  # builds the ruby (LicenseAudit::BUILD_CODE). With +next_lines+, a
+  # block, the ruby is built from the lines of patches after those of
+  # MUSL_SNIPPETS, and the block changes those patches first.
+  def audit_musl(bare: false, root: LicenseAudit::ROOT, next_lines: nil, &change)
     Dir.mktmpdir do |directory|
       tree = File.join(directory, "tree")
       files = {
@@ -269,10 +271,28 @@ class LicenseAuditTest < Minitest::Test
       entry = map.fetch("components").find { |component| component.fetch("id") == "jdx-ruby-certificates" }
       change&.call(entry)
       File.write(map_path = File.join(directory, "map.yml"), map.to_yaml)
-      run = LicenseAudit.new(platform: "x86_64-linux-musl", tree:, map: map_path, outfit: "0.0.0", readers: TestReaders.all, root:)
+      lines = next_lines ? next_lines_of_patches(directory, &next_lines) : {}
+      run = LicenseAudit.new(platform: "x86_64-linux-musl", tree:, map: map_path, outfit: "0.0.0", readers: TestReaders.all, root:, **lines)
       report = run.call
       [report, LicenseAudit::Notices.new(report, origin: ORIGIN, map: run.map, version: run.ruby_version, legal: LEGAL)]
     end
+  end
+
+  # The audit's arguments for a ruby of Ruby 4.2 and OpenSSL 3.6, whose
+  # lines of patches in +directory+ are copies of 4.1 and 3.5, as
+  # outfit-rb/patches makes a new line, changed by the block, which is
+  # given the folder of the patches.
+  def next_lines_of_patches(directory)
+    patches = File.join(directory, "patches")
+    FileUtils.mkdir_p(File.join(patches, "openssl"))
+    FileUtils.cp_r(File.join(LicenseAudit::PATCHES, "4.1"), File.join(patches, "4.2"))
+    FileUtils.cp_r(File.join(LicenseAudit::PATCHES, "openssl/3.5"), File.join(patches, "openssl/3.6"))
+    yield patches
+    sources = YAML.safe_load_file(LicenseAudit::SOURCES)
+    sources.fetch("ruby")["version"] = "4.2.0-dev"
+    sources.fetch("musl-ruby").fetch("openssl")["version"] = "3.6.0"
+    File.write(path = File.join(directory, "sources.yml"), sources.to_yaml)
+    { sources: path, patches: }
   end
 
   def snippet_rules(report)
@@ -302,6 +322,49 @@ class LicenseAuditTest < Minitest::Test
 
     assert_equal MUSL_SNIPPETS.map { |patch| ["snippet", patch] }, snippet_rules(relicensed)
     assert_equal MUSL_SNIPPETS.map { |patch| ["snippet", patch] }, snippet_rules(bare)
+  end
+
+  # outfit-rb/patches starts a line of Ruby's patches, or of OpenSSL's,
+  # as a copy of the one before, with no person there to edit a license
+  # map, so an entry's patch covers the patch of its name in every line.
+  def test_an_entry_covers_the_patches_it_lists_in_a_new_line
+    report, notices = audit_musl(next_lines: -> (_patches) {})
+
+    assert_equal %w[4.2/openssl-bundled-cert-file-fallback.patch openssl/3.6/system-default-cert-paths.patch],
+      report.snippets.map(&:path).grep(/patch\z/)
+    assert_empty snippet_rules(report)
+    assert_empty notices.missing_copyrights
+  end
+
+  # A new line's patch may come to hold code under another license, or
+  # another's copyright, which the entry of the line before doesn't
+  # account for.
+  def test_a_changed_patch_in_a_new_line_fails_as_in_the_line_before
+    change = lambda do |patches|
+      ruby = File.join(patches, "4.2/openssl-bundled-cert-file-fallback.patch")
+      File.write(ruby, File.read(ruby).sub(/^(.*SnippetCopyrightText:) Jeff Dickey$/, "\\& and Another Author"))
+      openssl = File.join(patches, "openssl/3.6/system-default-cert-paths.patch")
+      File.write(openssl, File.read(openssl).gsub("License-Identifier: BSD-2-Clause", "License-Identifier: MIT"))
+    end
+    report, notices = audit_musl(next_lines: change)
+
+    assert_equal [["snippet", "openssl/3.6/system-default-cert-paths.patch"]], snippet_rules(report)
+    assert_equal [["4.2/openssl-bundled-cert-file-fallback.patch", "Jeff Dickey and Another Author"]],
+      notices.missing_copyrights.map { |snippet, copyright| [snippet.path, copyright] }
+  end
+
+  # Ruby's patches and OpenSSL's are apart, so a patch of one that an
+  # entry lists says nothing of the other's patch of that name.
+  def test_an_entrys_patch_covers_only_rubys_patches_or_only_openssls
+    ruby_only, = audit_musl(next_lines: -> (_patches) {}) do |entry|
+      entry["patches"] = %w[4.1/openssl-bundled-cert-file-fallback.patch 4.1/system-default-cert-paths.patch]
+    end
+    openssl_only, = audit_musl(next_lines: -> (_patches) {}) do |entry|
+      entry["patches"] = %w[openssl/3.5/openssl-bundled-cert-file-fallback.patch openssl/3.5/system-default-cert-paths.patch]
+    end
+
+    assert_equal [["snippet", "openssl/3.6/system-default-cert-paths.patch"]], snippet_rules(ruby_only)
+    assert_equal [["snippet", "4.2/openssl-bundled-cert-file-fallback.patch"]], snippet_rules(openssl_only)
   end
 
   # BSD-2-Clause asks for the very copyright notice, so the notices of
