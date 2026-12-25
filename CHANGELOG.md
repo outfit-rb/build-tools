@@ -21,6 +21,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [0.23.4] - 2026-12-25
+
 ### Fixed
 
 - The license audit no longer fails your rubies when outfit-rb/patches copies a patch that holds another project's code into a new line, such as the 4.2 line of Ruby's patches. A patch that your `licenses.yml` lists under `patches` as `4.1/x.patch` also covers `4.2/x.patch`, and `openssl/3.5/y.patch` covers `openssl/3.6/y.patch`, so you don't need to edit your map. A patch that gives a license or a copyright that the entry doesn't cover still fails the audit.
@@ -694,7 +696,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.23.3...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.23.4...HEAD
+[0.23.4]: https://github.com/outfit-rb/build-tools/releases/tag/v0.23.4
 [0.23.3]: https://github.com/outfit-rb/build-tools/releases/tag/v0.23.3
 [0.23.2]: https://github.com/outfit-rb/build-tools/releases/tag/v0.23.2
 [0.23.1]: https://github.com/outfit-rb/build-tools/releases/tag/v0.23.1
