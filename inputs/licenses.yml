@@ -930,18 +930,18 @@ components:
   # here when it moves the pins (inputs/upstreams.yml, ruby).
   - id: ruby
     name: Ruby, with the third-party code its LEGAL lists (Onigmo, and others)
-    version: 4.1.0-preview2 (30054fe83a)
+    version: 4.1.0 (149c31e378)
     license: Ruby OR BSD-2-Clause
     kind: program
     supplier: "Organization: Ruby core team"
-    download: https://github.com/ruby/ruby/tree/30054fe83a
+    download: https://github.com/ruby/ruby/tree/149c31e378
     notice: ruby
     ships: "compiled into its shared libruby in lib/ (on iOS, OutfittedRuby.framework, on Android, libruby.so, and on Windows, Ruby's DLL in bin/), with bin/ruby (on Windows, ruby.exe and rubyw.exe; on Android, librubyexe.so), its main.c, beside it, and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries"
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, aarch64-mingw-ucrt, ios, android]
     fallback: true
     embedded:
       - files: ["{prefix}lib/libruby{.so.*.*.*,.*.dylib}", "{prefix}bin/{x64,aarch64}-ucrt-ruby*.dll", OutfittedRuby.xcframework/*/OutfittedRuby.framework/OutfittedRuby, OutfittedRuby.aar!jni/*/libruby.so]
-        evidence: "30054fe83a"
+        evidence: "149c31e378"
     files:
       - "{prefix}lib/ruby/{abi}/**"
       - "{prefix}lib/ruby/gems/{abi}/**/"
