@@ -30,6 +30,10 @@ a caller relies on.
   - in `notices/`, the folder `musl-crypt`, and `musl` if you don't have it. The build of each default glibc Linux ruby fails when `musl-crypt` lacks a copyright line of a file that it compiles.
 - The build of each glibc Linux ruby in `rubies.yml` shows what `String#crypt` gives for a salt of each of those formats, and fails when it is any other hash.
 
+### Changed
+
+- `File.lchmod` raises `NotImplementedError` in the default `aarch64-linux` ruby that `rubies.yml` builds, as in the opt-in one and in both `x86_64-linux` rubies. It worked there alone, because that ruby is linked against glibc 2.39 and the others against glibc 2.28, whose `lchmod` always fails.
+
 ## [1.0.0] - 2026-12-25
 
 ### Added

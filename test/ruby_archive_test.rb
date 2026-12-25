@@ -102,6 +102,18 @@ class RubyArchiveTest < Minitest::Test
     end
   end
 
+  # glibc 2.39, which only aarch64-linux's default ruby is linked against,
+  # has an lchmod that works, and File.lchmod is the same in every glibc
+  # ruby.
+  def test_every_glibc_ruby_tells_configure_there_is_no_lchmod
+    Dir.mktmpdir do |dir|
+      options = -> (platform, opt_in) { archive(platform, dir, Commands.new(opt_in:)).ruby_build([]).configure_options("/prefix", "/deps") }
+
+      %w[x86_64-linux aarch64-linux].product([false, true]).each { |platform, opt_in| assert_includes options.call(platform, opt_in), "ac_cv_func_lchmod=no" }
+      refute_includes options.call("arm64-darwin", false), "ac_cv_func_lchmod=no"
+    end
+  end
+
   # A caller whose license map lists no code for String#crypt builds its
   # default glibc rubies as it did: configure finds no crypt(3), and the
   # method raises.

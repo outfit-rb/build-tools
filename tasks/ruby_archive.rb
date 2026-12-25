@@ -22,6 +22,12 @@ class RubyArchive
   # (#ruby_build).
   NO_CRYPT = %w[ac_cv_lib_crypt_crypt=no ac_cv_func_crypt=no ac_cv_func_crypt_r=no].freeze
 
+  # The answer to Ruby's configure that the C library has no lchmod.
+  # aarch64-linux's default ruby is linked against glibc 2.39, whose lchmod
+  # works, and every other glibc ruby against glibc 2.28, whose lchmod only
+  # fails, so that File.lchmod would work in one of the four.
+  NO_LCHMOD = "ac_cv_func_lchmod=no"
+
   # OpenSSL's Configure target for each platform.
   OPENSSL_TARGETS = {
     "x86_64-linux" => "linux-x86_64",
@@ -184,7 +190,7 @@ class RubyArchive
   # +prefixes+ are those of the libraries the Ruby links that the build
   # made (#prefixes).
   def ruby_build(prefixes)
-    options = ["--enable-zjit", *(["ac_cv_lib_z_uncompress=no", *crypt_options] if linux?)]
+    options = ["--enable-zjit", *(["ac_cv_lib_z_uncompress=no", NO_LCHMOD, *crypt_options] if linux?)]
     RubyBuilder::RubyBuild.new(builder: @builder, build_dir:, pins:, series: @platform.name,
       openssl_target: OPENSSL_TARGETS.fetch(@platform.name), options:, library_paths: prefixes, gmp: gmp?,
       ldflags: linux? ? ["-static-libgcc", *RubyBuilder::Hardening::RUBY_LINK.fetch(:glibc)].join(" ") : nil,
