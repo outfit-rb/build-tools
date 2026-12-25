@@ -8,6 +8,7 @@ require_relative "release_name"
 require_relative "../lib/outfit/archive"
 require_relative "../lib/outfit/platform"
 require_relative "ruby_spec/exceptions"
+require_relative "ruby_spec/method_list"
 require_relative "ruby_spec/result"
 require_relative "ruby_spec/run"
 
@@ -32,6 +33,12 @@ require_relative "ruby_spec/run"
 # mustn't hold its release until a person edits a list. The check records
 # it (RubySpec.record), and ruby-issues.yml keeps an issue of it.
 #
+# A platform's default and opt-in rubies run every program and gem the
+# same (licensing.md's "Two rubies"), so the check of both fails too
+# when an example starts in one of them alone, or one of them alone
+# implements a method (Run#differences). Nothing may list such a
+# difference.
+#
 #   ruby tasks/ruby_spec.rb PLATFORM [optin]   # after ruby tasks/ruby_builder.rb PLATFORM [optin]
 #   ruby tasks/ruby_spec.rb PLATFORM released  # after building both
 #
@@ -48,8 +55,8 @@ module RubySpec
   DIRECTORIES = %w[command_line language core library security optional].freeze
 
   # MSpec's configuration that names in its results each example that
-  # skips itself (skips.mspec).
-  SKIPS_REPORTED = File.join(__dir__, "ruby_spec", "skips.mspec")
+  # started, and each that skipped itself.
+  RESULTS = File.join(__dir__, "ruby_spec", "results.mspec")
 
   # The examples each platform's rubies may fail or skip, each with its
   # reason (Exceptions::Entry), by platform.
@@ -67,9 +74,10 @@ module RubySpec
   # +opt_in+ its opt-in ruby, which the build of the checkout at +root+
   # left in tmp/ruby, in the folder +work+, with Ruby's tarball from
   # +downloads+, and returns what it found, a Run. +launch+ starts each
-  # directory's MSpec as Kernel.system does, and +flags+ are options
-  # that every Ruby of the run starts with.
-  def self.run(platform, root:, work:, downloads: DownloadCache.new, opt_in: false, flags: [], launch: Kernel.method(:system))
+  # directory's MSpec as Kernel.system does, +flags+ are options that
+  # every Ruby of the run starts with, and +list+ lists the ruby's
+  # methods (MethodList.of).
+  def self.run(platform, root:, work:, downloads: DownloadCache.new, opt_in: false, flags: [], launch: Kernel.method(:system), list: MethodList.method(:of))
     sources = YAML.safe_load_file(File.join(root, "inputs", "sources.yml"))
     FileUtils.rm_rf(work)
     ruby = program(platform, sources, root:, work:, opt_in:)
@@ -78,7 +86,7 @@ module RubySpec
     results = Dir.mktmpdir("rs", base) do |temporary|
       DIRECTORIES.map { |directory| run_directory(ruby, directory, specs:, work:, temporary:, flags:, launch:) }
     end
-    Run.new(name: platform, flags:, results:, listed: LISTED.fetch(platform, {}))
+    Run.new(name: platform, flags:, results:, method_list: list.call(ruby, flags:), listed: LISTED.fetch(platform, {}))
   end
 
   # Checks +platform+'s ruby, or with +opt_in+ its opt-in ruby, which the
@@ -116,17 +124,28 @@ module RubySpec
   # Any other opt-in ruby is the default ruby's files
   # (RubyBuilder::DefaultCopy), which the default ruby's check covers.
   # Checks each with +main+ (RubySpec.main) from the checkout at +root+,
-  # with no record left of an earlier check (RubySpec.record), and
-  # returns the exit status: 0 when every run passed, 1 otherwise, and nil
-  # for arguments it can't read.
-  def self.command(arguments, root:, main: method(:main), holds_more: method(:holds_more?))
+  # with no record left of an earlier check (RubySpec.record), says on
+  # +out+ each difference between the two (Run#differences), and returns
+  # the exit status: 0 when every run passed and there is no difference,
+  # 1 otherwise, and nil for arguments it can't read.
+  def self.command(arguments, root:, main: method(:main), holds_more: method(:holds_more?), out: $stdout)
     platform, kind = arguments
     return nil unless platform && arguments.size <= 2 && KINDS.include?(kind)
 
     FileUtils.rm_f(record(platform, root))
     kinds = { "optin" => [true], "released" => [false, *(true if holds_more.call(platform))] }.fetch(kind, [false])
-    kinds.flat_map { |opt_in| main.call(platform, opt_in:, root:) }.all?(&:passed?) ? 0 : 1
+    runs = kinds.map { |opt_in| main.call(platform, opt_in:, root:) }
+    differences = runs.transpose.flat_map { |default, opt_in| opt_in ? default.differences(opt_in) : [] }
+    differences.each { |line| out.puts "::error::#{line}" }
+    out.puts DIFFERENT unless differences.empty?
+    (runs.flatten.all?(&:passed?) && differences.empty?) ? 0 : 1
   end
+
+  # What the check says after the differences it found.
+  DIFFERENT = <<~TEXT
+    Both of a platform's rubies run every program and gem the same (licensing.md, "Two rubies"), so no file lists a
+    difference between them. An agent that meets one reports it to the maintainer.
+  TEXT
 
   # The words the command takes after a platform, nil being none.
   KINDS = [nil, "optin", "released"].freeze
@@ -171,7 +190,7 @@ module RubySpec
     # A GEM_HOME of whoever runs the check, such as the Alpine image's,
     # makes ruby/spec skip examples of the ruby's own gems.
     env = environment(ruby, File.join(temporary, directory), flags).merge("GEM_HOME" => nil)
-    launch.call(env, ruby, *flags, *arguments(directory, output).insert(-2, "-B", SKIPS_REPORTED), chdir: specs)
+    launch.call(env, ruby, *flags, *arguments(directory, output).insert(-2, "-B", RESULTS), chdir: specs)
     Result.parse(directory, File.exist?(output) ? File.read(output) : "")
   rescue Error => e
     Result.unreadable(directory, e)

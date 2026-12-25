@@ -50,7 +50,7 @@ module RubySpec
     def self.arguments(directory, output, configuration)
       [
         *RubySpec.arguments(directory, output),
-        *[*configuration, File.join("..", File.basename(SKIPS_REPORTED))].flat_map { |file| ["-B", file] },
+        *[*configuration, File.join("..", File.basename(RESULTS))].flat_map { |file| ["-B", file] },
         "--timeout",
         EXAMPLE_SECONDS.to_s,
       ]
@@ -182,6 +182,13 @@ module RubySpec
       out.puts "#{device.name}: #{first.size} objects have other hashes in a second launch"
     end
 
+    # The MethodList of the app's Ruby on +device+.
+    def self.method_list(device)
+      device.write("list_methods.rb", File.read(LIST_METHODS))
+      run_script(device, [File.join(device.folder, "list_methods.rb")], failure: "Ruby can't list its methods", out: StringIO.new)
+      MethodList.parse(device.read("output.txt"))
+    end
+
     # Launches the app on +device+ once with Ruby's +arguments+, a script's
     # path first, and the variables of +env+, and says on +out+ the last
     # line it wrote. Raises, saying +failure+ of the device, unless it exits
@@ -214,13 +221,13 @@ module RubySpec
       FileUtils.rm_rf(work)
       ruby = RubySpec.unpack(platform, sources, root:, work:, opt_in:)
       specs = File.dirname(RubySpec.unpack_specs(sources.fetch("ruby"), work:, downloads:))
-      FileUtils.cp(SKIPS_REPORTED, specs)
+      FileUtils.cp(RESULTS, specs)
       begin
         device.open(ruby, specs, version: sources.fetch("ruby").fetch("version")[/\A\d+\.\d+\.\d+/])
         check_ca_order(platform, device, out:)
         check_integers(platform, device, sources, opt_in:, out:)
         check_hashes(device, out:) if platform == "ios"
-        Run.new(name: device.name, flags: [], results: run(device), listed: LISTED.fetch(platform))
+        Run.new(name: device.name, flags: [], method_list: method_list(device), results: run(device), listed: LISTED.fetch(platform))
       ensure
         device.close
       end

@@ -3,6 +3,7 @@
 require "open3"
 require "rbconfig"
 require_relative "test_helper"
+require_relative "../tasks/ruby_spec"
 
 # MSpec's configuration for ruby/spec, loaded as mspec-run
 # loads it, in a process of its own, where a stand-in for MSpec
@@ -21,7 +22,7 @@ class RubySpecConfigurationTest < Minitest::Test
   end
 
   def test_an_example_that_skips_itself_is_in_the_results_once
-    out, err, = configured("skips.mspec", <<~'RUBY')
+    out, err, = configured("results.mspec", <<~'RUBY')
       result = MSpec.protect("outer") { MSpec.protect(nil) { raise SkippedSpecError, "requires a terminal" } }
       MSpec.reported.each { |action, state| puts "#{action} #{state.exception.class}: #{state.exception.message} (#{state.location.inspect})" }
       puts "outer passed: #{result}, skips left: #{MSpec.skips.size}"
@@ -32,9 +33,24 @@ class RubySpecConfigurationTest < Minitest::Test
   end
 
   def test_an_example_that_passes_reports_nothing
-    out, = configured("skips.mspec", "p MSpec.protect(nil) { :passed }, MSpec.reported")
+    out, = configured("results.mspec", "p MSpec.protect(nil) { :passed }, MSpec.reported")
 
     assert_equal "true\n[]\n", out
+  end
+
+  # ruby/spec's guards leave out an example of what a Ruby lacks, and
+  # MSpec's results say nothing of it, so they end with those that started.
+  # A description can hold anything, quotes and Ruby's interpolation too.
+  def test_the_results_end_with_each_example_that_started
+    out, err, = configured("results.mspec", <<~'RUBY')
+      started = MSpec.registered.filter_map { |action, object| object if action == :before }
+      ['String#crypt hashes', 'String#% formats "a" with #{x}'].each { |description| started.each { |each| each.before(Struct.new(:description).new(description)) } }
+      YamlFormatter.new.finish
+    RUBY
+
+    assert_empty err
+    assert_equal ["core: String#crypt hashes", "core: String#% formats \"a\" with \#{x}"],
+      RubySpec::Result.parse("core", "#{out}files: 1\nexamples: 2\nfailures: 0\nerrors: 0\n").started
   end
 
   WITHOUT_FORK = "Process.singleton_class.undef_method(:fork) if Process.respond_to?(:fork)"

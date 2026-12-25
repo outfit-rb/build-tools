@@ -58,6 +58,7 @@ class RubySpecPhoneTest < Minitest::Test
       return ca_order(words, seconds) if words.first == "/app/files/ca-order.rb"
       return integers(words) if words.first == "/app/files/integers.rb"
       return hashes if words.first == "/app/files/hashes.rb"
+      return methods_listed if words.first == "/app/files/list_methods.rb"
 
       directory = words[words.index("-o") + 2]
       @printed = nil
@@ -72,6 +73,12 @@ class RubySpecPhoneTest < Minitest::Test
       0
     end
 
+    private def methods_listed
+      @launches << [:methods]
+      @printed = "warning: callcc is obsolete\n+ File.open\n- Process.fork\n"
+      0
+    end
+
     private def integers(words)
       @launches << [:integers, words[1]]
       @statuses.fetch("integers", 0)
@@ -83,7 +90,7 @@ class RubySpecPhoneTest < Minitest::Test
     end
   end
 
-  NOTHING_FAILED = "---\nexceptions:\ntime: 1.5\nfiles: 13\nexamples: 34\nexpectations: 35\nfailures: 0\nerrors: 0\ntagged: 0\n"
+  NOTHING_FAILED = "---\nexceptions:\ntime: 1.5\nfiles: 13\nexamples: 34\nexpectations: 35\nfailures: 0\nerrors: 0\ntagged: 0\nstarted:\n- \"Array#at reads\"\n"
 
   def test_the_app_runs_mspec_on_one_directory_as_a_desktop_does_with_the_configuration_of_the_device_and_of_every_phone
     arguments = RubySpec::Phone.arguments("core", "/app/files/core.yml", ["/app/files/ios.mspec"])
@@ -100,7 +107,7 @@ class RubySpecPhoneTest < Minitest::Test
       "-B",
       "/app/files/ios.mspec",
       "-B",
-      "../skips.mspec",
+      "../results.mspec",
       "--timeout",
       "300",
 ], arguments
@@ -115,7 +122,7 @@ class RubySpecPhoneTest < Minitest::Test
     directory, seconds, arguments, environment = device.launches.first
     assert_equal ["security", 1800], [directory, seconds]
     assert_equal "-C\n/app/files/spec/ruby\n../mspec/bin/mspec-run\n-B\ndefault.mspec\n-f\nyaml\n-o\n" \
-      "/app/files/security.yml\nsecurity\n-B\n/app/files/ios.mspec\n-B\n../skips.mspec\n--timeout\n300\n", arguments
+      "/app/files/security.yml\nsecurity\n-B\n/app/files/ios.mspec\n-B\n../results.mspec\n--timeout\n300\n", arguments
     assert_equal "RUBY_EXE=/app/ruby/bin/ruby\nRUBY_FLAGS=\nSPEC_TEMP_DIR=/tmp/rs/security\n", environment
   end
 
@@ -285,15 +292,17 @@ class RubySpecPhoneTest < Minitest::Test
 
       assert_predicate run, :passed?
       assert_equal ["ios", RubySpec::DIRECTORIES, RubySpec::LISTED.fetch("ios")], [run.name, run.results.map(&:directory), run.listed]
+      assert_equal RubySpec::MethodList.new(implemented: %w[File.open], unimplemented: %w[Process.fork]), run.method_list
+      assert_equal File.read(RubySpec::LIST_METHODS), device.files.fetch("list_methods.rb")
       assert_equal File.join(root, "work-optin", "ruby", "ruby-ios_optin"), opt_in.opened.first
       ruby, specs, opened_version = device.opened
       assert_equal [File.join(root, "work", "ruby", "ruby-ios"), version[/\A\d+\.\d+\.\d+/]], [ruby, opened_version]
       assert File.file?(File.join(specs, "mspec", "bin", "mspec-run"))
       assert device.closed
-      assert_equal [:ca_order, :ca_order, :ca_order, :integers, :hashes, :hashes], device.launches.first(6).map(&:first)
+      assert_equal [:ca_order, :ca_order, :ca_order, :integers, :hashes, :hashes, :methods], device.launches.first(7).map(&:first)
       assert_equal "none", device.launches[3].last
       assert_match(/\AGMP \d/, opt_in.launches[3].last)
-      assert File.file?(File.join(specs, "skips.mspec"))
+      assert File.file?(File.join(specs, "results.mspec"))
     end
   end
 
@@ -376,9 +385,10 @@ class RubySpecPhoneTest < Minitest::Test
     refute answers.call({ "CI" => "" })
   end
 
-  # A Run on +name+ of the results +text+.
-  private def run_of(name, text = NOTHING_FAILED)
-    RubySpec::Run.new(name:, flags: [], results: [RubySpec::Result.parse("security", text)], listed: {})
+  # A Run on +name+ of the results +text+, and of methods that are all
+  # implemented.
+  private def run_of(name, text = NOTHING_FAILED, implemented: %w[File.open])
+    RubySpec::Run.new(name:, flags: [], results: [RubySpec::Result.parse("security", text)], listed: {}, method_list: RubySpec::MethodList.new(implemented:, unimplemented: []))
   end
 
   FAILED = NOTHING_FAILED.sub("exceptions:\n", "exceptions:\n- \"Random.rand differs FAILED\\nExpected 1\"\n")
@@ -442,6 +452,19 @@ class RubySpecPhoneTest < Minitest::Test
     assert_nil RubySpec.command(%w[android both], root: "/r", main:, holds_more: ios)
     assert_nil RubySpec.command(%w[android optin more], root: "/r", main:, holds_more: ios)
     assert_nil RubySpec.command([], root: "/r", main:, holds_more: ios)
+  end
+
+  # Both rubies pass, and the default one lacks what the opt-in one has:
+  # each run of the default ruby is compared with the same run of the
+  # opt-in ruby, on the same device.
+  def test_a_release_whose_two_rubies_differ_fails
+    main = lambda do |_platform, opt_in:, **|
+      ["android API 34", "android API 37"].map { |name| run_of(name, implemented: ["File.open", *("String#crypt" if opt_in && name.end_with?("37"))]) }
+    end
+    out = StringIO.new
+
+    assert_equal 1, RubySpec.command(%w[android released], root: "/r", main:, holds_more: -> (_) { true }, out:)
+    assert_equal "::error::on android API 37, only the opt-in ruby implements the method String#crypt\n#{RubySpec::DIFFERENT}", out.string
   end
 
   # Whether an opt-in ruby holds more is its platform's recipe's answer.

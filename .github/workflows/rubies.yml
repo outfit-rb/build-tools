@@ -298,10 +298,10 @@ jobs:
       # build their extensions with the next make on PATH, on a runner
       # MinGW's own in C:\mingw64\bin, which reads none of the /D/...
       # paths mkmf writes for MSYS2's make. Each platform's opt-in ruby
-      # that holds more than its default ruby is checked too
-      # (RubySpec.released); every other opt-in ruby holds the default
-      # ruby's files (RubyBuilder::DefaultCopy), which the default ruby's
-      # check covers.
+      # that holds more than its default ruby is checked too, and the two
+      # are compared (RubySpec.command); every other opt-in ruby holds the
+      # default ruby's files (RubyBuilder::DefaultCopy), which the default
+      # ruby's check covers.
       - name: Check the ${{ matrix.platform }} rubies with all of ruby/spec
         id: check
         if: steps.build.outcome == 'success'

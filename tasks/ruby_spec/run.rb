@@ -6,9 +6,10 @@ require_relative "exceptions"
 module RubySpec
   # What one run of all of ruby/spec found of one of a platform's rubies:
   # the +name+ a report gives the platform, or the phone's device; the
-  # +flags+ Ruby ran with; each directory's Result; and the examples
-  # +listed+ for the platform, by example (Exceptions).
-  Run = Data.define(:name, :flags, :results, :listed) do
+  # +flags+ Ruby ran with; each directory's Result; the ruby's
+  # MethodList; and the examples +listed+ for the platform, by example
+  # (Exceptions).
+  Run = Data.define(:name, :flags, :results, :method_list, :listed) do
     # Whether each example that failed is listed.
     def passed?
       unexplained.empty?
@@ -30,6 +31,18 @@ module RubySpec
       skips + (expected - failed - skipped).map { |example| "listed in #{Exceptions::PATH} for #{name}, and passed, or ruby/spec no longer has it: #{example}" }
     end
 
+    # A line for each difference between this run, of a platform's default
+    # ruby, and +opt_in+, the same run of its opt-in ruby: an example that
+    # started in one alone, in the directories that both ran, and a method
+    # that one alone implements. ruby/spec's guards leave out an example
+    # of what a Ruby lacks, and MSpec says nothing of it, so nothing in
+    # one run shows it.
+    def differences(opt_in)
+      directories = read & opt_in.read
+      alone("runs the example", started(directories), opt_in.started(directories)) +
+        alone("implements the method", method_list.implemented, opt_in.method_list.implemented)
+    end
+
     # Says on +out+ what the run found, with GitHub's workflow commands for
     # each failure that isn't listed, followed by what MSpec said of it,
     # and for each line of what is out of date in the list, which it adds
@@ -49,8 +62,23 @@ module RubySpec
     end
 
     # The directories whose runs left results to read.
-    private def read
+    protected def read
       results.select(&:read?).map(&:directory)
+    end
+
+    # The examples of +directories+ that started.
+    protected def started(directories)
+      results.select { |result| directories.include?(result.directory) }.flat_map(&:started)
+    end
+
+    # A line for each of the names that only one of the rubies has, of
+    # +default+, the default ruby's, and +opt_in+, the opt-in ruby's, and
+    # what that ruby +does+. Two examples can have one name.
+    private def alone(does, default, opt_in)
+      { "default" => [default, opt_in], "opt-in" => [opt_in, default] }.flat_map do |ruby, (names, others)|
+        counts = others.tally
+        names.tally.select { |each, count| count > counts.fetch(each, 0) }.keys.map { |each| "on #{name}#{options}, only the #{ruby} ruby #{does} #{each}" }
+      end
     end
 
     private def options

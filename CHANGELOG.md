@@ -34,6 +34,10 @@ a caller relies on.
 ### Changed
 
 - `File.lchmod` raises `NotImplementedError` in the default `aarch64-linux` ruby that `rubies.yml` builds, as in the opt-in one and in both `x86_64-linux` rubies. It worked there alone, because that ruby is linked against glibc 2.39 and the others against glibc 2.28, whose `lchmod` always fails.
+- The check of `rubies.yml` compares a platform's default and opt-in rubies, and fails when an example of ruby/spec runs in one of them alone, or one alone implements a method. It names each. Before, a default ruby could lack what the opt-in one has with every check passing, as `String#crypt` was in outfit-rb/builds v0.5.4's rubies for glibc Linux. Your glibc Linux rubies of Ruby 4.1 fail the check until your default ones have musl's `crypt`. In the commit that moves your pin to this release, add to the folder that you give as `pins`, as this repository's `inputs/` has them:
+  - in `sources.yml`, the pin `musl`;
+  - in `licenses.yml`, the entry `musl-crypt`;
+  - in `notices/`, the folders `musl-crypt` and `musl`.
 
 ## [1.0.0] - 2026-12-25
 

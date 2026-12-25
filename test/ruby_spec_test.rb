@@ -31,6 +31,9 @@ class RubySpecTest < Minitest::Test
     failures: 2
     errors: 1
     tagged: 0
+    started:
+    - "File.lchmod changes the mode"
+    - "Process.kill signals the process group if the PID is zero"
   YAML
 
   def test_reads_the_counts_and_each_example_that_failed_once
@@ -43,14 +46,14 @@ class RubySpecTest < Minitest::Test
   # MSpec's exceptions that name no example, as a failure in a hook can,
   # are in no list of failing examples.
   def test_an_exception_with_no_failed_example_names_none
-    result = RubySpec::Result.parse("core", "---\nexceptions:\n- \"An exception occurred during: before :all\\nboom\\n\"\nfiles: 1\nexamples: 1\nfailures: 0\nerrors: 1\n")
+    result = RubySpec::Result.parse("core", "---\nexceptions:\n- \"An exception occurred during: before :all\\nboom\\n\"\nfiles: 1\nexamples: 1\nfailures: 0\nerrors: 1\nstarted:\n")
 
     assert_empty result.failed
     assert_equal 1, result.errors
   end
 
   def test_results_with_nothing_failed
-    result = RubySpec::Result.parse("security", "---\nexceptions:\ntime: 1.5\nfiles: 13\nexamples: 34\nexpectations: 35\nfailures: 0\nerrors: 0\ntagged: 0\n")
+    result = RubySpec::Result.parse("security", "---\nexceptions:\ntime: 1.5\nfiles: 13\nexamples: 34\nexpectations: 35\nfailures: 0\nerrors: 0\ntagged: 0\nstarted:\n")
 
     assert_empty result.failed
     assert_equal 34, result.examples
@@ -72,6 +75,7 @@ class RubySpecTest < Minitest::Test
   def test_no_results_is_an_error
     assert_raises(RubySpec::Error) { RubySpec::Result.parse("core", "") }
     assert_raises(RubySpec::Error) { RubySpec::Result.parse("core", "--- {}\n") }
+    assert_raises(RubySpec::Error) { RubySpec::Result.parse("core", YAML_RESULTS[/.*(?=^started)/m]) }
   end
 
   # The entry of an example that +varies+ or fails in every run.
@@ -80,9 +84,9 @@ class RubySpecTest < Minitest::Test
   LISTED = { "core: File.lchmod changes the mode" => entry("musl has no lchmod"), "core: Dir.home works" => entry("no home") }.freeze
 
   # A Run of +results+, each a Result or the text of core's.
-  def run_of(*results, name: "x86_64-linux", flags: [], listed: {})
+  def run_of(*results, name: "x86_64-linux", flags: [], listed: {}, implemented: [])
     results = results.map { |result| result.is_a?(String) ? RubySpec::Result.parse("core", result) : result }
-    RubySpec::Run.new(name:, flags:, results:, listed:)
+    RubySpec::Run.new(name:, flags:, results:, listed:, method_list: RubySpec::MethodList.new(implemented:, unimplemented: []))
   end
 
   # Every failure needs a reason in the platform's list, and an example
@@ -129,7 +133,7 @@ class RubySpecTest < Minitest::Test
   # rename, or remove a listed example. The ruby has no fault, and its
   # release waits for nobody to edit the list.
   def test_a_listed_example_that_passes_or_that_ruby_spec_no_longer_has_doesnt_fail_the_check
-    nothing_failed = RubySpec::Result.parse("core", "---\nexceptions:\nfiles: 13\nexamples: 34\nfailures: 0\nerrors: 0\n")
+    nothing_failed = RubySpec::Result.parse("core", "---\nexceptions:\nfiles: 13\nexamples: 34\nfailures: 0\nerrors: 0\nstarted:\n")
 
     out = StringIO.new
 
@@ -161,7 +165,7 @@ class RubySpecTest < Minitest::Test
   end
 
   # What a phone's MSpec writes for an example that skips itself
-  # (skips.mspec), one that skips and fails too, and one that skips as a
+  # (results.mspec), one that skips and fails too, and one that skips as a
   # list says it does.
   SKIPS = <<~YAML
     ---
@@ -174,6 +178,8 @@ class RubySpecTest < Minitest::Test
     examples: 34
     failures: 0
     errors: 4
+    started:
+    - "The -n command line option runs the code"
   YAML
 
   def test_an_example_that_only_skipped_itself_is_no_failure_and_no_error
@@ -225,6 +231,47 @@ class RubySpecTest < Minitest::Test
     run = run_of(YAML_RESULTS, listed: { "core: File.lchmod changes the mode" => entry("a"), "core: Process.kill signals the process group if the PID is zero" => entry("b") })
 
     assert_predicate run, :passed?
+  end
+
+  # The results of +directory+ in which the examples +started+ start and
+  # pass.
+  def passing(directory, *started)
+    RubySpec::Result.parse(directory, "---\nexceptions:\nfiles: 1\nexamples: 2\nfailures: 0\nerrors: 0\nstarted:\n#{started.map { |name| "- #{name}\n" }.join}")
+  end
+
+  # ruby/spec's guards leave out an example of what a ruby lacks, so both
+  # rubies pass, and only the comparison shows it. An example started
+  # twice under one name in one ruby, and once in the other, differs too.
+  def test_an_example_that_starts_in_one_of_a_platforms_rubies_alone_is_a_difference
+    default = run_of(passing("core", "Dir.home works", "Dir.home works", "File.lchmod changes"))
+    opt_in = run_of(passing("core", "Dir.home works", "String#crypt hashes"))
+
+    assert_equal [
+      "on x86_64-linux, only the default ruby runs the example core: Dir.home works",
+      "on x86_64-linux, only the default ruby runs the example core: File.lchmod changes",
+      "on x86_64-linux, only the opt-in ruby runs the example core: String#crypt hashes",
+    ], default.differences(opt_in)
+    assert_empty default.differences(default)
+  end
+
+  def test_a_method_that_one_of_a_platforms_rubies_alone_implements_is_a_difference
+    default, opt_in = [%w[Dir.home File.lchmod], %w[Dir.home String#crypt]].map { |implemented| run_of(implemented:, flags: %w[--yjit]) }
+
+    assert_equal [
+      "on x86_64-linux with --yjit, only the default ruby implements the method File.lchmod",
+      "on x86_64-linux with --yjit, only the opt-in ruby implements the method String#crypt",
+    ], default.differences(opt_in)
+  end
+
+  # A directory whose run left no results has failed already, and would
+  # otherwise make a difference of each of its examples.
+  def test_a_directory_with_no_results_is_compared_with_nothing
+    unreadable = RubySpec::Result.unreadable("core", RubySpec::Error.new("MSpec wrote no results for core"))
+    broken = run_of(unreadable, passing("library", "Set works"))
+    whole = run_of(passing("core", "Dir.home works"), passing("library", "Set works"))
+
+    assert_empty whole.differences(broken)
+    assert_empty broken.differences(whole)
   end
 
   # A UNIX socket's path holds at most 104 bytes on macOS and 108 on
@@ -290,9 +337,9 @@ class RubySpecTest < Minitest::Test
     launches = []
 
     RubySpec.run("x86_64-linux", root: @folder, work: File.join(@folder, "work"), downloads: Tarballs.new(File.join(@folder, "ruby-4.0.0.tar.gz")), flags: %w[--yjit],
-      launch: -> (env, _ruby, *arguments, **) { launches << [env.fetch("RUBY_FLAGS"), *arguments.first(2)] })
+      launch: -> (env, _ruby, *arguments, **) { launches << [env.fetch("RUBY_FLAGS"), *arguments.first(2)] }, list: -> (_ruby, flags:) { launches << flags })
 
-    assert_equal [["--yjit", "--yjit", "../mspec/bin/mspec-run"]], launches.uniq
+    assert_equal [["--yjit", "--yjit", "../mspec/bin/mspec-run"], ["--yjit"]], launches.uniq
   end
 
   # The check runs a platform's default ruby, or its opt-in ruby, from
@@ -348,18 +395,18 @@ class RubySpecTest < Minitest::Test
       launch = lambda do |env, ruby, *arguments, chdir:|
         launches << { env:, ruby:, arguments:, chdir:, specs: Dir.children(chdir), mspec: Dir.children(File.join(chdir, "..", "mspec")) }
         output = arguments[arguments.index("-o") + 1]
-        File.write(output, "---\nexceptions:\ntime: 1.5\nfiles: 3\nexamples: 34\nfailures: 0\nerrors: 0\n") unless arguments.last == "optional"
+        File.write(output, "---\nexceptions:\ntime: 1.5\nfiles: 3\nexamples: 34\nfailures: 0\nerrors: 0\nstarted:\n") unless arguments.last == "optional"
         true
       end
 
-      run = RubySpec.run("x86_64-linux", root:, work: File.join(root, "work"), downloads: Tarballs.new(File.join(root, "ruby-4.0.0.tar.gz")), launch:)
+      run = RubySpec.run("x86_64-linux", root:, work: File.join(root, "work"), downloads: Tarballs.new(File.join(root, "ruby-4.0.0.tar.gz")), launch:, list: -> (ruby, **) { ruby })
       results = run.results
 
-      assert_equal ["x86_64-linux", [], RubySpec::LISTED.fetch("x86_64-linux")], [run.name, run.flags, run.listed]
+      assert_equal ["x86_64-linux", [], RubySpec::LISTED.fetch("x86_64-linux"), launches.first.fetch(:ruby)], [run.name, run.flags, run.listed, run.method_list]
       assert_equal RubySpec::DIRECTORIES, results.map(&:directory)
       assert_equal RubySpec::DIRECTORIES, launches.map { |each| each.fetch(:env).fetch("SPEC_TEMP_DIR").split(%r{[/\\]}).last }
       assert_equal [File.join(root, "work", "ruby", "ruby-x86_64_linux", "bin", "ruby")], launches.map { |each| each.fetch(:ruby) }.uniq
-      assert_equal [["-B", RubySpec::SKIPS_REPORTED, "core"]], launches.map { |each| each.fetch(:arguments).last(3) }.select { |last| last.last == "core" }
+      assert_equal [["-B", RubySpec::RESULTS, "core"]], launches.map { |each| each.fetch(:arguments).last(3) }.select { |last| last.last == "core" }
       assert_equal [["GEM_HOME", nil]], launches.map { |each| each.fetch(:env).assoc("GEM_HOME") }.uniq
       assert_equal [File.join(root, "work", "source", "ruby-4.0.0", "spec", "ruby")], launches.map { |each| each.fetch(:chdir) }.uniq
       assert_equal [[%w[default.mspec], %w[README]]], launches.map { |each| each.values_at(:specs, :mspec) }.uniq
