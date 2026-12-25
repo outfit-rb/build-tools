@@ -18,13 +18,13 @@ SPDX-License-Identifier = "CC-BY-SA-4.0"
 
 # What ends up in a ruby: the files whose text the build copies into
 # every ruby (its notices and SBOM, written from the license map; the
-# header of its CA bundle; the bundle
+# header of its CA bundle; the crypt_r compiled into libruby; the bundle
 # identifiers, manifest, and outfit.links of a phone's ruby), so that
 # anyone who takes a ruby owes nothing for it. A snippet of another
 # project's code in them keeps its own license.
 [[annotations]]
 path = ["inputs/licenses.yml", "inputs/notices/outfit/**", "tasks/license_audit/notices.rb", "tasks/license_audit/spdx.rb",
-  "tasks/ruby_builder/ca_bundle.rb", "tasks/ruby_builder/ios.rb",
+  "tasks/ruby_builder/ca_bundle.rb", "tasks/ruby_builder/crypt.c", "tasks/ruby_builder/ios.rb",
   "tasks/ruby_builder/android.rb", "tasks/ruby_builder/mobile.rb"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 setdef"
@@ -241,6 +241,15 @@ path = "inputs/notices/musl/**"
 precedence = "override"
 SPDX-FileCopyrightText = "2005-2020 Rich Felker, et al."
 SPDX-License-Identifier = "MIT"
+
+# The comments at the top of musl's hash functions in src/crypt/, and the
+# ones that put parts of them in the public domain, from the tarball of
+# the musl pin of inputs/sources.yml.
+[[annotations]]
+path = "inputs/notices/musl-crypt/**"
+precedence = "override"
+SPDX-FileCopyrightText = ["1994 David Burren", "2000, 2002, 2010, 2012 Solar Designer", "2005-2020 Rich Felker, et al."]
+SPDX-License-Identifier = "MIT AND BSD-3-Clause AND LicenseRef-public-domain"
 
 [[annotations]]
 path = "inputs/notices/bionic/**"

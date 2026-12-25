@@ -7,7 +7,8 @@ require_relative "unix"
 
 class RubyBuilder
   # glibc Linux: the Ruby RubyArchive builds, with its shared libruby,
-  # and libxcrypt, which libruby links, beside it in lib/.
+  # and in an opt-in ruby libxcrypt, which libruby links, beside it in
+  # lib/.
   class Linux < Unix
     # libxcrypt's configure options: those of rv-ruby's
     # rv-portable-libxcrypt formula, shared instead of static, and with
@@ -33,6 +34,16 @@ class RubyBuilder
     # The shared libraries a ruby's programs and libruby may need: glibc's,
     # and the ruby's own libruby, libxcrypt, and GMP.
     ALLOWED = /\A(?:libc\.so\.6|libm\.so\.6|libdl\.so\.2|libpthread\.so\.0|librt\.so\.1|ld-linux[-\w.]*\.so\.\d|libcrypt\.so\.\d+|libgmp\.so\.\d+|libruby\.so\.[\d.]+)\z/
+
+    # Builds the ruby, and shows what its String#crypt gives
+    # (Crypt.check), but for a default ruby whose license map lists no
+    # code for the method.
+    def build(stage)
+      super
+      return unless @builder.opt_in? || Crypt.held?(@builder.platform.name, opt_in: false)
+
+      Crypt.check(@builder, File.join(stage, "bin", "ruby"))
+    end
 
     # Strips debug sections from extensions, and removes the RUNPATH
     # that Ruby's build leaves in openssl.so, zlib.so, and fiddle.so: the

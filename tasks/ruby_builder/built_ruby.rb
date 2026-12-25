@@ -39,6 +39,8 @@ class RubyBuilder
         tasks/ruby_builder.rb
         tasks/ruby_builder/built_ruby.rb
         tasks/ruby_builder/ca_bundle.rb
+        tasks/ruby_builder/crypt.c
+        tasks/ruby_builder/crypt.rb
         tasks/ruby_builder/gmp.rb
         tasks/ruby_builder/linux.rb
         tasks/ruby_builder/mobile.rb
@@ -124,12 +126,15 @@ class RubyBuilder
     end
 
     # The pins of +sources+ (inputs/sources.yml) the Ruby of +platform+'s
-    # ruby is built from, or with +opt_in+ its opt-in ruby's.
+    # ruby is built from, or with +opt_in+ its opt-in ruby's: PINS, an
+    # opt-in ruby's OPT_IN_PINS, and those of the code that the license map
+    # has the ruby hold (Gmp.held?, Crypt.held?).
     def self.pins(sources, platform, opt_in: false)
       gmp = opt_in && Gmp.held?(platform.name, opt_in:)
       return { **sources.slice("ruby", *(Gmp::PIN if gmp)), **sources.fetch("mobile").slice(*IOS_LIBRARIES) } if platform.name == "ios"
 
-      [*PINS, *(OPT_IN_PINS if opt_in), *(Gmp::PIN if gmp)].to_h { |name| [name, sources[name]] }
+      crypt = Crypt.held?(platform.name, opt_in:)
+      [*PINS, *(OPT_IN_PINS if opt_in), *(Gmp::PIN if gmp), *(Crypt::PIN if crypt)].to_h { |name| [name, sources[name]] }
     end
 
     # +builder+ is the RubyBuilder whose Ruby this is; +folder+ is where

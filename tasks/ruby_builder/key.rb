@@ -24,7 +24,7 @@ class RubyBuilder
       "patches" => %w[patches/lib/series.rb patches/*/series.yml patches/*/*.patch patches/openssl/*/series.yml patches/openssl/*/*.patch],
       "build tasks" => %w[
         tasks/ruby_builder.rb
-        tasks/ruby_builder/**/*.rb
+        tasks/ruby_builder/**/*.{c,rb}
         tasks/license_audit.rb
         tasks/license_audit/**/*.rb
         tasks/release_archive.rb

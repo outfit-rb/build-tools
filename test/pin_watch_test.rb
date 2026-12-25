@@ -401,6 +401,14 @@ class PinWatchTest < Minitest::Test
     assert_equal [:newer, "4.5.2", "5.0.0"], [xcrypt.status, xcrypt.newer, xcrypt.beyond]
   end
 
+  # musl's site lists each release with its signature beside it, and the
+  # advisories, which name releases too, above them.
+  def test_musls_release_is_read_from_its_sites_list
+    found = finding({ "musl" => { "version" => "1.2.5" } }, "musl", entry("musl"))
+
+    assert_equal [:newer, "1.2.5", "1.2.6"], [found.status, found.current, found.newer]
+  end
+
   def test_a_prerelease_counts_only_for_a_pin_that_is_one
     libyaml = finding({ "mobile" => { "libyaml" => { "version" => "0.2.5" } } }, "libyaml", entry("libyaml").merge("pins" => ["mobile.libyaml"]))
     agp = finding({ "mobile" => { "agp" => "9.4.1" } }, "agp", AGP)

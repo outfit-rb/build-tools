@@ -5,9 +5,12 @@ require_relative "support/binaries"
 require_relative "support/ca_bundles"
 require_relative "support/ruby_source_pin"
 require_relative "support/ruby_source_tarball"
+require_relative "support/without_crypt"
 require_relative "../tasks/ruby_archive"
 
 class RubyArchiveTest < Minitest::Test
+  include WithoutCrypt
+
   SOURCES = YAML.safe_load_file(File.join(RubyBuilder::ROOT, "inputs", "sources.yml"))
 
   # Stands in for the builder, keeping the commands it would run and
@@ -81,17 +84,83 @@ class RubyArchiveTest < Minitest::Test
   end
 
   # A glibc Linux default ruby holds no libxcrypt, whatever libcrypt the
-  # computer that builds it has: configure finds no crypt(3), as on
-  # Windows.
-  def test_a_glibc_ruby_without_libxcrypt_tells_configure_there_is_no_crypt
+  # computer that builds it has: configure finds crypt_r in the static
+  # library of musl's hash functions, and looks for no other crypt(3).
+  def test_a_default_glibc_ruby_finds_crypt_r_in_the_library_its_build_makes
     Dir.mktmpdir do |dir|
-      without = archive("x86_64-linux", dir).ruby_build([]).configure_options("/prefix", "/deps")
+      linux = archive("x86_64-linux", dir)
+      default = linux.ruby_build(linux.prefixes).configure_options("/prefix", "/deps")
       with = archive("x86_64-linux", dir, Commands.new(opt_in: true)).ruby_build(["/xcrypt"]).configure_options("/prefix", "/deps")
       mac = archive("arm64-darwin", dir).ruby_build([]).configure_options("/prefix", "/deps")
 
-      assert_equal %w[ac_cv_lib_crypt_crypt=no ac_cv_func_crypt=no ac_cv_func_crypt_r=no], without.grep(/crypt/)
-      assert_empty with.grep(/\Aac_cv_.*crypt/)
+      assert_equal [linux.crypt.prefix], linux.prefixes
+      assert_equal ["LIBS=-lmuslcrypt -ldl", "ac_cv_lib_crypt_crypt=no", "ac_cv_func_crypt=no"], default.grep(/\A(?:LIBS|ac_cv_.*crypt)/)
+      assert_includes default, "CPPFLAGS=-I#{linux.crypt.prefix}/include"
+      assert_equal 1, default.grep(%r{\ALDFLAGS=-L#{Regexp.escape(linux.crypt.prefix)}/lib }).size
+      assert_equal ["LIBS=-ldl"], with.grep(/\A(?:LIBS|ac_cv_.*crypt)/)
       assert_empty mac.grep(/crypt/)
+    end
+  end
+
+  # A caller whose license map lists no code for String#crypt builds its
+  # default glibc rubies as it did: configure finds no crypt(3), and the
+  # method raises.
+  def test_a_glibc_ruby_whose_map_lists_no_crypt_tells_configure_there_is_none
+    Dir.mktmpdir do |dir|
+      without_crypt do
+        linux = archive("x86_64-linux", dir)
+        options = linux.ruby_build(linux.prefixes).configure_options("/prefix", "/deps")
+
+        assert_empty linux.prefixes
+        assert_equal ["LIBS=-ldl", "ac_cv_lib_crypt_crypt=no", "ac_cv_func_crypt=no", "ac_cv_func_crypt_r=no"], options.grep(/\A(?:LIBS|ac_cv_.*crypt)/)
+        assert_empty options.grep(/\ACPPFLAGS/)
+      end
+    end
+  end
+
+  # A default glibc ruby's build makes the library before Ruby's configure
+  # looks for it, installs none of it, and gives libruby no RPATH.
+  def test_a_default_glibc_rubys_build_makes_musls_functions_before_ruby
+    Dir.mktmpdir do |work|
+      commands = Commands.new
+      ruby = archive("x86_64-linux", work, commands)
+      steps = []
+      crypt = Object.new
+      crypt.define_singleton_method(:prefix) { "/crypt" }
+      crypt.define_singleton_method(:build) { steps << :crypt }
+      ruby.define_singleton_method(:crypt) { crypt }
+      ruby.define_singleton_method(:ruby_build) do |prefixes|
+        steps << [:ruby_build, prefixes]
+        Object.new.tap { |built| built.define_singleton_method(:call) { |into| steps << [:ruby, into] } }
+      end
+
+      ruby.__send__(:build, ruby.prefix)
+
+      assert_equal [:crypt, [:ruby_build, ["/crypt"]], [:ruby, ruby.prefix]], steps
+      assert_equal [["patchelf", "--force-rpath", "--set-rpath", "$ORIGIN/../lib", File.join(ruby.prefix, "bin", "ruby")]], commands.ran
+    end
+  end
+
+  # The static library is in no ruby, so a gem's extension or a program
+  # that takes its libraries from rbconfig.rb or ruby.pc must not be told
+  # to link it.
+  def test_rbconfig_and_pkg_config_link_no_library_of_the_builds
+    Dir.mktmpdir do |work|
+      ruby = archive("x86_64-linux", work)
+      prefix = ruby.prefix
+      rbconfig = File.join(prefix, "lib", "ruby", "4.1.0", "x86_64-linux", "rbconfig.rb")
+      pc = File.join(prefix, "lib", "pkgconfig", "ruby-4.1.pc")
+      FileUtils.mkdir_p([File.dirname(rbconfig), File.dirname(pc)])
+      File.write(rbconfig, %(CONFIG["LIBS"] = "-lm -lpthread "\nCONFIG["MAINLIBS"] = "-lz -lmuslcrypt -ldl -lm "\nCONFIG["configure_args"] = " 'LIBS=-lmuslcrypt -ldl'"\n))
+      File.write(pc, "MAINLIBS=-lmuslcrypt -ldl\n")
+
+      error = assert_raises(RuntimeError) { ruby.check_relocated(prefix) }
+      assert_includes error.message, "rbconfig.rb: CONFIG[\"MAINLIBS\"]"
+      ruby.relocate(prefix, ruby.prefixes)
+      ruby.check_relocated(prefix)
+
+      assert_equal %(CONFIG["LIBS"] = "-lm -lpthread "\nCONFIG["MAINLIBS"] = "-lz -ldl -lm "\nCONFIG["configure_args"] = " 'LIBS=-ldl'"\n), File.read(rbconfig)
+      assert_equal "MAINLIBS=-ldl\n", File.read(pc)
     end
   end
 

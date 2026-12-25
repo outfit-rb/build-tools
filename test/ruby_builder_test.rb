@@ -237,8 +237,9 @@ class RubyBuilderTest < Minitest::Test
   # that a mirror is tried: RubyBuilder::Msys2, which reads
   # MSYS2's base archive, its signature, and the keyring;
   # .github/scripts/glibc-ruby.sh, which reads the AlmaLinux 10 Perl
-  # packages through .github/scripts/fetch_pin.rb; and RubyBuilder::Gmp,
-  # whose pin LicenseAudit::SourceBundle reads with its mirrors too.
+  # packages through .github/scripts/fetch_pin.rb; RubyBuilder::Crypt;
+  # and RubyBuilder::Gmp, whose pin LicenseAudit::SourceBundle reads with
+  # its mirrors too.
   def test_only_the_pins_fetch_pin_reads_name_mirrors_and_each_is_https
     sources = builder("x86_64-linux").sources
     mirrored = mirrored_pins(sources)
@@ -246,7 +247,7 @@ class RubyBuilderTest < Minitest::Test
       pin.key?("platforms") ? pin.fetch("platforms").keys.map { |platform| ["almalinux-10-perl", name, "platforms", platform] } : [["almalinux-10-perl", name]]
     end
 
-    assert_equal [%w[gmp], %w[msys2 base], %w[msys2 base signature], %w[msys2 keyring], *perls].sort, mirrored.keys.sort
+    assert_equal [%w[gmp], %w[msys2 base], %w[msys2 base signature], %w[msys2 keyring], %w[musl], *perls].sort, mirrored.keys.sort
     mirrored.each_value do |urls|
       refute_empty urls
       urls.each { |url| assert_match(%r{\Ahttps://}, url) }
@@ -477,7 +478,7 @@ class RubyBuilderTest < Minitest::Test
       report = nil
       out, = Dir.mktmpdir { |folder| capture_io { report = LinuxStage.builder("x86_64-linux", folder).license(LinuxStage.write(stage, libxcrypt: false), readers: TestReaders.all) } }
 
-      assert_equal "x86_64-linux: 6 files in 6 components meet the license policy\n", out
+      assert_equal "x86_64-linux: 6 files in 7 components meet the license policy\n", out
       assert_empty report.violations
       assert_equal %w[NOTICES.txt sbom.spdx.json], Dir.children(File.join(stage, "notices")).sort
       refute_includes File.read(File.join(stage, "notices/NOTICES.txt")), "libxcrypt"
@@ -487,6 +488,24 @@ class RubyBuilderTest < Minitest::Test
       assert_equal ["Tool: outfit-license-audit-#{commit}"], sbom.dig("creationInfo", "creators")
       assert_equal %w[./bin/ruby ./lib/libruby.so.4.1 ./lib/libruby.so.4.1.0 ./lib/ruby/4.0.0/openssl.rb ./lib/ruby/4.0.0/set.rb ./libexec/cert.pem],
         sbom.fetch("files").map { |file| file.fetch("fileName") }
+    end
+  end
+
+  # A default glibc Linux ruby's libruby holds musl's hash functions, so its
+  # notices have each of their licenses, with the text of crypt_des.c's,
+  # which musl's COPYRIGHT only names, and its SBOM gives libruby each.
+  def test_a_default_glibc_rubys_notices_and_sbom_have_musls_crypt_and_each_of_its_licenses
+    Dir.mktmpdir do |stage|
+      Dir.mktmpdir { |folder| capture_io { LinuxStage.builder("x86_64-linux", folder).license(LinuxStage.write(stage, libxcrypt: false), readers: TestReaders.all) } }
+
+      notices = File.read(File.join(stage, "notices/NOTICES.txt"), encoding: "UTF-8")
+      version = YAML.safe_load_file(File.expand_path("../inputs/sources.yml", __dir__)).dig("musl", "version")
+      assert_includes notices, "musl's crypt, which backs String#crypt\n  Version: #{version}\n  License: MIT AND BSD-3-Clause AND LicenseRef-public-domain"
+      assert_includes notices, "Copyright (c) 1994 David Burren"
+      assert_includes notices, "No copyright is claimed, and the software is hereby placed in the public"
+      assert_includes notices, "=== musl/COPYRIGHT"
+      libruby = JSON.parse(File.read(File.join(stage, "notices/sbom.spdx.json"))).fetch("files").find { |file| file["fileName"] == "./lib/libruby.so.4.1.0" }
+      %w[MIT BSD-3-Clause LicenseRef-public-domain].each { |license| assert_includes libruby.fetch("licenseConcluded").split(/ AND |[()]/), license }
     end
   end
 

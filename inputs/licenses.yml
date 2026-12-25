@@ -649,6 +649,29 @@ components:
     files: ["{prefix}lib/libcrypt.a"]
     binaries: ["{prefix}lib/libcrypt.a"]
 
+  # musl's hash functions, compiled into the library of a default glibc
+  # Linux ruby with the crypt_r that calls them, Outfit's
+  # (RubyBuilder::Crypt). crypt_des.c is BSD-3-Clause; crypt_blowfish.c,
+  # and the SHA-2 and MD5 of the others, are in the public domain by their
+  # authors' statements; the rest is MIT, as musl is. The build of a ruby
+  # whose map doesn't list this entry for it compiles none of them
+  # (RubyBuilder::Crypt.held?). The evidence is what crypt_md5.c compares
+  # its hash of a test key with, which names no release, so a move of the
+  # pin leaves it.
+  - id: musl-crypt
+    name: musl's crypt, which backs String#crypt
+    version: 1.2.6
+    license: MIT AND BSD-3-Clause AND LicenseRef-public-domain
+    kind: program
+    download: https://musl.libc.org/releases/musl-1.2.6.tar.gz
+    notice: [musl, musl-crypt]
+    ships: compiled into the shared libruby in lib/
+    platforms: [x86_64-linux, aarch64-linux]
+    opt_in: false
+    embedded:
+      - files: ["lib/libruby.so.*.*.*"]
+        evidence: "$1$abcd0123$9Qcg8DyviekV3tDGMZynJ1"
+
   # GMP, which the Ruby of an opt-in ruby calls for Integer arithmetic on
   # large numbers (RubyBuilder::Gmp). Its README offers it under the
   # LGPL-3.0-or-later or the GPL-2.0-or-later, so it ships as a shared

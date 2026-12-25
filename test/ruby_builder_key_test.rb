@@ -82,6 +82,14 @@ class RubyBuilderKeyTest < Minitest::Test
     assert_equal("its build tasks changed since it was built", key.mismatch(recorded))
   end
 
+  # crypt.c is compiled into a default glibc Linux ruby's libruby.
+  def test_a_changed_c_file_of_the_build_tasks_names_them
+    recorded = key.to_json
+    write("tasks/ruby_builder/crypt.c", "/* changed */\n")
+
+    assert_equal("its build tasks changed since it was built", key.mismatch(recorded))
+  end
+
   # A ruby holds Ruby with its platform's series of Outfit's patches
   # applied (RubyBuilder::Patches), so a patch that changed, from a move
   # of the patches submodule, say, builds it again.

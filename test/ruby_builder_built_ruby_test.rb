@@ -13,6 +13,7 @@ class RubyBuilderBuiltRubyTest < Minitest::Test
     "musl-ruby" => { "openssl" => { "version" => "1.1.1" } },
     "libxcrypt" => { "version" => "1.2.3" },
     "gmp" => { "version" => "1.0.0" },
+    "musl" => { "version" => "1.0.0" },
     "llvm-mingw" => { "version" => "20261101" },
   }.freeze
 
@@ -75,6 +76,7 @@ class RubyBuilderBuiltRubyTest < Minitest::Test
 
     refute_equal(key, builder(moved(%w[ruby version], "4.0.1")).ruby_key.digest)
     refute_equal(key, builder(moved(%w[musl-ruby openssl version], "1.1.2")).ruby_key.digest)
+    refute_equal(key, builder(moved(%w[musl version], "1.0.1")).ruby_key.digest)
     opt_in = builder(opt_in: true).ruby_key.digest
     refute_equal(key, opt_in)
     refute_equal(opt_in, builder(moved(%w[libxcrypt version], "1.2.4"), opt_in: true).ruby_key.digest)
@@ -89,6 +91,7 @@ class RubyBuilderBuiltRubyTest < Minitest::Test
     assert_equal(key, builder(moved(%w[llvm-mingw version], "20261201")).ruby_key.digest)
     assert_equal(key, builder(moved(%w[libxcrypt version], "1.2.4")).ruby_key.digest)
     assert_equal(key, builder(moved(%w[gmp version], "1.0.1")).ruby_key.digest)
+    assert_equal(builder(opt_in: true).ruby_key.digest, builder(moved(%w[musl version], "1.0.1"), opt_in: true).ruby_key.digest)
   end
 
   def test_the_key_reads_the_build_of_ruby_and_not_the_license_records
@@ -113,6 +116,8 @@ class RubyBuilderBuiltRubyTest < Minitest::Test
     patches/openssl/3.5/series.yml
     patches/openssl/3.5/system-default-cert-paths.patch
     tasks/ruby_builder/mobile.rb
+    tasks/ruby_builder/crypt.c
+    tasks/ruby_builder/crypt.rb
     tasks/ruby_builder/linux.rb
     tasks/ruby_builder/pruning.rb
     tasks/ruby_builder/ca_bundle.rb

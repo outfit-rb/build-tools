@@ -542,6 +542,7 @@ require_relative "ruby_builder/mobile"
 require_relative "ruby_builder/ios"
 require_relative "ruby_builder/android"
 require_relative "ruby_builder/gmp"
+require_relative "ruby_builder/crypt"
 
 if $PROGRAM_NAME == __FILE__
   puts RubyBuilder.command(ARGV).call

@@ -24,6 +24,11 @@ a caller relies on.
 ### Added
 
 - `docs.yml` takes `page`, the path of a Markdown page in your repository that it writes whole: everything that the rubies of your `releases` repository may fail, skip, or lack, for each platform, with its reason and the evidence. The page is the newest release's, from `tasks/ruby_spec/exceptions.yml` of the outfit-rb/build-tools that built it, or from the lists in `tasks/ruby_spec/failing/` for a release made before that file. The regions between `<!-- ruby-spec-examples: NAME -->` and `<!-- /ruby-spec-examples: NAME -->` go on having the examples of ruby/spec.
+- `String#crypt` works in the default `x86_64-linux` and `aarch64-linux` rubies that `rubies.yml` builds from Ruby 4.1, where it raised `NotImplementedError`, when your pins have musl's `crypt`. It gives the opt-in rubies' hash for each traditional DES, extended DES, MD5, bcrypt, SHA-256, and SHA-512 salt, and the ruby doesn't use the computer's libcrypt. Without the pin, your rubies are as before. To take it, change these in one commit, as this repository's `inputs/` has them:
+  - in `sources.yml`, the pin `musl`;
+  - in `licenses.yml`, the entry `musl-crypt`;
+  - in `notices/`, the folder `musl-crypt`, and `musl` if you don't have it.
+- The build of each glibc Linux ruby in `rubies.yml` shows what `String#crypt` gives for a salt of each of those formats, and fails when it is any other hash.
 
 ## [1.0.0] - 2026-12-25
 

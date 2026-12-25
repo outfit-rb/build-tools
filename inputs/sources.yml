@@ -140,14 +140,29 @@ msys2:
       mingw/clangarm64/mingw-w64-clang-aarch64-zstd-1.6.0-1-any.pkg.tar.zst: {sha256: ea0dca3f10de809a7823f23a2ab1b0528dff531f8747558104584761c05952ef, signature: c7e34b684d870ebc2dabd7267bbd1b5f39a943067ab1221efb487808df44cefc}
       msys/x86_64/perl-5.44.0-1-x86_64.pkg.tar.zst: {sha256: ac867944ae3ba31d50893acf8e77d03584cd8756a61d89778b8c8db8835e420b, signature: c68b35d480794d2f474eaeb0e7fffb0169bdd6d85f702d054d8ecc613ac2a45e}
 
-# libxcrypt, which libruby calls for String#crypt on Linux. It is
-# LGPL-2.1-or-later, so the ruby builds it as a shared library, from
-# the pinned release, and bin/ruby loads it from the ruby's lib/
-# folder, where whoever receives the ruby can replace it.
+# libxcrypt, which the libruby of an opt-in glibc Linux ruby calls for
+# String#crypt. It is LGPL-2.1-or-later, so the ruby builds it as a
+# shared library, from the pinned release, and bin/ruby loads it from the
+# ruby's lib/ folder, where whoever receives the ruby can replace it.
 libxcrypt:
   version: 4.5.2
   url: https://github.com/besser82/libxcrypt/releases/download/v4.5.2/libxcrypt-4.5.2.tar.xz
   sha256: 71513a31c01a428bccd5367a32fd95f115d6dac50fb5b60c779d5c7942aec071
+
+# musl, whose hash functions the libruby of a default glibc Linux ruby
+# holds for String#crypt, where inputs/licenses.yml lists them for that
+# ruby (RubyBuilder::Crypt). Nothing else of musl's is in it. The
+# SHA-256 is that of the tarball whose signature checked against the key
+# musl.libc.org gives, 8364 8929 0BB6 B70F 99FF DA05 56BC DB59 3020 450F.
+# When that server can't serve it, as on 2026-12-25 for minutes at a time,
+# a build takes the same file from Alpine Linux's copy, or Buildroot's.
+musl:
+  version: 1.2.6
+  url: https://musl.libc.org/releases/musl-1.2.6.tar.gz
+  mirrors:
+    - https://distfiles.alpinelinux.org/distfiles/edge/musl-1.2.6.tar.gz
+    - https://sources.buildroot.net/musl/musl-1.2.6.tar.gz
+  sha256: d585fd3b613c66151fc3249e8ed44f77020cb5e6c1e635a616d3f9f82460512a
 
 # GMP, the GNU Multiple Precision Arithmetic Library, which the Ruby of
 # an opt-in ruby calls for Integer arithmetic on large numbers, where

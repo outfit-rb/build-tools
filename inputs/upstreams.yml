@@ -265,6 +265,19 @@ watched:
     line: 1
     licenses: [libxcrypt, libxcrypt-static, libxcrypt-source]
     named: [tasks/ruby_builder/linux.rb, test/ruby_builder_test.rb, test/license_audit_test.rb]
+  # musl, from its site's list of its releases; the move downloads the new
+  # tarball and hashes it. A default glibc Linux ruby holds musl's hash
+  # functions and nothing else of it, and OSV's records are of the whole
+  # library, so a person reads whether one touches src/crypt/.
+  musl:
+    pins: [musl]
+    page: https://musl.libc.org/releases.html
+    pattern: 'href="releases/musl-(?<version>\d+\.\d+\.\d+)\.tar\.gz"'
+    names: [musl]
+    licenses: [musl-crypt]
+    advisories:
+      git: https://git.musl-libc.org/git/musl
+      tag: v{version}
   # GMP, from the listing of GNU's FTP folder its pin's tarball is in,
   # which lists every release; the move hashes the new tarball.
   gmp:

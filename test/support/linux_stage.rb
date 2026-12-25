@@ -14,12 +14,13 @@ require_relative "../../tasks/ruby_builder"
 # test's.
 module LinuxStage
   # Writes into +root+ the files of such a ruby, and returns +root+. With
-  # +libxcrypt+ false, the ruby holds no libxcrypt, as a default ruby
-  # doesn't.
+  # +libxcrypt+ false, the ruby holds musl's hash functions in place of
+  # libxcrypt, as a default ruby does.
   def self.write(root, libxcrypt: true)
     rust = LicenseEvidence.of("rust-std-macos-linux")
+    musl = LicenseEvidence.of("musl-crypt") unless libxcrypt
     {
-      "lib/libruby.so.4.1.0" => Binaries.elf(needed: [*("libcrypt.so.2" if libxcrypt), "libc.so.6"], payload: "#{RubySourcePin.revision} #{rust} GCC: ("),
+      "lib/libruby.so.4.1.0" => Binaries.elf(needed: [*("libcrypt.so.2" if libxcrypt), "libc.so.6"], payload: "#{RubySourcePin.revision} #{rust} #{musl} GCC: ("),
       "bin/ruby" => Binaries.elf(needed: %w[libc.so.6], payload: "GCC: ("),
       "lib/libcrypt.so.2" => (Binaries.elf(needed: %w[libc.so.6], payload: "XCRYPT_4.4\0yescrypt-ROMhash") if libxcrypt),
       "lib/ruby/4.0.0/set.rb" => "class Set; end\n",
