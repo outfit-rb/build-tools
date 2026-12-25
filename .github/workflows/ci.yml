@@ -192,6 +192,11 @@ jobs:
       actions: write
       issues: write
     with:
+      # With false, a run releases nothing by itself, so that the next
+      # release is v1.0.0, whose tag a person pushes on a commit whose run
+      # passed. Remove this once GitHub has published v1.0.0: until then,
+      # changes wait for a release.
+      release-without-tag: false
       app-id: ${{ vars.RELEASE_APP_ID }}
       app-environment: ${{ (github.ref == 'refs/heads/trunk' || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/tags/v')) && 'release' || '' }}
     secrets:
