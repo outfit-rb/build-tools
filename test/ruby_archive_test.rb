@@ -5,11 +5,11 @@ require_relative "support/binaries"
 require_relative "support/ca_bundles"
 require_relative "support/ruby_source_pin"
 require_relative "support/ruby_source_tarball"
-require_relative "support/crypt_map"
+require_relative "support/without_crypt"
 require_relative "../tasks/ruby_archive"
 
 class RubyArchiveTest < Minitest::Test
-  include CryptMap
+  include WithoutCrypt
 
   SOURCES = YAML.safe_load_file(File.join(RubyBuilder::ROOT, "inputs", "sources.yml"))
 
@@ -26,7 +26,7 @@ class RubyArchiveTest < Minitest::Test
     def opt_in? = @opt_in
 
     def sources
-      SOURCES.merge("libxcrypt" => { "url" => "https://example.invalid/libxcrypt.tar.xz", "sha256" => "0" * 64 })
+      SOURCES
     end
 
     def run(*command, **)
@@ -65,42 +65,46 @@ class RubyArchiveTest < Minitest::Test
   end
 
   # Lota runs both JITs, so ZJIT is asked for and a build without it
-  # fails; on glibc Linux, configure finds the libraries built beside it.
-  def test_glibc_ruby_configures_zjit_and_the_libraries_it_links
+  # fails; on glibc Linux, configure finds the libxcrypt built beside it.
+  def test_glibc_ruby_configures_zjit_and_the_libxcrypt_it_links
     Dir.mktmpdir do |dir|
-      build = archive("x86_64-linux", dir, Commands.new(opt_in: true)).ruby_build(["/gmp"])
+      build = archive("x86_64-linux", dir, Commands.new(opt_in: true)).ruby_build(["/xcrypt"])
       options = build.configure_options("/prefix", "/deps")
 
-      assert_equal "/gmp/lib", build.instance_variable_get(:@env).fetch("LD_LIBRARY_PATH")
+      assert_equal "/xcrypt/lib", build.instance_variable_get(:@env).fetch("LD_LIBRARY_PATH")
       assert_includes options, "--enable-shared"
       assert_includes options, "--enable-yjit"
       assert_includes options, "--enable-zjit"
       assert_includes options, "ac_cv_lib_z_uncompress=no"
+      assert_includes options, "LIBS=-ldl"
       refute_includes archive("arm64-darwin", dir).ruby_build([]).configure_options("/prefix", "/deps"), "ac_cv_lib_z_uncompress=no"
-      assert_includes options, "CPPFLAGS=-I/gmp/include"
-      assert_includes options, "LDFLAGS=-L/gmp/lib -static-libgcc -Wl,-z,relro,-z,now,-z,noexecstack"
+      assert_includes options, "CPPFLAGS=-I/xcrypt/include"
+      assert_includes options, "LDFLAGS=-L/xcrypt/lib -static-libgcc -Wl,-z,relro,-z,now,-z,noexecstack"
     end
   end
 
-  # A glibc Linux ruby links no libcrypt, whatever libcrypt the computer
-  # that builds it has: configure finds crypt_r in the static library of
-  # musl's hash functions, and looks for no other crypt(3).
-  def test_a_glibc_ruby_finds_crypt_r_in_the_library_its_build_makes
+  # A glibc Linux default ruby holds no libxcrypt, whatever libcrypt the
+  # computer that builds it has: configure finds crypt_r in the static
+  # library of musl's hash functions, and looks for no other crypt(3).
+  def test_a_default_glibc_ruby_finds_crypt_r_in_the_library_its_build_makes
     Dir.mktmpdir do |dir|
       linux = archive("x86_64-linux", dir)
       default = linux.ruby_build(linux.prefixes).configure_options("/prefix", "/deps")
+      with = archive("x86_64-linux", dir, Commands.new(opt_in: true)).ruby_build(["/xcrypt"]).configure_options("/prefix", "/deps")
       mac = archive("arm64-darwin", dir).ruby_build([]).configure_options("/prefix", "/deps")
 
       assert_equal [linux.crypt.prefix], linux.prefixes
       assert_equal ["LIBS=-lmuslcrypt -ldl", "ac_cv_lib_crypt_crypt=no", "ac_cv_func_crypt=no"], default.grep(/\A(?:LIBS|ac_cv_.*crypt)/)
       assert_includes default, "CPPFLAGS=-I#{linux.crypt.prefix}/include"
       assert_equal 1, default.grep(%r{\ALDFLAGS=-L#{Regexp.escape(linux.crypt.prefix)}/lib }).size
+      assert_equal ["LIBS=-ldl"], with.grep(/\A(?:LIBS|ac_cv_.*crypt)/)
       assert_empty mac.grep(/crypt/)
     end
   end
 
   # The license map says which crypt(3) an opt-in ruby has: musl's
-  # functions, as here, or libxcrypt, where a caller's map lists that.
+  # functions, as a default ruby has, where the map lists them for both,
+  # and libxcrypt where it lists that.
   def test_an_opt_in_glibc_ruby_has_the_crypt_that_the_map_lists
     Dir.mktmpdir do |dir|
       linux = archive("x86_64-linux", dir, Commands.new(opt_in: true))
@@ -119,14 +123,32 @@ class RubyArchiveTest < Minitest::Test
     end
   end
 
-  # A caller's map may list libxcrypt for its opt-in glibc rubies, and this
-  # repository's lists it for none.
-  def test_only_a_ruby_whose_map_lists_libxcrypt_holds_it
-    held = -> (platform, opt_in) { RubyBuilder::Linux.libxcrypt?(platform, opt_in:, map: CryptMap.libxcrypt) }
+  # Runs its block as with a license map that lists +libxcrypt+ and
+  # +musl+'s functions for every ruby, or for none.
+  def with_map(libxcrypt:, musl:)
+    stand_in(RubyBuilder::Linux.singleton_class, :libxcrypt?, libxcrypt) { stand_in(RubyBuilder::Crypt.singleton_class, :held?, musl) { yield } }
+  end
 
-    assert_equal [true, true], %w[x86_64-linux aarch64-linux].map { |platform| held.call(platform, true) }
+  def stand_in(owner, name, answer)
+    held = owner.instance_method(name)
+    owner.remove_method(name)
+    owner.define_method(name) { |*, **| answer }
+    yield
+  ensure
+    owner.remove_method(name)
+    owner.define_method(name, held)
+  end
+
+  # This repository's map lists libxcrypt for the opt-in glibc rubies, and
+  # a caller's may list it for none.
+  def test_only_a_ruby_whose_map_lists_libxcrypt_holds_it
+    map = YAML.safe_load_file(LicenseAudit::MAP)
+    held = -> (platform, opt_in) { RubyBuilder::Linux.libxcrypt?(platform, opt_in:, map:) }
+
+    assert held.call("aarch64-linux", true)
     refute held.call("x86_64-linux", false)
-    refute RubyBuilder::Linux.libxcrypt?("x86_64-linux", opt_in: true)
+    map.fetch("components").reject! { |entry| entry.fetch("id").start_with?("libxcrypt") }
+    refute held.call("aarch64-linux", true)
   end
 
   # glibc 2.39, which only aarch64-linux's default ruby is linked against,
@@ -146,7 +168,7 @@ class RubyArchiveTest < Minitest::Test
   # method raises.
   def test_a_glibc_ruby_whose_map_lists_no_crypt_tells_configure_there_is_none
     Dir.mktmpdir do |dir|
-      with_map(libxcrypt: false, musl: false) do
+      without_crypt do
         linux = archive("x86_64-linux", dir)
         options = linux.ruby_build(linux.prefixes).configure_options("/prefix", "/deps")
 
@@ -229,10 +251,10 @@ class RubyArchiveTest < Minitest::Test
       gmp = File.join(linux.build_dir, "gmp-prefix")
       options = linux.ruby_build(linux.libraries).configure_options("/prefix", "/deps")
 
-      assert_equal [gmp], linux.libraries
+      assert_equal [linux.xcrypt, gmp], linux.libraries
       assert_includes linux.outputs, "gmp-prefix"
       refute_includes options, "--without-gmp"
-      assert_includes options, "CPPFLAGS=-I#{gmp}/include"
+      assert_includes options, "CPPFLAGS=-I#{linux.xcrypt}/include -I#{gmp}/include"
       [archive("x86_64-linux", dir), archive("arm64-darwin", dir), archive("aarch64-linux", dir)].each do |without|
         refute_includes without.outputs, "gmp-prefix"
         assert_includes without.ruby_build(without.libraries).configure_options("/prefix", "/deps"), "--without-gmp"
@@ -318,14 +340,11 @@ class RubyArchiveTest < Minitest::Test
     end
   end
 
-  # Only a glibc ruby whose map lists libxcrypt keeps the one its build
-  # makes.
-  def test_only_a_glibc_ruby_that_links_libxcrypt_keeps_it
-    refute_includes archive("x86_64-linux", "work", Commands.new(opt_in: true)).outputs, "libxcrypt-prefix"
-    with_map(libxcrypt: true, musl: false) do
-      assert_includes archive("x86_64-linux", "work", Commands.new(opt_in: true)).outputs, "libxcrypt-prefix"
-      refute_includes archive("arm64-darwin", "work", Commands.new(opt_in: true)).outputs, "libxcrypt-prefix"
-    end
+  # Only the opt-in ruby's Ruby links the libxcrypt its build makes.
+  def test_only_a_glibc_opt_in_rubys_ruby_keeps_libxcrypt
+    assert_includes archive("x86_64-linux", "work", Commands.new(opt_in: true)).outputs, "libxcrypt-prefix"
+    refute_includes archive("x86_64-linux", "work").outputs, "libxcrypt-prefix"
+    refute_includes archive("arm64-darwin", "work", Commands.new(opt_in: true)).outputs, "libxcrypt-prefix"
   end
 
   # A Ruby kept for later builds (RubyBuilder::BuiltRuby) keeps bin/ruby's
@@ -462,7 +481,7 @@ class RubyArchiveTest < Minitest::Test
         Object.new.tap { |built| built.define_singleton_method(:call) { |into| steps << [:ruby, into] } }
       end
 
-      with_map(libxcrypt: true, musl: false) { assert_equal prefix, ruby.__send__(:build, prefix) }
+      assert_equal prefix, ruby.__send__(:build, prefix)
 
       assert_equal [:gmp_build, [:ruby_build, [ruby.xcrypt, "/gmp"]], [:ruby, prefix], [:gmp_install, prefix]], steps
       assert_equal "libcrypt", File.read(File.join(prefix, "lib", "libcrypt.so.2"))

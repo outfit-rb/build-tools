@@ -24,12 +24,11 @@ a caller relies on.
 ### Added
 
 - `docs.yml` takes `page`, the path of a Markdown page in your repository that it writes whole: everything that the rubies of your `releases` repository may fail, skip, or lack, for each platform, with its reason and the evidence. The page is the newest release's, from `tasks/ruby_spec/exceptions.yml` of the outfit-rb/build-tools that built it, or from the lists in `tasks/ruby_spec/failing/` for a release made before that file. The regions between `<!-- ruby-spec-examples: NAME -->` and `<!-- /ruby-spec-examples: NAME -->` go on having the examples of ruby/spec.
-- `rubies.yml` builds both glibc Linux rubies of a platform with musl's `crypt` when your pins have it. `String#crypt` then works in the default ruby, where it raised `NotImplementedError` from Ruby 4.1, and gives the same hash or error in both, for traditional DES, extended DES, MD5, bcrypt, SHA-256, and SHA-512 salts. Neither ruby uses the computer's libcrypt. Without the pin, your rubies are as before. To take it, change these in one commit, as this repository's `inputs/` has them:
-  - in `sources.yml`, add the pin `musl` and take out `libxcrypt`, with `perl-open`, `perl-encoding`, and `perl-Filter` under `almalinux-perl`, which only libxcrypt's build needs;
-  - in `licenses.yml`, add the entry `musl-crypt` and take out `libxcrypt`, `libxcrypt-static`, and `libxcrypt-source`;
-  - in `notices/`, add the folder `musl-crypt`, and `musl` if you don't have it, and take out `libxcrypt`. The build of each glibc Linux ruby fails when `musl-crypt` lacks a copyright line of a file that it compiles.
-
-  The opt-in ruby then has no `lib/libcrypt.so.2`, and raises `Errno::EINVAL` for a salt of a format that musl lacks, such as yescrypt (`$y$`). To keep libxcrypt in your opt-in rubies, leave its entries and pins in, and add `opt_in: false` to `musl-crypt`.
+- `String#crypt` works in the default `x86_64-linux` and `aarch64-linux` rubies that `rubies.yml` builds from Ruby 4.1, where it raised `NotImplementedError`, when your pins have musl's `crypt`. It gives the opt-in rubies' hash for each traditional DES, extended DES, MD5, bcrypt, SHA-256, and SHA-512 salt, and the ruby doesn't use the computer's libcrypt. Without the pin, your rubies are as before. To take it, change these in one commit, as this repository's `inputs/` has them:
+  - in `sources.yml`, the pin `musl`;
+  - in `licenses.yml`, the entry `musl-crypt`;
+  - in `notices/`, the folder `musl-crypt`, and `musl` if you don't have it. The build of each default glibc Linux ruby fails when `musl-crypt` lacks a copyright line of a file that it compiles.
+- An opt-in glibc Linux ruby that `rubies.yml` builds has musl's `crypt` too, compiled into libruby, when your `licenses.yml` lists `musl-crypt` without `opt_in: false` and doesn't list libxcrypt. To switch, take these out in one commit: in `licenses.yml`, the entries `libxcrypt`, `libxcrypt-static`, and `libxcrypt-source`, and the `opt_in: false` of `musl-crypt`; in `sources.yml`, the pin `libxcrypt`; and in `notices/`, the folder `libxcrypt`. The ruby then has no `lib/libcrypt.so.2`, and `String#crypt` raises `Errno::EINVAL` for a salt of a format that only libxcrypt has, such as yescrypt (`$y$`). A caller whose map lists libxcrypt builds as before.
 - The build of each glibc Linux ruby in `rubies.yml` shows what `String#crypt` gives for a salt of each of those formats, and fails when it is any other hash.
 
 ### Changed

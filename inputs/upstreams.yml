@@ -258,8 +258,15 @@ watched:
     github: mstorsjo/llvm-mingw
     tag: '\A(?<version>\d{8})\z'
     licenses: [compiler-rt]
+  libxcrypt:
+    pins: [libxcrypt]
+    github: besser82/libxcrypt
+    tag: '\Av(?<version>\d+\.\d+\.\d+)\z'
+    line: 1
+    licenses: [libxcrypt, libxcrypt-static, libxcrypt-source]
+    named: [tasks/ruby_builder/linux.rb, test/ruby_builder_test.rb, test/license_audit_test.rb]
   # musl, from its site's list of its releases; the move downloads the new
-  # tarball and hashes it. A glibc Linux ruby holds musl's hash
+  # tarball and hashes it. A default glibc Linux ruby holds musl's hash
   # functions and nothing else of it, and OSV's records are of the whole
   # library, so a person reads whether one touches src/crypt/.
   musl:
@@ -393,18 +400,21 @@ unwatched:
   msys2.keyring: Checks the packages' signatures, and ships nothing; it moves when MSYS2 signs a package with a key it lacks.
   manylinux-ruby: Runs the glibc rubies' builder in the manylinux images, and ships nothing; a person moves it with the ruby pin.
   glibc: Every program of aarch64-linux's opt-in ruby holds the start code of the image's glibc, the build that version names and whose source RPM the ruby carries, so the image moves only with its version and source, which the move cannot read from the image; a person moves all three.
-  almalinux-perl.perl-IPC-Cmd: AlmaLinux's repository keeps every build it has published, of this Perl's stream and of module streams for other Perls, so the pinned build keeps resolving and a newer one is a choice of stream, which the move cannot make; and its version-release (1.02-1.el8) is no version Ruby's Gem::Version can order. A person moves the AlmaLinux Perl packages together when the image's Perl needs it.
-  almalinux-perl.perl-ExtUtils-MM-Utils: Its newest build cannot be read mechanically, as almalinux-perl.perl-IPC-Cmd's cannot; it moves with that package.
-  almalinux-perl.perl-Locale-Maketext: Its newest build cannot be read mechanically, as almalinux-perl.perl-IPC-Cmd's cannot; it moves with that package.
-  almalinux-perl.perl-Locale-Maketext-Simple: Its newest build cannot be read mechanically, as almalinux-perl.perl-IPC-Cmd's cannot; it moves with that package.
-  almalinux-perl.perl-Module-CoreList: Its newest build cannot be read mechanically, as almalinux-perl.perl-IPC-Cmd's cannot; it moves with that package.
-  almalinux-perl.perl-Module-Load: Its newest build cannot be read mechanically, as almalinux-perl.perl-IPC-Cmd's cannot; it moves with that package.
-  almalinux-perl.perl-Module-Load-Conditional: Its newest build cannot be read mechanically, as almalinux-perl.perl-IPC-Cmd's cannot; it moves with that package.
-  almalinux-perl.perl-Module-Metadata: Its newest build cannot be read mechanically, as almalinux-perl.perl-IPC-Cmd's cannot; it moves with that package.
-  almalinux-perl.perl-Params-Check: Its newest build cannot be read mechanically, as almalinux-perl.perl-IPC-Cmd's cannot; it moves with that package.
-  almalinux-perl.perl-Time-HiRes: Its newest build cannot be read mechanically, as almalinux-perl.perl-IPC-Cmd's cannot; it moves with that package.
-  almalinux-perl.perl-Time-Piece: Its newest build cannot be read mechanically, as almalinux-perl.perl-IPC-Cmd's cannot; it moves with that package.
-  almalinux-perl.perl-version: Its newest build cannot be read mechanically, as almalinux-perl.perl-IPC-Cmd's cannot; it moves with that package.
+  almalinux-perl.perl-open: AlmaLinux's repository keeps every build it has published, of this Perl's stream and of module streams for other Perls, so the pinned build keeps resolving and a newer one is a choice of stream, which the move cannot make; and its version-release (1.11-423.el8_10.1) is no version Ruby's Gem::Version can order. A person moves the AlmaLinux Perl packages together when the image's Perl needs it.
+  almalinux-perl.perl-encoding: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
+  almalinux-perl.perl-Filter: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
+  almalinux-perl.perl-IPC-Cmd: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
+  almalinux-perl.perl-ExtUtils-MM-Utils: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
+  almalinux-perl.perl-Locale-Maketext: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
+  almalinux-perl.perl-Locale-Maketext-Simple: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
+  almalinux-perl.perl-Module-CoreList: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
+  almalinux-perl.perl-Module-Load: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
+  almalinux-perl.perl-Module-Load-Conditional: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
+  almalinux-perl.perl-Module-Metadata: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
+  almalinux-perl.perl-Params-Check: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
+  almalinux-perl.perl-Time-HiRes: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
+  almalinux-perl.perl-Time-Piece: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
+  almalinux-perl.perl-version: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
   almalinux-10-perl.perl-FindBin: AlmaLinux 10.3's repository holds the build of each package that manylinux_2_39's Perl needs, and a newer build comes with a newer image, whose Perl a person reads; its version-release (1.54-515.el10_2) is no version Ruby's Gem::Version can order. A person moves the AlmaLinux 10 Perl packages together when the image's Perl needs it.
   almalinux-10-perl.perl-lib: Its newest build cannot be read mechanically, as almalinux-10-perl.perl-FindBin's cannot; it moves with that package.
   almalinux-10-perl.perl-IPC-Cmd: Its newest build cannot be read mechanically, as almalinux-10-perl.perl-FindBin's cannot; it moves with that package.

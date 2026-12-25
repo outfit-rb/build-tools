@@ -6,12 +6,12 @@ require "yaml"
 class RubyBuilder
   # String#crypt in a glibc Linux ruby. From Ruby 4.1 the method calls
   # crypt_r wherever Ruby's configure finds one, and raises
-  # NotImplementedError elsewhere. A glibc ruby's calls musl's hash
-  # functions, which are under the MIT license, the 2-clause and 3-clause
-  # BSD licenses, and statements that put them in the public domain,
-  # compiled into its libruby with the crypt_r of crypt.c. The opt-in ruby
-  # of a caller whose license map lists libxcrypt calls that library's
-  # (Linux.build_libxcrypt).
+  # NotImplementedError elsewhere. An opt-in ruby's calls libxcrypt's
+  # (Linux.build_libxcrypt), whose license, LGPL-2.1-or-later,
+  # licensing.md allows in no default ruby. A default ruby's calls musl's
+  # hash functions, which are under the MIT license, the 2-clause and
+  # 3-clause BSD licenses, and statements that put them in the public
+  # domain, compiled into its libruby with the crypt_r of crypt.c.
   #
   # Ruby 4.2 removes the method. A ruby of 4.2 or later needs neither
   # library: drop them, and this class, with the last ruby of 4.1.
@@ -59,12 +59,12 @@ class RubyBuilder
     # headers mark a function "hidden" with a macro of musl's.
     FLAGS = %w[-O2 -fPIC -fvisibility=hidden -fno-strict-aliasing -fstack-protector-strong -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2 -Dhidden=].freeze
 
-    # One call of String#crypt, and what every glibc ruby gives for it: the
+    # One call of String#crypt, and what both rubies give for it: the
     # hash, or the class of the error it raises.
     Case = Data.define(:format, :key, :setting, :result)
 
-    # A call for each kind of salt that musl and libxcrypt both read, among
-    # them those that musl's own crypt_r reads otherwise: keys and
+    # A call for each kind of salt that both rubies read, among them those
+    # that musl's own crypt_r reads otherwise than libxcrypt's: keys and
     # rounds past musl's limits, and settings that are malformed.
     CASES = [
       ["traditional DES", "password", "ab", "abJnggxhB/yWI"],

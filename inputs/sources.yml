@@ -140,9 +140,18 @@ msys2:
       mingw/clangarm64/mingw-w64-clang-aarch64-zstd-1.6.0-1-any.pkg.tar.zst: {sha256: ea0dca3f10de809a7823f23a2ab1b0528dff531f8747558104584761c05952ef, signature: c7e34b684d870ebc2dabd7267bbd1b5f39a943067ab1221efb487808df44cefc}
       msys/x86_64/perl-5.44.0-1-x86_64.pkg.tar.zst: {sha256: ac867944ae3ba31d50893acf8e77d03584cd8756a61d89778b8c8db8835e420b, signature: c68b35d480794d2f474eaeb0e7fffb0169bdd6d85f702d054d8ecc613ac2a45e}
 
-# musl, whose hash functions the libruby of a glibc Linux ruby holds for
-# String#crypt, where inputs/licenses.yml lists them for that ruby
-# (RubyBuilder::Crypt). Nothing else of musl's is in it. The
+# libxcrypt, which the libruby of an opt-in glibc Linux ruby calls for
+# String#crypt. It is LGPL-2.1-or-later, so the ruby builds it as a
+# shared library, from the pinned release, and bin/ruby loads it from the
+# ruby's lib/ folder, where whoever receives the ruby can replace it.
+libxcrypt:
+  version: 4.5.2
+  url: https://github.com/besser82/libxcrypt/releases/download/v4.5.2/libxcrypt-4.5.2.tar.xz
+  sha256: 71513a31c01a428bccd5367a32fd95f115d6dac50fb5b60c779d5c7942aec071
+
+# musl, whose hash functions the libruby of a default glibc Linux ruby
+# holds for String#crypt, where inputs/licenses.yml lists them for that
+# ruby (RubyBuilder::Crypt). Nothing else of musl's is in it. The
 # SHA-256 is that of the tarball whose signature checked against the key
 # musl.libc.org gives, 8364 8929 0BB6 B70F 99FF DA05 56BC DB59 3020 450F.
 # When that server can't serve it, as on 2026-12-25 for minutes at a time,
@@ -222,16 +231,40 @@ manylinux-ruby:
       url: https://github.com/jdx/ruby/releases/download/4.1.0-preview1-1/ruby-4.1.0-preview1.arm64_linux.tar.gz
       sha256: f4ce52e44c6e472a1b89f324a5e89a3c42aa0ef8e5b2849fea4c99309a1fd047
 
-# The image's Perl, 5.26.3, lacks modules AlmaLinux 8 ships apart:
-# IPC::Cmd and Time::Piece, which OpenSSL's Configure loads when a ruby
-# builds its Ruby (ruby-build). So the build installs AlmaLinux 8.10's
-# perl-IPC-Cmd and perl-Time-Piece, and the packages they need that the
-# image lacks, as dnf resolved them in the image on 2026-12-05:
-# perl-Time-HiRes, perl-Time-Piece, and perl-version hold compiled code,
-# so one file for each processor. That tree keeps every build of 8.10's
-# packages; AlmaLinux moves a retired release's tree to
-# vault.almalinux.org under the same path.
+# The image's Perl, 5.26.3, lacks modules AlmaLinux 8 ships apart: open,
+# which libxcrypt's configure loads, and IPC::Cmd and Time::Piece, which
+# OpenSSL's Configure loads when a ruby builds its Ruby (ruby-build).
+# So the build installs AlmaLinux 8.10's perl-open, perl-IPC-Cmd, and
+# perl-Time-Piece, and the packages they need that the image lacks, as
+# dnf resolved them in the image (perl-open's on 2026-11-22, the others'
+# on 2026-12-05): perl-encoding, perl-Filter, perl-Time-HiRes,
+# perl-Time-Piece, and perl-version hold compiled code, so one file for
+# each processor. That tree keeps every
+# build of 8.10's packages, as its listing shows (perl-open 1.10-404 to 1.12-475 today); AlmaLinux moves a
+# retired release's tree to vault.almalinux.org under the same path.
 almalinux-perl:
+  perl-open:
+    version: 1.11-423.el8_10.1
+    url: https://repo.almalinux.org/almalinux/8.10/AppStream/x86_64/os/Packages/perl-open-1.11-423.el8_10.1.noarch.rpm
+    sha256: 12138da964ec7d2ad6d77632ef474bc2d84b2f75cddf6f5975ab6d57eac8c604
+  perl-encoding:
+    version: 2.22-3.el8
+    platforms:
+      x86_64-linux:
+        url: https://repo.almalinux.org/almalinux/8.10/AppStream/x86_64/os/Packages/perl-encoding-2.22-3.el8.x86_64.rpm
+        sha256: afa27fe65c2b995d3a642796fbe9b2750092c37cb09e208915fed44e216f83a3
+      aarch64-linux:
+        url: https://repo.almalinux.org/almalinux/8.10/AppStream/aarch64/os/Packages/perl-encoding-2.22-3.el8.aarch64.rpm
+        sha256: 1e1a3d897cfcd2a4eefa94fe14344559372c473672b7e732796e4d51911d252f
+  perl-Filter:
+    version: 1.58-2.el8
+    platforms:
+      x86_64-linux:
+        url: https://repo.almalinux.org/almalinux/8.10/AppStream/x86_64/os/Packages/perl-Filter-1.58-2.el8.x86_64.rpm
+        sha256: a730e8457bec629fcd752e3e0115811d008b1bfc2adf58113d80cc1a542e5592
+      aarch64-linux:
+        url: https://repo.almalinux.org/almalinux/8.10/AppStream/aarch64/os/Packages/perl-Filter-1.58-2.el8.aarch64.rpm
+        sha256: 74824a320e591f8f53c21e99f18ffb808396df9ccdf3baa1ced6260b4453e4fa
   perl-IPC-Cmd:
     version: 1.02-1.el8
     url: https://repo.almalinux.org/almalinux/8.10/AppStream/x86_64/os/Packages/perl-IPC-Cmd-1.02-1.el8.noarch.rpm

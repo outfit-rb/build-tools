@@ -4,7 +4,6 @@
 #   spike/permissive branch (58edf27d27912d062ccfa5c4960533a220c9eb24).
 require_relative "test_helper"
 require_relative "support/loopback_server"
-require_relative "support/crypt_map"
 require_relative "support/license_audit_tree"
 require_relative "support/ruby_source_pin"
 require_relative "support/ruby_source_tarball"
@@ -26,6 +25,7 @@ class LicenseAuditTest < Minitest::Test
   ZLIB = PINNED.dig("musl-ruby", "zlib", "version")
   # The license map names these versions too, so a bundle built from any
   # other says two versions of one library.
+  LIBXCRYPT = PINNED.dig("libxcrypt", "version")
   GMP = PINNED.dig("gmp", "version")
 
   # Writes RubyGems' cache/NAME-VERSION.gem holding +files+, as the tar
@@ -53,9 +53,9 @@ class LicenseAuditTest < Minitest::Test
     report = audit
 
     assert_empty report.violations.map(&:to_s)
-    assert_equal %w[gem-csv-3.3.5 gmp musl-crypt openssl-macos-linux jdx-ruby-certificates ruby rust-std-macos-linux ca-certificates gcc-runtime glibc-startup-x86_64].sort,
+    assert_equal %w[gem-csv-3.3.5 libxcrypt openssl-macos-linux jdx-ruby-certificates ruby rust-std-macos-linux ca-certificates gcc-runtime glibc-startup-x86_64].sort,
       report.present.map(&:id).sort
-    assert_equal "lib/libgmp.so.10", report.links.fetch("lib/libruby.so.4.1.0").fetch("libgmp.so.10")
+    assert_equal "lib/libcrypt.so.2", report.links.fetch("lib/libruby.so.4.1.0").fetch("libcrypt.so.2")
     assert_equal :system, report.links.fetch("lib/libruby.so.4.1.0").fetch("libc.so.6")
   end
 
@@ -64,7 +64,7 @@ class LicenseAuditTest < Minitest::Test
 
     assert_equal "ruby", owners.fetch("lib/ruby/4.1.0+5/set.rb")
     assert_equal "gem-csv-3.3.5", owners.fetch("lib/ruby/gems/4.1.0+5/gems/csv-3.3.5/lib/csv.rb")
-    assert_equal "gmp", owners.fetch("lib/libgmp.so.10")
+    assert_equal "libxcrypt", owners.fetch("lib/libcrypt.so.2")
   end
 
   # A preview's folders are named for its ABI (4.1.0+5), and a snapshot
@@ -631,17 +631,18 @@ class LicenseAuditTest < Minitest::Test
 
   OUTFIT_RUST = LicenseEvidence.of("rust-std-macos-linux")
 
-  # The tree of an opt-in glibc Linux ruby that links GMP, with no code of
-  # Outfit's in bin/ruby, and the link a gem's -lgmp finds the library by.
-  def write_gmp_tree
+  # The tree of an opt-in glibc Linux ruby that links libxcrypt, with no
+  # code of Outfit's in bin/ruby, and the link a gem's -lcrypt finds the
+  # library by.
+  def write_libxcrypt_tree
     pins = YAML.safe_load_file(File.expand_path("../inputs/sources.yml", __dir__)).fetch("musl-ruby")
     openssl = pins.dig("openssl", "version")
     libyaml = pins.dig("libyaml", "version")
-    write("bin/ruby", Binaries.elf(needed: %w[libgmp.so.10 libc.so.6], payload: "ruby 4.1.0preview1 (revision #{REVISION}) #{OUTFIT_RUST} GCC: (Ubuntu 11.4.0)"))
+    write("bin/ruby", Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "ruby 4.1.0preview1 (revision #{REVISION}) #{OUTFIT_RUST} GCC: (Ubuntu 11.4.0)"))
     write("#{ARCH}/openssl.so", Binaries.elf(needed: %w[libc.so.6], payload: "OpenSSL #{openssl} /etc/pki/tls/certs/ca-bundle.crt"))
     write("#{ARCH}/psych.so", Binaries.elf(needed: %w[libc.so.6], payload: "#{libyaml}\0"))
     write("libexec/cert.pem", CaBundles.pinned)
-    FileUtils.ln_s("libgmp.so.10", File.join(@tree, "lib/libgmp.so"))
+    FileUtils.ln_s("libcrypt.so.2", File.join(@tree, "lib/libcrypt.so"))
   end
 
   def opt_in_audit(**)
@@ -650,19 +651,19 @@ class LicenseAuditTest < Minitest::Test
   end
 
   # A symbolic link holds no code, so the LGPL library may own the one a
-  # gem's -lgmp finds it by, as long as it points at the library's own
+  # gem's -lcrypt finds it by, as long as it points at the library's own
   # file.
   def test_an_lgpl_library_may_own_a_link_to_its_own_file_and_to_nothing_else
-    write_gmp_tree
+    write_libxcrypt_tree
     _run, report = opt_in_audit
 
-    assert_equal "gmp", report.owners.fetch("lib/libgmp.so").id
+    assert_equal "libxcrypt", report.owners.fetch("lib/libcrypt.so").id
     assert_empty report.violations.map(&:to_s)
-    FileUtils.rm_f(File.join(@tree, "lib/libgmp.so"))
-    FileUtils.ln_s("../bin/ruby", File.join(@tree, "lib/libgmp.so"))
+    FileUtils.rm_f(File.join(@tree, "lib/libcrypt.so"))
+    FileUtils.ln_s("../bin/ruby", File.join(@tree, "lib/libcrypt.so"))
     _run, report = opt_in_audit
 
-    assert_includes rules(report), ["policy", "lib/libgmp.so"]
+    assert_includes rules(report), ["policy", "lib/libcrypt.so"]
   end
 
   # Ruby names its architecture folder for the Darwin of the Mac that
@@ -855,9 +856,9 @@ class LicenseAuditTest < Minitest::Test
     assert_equal "SPDX-2.3", sbom.fetch("spdxVersion")
     assert_equal report.owners.keys.sort.map { |path| "./#{path}" }, files.keys
     assert(files.each_value.all? { |file| file.fetch("checksums").map { |checksum| checksum.fetch("algorithm") } == %w[SHA1 SHA256] })
-    assert_includes relationships, [libruby, "DYNAMIC_LINK", files.fetch("./lib/libgmp.so.10").fetch("SPDXID")]
+    assert_includes relationships, [libruby, "DYNAMIC_LINK", files.fetch("./lib/libcrypt.so.2").fetch("SPDXID")]
     assert_includes relationships, [libruby, "STATIC_LINK", "SPDXRef-Package-rust-std-macos-linux"]
-    assert_equal "LGPL-3.0-or-later OR GPL-2.0-or-later", sbom.fetch("packages").find { |package| package["name"].start_with?("GMP") }.fetch("licenseConcluded")
+    assert_equal "LGPL-2.1-or-later", sbom.fetch("packages").find { |package| package["name"].start_with?("libxcrypt") }.fetch("licenseConcluded")
   end
 
   # A file is distributed under the license of the component that owns
@@ -871,7 +872,7 @@ class LicenseAuditTest < Minitest::Test
 
     refute_includes files.values, "NOASSERTION"
     assert_equal "Ruby OR BSD-2-Clause", files.fetch("./lib/ruby/4.1.0+5/set.rb")
-    assert_equal "(LGPL-3.0-or-later OR GPL-2.0-or-later) AND LGPL-2.1-or-later WITH GCC-exception-2.0-note", files.fetch("./lib/libgmp.so.10")
+    assert_equal "LGPL-2.1-or-later AND LGPL-2.1-or-later WITH GCC-exception-2.0-note", files.fetch("./lib/libcrypt.so.2")
     assert_equal "(Ruby OR BSD-2-Clause) AND LGPL-2.1-or-later WITH GCC-exception-2.0-note AND Apache-2.0 AND BSD-2-Clause", files.fetch("./#{ARCH}/openssl.so")
     assert_equal Outfit::LicensePolicy.all_of(report.present.map { |component| report.license_declared(component) }), ruby.fetch("licenseDeclared")
     assert_equal ruby.fetch("licenseDeclared"), ruby.fetch("licenseConcluded")
@@ -884,9 +885,9 @@ class LicenseAuditTest < Minitest::Test
     sbom = LicenseAudit::Spdx.new(audit, origin: ORIGIN, created: Time.utc(2026, 12, 12)).to_h
     listed = sbom.fetch("packages").flat_map { |package| package.fetch("licenseInfoFromFiles", []) }
 
-    assert_includes listed, "LGPL-3.0-or-later"
+    assert_includes listed, "LGPL-2.1-or-later"
     assert_empty listed.grep(/exception/i)
-    assert_includes sbom.fetch("files").map { |file| file.fetch("licenseConcluded") }, "(LGPL-3.0-or-later OR GPL-2.0-or-later) AND LGPL-2.1-or-later WITH GCC-exception-2.0-note"
+    assert_includes sbom.fetch("files").map { |file| file.fetch("licenseConcluded") }, "LGPL-2.1-or-later AND LGPL-2.1-or-later WITH GCC-exception-2.0-note"
   end
 
   # The license map with +legal+ as the code of others that Ruby's entry
@@ -1344,9 +1345,9 @@ class LicenseAuditTest < Minitest::Test
     text = notices.text
 
     assert_includes text, "LIBRARIES UNDER THE GNU LESSER GENERAL PUBLIC LICENSE"
-    assert_includes text, "  lib/libgmp.so.10"
+    assert_includes text, "  lib/libcrypt.so.2"
     assert_includes text, "#{ORIGIN.repository}/releases/download/TAG/ruby-#{audit_run.ruby_version}.x86_64_linux_optin.sources.tar.gz"
-    assert_includes text, "=== gmp/COPYING.LESSERv3"
+    assert_includes text, "=== libxcrypt/COPYING.LIB"
     refute_includes text, "AGPL"
     assert_includes text, "License text: lib/ruby/gems/4.1.0+5/gems/csv-3.3.5/LICENSE.txt"
     assert_empty notices.missing
@@ -1429,6 +1430,8 @@ class LicenseAuditTest < Minitest::Test
     assert_equal "#{LicenseAudit::Origin::OUTFIT}/releases", LicenseAudit.origin(env: { "OUTFIT_COMMIT" => "5d14416a" }).releases
   end
 
+  # Each Linux ruby's bundle holds libxcrypt's source, with its
+  # license and how it was built.
   # Puts +content+ in the download cache +downloads+ as the file +name+,
   # where DownloadCache keeps it, under its SHA-256.
   def in_download_cache(downloads, name, content)
@@ -1437,11 +1440,11 @@ class LicenseAuditTest < Minitest::Test
     File.binwrite(File.join(folder, name), content)
   end
 
-  # A sources.yml in +directory+ that pins GMP to a small file
+  # A sources.yml in +directory+ that pins libxcrypt to a small file
   # already in its download cache, and the
   # SourceBundle for x86_64-linux that reads it.
   # The source bundle of glibc Linux's opt-in ruby, which holds
-  # GMP, is named for that ruby; its default ruby has none.
+  # libxcrypt, is named for that ruby; its default ruby has none.
   def test_an_opt_in_rubys_source_bundle_is_named_for_it
     Dir.mktmpdir do |directory|
       path = linux_bundle(directory).write(directory, version: "0.0.0")
@@ -1451,21 +1454,6 @@ class LicenseAuditTest < Minitest::Test
       assert_equal ["ruby-x86_64_linux_optin-sources"], Dir.children(unpacked)
       readme = File.read(File.join(unpacked, "ruby-x86_64_linux_optin-sources", "README.txt"))
       assert_includes readme, "Outfit's\nx86_64-linux opt-in ruby ships"
-    end
-  end
-
-  # The opt-in ruby of a caller whose license map lists libxcrypt carries
-  # its source, and says how the ruby's copy was built.
-  def test_the_source_bundle_of_a_map_that_lists_libxcrypt_says_how_it_was_built
-    Dir.mktmpdir do |directory|
-      File.write(map = File.join(directory, "licenses.yml"), YAML.dump(CryptMap.libxcrypt))
-      linux_bundle(directory, map:).copy_into(directory)
-      build = File.read(File.join(directory, "notices/sources/libxcrypt/BUILD.txt"))
-
-      assert_path_exists File.join(directory, "notices/sources/libxcrypt/libxcrypt-1.2.3.tar.xz")
-      assert_includes build, "lib/libcrypt.so.2 in Outfit's x86_64-linux ruby is libxcrypt"
-      assert_includes build, "--enable-shared --disable-static --disable-obsolete-api"
-      assert_includes build, "in the build at\n#{ORIGIN.url},"
     end
   end
 
@@ -1482,7 +1470,7 @@ class LicenseAuditTest < Minitest::Test
       path = File.join(directory, "bundles", "ruby-0.0.0.x86_64_linux_optin.sources.tar.gz")
       assert_equal "Wrote #{path}\n", out.string
       unpacked = Outfit::Archive.unpack(path, into: File.join(directory, "unpacked"))
-      assert_equal "pretend gmp-#{GMP}.tar.xz", File.read(File.join(unpacked, "ruby-x86_64_linux_optin-sources", "gmp", "gmp-#{GMP}.tar.xz"))
+      assert_equal "pretend libxcrypt-#{LIBXCRYPT}.tar.xz", File.read(File.join(unpacked, "ruby-x86_64_linux_optin-sources", "libxcrypt", "libxcrypt-#{LIBXCRYPT}.tar.xz"))
     end
   end
 
@@ -1514,7 +1502,7 @@ class LicenseAuditTest < Minitest::Test
     server.stop
   end
 
-  def linux_bundle(directory, gmp: {}, map: LicenseAudit::MAP)
+  def linux_bundle(directory, gmp: {})
     downloads = File.join(directory, "downloads")
     pin = lambda do |name|
       in_download_cache(downloads, name, "pretend #{name}")
@@ -1523,10 +1511,10 @@ class LicenseAuditTest < Minitest::Test
     sources = File.join(directory, "sources.yml")
     gmp_pin = gmp.empty? ? pin.call("gmp-#{GMP}.tar.xz") : { "sha256" => Digest::SHA256.hexdigest("pretend gmp-#{GMP}.tar.xz"), **gmp }
     File.write(sources, {
+      "libxcrypt" => { "version" => LIBXCRYPT, **pin.call("libxcrypt-#{LIBXCRYPT}.tar.xz") },
       "gmp" => { "version" => GMP, **gmp_pin },
-      "libxcrypt" => { "version" => "1.2.3", **pin.call("libxcrypt-1.2.3.tar.xz") },
     }.to_yaml)
-    LicenseAudit::SourceBundle.new(platform: "x86_64-linux", map:, sources:, downloads:, opt_in: true, origin: ORIGIN)
+    LicenseAudit::SourceBundle.new(platform: "x86_64-linux", sources:, downloads:, opt_in: true, origin: ORIGIN)
   end
 
   # The app carries the source of each component whose license asks for
@@ -1543,15 +1531,15 @@ class LicenseAuditTest < Minitest::Test
     owners = report.owners.transform_values(&:id)
 
     assert_empty report.violations.map(&:to_s)
-    assert_equal "gmp-source", owners.fetch("notices/sources/gmp/gmp-#{GMP}.tar.xz")
-    assert_equal "gmp-source", owners.fetch("notices/sources/gmp/BUILD.txt")
+    assert_equal "libxcrypt-source", owners.fetch("notices/sources/libxcrypt/libxcrypt-#{LIBXCRYPT}.tar.xz")
+    assert_equal "libxcrypt-source", owners.fetch("notices/sources/libxcrypt/BUILD.txt")
     sbom = LicenseAudit::Spdx.new(report, origin: ORIGIN, created: Time.utc(2026, 11, 4)).to_h
-    assert_includes sbom.fetch("files").map { |file| file.fetch("fileName") }, "./notices/sources/gmp/gmp-#{GMP}.tar.xz"
+    assert_includes sbom.fetch("files").map { |file| file.fetch("fileName") }, "./notices/sources/libxcrypt/libxcrypt-#{LIBXCRYPT}.tar.xz"
     text = LicenseAudit::Notices.new(report, origin: ORIGIN, map: run.map, version: run.ruby_version, legal: LEGAL).text
     lgpl = text[/^LIBRARIES UNDER THE GNU LESSER.*?(?=^LICENSE TEXTS)/m].to_s
-    assert_includes lgpl, "in this ruby, in\n\n  notices/sources/gmp/\n"
+    assert_includes lgpl, "in this ruby, in\n\n  notices/sources/libxcrypt/\n"
     assert_includes lgpl, "\n  #{ORIGIN.repository}/releases/download/TAG/ruby-#{run.ruby_version}.x86_64_linux_optin.sources.tar.gz\n"
-    refute_includes lgpl, "  notices/sources/gmp/BUILD.txt"
+    refute_includes lgpl, "  notices/sources/libxcrypt/BUILD.txt"
   end
 
   DESCRIPTION = "ruby 4.1.0preview1 (2026-10-11 master 2d08b5f42f)\n"
@@ -1627,12 +1615,13 @@ class LicenseAuditTest < Minitest::Test
       bundle.copy_into(runtime)
       assert_equal Dir.glob("**/*", base: top).sort - ["README.txt"], Dir.glob("**/*", base: File.join(runtime, "notices/sources")).sort
 
-      assert_equal "pretend gmp-#{GMP}.tar.xz", File.read(File.join(top, "gmp/gmp-#{GMP}.tar.xz"))
-      assert_path_exists File.join(top, "gmp/COPYING.LESSERv3")
+      assert_equal "pretend libxcrypt-#{LIBXCRYPT}.tar.xz", File.read(File.join(top, "libxcrypt/libxcrypt-#{LIBXCRYPT}.tar.xz"))
+      assert_includes File.read(File.join(top, "libxcrypt/BUILD.txt")), "--enable-shared --disable-static --disable-obsolete-api"
+      assert_path_exists File.join(top, "libxcrypt/COPYING.LIB")
       readme = File.read(File.join(top, "README.txt"))
-      assert_includes readme, "  gmp/"
+      assert_includes readme, "  libxcrypt/"
       assert_includes readme, "Built at: #{ORIGIN.url}"
-      assert_includes File.read(File.join(top, "gmp/BUILD.txt")), "in the build at\n#{ORIGIN.url},"
+      assert_includes File.read(File.join(top, "libxcrypt/BUILD.txt")), "in the build at\n#{ORIGIN.url},"
       assert_equal "pretend gmp-#{GMP}.tar.xz", File.read(File.join(top, "gmp/gmp-#{GMP}.tar.xz"))
       gmp = File.read(File.join(top, "gmp/BUILD.txt"))
       assert_includes gmp, "lib/libgmp.so.10 in Outfit's x86_64-linux opt-in ruby is GMP #{GMP}"

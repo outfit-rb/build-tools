@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
-require_relative "support/crypt_map"
 require_relative "../tasks/ruby_builder"
 require_relative "../tasks/ruby_archive"
 
@@ -9,8 +8,6 @@ require_relative "../tasks/ruby_archive"
 # unpack again instead of compiling Ruby: which inputs the key reads, and
 # what a kept Ruby gives back, with no compiler.
 class RubyBuilderBuiltRubyTest < Minitest::Test
-  include CryptMap
-
   SOURCES = {
     "ruby" => { "version" => "4.0.0", "sha256" => "a" * 64 },
     "musl-ruby" => { "openssl" => { "version" => "1.1.1" } },
@@ -55,6 +52,7 @@ class RubyBuilderBuiltRubyTest < Minitest::Test
       File.join(archive.prefix, "bin", "ruby") => "ruby",
       File.join(archive.deps, "lib", "pkgconfig", "openssl.pc") => "prefix=#{archive.deps}\nlibdir=#{archive.deps}/lib\n",
       File.join(archive.deps, "lib", "libffi.la") => "libdir='#{archive.deps}/lib'\n",
+      File.join(archive.xcrypt, "lib", "libcrypt.so.2") => "crypt",
       File.join(archive.gmp.prefix, "lib", "libgmp.so.10") => "gmp",
       File.join(archive.build_dir, "sources", "ruby", "gems", "bundled_gems") => "minitest 5.0\n",
       File.join(archive.build_dir, "sources", "ruby", "main.o") => "main",
@@ -81,7 +79,6 @@ class RubyBuilderBuiltRubyTest < Minitest::Test
     refute_equal(key, builder(moved(%w[musl version], "1.0.1")).ruby_key.digest)
     opt_in = builder(opt_in: true).ruby_key.digest
     refute_equal(key, opt_in)
-    refute_equal(opt_in, builder(moved(%w[musl version], "1.0.1"), opt_in: true).ruby_key.digest)
     refute_equal(opt_in, builder(moved(%w[libxcrypt version], "1.2.4"), opt_in: true).ruby_key.digest)
     refute_equal(opt_in, builder(moved(%w[gmp version], "1.0.1"), opt_in: true).ruby_key.digest)
     arm = builder(name: "aarch64-linux", opt_in: true).ruby_key.digest
@@ -94,13 +91,7 @@ class RubyBuilderBuiltRubyTest < Minitest::Test
     assert_equal(key, builder(moved(%w[llvm-mingw version], "20261201")).ruby_key.digest)
     assert_equal(key, builder(moved(%w[libxcrypt version], "1.2.4")).ruby_key.digest)
     assert_equal(key, builder(moved(%w[gmp version], "1.0.1")).ruby_key.digest)
-  end
-
-  # A caller's map may list musl's functions for no ruby.
-  def test_the_key_leaves_out_musl_where_the_map_lists_none_of_its_code
-    with_map(libxcrypt: true, musl: false) do
-      assert_equal(builder(opt_in: true).ruby_key.digest, builder(moved(%w[musl version], "1.0.1"), opt_in: true).ruby_key.digest)
-    end
+    assert_equal(builder(opt_in: true).ruby_key.digest, builder(moved(%w[musl version], "1.0.1"), opt_in: true).ruby_key.digest)
   end
 
   def test_the_key_reads_the_build_of_ruby_and_not_the_license_records
@@ -170,7 +161,7 @@ class RubyBuilderBuiltRubyTest < Minitest::Test
     assert_path_exists(archive.prefix)
   end
 
-  # An opt-in ruby's Ruby, which keeps GMP beside it.
+  # An opt-in ruby's Ruby, which keeps libxcrypt beside it.
   def test_a_kept_ruby_unpacks_into_another_folder_with_its_libraries_found_there
     builder = self.builder(opt_in: true)
     store = RubyBuilder::BuiltRuby.new(builder, folder: @store)
@@ -185,6 +176,7 @@ class RubyBuilderBuiltRubyTest < Minitest::Test
       File.read(File.join(elsewhere.deps, "lib", "pkgconfig", "openssl.pc")))
     assert_equal("libdir='#{elsewhere.deps}/lib'\n", File.read(File.join(elsewhere.deps, "lib", "libffi.la")))
     assert_equal(%w[minitest], elsewhere.bundled_gems)
+    assert_path_exists(File.join(elsewhere.xcrypt, "lib", "libcrypt.so.2"))
     assert_path_exists(File.join(elsewhere.gmp.prefix, "lib", "libgmp.so.10"))
     refute_path_exists(File.join(elsewhere.build_dir, "stale"))
   end

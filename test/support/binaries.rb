@@ -32,8 +32,7 @@ module Binaries
   CATALOG = [
     { format: "elf", needed: %w[libc.so.6] },
     { format: "elf", needed: [] },
-    { format: "elf", needed: %w[libgmp.so.10 libm.so.6 libc.so.6 ld-linux-x86-64.so.2] },
-    { format: "elf", needed: %w[libgmp.so.10 libc.so.6] },
+    { format: "elf", needed: %w[libcrypt.so.2 libm.so.6 libc.so.6 ld-linux-x86-64.so.2] },
     { format: "elf", needed: %w[libcrypt.so.2 libc.so.6] },
     { format: "elf", needed: %w[libc.so.6 libcrypt.so.2] },
     { format: "elf", needed: %w[libreadline.so.8 libc.so.6] },

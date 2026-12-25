@@ -21,10 +21,6 @@ module LicenseAuditTree
   # Linux rubies take, compiles in.
   RUST = LicenseEvidence.of("rust-std-macos-linux")
 
-  # What musl's hash functions and GMP leave in the files that hold them.
-  MUSL = LicenseEvidence.of("musl-crypt")
-  GMP_EVIDENCE = LicenseEvidence.of("gmp")
-
   # The revision the license audit looks for in a Ruby Outfit built.
   REVISION = RubySourcePin.revision
   OPENSSL = YAML.safe_load_file(File.expand_path("../../inputs/sources.yml", __dir__)).dig("musl-ruby", "openssl", "version")
@@ -36,9 +32,9 @@ module LicenseAuditTree
 
   def setup
     @tree = Dir.mktmpdir("license-audit")
-    write("lib/libruby.so.4.1.0", Binaries.elf(needed: %w[libgmp.so.10 libm.so.6 libc.so.6 ld-linux-x86-64.so.2],
-      payload: "ruby 4.1.0preview1 (revision #{REVISION}) #{RUST} #{MUSL} GCC: (Ubuntu 13.3.0)"))
-    write("lib/libgmp.so.10", Binaries.elf(needed: %w[libc.so.6], payload: "#{GMP_EVIDENCE}GNU MP: Cannot allocate memory"))
+    write("lib/libruby.so.4.1.0", Binaries.elf(needed: %w[libcrypt.so.2 libm.so.6 libc.so.6 ld-linux-x86-64.so.2],
+      payload: "ruby 4.1.0preview1 (revision #{REVISION}) #{RUST} GCC: (Ubuntu 13.3.0)"))
+    write("lib/libcrypt.so.2", Binaries.elf(needed: %w[libc.so.6], payload: "XCRYPT_4.4\0yescrypt-ROMhash"))
     write("#{ARCH}/openssl.so", Binaries.elf(needed: %w[libc.so.6], payload: "OpenSSL #{OPENSSL} /etc/pki/tls/certs/ca-bundle.crt"))
     write("lib/ruby/4.1.0+5/set.rb", "class Set; end\n")
     write("libexec/cert.pem", CaBundles.pinned)

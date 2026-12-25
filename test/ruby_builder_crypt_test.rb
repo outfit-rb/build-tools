@@ -3,14 +3,14 @@
 require_relative "test_helper"
 require "open3"
 require "rbconfig"
-require_relative "support/crypt_map"
+require_relative "support/without_crypt"
 require_relative "../tasks/ruby_builder"
 
-# How a glibc Linux ruby's build compiles musl's hash functions for
+# How a default glibc Linux ruby's build compiles musl's hash functions for
 # String#crypt (RubyBuilder::Crypt), and what each glibc ruby's build
 # holds the method to, with no compiler.
 class RubyBuilderCryptTest < Minitest::Test
-  include CryptMap
+  include WithoutCrypt
 
   Crypt = RubyBuilder::Crypt
   CASES = Crypt::CASES
@@ -131,11 +131,12 @@ class RubyBuilderCryptTest < Minitest::Test
     build { |_crypt, _dir, commands| refute_empty commands.fetched.fetch("mirrors") }
   end
 
-  # Every other platform's C library decides what its String#crypt does.
-  def test_only_the_glibc_linux_rubies_hold_the_functions
+  # The opt-in rubies hold libxcrypt, and every other platform's C library
+  # decides what its String#crypt does.
+  def test_only_a_default_glibc_linux_ruby_holds_the_functions
     held = [*Outfit::Platform.names, "ios", "android"].product([false, true]).select { |platform, opt_in| Crypt.held?(platform, opt_in:) }
 
-    assert_equal [["aarch64-linux", false], ["aarch64-linux", true], ["x86_64-linux", false], ["x86_64-linux", true]], held.sort_by(&:to_s)
+    assert_equal [["aarch64-linux", false], ["x86_64-linux", false]], held.sort_by(&:first)
   end
 
   # A caller whose license map lists no entry for them builds its rubies
@@ -205,7 +206,7 @@ class RubyBuilderCryptTest < Minitest::Test
   end
 
   # The build of each glibc ruby ends with the check, but for a default
-  # ruby whose map lists no code for the method.
+  # ruby whose map lists no code for the method, whose build is as before.
   def test_each_glibc_ruby_that_has_the_method_is_checked
     checked = lambda do |opt_in|
       recipe = RubyBuilder::Linux.new(builder: Commands.new(printed:, opt_in:), build_dir: "work")
@@ -216,7 +217,7 @@ class RubyBuilderCryptTest < Minitest::Test
 
     assert_includes checked.call(false), "String#crypt, SHA-512"
     assert_includes checked.call(true), "String#crypt, SHA-512"
-    with_map(libxcrypt: false, musl: false) do
+    without_crypt do
       assert_empty checked.call(false)
       assert_includes checked.call(true), "String#crypt, SHA-512"
     end

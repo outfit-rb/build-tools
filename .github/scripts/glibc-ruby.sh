@@ -43,10 +43,9 @@
 # opt-in ruby) is AlmaLinux 8 with a newer GCC from its gcc-toolset, and
 # manylinux_2_39 (manylinux) AlmaLinux 10 with its own GCC; each has
 # binutils, make, Perl, xz, and patchelf, which is everything the builder
-# runs but some Perl modules AlmaLinux ships apart: on AlmaLinux 8,
-# IPC::Cmd and Time::Piece, which OpenSSL's Configure loads (and open,
-# which libxcrypt's configure loads, in the pins of a caller whose
-# license map lists libxcrypt), and on AlmaLinux 10 those
+# runs but some Perl modules AlmaLinux ships apart: on AlmaLinux 8, open
+# (perl-open), which libxcrypt's configure loads, and IPC::Cmd and
+# Time::Piece, which OpenSSL's Configure loads, and on AlmaLinux 10 those
 # OpenSSL's Configure and make load; those packages and the ones they
 # need that the image lacks are pinned beside the images (almalinux-perl
 # and almalinux-10-perl). manylinux2014, whose

@@ -203,13 +203,20 @@ class RubyBuilderTest < Minitest::Test
     end
   end
 
+  def test_libxcrypt_is_pinned_by_sha256
+    pin = builder("x86_64-linux").sources.fetch("libxcrypt")
+
+    assert_match(/\A\h{64}\z/, pin.fetch("sha256"))
+    assert_match(%r{\Ahttps://}, pin.fetch("url"))
+  end
+
   # libxcrypt 4.5.2 turns its warnings into errors, and GCC 15's C23
   # default with glibc 2.43's const-preserving strchr warns in
   # crypt-sm3-yescrypt.c and crypt-gost-yescrypt.c, so the build keeps
   # warnings as warnings, with rv-ruby's options otherwise.
   def test_libxcrypt_builds_with_rv_rubys_options_and_warnings_left_as_warnings
     Dir.mktmpdir do |dir|
-      commands = Pinned.new({ "libxcrypt" => { "url" => "https://example.invalid/libxcrypt.tar.xz", "sha256" => "0" * 64 } })
+      commands = Pinned.new(builder("x86_64-linux").sources)
       RubyBuilder::Linux.build_libxcrypt(commands, dir)
 
       configure = commands.ran.find { |command| command.first == "./configure" }
@@ -373,7 +380,7 @@ class RubyBuilderTest < Minitest::Test
       map = YAML.safe_load_file(LicenseAudit::MAP)
       map.fetch("components").find { |entry| entry.fetch("id") == "ruby" }["legal"] = [{ "paths" => ["lib/rdoc/icons"], "license" => "CC-BY-2.5" }]
       File.write(map_path = File.join(directory, "licenses.yml"), YAML.dump(map))
-      tree = LinuxStage.write(File.join(directory, "ruby-x86_64_linux"))
+      tree = LinuxStage.write(File.join(directory, "ruby-x86_64_linux"), libxcrypt: false)
       FileUtils.mkdir_p(File.join(tree, "lib/ruby/4.0.0/new"))
       File.write(File.join(tree, "lib/ruby/4.0.0/new/icon.png"), "an icon")
       builder = RubyBuilder.new(platform: Outfit::Platform.find("x86_64-linux"), sources:, downloads:)
@@ -469,7 +476,7 @@ class RubyBuilderTest < Minitest::Test
   def test_license_writes_the_notices_and_sbom_of_a_runtime_that_meets_the_policy
     Dir.mktmpdir do |stage|
       report = nil
-      out, = Dir.mktmpdir { |folder| capture_io { report = LinuxStage.builder("x86_64-linux", folder).license(LinuxStage.write(stage), readers: TestReaders.all) } }
+      out, = Dir.mktmpdir { |folder| capture_io { report = LinuxStage.builder("x86_64-linux", folder).license(LinuxStage.write(stage, libxcrypt: false), readers: TestReaders.all) } }
 
       assert_equal "x86_64-linux: 6 files in 7 components meet the license policy\n", out
       assert_empty report.violations
@@ -490,7 +497,7 @@ class RubyBuilderTest < Minitest::Test
   # doesn't, and its SBOM gives libruby each.
   def test_a_default_glibc_rubys_notices_and_sbom_have_musls_crypt_and_each_of_its_licenses
     Dir.mktmpdir do |stage|
-      Dir.mktmpdir { |folder| capture_io { LinuxStage.builder("x86_64-linux", folder).license(LinuxStage.write(stage), readers: TestReaders.all) } }
+      Dir.mktmpdir { |folder| capture_io { LinuxStage.builder("x86_64-linux", folder).license(LinuxStage.write(stage, libxcrypt: false), readers: TestReaders.all) } }
 
       notices = File.read(File.join(stage, "notices/NOTICES.txt"), encoding: "UTF-8")
       version = YAML.safe_load_file(File.expand_path("../inputs/sources.yml", __dir__)).dig("musl", "version")
@@ -512,7 +519,7 @@ class RubyBuilderTest < Minitest::Test
     Dir.mktmpdir do |directory|
       sources, downloads = RubySourceTarball.write(directory, { "LEGAL" => legal })
       builder = RubyBuilder.new(platform: Outfit::Platform.find("x86_64-linux"), sources:, downloads:, work: File.join(directory, "work"))
-      stage = LinuxStage.write(File.join(directory, "stage"))
+      stage = LinuxStage.write(File.join(directory, "stage"), libxcrypt: false)
 
       out, = capture_io { builder.license(stage, readers: TestReaders.all) }
 
@@ -536,25 +543,24 @@ class RubyBuilderTest < Minitest::Test
       opt_in = nil
       Dir.mktmpdir do |folder|
         opt_in = LinuxStage.builder("x86_64-linux", folder, opt_in: true)
-        LinuxStage.write(stage)
-        File.binwrite(File.join(stage, "lib", "libgmp.so.10"), Binaries.elf(needed: %w[libc.so.6], payload: LicenseEvidence.of("gmp")))
-        capture_io { opt_in.license(stage, readers: TestReaders.all) }
+        capture_io { opt_in.license(LinuxStage.write(stage), readers: TestReaders.all) }
       end
 
       notices = File.read(File.join(stage, "notices/NOTICES.txt"))
-      musl = YAML.safe_load_file(File.expand_path("../inputs/sources.yml", __dir__)).dig("musl", "version")
-      assert_includes notices, "musl's crypt, which backs String#crypt\n  Version: #{musl}\n"
+      libxcrypt = YAML.safe_load_file(File.expand_path("../inputs/sources.yml", __dir__)).dig("libxcrypt", "version")
+      assert_includes notices, "libxcrypt, which backs String#crypt\n  Version: #{libxcrypt}\n  License: LGPL-2.1-or-later"
       assert_includes notices, "/releases/download/TAG/ruby-#{opt_in.ruby_version}.x86_64_linux_optin.sources.tar.gz"
-      assert_includes notices, "=== gmp/COPYING.LESSERv3"
+      assert_includes notices, "=== libxcrypt/COPYING.LIB"
       refute_includes notices, ".x86_64_linux.sources.tar.gz"
       assert_equal "ruby-x86_64_linux_optin", JSON.parse(File.read(File.join(stage, "notices/sbom.spdx.json"))).fetch("name")
     end
   end
 
-  # No entry of this repository's map owns libxcrypt.
-  def test_license_refuses_libxcrypt_in_a_glibc_linux_ruby
+  # libxcrypt is LGPL-2.1-or-later, which licensing.md allows only in
+  # the opt-in ruby, so no entry of the default ruby's owns it.
+  def test_license_refuses_libxcrypt_in_a_glibc_linux_default_ruby
     Dir.mktmpdir do |stage|
-      error = Dir.mktmpdir { |folder| assert_raises(LicenseAudit::Failure) { capture_io { LinuxStage.builder("x86_64-linux", folder).license(LinuxStage.write(stage, libxcrypt: true), readers: TestReaders.all) } } }
+      error = Dir.mktmpdir { |folder| assert_raises(LicenseAudit::Failure) { capture_io { LinuxStage.builder("x86_64-linux", folder).license(LinuxStage.write(stage), readers: TestReaders.all) } } }
       assert_includes error.message, "unaccounted: lib/libcrypt.so.2"
     end
   end
@@ -563,7 +569,7 @@ class RubyBuilderTest < Minitest::Test
   # the tarball its Ruby pin names, whichever Ruby that is.
   def test_license_gives_the_notices_the_legal_of_the_ruby_source_its_pin_names
     Dir.mktmpdir do |stage|
-      Dir.mktmpdir { |folder| capture_io { LinuxStage.builder("x86_64-linux", folder).license(LinuxStage.write(stage), readers: TestReaders.all) } }
+      Dir.mktmpdir { |folder| capture_io { LinuxStage.builder("x86_64-linux", folder).license(LinuxStage.write(stage, libxcrypt: false), readers: TestReaders.all) } }
 
       assert_includes File.read(File.join(stage, "notices/NOTICES.txt"), encoding: "UTF-8"), "=== ruby/LEGAL\n\n#{RubySourceTarball::LEGAL.strip}\n"
     end
