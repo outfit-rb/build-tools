@@ -7,7 +7,7 @@ require_relative "download_cache"
 require_relative "release_name"
 require_relative "../lib/outfit/archive"
 require_relative "../lib/outfit/platform"
-require_relative "ruby_spec/failing"
+require_relative "ruby_spec/exceptions"
 
 # Checks a ruby with all of ruby/spec, every directory, optional
 # included: ruby/spec is the specification of how a Ruby behaves, and a
@@ -23,8 +23,8 @@ require_relative "ruby_spec/failing"
 # ruby runs it; optional's C API specs compile against the ruby's own
 # headers with the computer's compiler.
 #
-# Every example that fails has to be in the platform's list, with its
-# reason (Failing), or the check fails. A listed example that didn't fail
+# Every example that fails has to be listed for the platform, with its
+# reason (Exceptions), or the check fails. A listed example that didn't fail
 # is only a warning: Ruby's tarball brings its specs, so a new Ruby can
 # fix, rename, or remove an example, which is no fault of the ruby's and
 # mustn't hold its release until a person edits a list. The check records
@@ -49,9 +49,9 @@ module RubySpec
   # skips itself (skips.mspec).
   SKIPS_REPORTED = File.join(__dir__, "ruby_spec", "skips.mspec")
 
-  # The examples each platform's ruby may fail, or a phone's skip, each
-  # with its reason (Failing::Entry), by platform.
-  FAILING = Failing::LISTS.keys.to_h { |platform| [platform, Failing.on(platform)] }.freeze
+  # The examples each platform's rubies may fail or skip, each with its
+  # reason (Exceptions::Entry), by platform.
+  LISTED = Exceptions::NAMES.keys.to_h { |platform| [platform, Exceptions.examples(platform)] }.freeze
 
   # What MSpec found in one directory: its counts, the examples that
   # failed or raised, and those that skipped themselves (which only a
@@ -119,8 +119,8 @@ module RubySpec
   # the platform's list, a line for each example, with why each skipped one
   # skipped itself, from +messages+.
   def self.outdated(platform, judged, messages)
-    skips = judged.unlisted.map { |example| "skipped on #{platform}, with no reason in #{Failing::PATH}: #{example} (#{messages.fetch(example)[SKIP, :why]})" }
-    skips + judged.passing.map { |example| "listed in #{Failing::PATH} for #{platform}, and passed, or ruby/spec no longer has it: #{example}" }
+    skips = judged.unlisted.map { |example| "skipped on #{platform}, with no reason in #{Exceptions::PATH}: #{example} (#{messages.fetch(example)[SKIP, :why]})" }
+    skips + judged.passing.map { |example| "listed in #{Exceptions::PATH} for #{platform}, and passed, or ruby/spec no longer has it: #{example}" }
   end
 
   # Says on +out+ what +results+, the runs on +platform+'s ruby, found,
@@ -145,7 +145,7 @@ module RubySpec
       File.write(record, outdated.map { |line| "#{line}\n" }.join, mode: "a")
     end
     judged.unexplained.each do |example|
-      out.puts "::error::failed on #{platform}#{with}, with no reason in #{Failing::PATH}: #{example}"
+      out.puts "::error::failed on #{platform}#{with}, with no reason in #{Exceptions::PATH}: #{example}"
       out.puts indented(messages.fetch(example))
     end
     judged.unexplained.empty? ? 0 : 1
@@ -197,7 +197,7 @@ module RubySpec
     end
 
     passes(platform, root).map do |flags|
-      report(platform, desktop.call(platform, root:, work:, opt_in:, flags:), FAILING.fetch(platform, {}), record:, flags:, out:)
+      report(platform, desktop.call(platform, root:, work:, opt_in:, flags:), LISTED.fetch(platform, {}), record:, flags:, out:)
     end.max
   end
 

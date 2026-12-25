@@ -75,7 +75,7 @@ class RubySpecTest < Minitest::Test
   end
 
   # The entry of an example that +varies+ or fails in every run.
-  def self.entry(reason, varies: false) = RubySpec::Failing::Entry.new(reason:, varies:)
+  def self.entry(reason, varies: false) = RubySpec::Exceptions::Entry.new(reason:, varies:)
 
   LISTED = { "core: File.lchmod changes the mode" => entry("musl has no lchmod"), "core: Dir.home works" => entry("no home") }.freeze
 
@@ -106,8 +106,8 @@ class RubySpecTest < Minitest::Test
     assert_equal <<~TEXT, out.string
       ruby/spec on the x86_64-linux ruby:
         core: 2159 files, 23933 examples, 2 failures, 1 errors
-      ::warning::listed in tasks/ruby_spec/failing for x86_64-linux, and passed, or ruby/spec no longer has it: core: Dir.home works
-      ::error::failed on x86_64-linux, with no reason in tasks/ruby_spec/failing: core: Process.kill signals the process group if the PID is zero
+      ::warning::listed in tasks/ruby_spec/exceptions.yml for x86_64-linux, and passed, or ruby/spec no longer has it: core: Dir.home works
+      ::error::failed on x86_64-linux, with no reason in tasks/ruby_spec/exceptions.yml: core: Process.kill signals the process group if the PID is zero
           Process.kill signals the process group if the PID is zero FAILED
           Expected exit status is 0 but actual is 1
           /spec/core/process/kill_spec.rb:68
@@ -127,7 +127,7 @@ class RubySpecTest < Minitest::Test
     out = StringIO.new
 
     record = File.join(@folder, "lists", "ios.txt")
-    found = "listed in tasks/ruby_spec/failing for ios, and passed, or ruby/spec no longer has it: core: Dir.home works\n"
+    found = "listed in tasks/ruby_spec/exceptions.yml for ios, and passed, or ruby/spec no longer has it: core: Dir.home works\n"
 
     2.times { assert_equal 0, RubySpec.report("ios", [nothing_failed], { "core: Dir.home works" => entry("no home") }, record:, out:) }
 
@@ -142,7 +142,7 @@ class RubySpecTest < Minitest::Test
 
     assert_equal 1, RubySpec.report("x64-mingw-ucrt", [result], {}, record: File.join(@folder, "none"), out:)
     assert_includes out.string, <<~TEXT
-      ::error::failed on x64-mingw-ucrt, with no reason in tasks/ruby_spec/failing: optional: MSpec's run
+      ::error::failed on x64-mingw-ucrt, with no reason in tasks/ruby_spec/exceptions.yml: optional: MSpec's run
           MSpec wrote no results for optional
     TEXT
   end
@@ -183,7 +183,7 @@ class RubySpecTest < Minitest::Test
 
     assert_equal 0, status
     assert_includes out.string, "  core: 13 files, 34 examples, 0 failures, 1 errors, 2 skipped\n"
-    assert_equal "skipped on ios, with no reason in tasks/ruby_spec/failing: core: The -n command line option runs the code " \
+    assert_equal "skipped on ios, with no reason in tasks/ruby_spec/exceptions.yml: core: The -n command line option runs the code " \
       "(iOS lets no app start a program: ruby -n)\n", File.read(record)
   end
 
@@ -259,7 +259,7 @@ class RubySpecTest < Minitest::Test
     assert_equal [["x64-mingw-ucrt", []], ["x64-mingw-ucrt", %w[--yjit --yjit-call-threshold=1]]], launched
     assert_includes out.string, "ruby/spec on the x64-mingw-ucrt ruby:\n"
     assert_includes out.string, "ruby/spec on the x64-mingw-ucrt ruby with --yjit --yjit-call-threshold=1:\n"
-    assert_includes out.string, "::error::failed on x64-mingw-ucrt with --yjit --yjit-call-threshold=1, with no reason in tasks/ruby_spec/failing: core: File.lchmod changes the mode\n"
+    assert_includes out.string, "::error::failed on x64-mingw-ucrt with --yjit --yjit-call-threshold=1, with no reason in tasks/ruby_spec/exceptions.yml: core: File.lchmod changes the mode\n"
     refute_includes out.string, "::error::failed on x64-mingw-ucrt, with"
   end
 
@@ -362,7 +362,7 @@ class RubySpecTest < Minitest::Test
   # Each platform's list names only directories that run, and gives each
   # failure a reason.
   def test_every_listed_failure_has_a_reason
-    RubySpec::FAILING.each do |platform, failing|
+    RubySpec::LISTED.each do |platform, failing|
       assert_includes [*Outfit::Platform.names, *RubySpec::Phone::PLATFORMS], platform
       failing.each do |example, entry|
         assert_includes RubySpec::DIRECTORIES, example[/\A\w+(?=: )/], example

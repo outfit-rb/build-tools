@@ -9,7 +9,7 @@ module RubySpec
   # directory in a launch of its own, as a desktop's bin/ruby runs each
   # in a process of its own, with the same arguments and the same YAML
   # results, which the device hands back for Result.parse; so the phones'
-  # failures are judged by their lists in RubySpec::FAILING, as every other
+  # failures are judged by their lists in RubySpec::LISTED, as every other
   # platform's are.
   #
   # A device puts the app's files where the app reads them, and answers:
@@ -210,7 +210,7 @@ module RubySpec
     # platform's ruby may fail or skip (RubySpec.report, which names the
     # device, and adds what is out of date in the list to +record+), and
     # returns the exit status. The device is closed however the run ends.
-    def self.check(platform, device:, root:, work:, record:, downloads: DownloadCache.new, opt_in: false, listed: FAILING.fetch(platform), out: $stdout)
+    def self.check(platform, device:, root:, work:, record:, downloads: DownloadCache.new, opt_in: false, listed: LISTED.fetch(platform), out: $stdout)
       sources = YAML.safe_load_file(File.join(root, "inputs", "sources.yml"))
       FileUtils.rm_rf(work)
       ruby = RubySpec.unpack(platform, sources, root:, work:, opt_in:)

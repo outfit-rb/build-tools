@@ -310,7 +310,7 @@ class RubySpecPhoneTest < Minitest::Test
     status, text = check("ios", device)
 
     assert_equal 1, status
-    assert_includes text, "::error::failed on ios, with no reason in tasks/ruby_spec/failing: library: MSpec's run\n" \
+    assert_includes text, "::error::failed on ios, with no reason in tasks/ruby_spec/exceptions.yml: library: MSpec's run\n" \
       "    MSpec wrote no results for library; the app ended without an exit status, or didn't finish within 1800 seconds, " \
       "and its output ended:\n    starting: Open3.popen3 reads\n"
     assert_includes text, "    rb_thread_call_without_gvl\n"

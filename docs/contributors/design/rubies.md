@@ -182,7 +182,7 @@ outfit-rb/builds releases nothing until every ruby builds and passes ruby/spec, 
 
 ### Traps
 
-- **This code reads lists that an older build-tools wrote.** A change to a list's form (`RubySpec::Failing`) has to leave `ReleaseDocs::Examples` reading the form of each release the docs can still show.
+- **This code reads lists that an older build-tools wrote.** A change to a list's form (`RubySpec::Exceptions`) has to leave `ReleaseDocs::Examples` reading the form of each release the docs can still show.
 - **A region's name is taken as written.** A region whose name is no list's says that the lists have no example for its platform.
 - **The docs need a URL with a tag of each repository.** A repository that the docs link only through `latest` has no tag to compare, and each run downloads its archives again, to find nothing to change.
 - **A change by hand that brings back an older version stays until the next release.** The run compares tags, not every place, so a page edited back to an older ruby's output, beside URLs of the newest tag, is left as it is.
@@ -196,22 +196,24 @@ outfit-rb/builds releases nothing until every ruby builds and passes ruby/spec, 
 
 ## The lists of examples a ruby may fail
 
-`tasks/ruby_spec/failing/` has a list for each platform whose ruby may fail or skip examples of ruby/spec, read by `RubySpec::Failing`. The check fails when an example fails that the platform's list lacks. An example that a ruby skips and its list lacks, and a listed example that passed, get a warning.
+`tasks/ruby_spec/exceptions.yml` lists, for each platform, the examples of ruby/spec that its rubies may fail or skip, and `RubySpec::Exceptions` reads it. The check fails when an example fails that isn't listed for the platform. An example that a ruby skips and that isn't listed, and a listed example that passed, get a warning.
 
+- **One file for every platform, and only humans may edit it.** Each exception is something of Ruby's that a ruby doesn't do, which its users have to know, so the maintainer decides each one, and one file shows all of them. An agent that meets something the file doesn't list reports it to the maintainer, and never adds it.
+- **A reason is written once, over the exceptions that rest on it, for whichever platforms each names.** A file or a section for each platform repeated a reason that all of them share, such as an example that ruby/spec's own code skips, and a person who corrected one copy could miss the others.
 - **MSpec's results name each example that skips itself.** MSpec counts a skipped example as neither passed nor failed, and its YAML leaves the example out, so a skip would be known only to who reads ruby/spec. Every check loads `tasks/ruby_spec/skips.mspec`, which gives the results an exception for each skip, `RubySpec::Result` tells it from a failure by its class, and the list needs a reason for it. The report counts skips apart from errors.
 - **The desktop checks take `GEM_HOME` out of MSpec's environment.** The Alpine image that checks the musl rubies sets it, and ruby/spec then skips the example that looks for the executables of the ruby's default gems.
 - **A desktop's skips for the lack of a terminal are listed as ones that vary.** CI gives a job no terminal, and a person who runs the check at one sees those examples run.
 - **A list that is out of date doesn't fail the check.** Ruby's tarball brings its specs, so a release of Ruby, or a day of its master, can fix, rename, or remove a listed example, or add one that starts a Ruby of its own, which every iPhone skips. The ruby has no fault then, and a failed check would hold its release until a person edited a list, where the callers release a new Ruby with nobody acting.
 - **What is out of date reaches a person as an issue in the caller.** Each build job uploads the entries its check found out of date (`RubySpec.record`), as it uploads the paths of `LEGAL` to map, and `ruby-issues.yml` keeps them in one issue ([A release of each ruby that built](#a-release-of-each-ruby-that-built)). A warning alone would sit in the log of a run that passed. An issue in this repository would need a token of the caller's that writes here.
 - **An example has a reason of its own, under the fact it rests on.** The fact, such as a call the platform refuses, is written once with its evidence, and each example's sentence says what that example does that runs into it. One reason shared by a hundred examples can be true of most and wrong for the rest with nobody noticing.
-- **The lists are YAML, apart from the code.** Something other than the check has to read them too, such as a program that writes docs of what each ruby fails, and it can then read a release's lists without running that release's code.
+- **The file is YAML, apart from the code.** Something other than the check has to read it too, such as a program that writes docs of what each ruby fails, and it can then read a release's file without running that release's code.
 - **MSpec's own tags lost.** MSpec can tag an example as failing in a file beside its spec, with a comment. It then leaves the example out of the run, so a tagged example that would pass goes unnoticed until someone runs the tagged ones apart; a comment can't contain a parenthesis; and the list would be spread over a file for each spec file.
 - **An example is known by its directory and its description,** as MSpec's results name it.
 - **An example that fails on some computers only is listed as one that varies.** The iOS Simulator gives an app the groups of the Mac's user, so an example about groups can pass on one Mac and fail on another. A fact with `varies: true` keeps its examples out of what the check finds out of date, or the issue in the caller would open and close with the computer.
 
 ### Traps
 
-- **YAML keeps the last of two entries for one example without a word.** `test/ruby_spec_failing_test.rb` reads each list for an example listed twice.
+- **YAML keeps the last of two entries for one example without a word, and a platform's list the last of two reasons for one.** `test/ruby_spec_exceptions_test.rb` fails when the file lists an example twice for a platform, and when it holds a key or a platform that nothing reads.
 
 ## ruby/spec on a phone
 
