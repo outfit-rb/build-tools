@@ -175,21 +175,23 @@ class RubyArchive
   # what reads either (CMake, rb-sys) find Ruby's headers and libraries
   # wherever the ruby is unpacked. With --enable-load-relative,
   # rbconfig.rb already finds its prefix from its own folder. It still
-  # records the libxcrypt folder Ruby linked from, which becomes the
-  # prefix's lib/, where the library now is, and that library's headers'
-  # folder, which no installed header needs; the folder of the libraries
-  # linked statically into the extensions, which nothing outside the
-  # build has; and the prefix itself, in configure_args and in the
-  # fallback for an rbconfig.rb loaded from elsewhere, which becomes
-  # /ruby/VERSION. The pkg-config file's prefix becomes its own folder's,
-  # by pkg-config's pcfiledir.
-  # +libraries+ are the prefixes of the libraries Ruby linked (#libraries).
+  # records the folders of the libraries Ruby linked, whose prefixes
+  # +libraries+ gives (#libraries), and of their headers, which no
+  # installed header needs. Both go, with their -L and -I. The libraries
+  # are now in the prefix's lib/, which mkmf puts on the path of each link
+  # itself, in quotes; a -L$(libdir) here would add nothing, and a shell
+  # would split it in a folder with a space in its path. The folder of the
+  # libraries linked statically into the extensions goes too, since nothing
+  # outside the build has it. The prefix itself, in configure_args and in
+  # the fallback for an rbconfig.rb loaded from elsewhere, becomes
+  # /ruby/VERSION, and the pkg-config file's prefix becomes its own
+  # folder's, by pkg-config's pcfiledir.
   def relocate(prefix, libraries)
     Dir.glob(File.join(prefix, "lib", "ruby", "*", "*", "rbconfig.rb")).each do |path|
-      rewrite(path, libraries, libdir: "$(libdir)") { |text| text.gsub(prefix, "/ruby/#{version}") }
+      rewrite(path, libraries) { |text| text.gsub(prefix, "/ruby/#{version}") }
     end
     Dir.glob(File.join(prefix, "lib", "pkgconfig", "*.pc")).each do |path|
-      rewrite(path, libraries, libdir: "${libdir}") { |text| text.sub(/^prefix=#{Regexp.escape(prefix)}$/, "prefix=${pcfiledir}/../..") }
+      rewrite(path, libraries) { |text| text.sub(/^prefix=#{Regexp.escape(prefix)}$/, "prefix=${pcfiledir}/../..") }
     end
   end
 
@@ -214,11 +216,11 @@ class RubyArchive
     prefix
   end
 
-  private def rewrite(path, libraries, libdir:)
+  private def rewrite(path, libraries)
     deps = Regexp.escape(self.deps)
     text = File.read(path).gsub(/ ?'--with-[\w-]+-dir=#{deps}'/, "")
     libraries.each do |library|
-      text = text.gsub("-L#{File.join(library, 'lib')}", "-L#{libdir}").gsub(/-I#{Regexp.escape(File.join(library, 'include'))} ?/, "")
+      text = text.gsub(/-(?:L#{Regexp.escape(File.join(library, 'lib'))}|I#{Regexp.escape(File.join(library, 'include'))}) ?/, "")
     end
     File.write(path, yield(text))
   end

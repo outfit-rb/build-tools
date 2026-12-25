@@ -324,11 +324,14 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
 
   # The build of a Windows ruby compiles and loads a C++ extension, one
   # that imports the DLLs the ruby holds for gems, and one with 64-bit
-  # lengths, against the finished ruby, each in a folder of the build's own.
+  # lengths, against the finished ruby, and one against a copy of it in a
+  # folder with a space in its path, each in a folder of the build's own.
   def test_the_build_checks_its_extensions_against_the_ruby
     Dir.mktmpdir do |dir|
       builder = MakingBuilder.new(platform: "aarch64-mingw-ucrt")
       ruby = File.join(dir, "stage", "bin", "ruby.exe")
+      FileUtils.mkdir_p(File.dirname(ruby))
+      copy = File.join(dir, "spaced-extension ruby", "stage", "bin", "ruby.exe")
 
       RubyBuilder::WindowsRuby.new(builder:, build_dir: dir, readers: Readers.new(RubyBuilder::WindowsRuby::GEM_DLLS)).check_extensions(File.join(dir, "stage"))
 
@@ -337,6 +340,7 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
       assert_path_exists File.join(dir, "len-width-extension", "len_width.c")
       uses = [RubyBuilder::CxxExtension, RubyBuilder::GemDllExtension, RubyBuilder::LenWidthExtension].map { |extension| extension::USE }
       assert_equal uses.map { |use| [ruby, "-I", ".", "-e", use] }, builder.ran.select { |command| command.first == ruby }
+      assert_equal [copy, "-I", ".", "-e", RubyBuilder::SpacedExtension::USE], builder.ran.last
     end
   end
 

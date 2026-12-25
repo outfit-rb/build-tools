@@ -227,8 +227,10 @@ class RubyArchiveTest < Minitest::Test
 
   # Gems compile extensions against the ruby wherever it is unpacked, so
   # what Ruby's install recorded of the build folder in rbconfig.rb and
-  # ruby.pc is rewritten, and the check refuses a Ruby in which any of it
-  # is left.
+  # ruby.pc is removed or rewritten, and the check refuses a Ruby in which
+  # any of it is left. The -L of a library that the Ruby links goes whole:
+  # with the ruby's own lib in its place, a shell splits it where the
+  # ruby's folder has a space in its path.
   def test_rbconfig_and_pkg_config_name_no_folder_of_the_build
     Dir.mktmpdir do |work|
       ruby = archive("x86_64-linux", work)
@@ -252,11 +254,11 @@ class RubyArchiveTest < Minitest::Test
 
       assert_equal <<~RUBY, File.read(rbconfig)
         CONFIG["prefix"] = (TOPDIR || DESTDIR + "/ruby/#{ruby.version}")
-        CONFIG["configure_args"] = " '--prefix=/ruby/#{ruby.version}' '--enable-load-relative' 'CPPFLAGS=' 'LDFLAGS=-L$(libdir) -static-libgcc'"
+        CONFIG["configure_args"] = " '--prefix=/ruby/#{ruby.version}' '--enable-load-relative' 'CPPFLAGS=' 'LDFLAGS=-static-libgcc'"
         CONFIG["CPPFLAGS"] = "$(DEFS) $(cppflags)"
-        CONFIG["LDFLAGS"] = "-L. -L$(libdir) -static-libgcc -fstack-protector-strong"
+        CONFIG["LDFLAGS"] = "-L. -static-libgcc -fstack-protector-strong"
       RUBY
-      assert_equal "prefix=${pcfiledir}/../..\nexec_prefix=${prefix}\nlibdir=${exec_prefix}/lib\nLDFLAGS=-L. -L${libdir} -static-libgcc\n",
+      assert_equal "prefix=${pcfiledir}/../..\nexec_prefix=${prefix}\nlibdir=${exec_prefix}/lib\nLDFLAGS=-L. -static-libgcc\n",
         File.read(pc)
       File.write(File.join(prefix, "include", "config.h"), "#define SOMEWHERE \"#{deps}/include\"\n")
       error = assert_raises(RuntimeError) { ruby.check_relocated(prefix) }

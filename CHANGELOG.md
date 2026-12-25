@@ -27,6 +27,7 @@ a caller relies on.
 
 ### Fixed
 
+- The macOS and glibc Linux opt-in rubies compile a gem's C extension in a folder whose path has a space. Before, `gem install` stopped at the first check of the gem's `extconf.rb`. The build of each desktop ruby fails unless a C extension compiles against the ruby in such a folder and loads there.
 - A move of your pin of Ruby fails when the tarball's SHA-256 isn't the one that Ruby's maintainers list for the release. Before, `pins.yml` pinned the SHA-256 of whatever it downloaded.
 - A ruby in `rubies.yml` whose build or whose ruby/spec check hangs now fails as any other ruby that can't build or pass does: with `report-failures`, your release has every other platform's rubies, and `ruby-issues.yml` files the issue. Before, GitHub canceled the job at its limit, and your run released nothing. The build has 70 minutes and the check 40, or 150 and 70 on Windows.
 

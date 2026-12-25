@@ -16,6 +16,14 @@ class RubyBuilder
       check_embedder(stage)
       check_ca_order(stage)
       check_gmp(stage)
+      check_extension(stage)
+    end
+
+    # Fails unless a gem's C extension compiles against the ruby at
+    # +stage+, and loads, in a folder whose path has a space
+    # (SpacedExtension).
+    def check_extension(stage)
+      SpacedExtension.new(builder: @builder, folder: File.join(@build_dir, "spaced-extension")).check(stage)
     end
 
     # Fails unless the ruby at +stage+ uses GMP where the license map has

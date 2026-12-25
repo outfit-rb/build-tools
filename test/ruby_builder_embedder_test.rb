@@ -144,10 +144,11 @@ class RubyBuilderEmbedderTest < Minitest::Test
     recipe.define_singleton_method(:check_embedder) { |stage| steps << [:check, stage] }
     recipe.define_singleton_method(:check_ca_order) { |stage| steps << [:order, stage] }
     recipe.define_singleton_method(:check_gmp) { |stage| steps << [:gmp, stage] }
+    recipe.define_singleton_method(:check_extension) { |stage| steps << [:extension, stage] }
 
     recipe.build("/work/stage")
 
-    assert_equal [:unpack, :copy, :finish, [:check, "/work/stage"], [:order, "/work/stage"], [:gmp, "/work/stage"]], steps
+    assert_equal [:unpack, :copy, :finish, [:check, "/work/stage"], [:order, "/work/stage"], [:gmp, "/work/stage"], [:extension, "/work/stage"]], steps
   end
 
   # Records each command, and answers llvm-nm and llvm-readelf as the NDK's

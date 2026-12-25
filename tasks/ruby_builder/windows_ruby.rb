@@ -174,13 +174,15 @@ class RubyBuilder
 
     # Fails unless a C++ extension compiled against the ruby at +stage+
     # loads there, as a computer without MSYS2 loads it (CxxExtension),
-    # one that imports GEM_DLLS does too (GemDllExtension), and one compiled
+    # one that imports GEM_DLLS does too (GemDllExtension), one compiled
     # with 64-bit lengths, as published gems are, gets right ones
-    # (LenWidthExtension).
+    # (LenWidthExtension), and one compiles and loads in a folder whose path
+    # has a space (SpacedExtension).
     def check_extensions(stage)
       CxxExtension.new(builder: @builder, runner: @msys2, folder: File.join(@build_dir, "cxx-extension")).check(stage)
       GemDllExtension.new(builder: @builder, runner: @msys2, folder: File.join(@build_dir, "gem-dll-extension"), readers: @readers).check(stage)
       LenWidthExtension.new(builder: @builder, runner: @msys2, folder: File.join(@build_dir, "len-width-extension")).check(stage)
+      SpacedExtension.new(builder: @builder, runner: @msys2, folder: File.join(@build_dir, "spaced-extension")).check(stage)
     end
 
     # The C compiler of the MSYS2 environment that builds each Windows
