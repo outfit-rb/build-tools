@@ -58,7 +58,7 @@ jobs:
   # The version this run would release as, which Cutter's release job
   # checks the run named. No file of this repository states its version.
   version:
-    uses: setdef/Cutter/.github/workflows/version.yml@ceb0bbcc67eabe153fecfc4dfd37b3904cf9ee57 # v0.10.18
+    uses: setdef/Cutter/.github/workflows/version.yml@7800a95b8165a196a0bde4c21ae0d5e76c99b605 # v0.10.21
     permissions:
       contents: read
 
@@ -182,7 +182,7 @@ jobs:
   release:
     needs: [version, check, proof, rubies]
     if: ${{ !cancelled() }}
-    uses: setdef/Cutter/.github/workflows/release.yml@ceb0bbcc67eabe153fecfc4dfd37b3904cf9ee57 # v0.10.18
+    uses: setdef/Cutter/.github/workflows/release.yml@7800a95b8165a196a0bde4c21ae0d5e76c99b605 # v0.10.21
     permissions:
       contents: write
       actions: write
