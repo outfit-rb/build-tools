@@ -155,12 +155,11 @@ class RubyArchive
   # neither libcrypt nor the C library has crypt or crypt_r keep Ruby from
   # linking whatever libcrypt the image has, which a computer running the
   # ruby may lack. String#crypt then raises NotImplementedError, as on
-  # Windows, except in the previews of Ruby 4.1, which compile a crypt(3)
-  # of their own. On Linux too, LIBS gives every extension
-  # libdl: with a shared libruby an extension links only LIBS beside it,
-  # and the static libcrypto that openssl.so links calls dlopen, which
-  # glibc keeps in libdl before 2.34, so without it the extension's
-  # configure finds no OpenSSL.
+  # Windows. On Linux too, LIBS gives every extension libdl: with a
+  # shared libruby an extension links only LIBS beside it, and the static
+  # libcrypto that openssl.so links calls dlopen, which glibc keeps in
+  # libdl before 2.34, so without it the extension's configure finds no
+  # OpenSSL.
   # +libraries+ are the prefixes of the libraries the Ruby links that the
   # build made (#libraries).
   def ruby_build(libraries)
