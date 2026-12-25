@@ -25,15 +25,20 @@ a caller relies on.
 
 - Version 1.0.0: from this release on, each breaking change to what a caller relies on, as the top of this file lists it, raises the major version, and `pins.yml` moves your pin of this repository to each later 1.x release. 1.0.0 breaks nothing that 0.23 had. The `pins.yml` of a 0.x release doesn't move your pin to 1.0.0, and its runs fail until you do: write the commit of `v1.0.0` in each `uses:` line that calls a workflow of this repository, and in each `ref` that gives this repository's commit.
 
+### Fixed
+
+- The macOS and glibc Linux opt-in rubies compile a gem's C extension in a folder whose path has a space. Before, `gem install` stopped at the first check of the gem's `extconf.rb`. The build of each desktop ruby fails unless a C extension compiles against the ruby in such a folder and loads there.
+- A ruby in `rubies.yml` whose build or whose ruby/spec check hangs now fails as any other ruby that can't build or pass does: with `report-failures`, your release has every other platform's rubies, and `ruby-issues.yml` files the issue. Before, GitHub canceled the job at its limit, and your run released nothing. The build has 70 minutes and the check 40, or 150 and 70 on Windows.
+
+## [0.23.5] - 2026-12-25
+
 ### Changed
 
 - `pins.yml` and `ruby-watch.yml` find a release of Ruby as soon as its tarball can be downloaded and Ruby's maintainers have listed it for [ruby-lang.org](https://www.ruby-lang.org/en/downloads/releases/), instead of waiting up to an hour or more for the index on cache.ruby-lang.org. When a release is listed before its tarball can be downloaded, the run says that the release is on its way, leaves your pin of Ruby where it is, and moves your other pins. You don't need to change anything.
 
 ### Fixed
 
-- The macOS and glibc Linux opt-in rubies compile a gem's C extension in a folder whose path has a space. Before, `gem install` stopped at the first check of the gem's `extconf.rb`. The build of each desktop ruby fails unless a C extension compiles against the ruby in such a folder and loads there.
 - A move of your pin of Ruby fails when the tarball's SHA-256 isn't the one that Ruby's maintainers list for the release. Before, `pins.yml` pinned the SHA-256 of whatever it downloaded.
-- A ruby in `rubies.yml` whose build or whose ruby/spec check hangs now fails as any other ruby that can't build or pass does: with `report-failures`, your release has every other platform's rubies, and `ruby-issues.yml` files the issue. Before, GitHub canceled the job at its limit, and your run released nothing. The build has 70 minutes and the check 40, or 150 and 70 on Windows.
 
 ## [0.23.4] - 2026-12-25
 
@@ -710,7 +715,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.23.4...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.23.5...HEAD
+[0.23.5]: https://github.com/outfit-rb/build-tools/releases/tag/v0.23.5
 [0.23.4]: https://github.com/outfit-rb/build-tools/releases/tag/v0.23.4
 [0.23.3]: https://github.com/outfit-rb/build-tools/releases/tag/v0.23.3
 [0.23.2]: https://github.com/outfit-rb/build-tools/releases/tag/v0.23.2
