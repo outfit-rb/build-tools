@@ -33,11 +33,34 @@ module LinuxStage
     root
   end
 
+  # The pins of the libraries whose source an opt-in ruby's source bundle
+  # holds.
+  BUNDLED = %w[libxcrypt gmp].freeze
+
   # A builder of +name+'s ruby, or with +opt_in+ its opt-in ruby, whose
-  # Ruby pin names a tarball of Ruby's source in a download cache in
-  # +folder+ (RubySourceTarball), from which its notices take Ruby's LEGAL.
+  # pins name files in a download cache in +folder+, so that it downloads
+  # nothing: a tarball of Ruby's source (RubySourceTarball), from which
+  # its notices take Ruby's LEGAL, and a stand-in for each source in
+  # BUNDLED.
   def self.builder(name, folder, opt_in: false, **)
     sources, downloads = RubySourceTarball.write(folder)
+    stand_in(sources, downloads, folder)
     RubyBuilder.new(platform: Outfit::Platform.find(name), sources:, downloads:, opt_in:, **)
   end
+
+  # Points each pin of +sources+ in BUNDLED at a small file added to the
+  # cache +downloads+, and leaves its version, which the license map
+  # names too.
+  def self.stand_in(sources, downloads, folder)
+    pins = YAML.safe_load_file(sources)
+    BUNDLED.each do |pin|
+      File.binwrite(file = File.join(folder, "#{pin}.tar.xz"), "pretend #{pin}")
+      url = "https://example.invalid/#{pin}.tar.xz"
+      sha256 = Digest::SHA256.file(file).hexdigest
+      DownloadCache.new(downloads).add(file, url, sha256)
+      pins[pin] = { "version" => pins.fetch(pin).fetch("version"), "url" => url, "sha256" => sha256 }
+    end
+    File.write(sources, YAML.dump(pins))
+  end
+  private_class_method :stand_in
 end

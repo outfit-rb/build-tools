@@ -352,7 +352,7 @@ class RubyBuilder
   # The source of this ruby's components whose licenses ask for it
   # (LicenseAudit::SourceBundle).
   private def source_bundle
-    LicenseAudit::SourceBundle.new(platform: platform.name, downloads: @downloads, opt_in: @opt_in)
+    LicenseAudit::SourceBundle.new(platform: platform.name, sources: @sources_file, downloads: @downloads, opt_in: @opt_in)
   end
 
   # What the build's output calls this ruby: its platform, or its

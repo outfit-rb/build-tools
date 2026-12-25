@@ -101,6 +101,9 @@ class RubyBuilderCallTest < Minitest::Test
     out, = capture_io { opt_in.call }
 
     assert_includes out, "x86_64-linux's opt-in ruby: building, because"
+    # Its source bundle comes from the builder's pins, whose files the
+    # download cache holds.
+    refute_includes out, "Downloading"
   end
 
   def test_a_ruby_is_built_only_by_a_computer_of_a_platform_its_recipe_names
