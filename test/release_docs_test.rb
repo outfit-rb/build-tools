@@ -295,8 +295,8 @@ class ReleaseDocsTest < Minitest::Test
       docs: show the rubies of the newest releases
 
       The docs' download links, file names, example output, and lists of
-      ruby/spec examples show these releases, the newest that hold every
-      ruby the docs name:
+      what the rubies fail, skip, or lack show these releases, the newest
+      that hold every ruby the docs name:
 
       - outfit-rb/builds v0.2.3, Ruby 5.0.0-preview2
     MESSAGE
@@ -337,7 +337,7 @@ class ReleaseDocsTest < Minitest::Test
     err = StringIO.new
 
     assert_equal 2, ReleaseDocs.main([RELEASES, MASTER, "docs"], stdin: StringIO.new(""), err:)
-    assert_equal "usage: ReleaseDocs.main([--message FILE RELEASES MASTER FOLDER...]), with the token on standard input\n", err.string
+    assert_equal "usage: ReleaseDocs.main([--message FILE [--page PAGE] RELEASES MASTER FOLDER...]), with the token on standard input\n", err.string
   end
 
   private def docs(releases, master = Repository.new([]), cache: Cache.new(@archives))

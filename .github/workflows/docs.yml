@@ -6,18 +6,19 @@
 # such a repository publishes calls this on a schedule, at the commit of
 # this repository it pins.
 #
-# The job also lists, in the docs, the examples of ruby/spec that the
-# rubies of the releases repository may fail or skip. In a page, put
-# these two comments, each on a line of its own, where NAME is android,
-# ios, linux, linux-musl, macos, or windows:
+# The job also writes one page of the docs whole (page): everything that
+# the rubies of the releases repository may fail, skip, or lack, for each
+# platform, with its reason and the evidence, from
+# tasks/ruby_spec/exceptions.yml at the commit of this repository that the
+# newest release's .github/workflows/ci.yml calls rubies.yml at, or from
+# the lists that this repository had before that file. Where a page of the
+# docs' own text is to have a platform's examples of ruby/spec alone, put
+# these two comments in it, each on a line of its own, where NAME is
+# android, ios, linux, linux-musl, macos, or windows, and each run
+# replaces what is between them:
 #
 #   <!-- ruby-spec-examples: NAME -->
 #   <!-- /ruby-spec-examples: NAME -->
-#
-# Each run replaces what is between them with the examples that platform's
-# list in tasks/ruby_spec/failing/ holds, with their reasons and evidence,
-# at the commit of this repository that the newest release's
-# .github/workflows/ci.yml calls rubies.yml at.
 #
 # The job reads the releases through GitHub's API with the run's token,
 # downloads only the archives of the rubies whose output the docs show,
@@ -60,6 +61,13 @@ on:
           the releases, separated by spaces.
         type: string
         default: docs
+      page:
+        description: >-
+          The path, in the calling repository, of the Markdown page that the
+          job writes whole, of everything that the rubies of the releases
+          repository may fail, skip, or lack; empty writes none.
+        type: string
+        default: ""
     outputs:
       pushed:
         description: >-
@@ -129,4 +137,5 @@ jobs:
           RELEASE_DOCS_RELEASES: ${{ inputs.releases }}
           RELEASE_DOCS_MASTER: ${{ inputs.master }}
           RELEASE_DOCS_FOLDERS: ${{ inputs.folders }}
+          RELEASE_DOCS_PAGE: ${{ inputs.page }}
         run: .github/scripts/release-docs.sh

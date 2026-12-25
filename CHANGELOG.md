@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Added
+
+- `docs.yml` takes `page`, the path of a Markdown page in your repository that it writes whole: everything that the rubies of your `releases` repository may fail, skip, or lack, for each platform, with its reason and the evidence. The page is the newest release's, from `tasks/ruby_spec/exceptions.yml` of the outfit-rb/build-tools that built it, or from the lists in `tasks/ruby_spec/failing/` for a release made before that file. The regions between `<!-- ruby-spec-examples: NAME -->` and `<!-- /ruby-spec-examples: NAME -->` go on having the examples of ruby/spec.
+
 ## [1.0.0] - 2026-12-25
 
 ### Added

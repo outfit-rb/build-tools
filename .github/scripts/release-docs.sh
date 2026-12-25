@@ -11,7 +11,9 @@
 #
 # RELEASE_DOCS_RELEASES and RELEASE_DOCS_MASTER name the repositories
 # whose releases hold rubies of Ruby's releases and of Ruby's master,
-# RELEASE_DOCS_FOLDERS the caller's folders, separated by spaces, and
+# RELEASE_DOCS_FOLDERS the caller's folders, separated by spaces,
+# RELEASE_DOCS_PAGE the caller's page of what the rubies fail, skip, or
+# lack, which the task writes whole, or nothing for no such page, and
 # GITHUB_TOKEN the token GitHub's API is asked with, which reaches the
 # task on standard input alone.
 set -euo pipefail
@@ -25,18 +27,27 @@ bot=(-c user.name="github-actions[bot]" -c user.email="41898282+github-actions[b
 # a minute, where it would otherwise wait on the network for good.
 network=(-c http.lowSpeedLimit=1000 -c http.lowSpeedTime=60)
 
-# Each folder has to lead inside the caller's checkout.
-read -r -a folders <<<"$RELEASE_DOCS_FOLDERS"
-paths=()
-for folder in "${folders[@]}"; do
-  case "/$folder/" in
+# Fails unless the path $1 leads inside the caller's checkout.
+inside() {
+  case "/$1/" in
   //* | */../* | *\\*)
-    echo "::error::$folder is not a folder inside the calling repository"
+    echo "::error::$1 is not a path inside the calling repository"
     exit 1
     ;;
   esac
+}
+
+read -r -a folders <<<"$RELEASE_DOCS_FOLDERS"
+paths=()
+for folder in "${folders[@]}"; do
+  inside "$folder"
   paths+=("$caller/$folder")
 done
+page=()
+if [ -n "${RELEASE_DOCS_PAGE:-}" ]; then
+  inside "$RELEASE_DOCS_PAGE"
+  page=(--page "$caller/$RELEASE_DOCS_PAGE")
+fi
 
 mkdir -p tmp
 for _ in 1 2 3; do
@@ -45,7 +56,7 @@ for _ in 1 2 3; do
   git -C "$caller" reset --quiet --hard FETCH_HEAD
   rm -f "$message"
   printf '%s' "${GITHUB_TOKEN:-}" |
-    env -u GITHUB_TOKEN ruby -r ./tasks/release_docs -e 'exit ReleaseDocs.main(ARGV)' -- --message "$message" "$RELEASE_DOCS_RELEASES" "$RELEASE_DOCS_MASTER" "${paths[@]}"
+    env -u GITHUB_TOKEN ruby -r ./tasks/release_docs -e 'exit ReleaseDocs.main(ARGV)' -- --message "$message" ${page[@]+"${page[@]}"} "$RELEASE_DOCS_RELEASES" "$RELEASE_DOCS_MASTER" "${paths[@]}"
   if [ -z "$(git -C "$caller" status --porcelain)" ]; then
     echo "pushed=false" >>"$output"
     exit 0

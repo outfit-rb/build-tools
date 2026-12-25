@@ -5,10 +5,9 @@ require "tmpdir"
 require_relative "test_helper"
 require_relative "../tasks/release_docs"
 
-# The docs' regions of the examples of ruby/spec that a ruby may fail or
-# skip, filled from the lists of the build-tools that built the release
-# the docs show.
-class ReleaseDocsExamplesTest < Minitest::Test
+# What the rubies fail, skip, or lack, as the docs show it, from the
+# build-tools that built the release the docs show.
+class ReleaseDocsExceptionsTest < Minitest::Test
   RELEASES = "outfit-rb/builds"
   MASTER = "outfit-rb/builds-dev"
   TOOLS = "outfit-rb/build-tools"
@@ -107,7 +106,7 @@ class ReleaseDocsExamplesTest < Minitest::Test
     assert_empty docs(tools(lists: { "android" => ANDROID })).update([page])
 
     assert_equal ["outfit-rb/builds v0.4.0, Ruby 5.0.0"], docs(tools(lists: { "linux-musl" => MUSL })).update([page])
-    assert_equal region("android", "\nThe lists have no example for this platform.\n\n"), File.read(page)
+    assert_equal region("android", "\nNothing is listed for this platform.\n\n"), File.read(page)
   end
 
   def test_a_release_whose_build_tools_has_no_lists_changes_no_region_and_the_rest_updates
@@ -117,6 +116,127 @@ class ReleaseDocsExamplesTest < Minitest::Test
 
     assert_equal ["outfit-rb/builds v0.4.0, Ruby 5.0.0"], docs(tools).update([page])
     assert_equal "ruby-5.0.0.macos.tar.gz\n#{kept}", File.read(page)
+  end
+
+  # The two platforms share a reason, of which each has exceptions of its
+  # own in two groups.
+  FILE = <<~YAML
+    - because: >-
+        No terminal
+        is there.
+      varies: true
+      evidence:
+        - https://example.test/tty
+      exceptions:
+        - platforms: [linux, android]
+          examples:
+            "core: IO#tty? returns true": Opens `/dev/tty`.
+        - platforms: [linux]
+          examples:
+            "core: IO.popen redirects": Reads a terminal.
+          methods:
+            IO#pressed?: Reads a key.
+    - because: The ruby has no `fork`.
+      evidence:
+        - https://example.test/fork
+      exceptions:
+        - platforms: [android, plan9]
+          methods:
+            Process.fork: Calls it.
+  YAML
+
+  def test_the_page_has_every_exception_of_each_platform_with_its_reason
+    path = File.join(@folder, "docs", "reference", "exceptions.md")
+    out = StringIO.new
+
+    assert_equal ["outfit-rb/builds v0.4.0, Ruby 5.0.0"], docs(tools(file: FILE), out:).update([], page: path)
+
+    text = File.read(path)
+
+    assert_includes text, "each platform's rubies of [outfit-rb/builds v0.4.0](https://github.com/outfit-rb/builds/releases/tag/v0.4.0) may fail or skip"
+    assert_equal <<~MARKDOWN, text[/^## .*/m]
+      ## macOS
+
+      Nothing is listed for this platform.
+
+      ## glibc Linux
+
+      No terminal is there.
+
+      Only on some computers or in some runs.
+
+      Evidence: <https://example.test/tty>
+
+      - `core: IO#tty? returns true`: Opens `/dev/tty`.
+      - `core: IO.popen redirects`: Reads a terminal.
+      - `IO#pressed?`: Reads a key.
+
+      ## musl Linux
+
+      Nothing is listed for this platform.
+
+      ## Windows
+
+      Nothing is listed for this platform.
+
+      ## iOS
+
+      Nothing is listed for this platform.
+
+      ## Android
+
+      No terminal is there.
+
+      Only on some computers or in some runs.
+
+      Evidence: <https://example.test/tty>
+
+      - `core: IO#tty? returns true`: Opens `/dev/tty`.
+
+      The ruby has no `fork`.
+
+      Evidence: <https://example.test/fork>
+
+      - `Process.fork`: Calls it.
+
+      ## plan9
+
+      The ruby has no `fork`.
+
+      Evidence: <https://example.test/fork>
+
+      - `Process.fork`: Calls it.
+    MARKDOWN
+    refute_includes out.string, "failing"
+  end
+
+  def test_a_page_that_is_right_already_is_no_change_whichever_folder_it_is_in
+    path = write("docs/exceptions.md", "by hand\n")
+    2.times.map { docs(tools(file: FILE)).update([path], page: path) }.then do |first, second|
+      assert_equal ["outfit-rb/builds v0.4.0, Ruby 5.0.0"], first
+      assert_empty second
+    end
+  end
+
+  # A release made before the file has lists of examples, and one from
+  # before them nothing.
+  def test_the_page_of_a_release_made_before_the_file_comes_from_the_lists_it_had
+    path = write("docs/exceptions.md", "by hand\n")
+    docs(Repository.new(["contents/tasks/ruby_spec", COMMIT] => [])).update([], page: path)
+
+    assert_equal "by hand\n", File.read(path)
+
+    docs(tools(lists: { "linux-musl" => MUSL, "android" => ANDROID })).update([], page: path)
+
+    assert_match(/^## musl Linux\n\nmusl logs nothing\.\n\nEvidence: <\S+>\n\n- `library: Syslog\.log accepts undefined priorities`: Logs with 1337\.$/, File.read(path))
+  end
+
+  def test_a_region_has_its_platforms_examples_of_the_file_and_no_methods
+    page = write("docs/page.md", region("android"))
+
+    docs(tools(file: FILE)).update([page])
+
+    assert_equal region("android", "\nNo terminal is there.\n\nOnly on some computers or in some runs.\n\nEvidence: <https://example.test/tty>\n\n- `core: IO#tty? returns true`: Opens `/dev/tty`.\n\n"), File.read(page)
   end
 
   def test_docs_with_no_region_ask_nothing_about_lists
@@ -152,15 +272,19 @@ class ReleaseDocsExamplesTest < Minitest::Test
     message = File.join(@folder, "message.txt")
     err = StringIO.new
 
-    status = ReleaseDocs.main(["--message", message, RELEASES, MASTER, File.join(@folder, "docs")], stdin: StringIO.new(""), err:, api: -> (name) { repositories.fetch(name) })
+    page = File.join(@folder, "docs", "exceptions.md")
+
+    status = ReleaseDocs.main(["--message", message, "--page", page, RELEASES, MASTER, File.join(@folder, "docs")], stdin: StringIO.new(""), err:, api: -> (name) { repositories.fetch(name) })
 
     assert_equal 0, status, err.string
+    assert_includes File.read(page), "## Android\n\nAndroid refuses"
+    refute_equal region("android"), File.read(File.join(@folder, "docs", "page.md"))
     assert_includes File.read(message), "- outfit-rb/builds v0.4.0, Ruby 5.0.0\n"
   end
 
-  private def docs(tools, releases: releases_repository)
+  private def docs(tools, releases: releases_repository, out: StringIO.new)
     ReleaseDocs.new(releases: ReleaseDocs::Repository.new(name: RELEASES, github: releases), master: ReleaseDocs::Repository.new(name: MASTER, github: Repository.new({})),
-      tools: ReleaseDocs::Repository.new(name: TOOLS, github: tools), cache: nil, out: StringIO.new)
+      tools: ReleaseDocs::Repository.new(name: TOOLS, github: tools), cache: nil, out:)
   end
 
   # outfit-rb/builds, with one release, whose workflow calls rubies.yml.
@@ -170,10 +294,13 @@ class ReleaseDocsExamplesTest < Minitest::Test
     Repository.new(["releases", nil] => [release], ["contents/.github/workflows/ci.yml", "v0.4.0"] => content(workflow, encoding:))
   end
 
-  # outfit-rb/build-tools at COMMIT, with +lists+ in its failing folder.
-  private def tools(lists:)
+  # outfit-rb/build-tools at COMMIT, with the +file+ of exceptions, or,
+  # from before it, +lists+ in its folder failing.
+  private def tools(lists: {}, file: nil)
+    return Repository.new(["contents/tasks/ruby_spec", COMMIT] => [{ "name" => "exceptions.yml" }], ["contents/tasks/ruby_spec/exceptions.yml", COMMIT] => content(file)) if file
+
     answers = {
-      ["contents/tasks/ruby_spec", COMMIT] => [{ "name" => "failing", "type" => "dir" }],
+      ["contents/tasks/ruby_spec", COMMIT] => [{ "name" => "failing" }],
       ["contents/tasks/ruby_spec/failing", COMMIT] => [*lists.keys.map { { "name" => "#{it}.yml" } }, { "name" => "../x.yml" }],
     }
     lists.each { |name, yaml| answers[["contents/tasks/ruby_spec/failing/#{name}.yml", COMMIT]] = content(yaml) }

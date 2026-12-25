@@ -57,13 +57,17 @@ class ReleaseDocsScriptTest < Minitest::Test
     assert_equal tip, trunk
   end
 
-  def test_a_folder_outside_the_calling_repository_is_refused
+  def test_a_folder_or_a_page_outside_the_calling_repository_is_refused
     ["../docs", "/docs", "docs/../../x", "docs\\x"].each do |folder|
       out, _err, status = run_script("docs #{folder}")
 
       refute_predicate status, :success?, folder
-      assert_equal "::error::#{folder} is not a folder inside the calling repository\n", out
+      assert_equal "::error::#{folder} is not a path inside the calling repository\n", out
     end
+    out, _err, status = run_script("docs", page: "docs/../../exceptions.md")
+
+    refute_predicate status, :success?
+    assert_equal "::error::docs/../../exceptions.md is not a path inside the calling repository\n", out
   end
 
   # The job runs the task with Ruby alone, so the script runs here
@@ -71,8 +75,8 @@ class ReleaseDocsScriptTest < Minitest::Test
   # whose Gemfile.lock can name a default gem's older version.
   UNBUNDLED = %w[RUBYOPT RUBYLIB BUNDLE_GEMFILE BUNDLE_BIN_PATH BUNDLER_SETUP BUNDLER_VERSION].to_h { [it, nil] }.freeze
 
-  private def run_script(folders)
-    env = { **UNBUNDLED, "RELEASE_DOCS_RELEASES" => "outfit-rb/builds", "RELEASE_DOCS_MASTER" => "outfit-rb/builds-dev", "RELEASE_DOCS_FOLDERS" => folders, "GITHUB_OUTPUT" => @output, "GITHUB_TOKEN" => "" }
+  private def run_script(folders, page: "")
+    env = { **UNBUNDLED, "RELEASE_DOCS_RELEASES" => "outfit-rb/builds", "RELEASE_DOCS_MASTER" => "outfit-rb/builds-dev", "RELEASE_DOCS_FOLDERS" => folders, "RELEASE_DOCS_PAGE" => page, "GITHUB_OUTPUT" => @output, "GITHUB_TOKEN" => "" }
     Open3.capture3(env, "bash", SCRIPT, chdir: @root)
   end
 
