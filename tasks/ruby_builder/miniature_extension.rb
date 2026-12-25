@@ -3,39 +3,40 @@
 require "fileutils"
 
 class RubyBuilder
-  # A gem's native extension in miniature, which the build of a Windows
+  # A gem's native extension in miniature, which the build of a desktop
   # ruby compiles against the finished ruby with mkmf, as gem install
-  # compiles one, in the MSYS2 that built its Ruby, and then loads with
-  # nothing of MSYS2 on PATH, as a computer without MSYS2 loads it. The
-  # build fails unless the extension compiles, links, and loads, and the
-  # code that uses it succeeds. This is where an ARM64 Windows ruby's
-  # extensions are proven: in its build, on CI's ARM64 runner. Each
-  # subclass gives the extension's #files, what its extconf.rb is given
-  # (#options), and the code the ruby runs to load and use it (#use), and
-  # may check what was compiled before it is loaded (#compiled).
+  # compiles one, and then loads. A Windows ruby's is compiled in the MSYS2
+  # that built its Ruby, and loaded with nothing of MSYS2 on PATH, as a
+  # computer without MSYS2 loads it. The build fails unless the extension
+  # compiles, links, and loads, and the code that uses it succeeds. This is
+  # where an ARM64 Windows ruby's extensions are proven: in its build, on
+  # CI's ARM64 runner. Each subclass gives the extension's #files, what its
+  # extconf.rb is given (#options), and the code the ruby runs to load and
+  # use it (#use), and may check what was compiled before it is loaded
+  # (#compiled).
   class MiniatureExtension
-    # +msys2+ is the Msys2 that built the Ruby, whose compilers and make
-    # compile the extension in the folder +folder+, for the platform
-    # +platform+ names.
-    def initialize(builder:, msys2:, folder:, platform:)
+    # +builder+ builds the ruby, and +runner+ compiles the extension, in
+    # the folder +folder+, and gives each path as its programs read it:
+    # the builder itself, or the Msys2 that built a Windows ruby's Ruby.
+    def initialize(builder:, folder:, runner: builder)
       @builder = builder
-      @msys2 = msys2
+      @runner = runner
       @folder = folder
-      @platform = platform
     end
 
     # Compiles the extension against the ruby at +stage+, and loads it
-    # with the ruby in a process whose environment has nothing of MSYS2
-    # (MiniatureExtension.environment). Raises when any step fails.
+    # with the ruby, on Windows in a process whose environment has nothing
+    # of MSYS2 (MiniatureExtension.environment). Raises when any step fails.
     def check(stage)
       FileUtils.rm_rf(@folder)
       FileUtils.mkdir_p(@folder)
       files.each { |name, text| File.binwrite(File.join(@folder, name), text) }
-      ruby = File.join(stage, "bin", "ruby.exe")
-      @msys2.run(@msys2.path(ruby), "extconf.rb", *options, chdir: @folder)
-      @msys2.run("make", chdir: @folder)
+      windows = @builder.platform.windows?
+      ruby = File.join(stage, "bin", windows ? "ruby.exe" : "ruby")
+      @runner.run(@runner.path(ruby), "extconf.rb", *options, chdir: @folder)
+      @runner.run("make", chdir: @folder)
       compiled
-      @builder.run(MiniatureExtension.environment, ruby, "-I", ".", "-e", use, chdir: @folder)
+      @builder.run(windows ? MiniatureExtension.environment : {}, ruby, "-I", ".", "-e", use, chdir: @folder)
     end
 
     # Raises when what make compiled can't prove what the extension is

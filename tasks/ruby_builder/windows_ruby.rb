@@ -178,9 +178,9 @@ class RubyBuilder
     # with 64-bit lengths, as published gems are, gets right ones
     # (LenWidthExtension).
     def check_extensions(stage)
-      CxxExtension.new(builder: @builder, msys2: @msys2, folder: File.join(@build_dir, "cxx-extension"), platform:).check(stage)
-      GemDllExtension.new(builder: @builder, msys2: @msys2, folder: File.join(@build_dir, "gem-dll-extension"), platform:, readers: @readers).check(stage)
-      LenWidthExtension.new(builder: @builder, msys2: @msys2, folder: File.join(@build_dir, "len-width-extension"), platform:).check(stage)
+      CxxExtension.new(builder: @builder, runner: @msys2, folder: File.join(@build_dir, "cxx-extension")).check(stage)
+      GemDllExtension.new(builder: @builder, runner: @msys2, folder: File.join(@build_dir, "gem-dll-extension"), readers: @readers).check(stage)
+      LenWidthExtension.new(builder: @builder, runner: @msys2, folder: File.join(@build_dir, "len-width-extension")).check(stage)
     end
 
     # The C compiler of the MSYS2 environment that builds each Windows

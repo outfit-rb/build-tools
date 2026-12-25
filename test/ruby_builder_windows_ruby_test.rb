@@ -229,7 +229,7 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
         stage = File.join(dir, "stage")
         ruby = File.join(stage, "bin", "ruby.exe")
 
-        RubyBuilder::CxxExtension.new(builder:, msys2:, folder:, platform:).check(stage)
+        RubyBuilder::CxxExtension.new(builder:, runner: msys2, folder:).check(stage)
 
         extconf, make, use = builder.runs
         assert_equal [msys2.path(ruby), "extconf.rb", *options], extconf.fetch(:command).drop(5), platform
@@ -462,7 +462,7 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
         stage = File.join(dir, "stage")
         ruby = File.join(stage, "bin", "ruby.exe")
 
-        RubyBuilder::GemDllExtension.new(builder:, msys2:, folder:, platform:, readers: Readers.new(%w[x64-ucrt-ruby410.dll LIBZ-1.DLL libffi-8.dll])).check(stage)
+        RubyBuilder::GemDllExtension.new(builder:, runner: msys2, folder:, readers: Readers.new(%w[x64-ucrt-ruby410.dll LIBZ-1.DLL libffi-8.dll])).check(stage)
 
         extconf, make, use = builder.ran
         assert_equal [msys2.path(ruby), "extconf.rb"], extconf.drop(5), platform
@@ -481,7 +481,7 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
     Dir.mktmpdir do |dir|
       builder = MakingBuilder.new
       msys2 = RubyBuilder::Msys2.new(builder:, build_dir: dir)
-      extension = RubyBuilder::GemDllExtension.new(builder:, msys2:, folder: File.join(dir, "gem-dll-extension"), platform: "x64-mingw-ucrt",
+      extension = RubyBuilder::GemDllExtension.new(builder:, runner: msys2, folder: File.join(dir, "gem-dll-extension"),
         readers: Readers.new(%w[x64-ucrt-ruby410.dll libz-1.dll]))
 
       error = assert_raises(RuntimeError) { extension.check(File.join(dir, "stage")) }
@@ -501,7 +501,7 @@ class RubyBuilderWindowsRubyTest < Minitest::Test
       ruby = File.join(dir, "stage", "bin", "ruby.exe")
       folder = File.join(dir, "len-width-extension")
 
-      RubyBuilder::LenWidthExtension.new(builder:, msys2:, folder:, platform: "x64-mingw-ucrt").check(File.join(dir, "stage"))
+      RubyBuilder::LenWidthExtension.new(builder:, runner: msys2, folder:).check(File.join(dir, "stage"))
 
       assert_equal [msys2.path(ruby), "extconf.rb"], builder.runs.first.fetch(:command).drop(5)
       assert_includes File.read(File.join(folder, "extconf.rb")), %($CPPFLAGS << " -DSIZEOF_RB_LEN_T=8")

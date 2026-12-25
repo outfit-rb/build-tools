@@ -62,7 +62,7 @@ class RubyBuilder
     OPTIONS = { "x64-mingw-ucrt" => ["--with-ldflags=-static-libgcc -Wl,-Bstatic -lstdc++ -lwinpthread -Wl,-Bdynamic"] }.freeze
 
     def files = { "median.cpp" => SOURCE, "extconf.rb" => EXTCONF }
-    def options = OPTIONS.fetch(@platform, [])
+    def options = OPTIONS.fetch(@builder.platform.name, [])
     def use = USE
   end
 end
