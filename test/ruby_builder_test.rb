@@ -493,19 +493,21 @@ class RubyBuilderTest < Minitest::Test
 
   # A default glibc Linux ruby's libruby holds musl's hash functions, so its
   # notices have each of their licenses, with the text of crypt_des.c's,
-  # which musl's COPYRIGHT only names, and its SBOM gives libruby each.
+  # which musl's COPYRIGHT only names, and of crypt_md5.c's, which it
+  # doesn't, and its SBOM gives libruby each.
   def test_a_default_glibc_rubys_notices_and_sbom_have_musls_crypt_and_each_of_its_licenses
     Dir.mktmpdir do |stage|
       Dir.mktmpdir { |folder| capture_io { LinuxStage.builder("x86_64-linux", folder).license(LinuxStage.write(stage, libxcrypt: false), readers: TestReaders.all) } }
 
       notices = File.read(File.join(stage, "notices/NOTICES.txt"), encoding: "UTF-8")
       version = YAML.safe_load_file(File.expand_path("../inputs/sources.yml", __dir__)).dig("musl", "version")
-      assert_includes notices, "musl's crypt, which backs String#crypt\n  Version: #{version}\n  License: MIT AND BSD-3-Clause AND LicenseRef-public-domain"
+      assert_includes notices, "musl's crypt, which backs String#crypt\n  Version: #{version}\n  License: MIT AND BSD-2-Clause AND BSD-3-Clause AND LicenseRef-public-domain"
       assert_includes notices, "Copyright (c) 1994 David Burren"
+      assert_includes notices, "Copyright (c) 2003 Poul-Henning Kamp"
       assert_includes notices, "No copyright is claimed, and the software is hereby placed in the public"
       assert_includes notices, "=== musl/COPYRIGHT"
       libruby = JSON.parse(File.read(File.join(stage, "notices/sbom.spdx.json"))).fetch("files").find { |file| file["fileName"] == "./lib/libruby.so.4.1.0" }
-      %w[MIT BSD-3-Clause LicenseRef-public-domain].each { |license| assert_includes libruby.fetch("licenseConcluded").split(/ AND |[()]/), license }
+      %w[MIT BSD-2-Clause BSD-3-Clause LicenseRef-public-domain].each { |license| assert_includes libruby.fetch("licenseConcluded").split(/ AND |[()]/), license }
     end
   end
 

@@ -27,7 +27,7 @@ a caller relies on.
 - `String#crypt` works in the default `x86_64-linux` and `aarch64-linux` rubies that `rubies.yml` builds from Ruby 4.1, where it raised `NotImplementedError`, when your pins have musl's `crypt`. It gives the opt-in rubies' hash for each traditional DES, extended DES, MD5, bcrypt, SHA-256, and SHA-512 salt, and the ruby doesn't use the computer's libcrypt. Without the pin, your rubies are as before. To take it, change these in one commit, as this repository's `inputs/` has them:
   - in `sources.yml`, the pin `musl`;
   - in `licenses.yml`, the entry `musl-crypt`;
-  - in `notices/`, the folder `musl-crypt`, and `musl` if you don't have it.
+  - in `notices/`, the folder `musl-crypt`, and `musl` if you don't have it. The build of each default glibc Linux ruby fails when `musl-crypt` lacks a copyright line of a file that it compiles.
 - The build of each glibc Linux ruby in `rubies.yml` shows what `String#crypt` gives for a salt of each of those formats, and fails when it is any other hash.
 
 ## [1.0.0] - 2026-12-25

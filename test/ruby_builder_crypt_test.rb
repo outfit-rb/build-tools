@@ -58,6 +58,9 @@ class RubyBuilderCryptTest < Minitest::Test
   LIMITS = "#define KEY_MAX 256\n#define SALT_MAX 16\n#define ROUNDS_MAX 9999999\n"
   MUSL = {
     "include/crypt.h" => "struct crypt_data;\n",
+    "src/crypt/crypt_des.c" => " * Copyright (c) 1994 David Burren\n",
+    "src/crypt/crypt_md5.c" => "/* md5 */\nint x;\n/*-\n * Copyright (c) 2003 Poul-Henning Kamp\n",
+    "src/crypt/crypt_blowfish.c" => " * Copyright (c) 1998-2014 Solar Designer and it is hereby released to the\n",
     "src/crypt/crypt_sha256.c" => LIMITS,
     "src/crypt/crypt_sha512.c" => LIMITS,
   }.freeze
@@ -111,6 +114,16 @@ class RubyBuilderCryptTest < Minitest::Test
     error = assert_raises(RuntimeError) { build(Commands.new(moved)) { flunk "built" } }
 
     assert_match(%r{/crypt_sha512\.c has no line "#define KEY_MAX 256"\z}, error.message)
+  end
+
+  # A notice can be anywhere in a file, and a move of the pin can bring one
+  # that no ruby's notices have yet.
+  def test_a_copyright_line_that_the_notices_lack_fails_the_build
+    moved = MUSL.merge("src/crypt/crypt_sha256.c" => "#{LIMITS} * Copyright (c) 2027 Somebody Else\n")
+
+    error = assert_raises(RuntimeError) { build(Commands.new(moved)) { flunk "built" } }
+
+    assert_equal "inputs/notices/musl-crypt/ lacks the notice of crypt_sha256.c: Copyright (c) 2027 Somebody Else", error.message
   end
 
   # musl's server is out of reach for minutes at a time.

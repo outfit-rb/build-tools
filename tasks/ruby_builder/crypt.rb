@@ -9,9 +9,9 @@ class RubyBuilder
   # NotImplementedError elsewhere. An opt-in ruby's calls libxcrypt's
   # (Linux.build_libxcrypt), whose license, LGPL-2.1-or-later,
   # licensing.md allows in no default ruby. A default ruby's calls musl's
-  # hash functions, which are under the MIT license, the 3-clause BSD
-  # license, and statements that put them in the public domain, compiled
-  # into its libruby with the crypt_r of crypt.c.
+  # hash functions, which are under the MIT license, the 2-clause and
+  # 3-clause BSD licenses, and statements that put them in the public
+  # domain, compiled into its libruby with the crypt_r of crypt.c.
   #
   # Ruby 4.2 removes the method. A ruby of 4.2 or later needs neither
   # library: drop them, and this class, with the last ruby of 4.1.
@@ -38,6 +38,10 @@ class RubyBuilder
 
     # musl's hash functions, in src/crypt/ of its source.
     SOURCES = %w[crypt_des.c crypt_md5.c crypt_blowfish.c crypt_sha256.c crypt_sha512.c].freeze
+
+    # The notices of those files, which every ruby that holds their code
+    # carries.
+    NOTICES = File.join(ROOT, "inputs", "notices", "musl-crypt")
 
     # The limits of musl's SHA-2 functions that libxcrypt's don't have, as
     # the lines that define them, each with the line that takes its place:
@@ -126,8 +130,10 @@ class RubyBuilder
       FileUtils.mkdir_p([source, File.join(prefix, "include"), File.join(prefix, "lib")])
       @builder.run("tar", "-xzf", @builder.fetch_pin(@builder.sources.fetch(PIN)), "-C", source, "--strip-components=1", "--no-same-owner")
       FileUtils.cp(File.join(source, "include", "crypt.h"), File.join(prefix, "include"))
+      functions = SOURCES.map { |name| File.join(source, "src", "crypt", name) }
+      check_notices(functions)
       LIMITED.each { |name| raise_limits(File.join(source, "src", "crypt", name)) }
-      objects = [FRONT, *SOURCES.map { |name| File.join(source, "src", "crypt", name) }].map { |file| compile(file) }
+      objects = [FRONT, *functions].map { |file| compile(file) }
       @builder.run("ar", "rcs", File.join(prefix, "lib", ARCHIVE), *objects)
       prefix
     end
@@ -139,6 +145,18 @@ class RubyBuilder
 
     private def source
       File.join(@build_dir, "musl")
+    end
+
+    # Fails when one of +files+ has a copyright line that NOTICES lack.
+    # musl's COPYRIGHT doesn't name each one, and a move of the pin brings
+    # files that nobody has read.
+    private def check_notices(files)
+      carried = Dir.glob(File.join(NOTICES, "*")).map { |path| File.binread(path) }.join
+      lacking = files.flat_map do |path|
+        lines = File.binread(path).scan(/copyright \(c\)[^\n]*/i).reject { |line| carried.include?(line) }
+        lines.map { |line| "#{File.basename(path)}: #{line}" }
+      end
+      raise "inputs/notices/musl-crypt/ lacks the notice of #{lacking.join('; ')}" unless lacking.empty?
     end
 
     # Puts the limits of LIMITS in the file at +path+, and fails when a

@@ -242,14 +242,14 @@ precedence = "override"
 SPDX-FileCopyrightText = "2005-2020 Rich Felker, et al."
 SPDX-License-Identifier = "MIT"
 
-# The comments at the top of musl's hash functions in src/crypt/, and the
-# ones that put parts of them in the public domain, from the tarball of
-# the musl pin of inputs/sources.yml.
+# The comments of musl's hash functions in src/crypt/ that give an author,
+# a license, or the public domain, from the tarball of the musl pin of
+# inputs/sources.yml.
 [[annotations]]
 path = "inputs/notices/musl-crypt/**"
 precedence = "override"
-SPDX-FileCopyrightText = ["1994 David Burren", "2000, 2002, 2010, 2012 Solar Designer", "2005-2020 Rich Felker, et al."]
-SPDX-License-Identifier = "MIT AND BSD-3-Clause AND LicenseRef-public-domain"
+SPDX-FileCopyrightText = ["1994 David Burren", "2000, 2002, 2010, 2012 Solar Designer", "2003 Poul-Henning Kamp", "2005-2020 Rich Felker, et al."]
+SPDX-License-Identifier = "MIT AND BSD-2-Clause AND BSD-3-Clause AND LicenseRef-public-domain"
 
 [[annotations]]
 path = "inputs/notices/bionic/**"
