@@ -83,7 +83,7 @@ class RubyArchiveTest < Minitest::Test
   # A glibc Linux default ruby holds no libxcrypt, whatever libcrypt the
   # computer that builds it has: its Ruby takes Ruby's own crypt(3), as
   # Windows' does.
-  def test_a_glibc_ruby_without_libxcrypt_takes_rubys_own_crypt
+  def test_a_glibc_ruby_without_libxcrypt_tells_configure_there_is_no_crypt
     Dir.mktmpdir do |dir|
       without = archive("x86_64-linux", dir).ruby_build([]).configure_options("/prefix", "/deps")
       with = archive("x86_64-linux", dir, Commands.new(opt_in: true)).ruby_build(["/xcrypt"]).configure_options("/prefix", "/deps")

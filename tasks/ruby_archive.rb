@@ -19,7 +19,7 @@ require_relative "ruby_builder"
 class RubyArchive
   # The answers to Ruby's configure that leave it to compile its own
   # crypt(3) (#ruby_build).
-  OWN_CRYPT = %w[ac_cv_lib_crypt_crypt=no ac_cv_func_crypt=no ac_cv_func_crypt_r=no].freeze
+  NO_CRYPT = %w[ac_cv_lib_crypt_crypt=no ac_cv_func_crypt=no ac_cv_func_crypt_r=no].freeze
 
   # OpenSSL's Configure target for each platform.
   OPENSSL_TARGETS = {
@@ -163,7 +163,7 @@ class RubyArchive
   # +libraries+ are the prefixes of the libraries the Ruby links that the
   # build made (#libraries).
   def ruby_build(libraries)
-    options = ["--enable-zjit", *(["ac_cv_lib_z_uncompress=no", "LIBS=-ldl"] if linux?), *(OWN_CRYPT if linux? && !xcrypt?)]
+    options = ["--enable-zjit", *(["ac_cv_lib_z_uncompress=no", "LIBS=-ldl"] if linux?), *(NO_CRYPT if linux? && !xcrypt?)]
     RubyBuilder::RubyBuild.new(builder: @builder, build_dir:, pins:, series: @platform.name,
       openssl_target: OPENSSL_TARGETS.fetch(@platform.name), options:, library_paths: libraries, gmp: gmp?,
       ldflags: linux? ? ["-static-libgcc", *RubyBuilder::Hardening::RUBY_LINK.fetch(:glibc)].join(" ") : nil,

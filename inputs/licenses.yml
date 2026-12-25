@@ -1078,7 +1078,7 @@ components:
         license: BSD-3-Clause
         compiled_into: [library]
       # String#crypt's DES, where the C library has no crypt: the default
-      # glibc Linux rubies (RubyArchive::OWN_CRYPT), Windows, and Android.
+      # glibc Linux rubies (RubyArchive::NO_CRYPT), Windows, and Android.
       - paths: [missing/crypt.c]
         license: BSD-3-Clause
         compiled_into: [library]
