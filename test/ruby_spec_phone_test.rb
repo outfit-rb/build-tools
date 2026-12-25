@@ -239,9 +239,9 @@ class RubySpecPhoneTest < Minitest::Test
   def test_the_android_check_leaves_the_hashes_to_ruby_spec
     device = Device.new(results: RubySpec::DIRECTORIES.to_h { |directory| [directory, NOTHING_FAILED] }, name: "android API 34")
 
-    status, = check("android", device)
+    run, = check("android", device)
 
-    assert_equal 0, status
+    assert_predicate run, :passed?
     refute_includes device.launches, [:hashes]
   end
 
@@ -280,11 +280,11 @@ class RubySpecPhoneTest < Minitest::Test
       Outfit::Archive.pack(File.join(root, "pack", "ruby-ios_optin"), to: File.join(root, "tmp", "ruby", "ruby-#{version}.ios_optin.tar.gz"))
       opt_in = Device.new(results: RubySpec::DIRECTORIES.to_h { |directory| [directory, NOTHING_FAILED] })
 
-      status = RubySpec::Phone.check("ios", device:, root:, work: File.join(root, "work"), record: File.join(root, "lists.txt"), downloads: DownloadCache.new(downloads), listed: {}, out:)
-      RubySpec::Phone.check("ios", device: opt_in, root:, work: File.join(root, "work-optin"), record: File.join(root, "lists.txt"), downloads: DownloadCache.new(downloads), opt_in: true,
-        listed: {}, out: StringIO.new)
+      run = RubySpec::Phone.check("ios", device:, root:, work: File.join(root, "work"), downloads: DownloadCache.new(downloads), out:)
+      RubySpec::Phone.check("ios", device: opt_in, root:, work: File.join(root, "work-optin"), downloads: DownloadCache.new(downloads), opt_in: true, out: StringIO.new)
 
-      assert_equal 0, status
+      assert_predicate run, :passed?
+      assert_equal ["ios", RubySpec::DIRECTORIES, RubySpec::LISTED.fetch("ios")], [run.name, run.results.map(&:directory), run.listed]
       assert_equal File.join(root, "work-optin", "ruby", "ruby-ios_optin"), opt_in.opened.first
       ruby, specs, opened_version = device.opened
       assert_equal [File.join(root, "work", "ruby", "ruby-ios"), version[/\A\d+\.\d+\.\d+/]], [ruby, opened_version]
@@ -294,7 +294,6 @@ class RubySpecPhoneTest < Minitest::Test
       assert_equal "none", device.launches[3].last
       assert_match(/\AGMP \d/, opt_in.launches[3].last)
       assert File.file?(File.join(specs, "skips.mspec"))
-      assert_includes out.string, "ruby/spec on the ios ruby:\n  command_line: 13 files"
     end
   end
 
@@ -307,9 +306,12 @@ class RubySpecPhoneTest < Minitest::Test
     results = RubySpec::DIRECTORIES.to_h { |directory| [directory, NOTHING_FAILED] }.except("library")
     device = Device.new(results:, statuses: { "library" => nil }, output: "starting: Open3.popen3 reads\n", log: sampled)
 
-    status, text = check("ios", device)
+    run, = check("ios", device)
+    out = StringIO.new
+    run.report(record: File::NULL, out:)
+    text = out.string
 
-    assert_equal 1, status
+    refute_predicate run, :passed?
     assert_includes text, "::error::failed on ios, with no reason in tasks/ruby_spec/exceptions.yml: library: MSpec's run\n" \
       "    MSpec wrote no results for library; the app ended without an exit status, or didn't finish within 1800 seconds, " \
       "and its output ended:\n    starting: Open3.popen3 reads\n"
@@ -317,7 +319,7 @@ class RubySpecPhoneTest < Minitest::Test
   end
 
   # Checks +platform+'s ruby on +device+ with the tarball of a tiny
-  # ruby/spec, and returns the exit status and what the check said.
+  # ruby/spec, and returns the Run and what the check said.
   private def check(platform, device)
     Dir.mktmpdir do |root|
       sources, downloads = RubySourceTarball.write(root, { "spec/ruby/core/a_spec.rb" => "", "spec/mspec/bin/mspec-run" => "" })
@@ -328,7 +330,7 @@ class RubySpecPhoneTest < Minitest::Test
       FileUtils.mkdir_p(File.join(root, "tmp", "ruby"))
       Outfit::Archive.pack(File.join(root, "pack", "ruby-#{platform}"), to: File.join(root, "tmp", "ruby", "ruby-#{version}.#{platform}.tar.gz"))
       out = StringIO.new
-      [RubySpec::Phone.check(platform, device:, root:, work: File.join(root, "work"), record: File.join(root, "lists.txt"), downloads: DownloadCache.new(downloads), listed: {}, out:), out.string]
+      [RubySpec::Phone.check(platform, device:, root:, work: File.join(root, "work"), downloads: DownloadCache.new(downloads), out:), out.string]
     end
   end
 
@@ -374,52 +376,61 @@ class RubySpecPhoneTest < Minitest::Test
     refute answers.call({ "CI" => "" })
   end
 
-  # A phone's check runs in its app, and every other platform's with the
-  # desktops' check, each in its folder of tmp/ruby-spec.
-  def test_main_checks_a_phone_on_its_device_and_any_other_ruby_as_the_desktops_do
-    stub = Struct.new(:calls) do
-      def call(platform, root:, work:, opt_in:, flags:)
-        calls << [platform, root, work, opt_in, flags]
-        [RubySpec::Result.parse("security", RubySpecPhoneTest::NOTHING_FAILED)]
-      end
-    end.new([])
-    out = StringIO.new
+  # A Run on +name+ of the results +text+.
+  private def run_of(name, text = NOTHING_FAILED)
+    RubySpec::Run.new(name:, flags: [], results: [RubySpec::Result.parse("security", text)], listed: {})
+  end
 
-    assert_equal 0, RubySpec.main("x86_64-linux", opt_in: true, root: "/r", phone: RubySpec::Phone, desktop: stub, out:)
-    assert_equal [["x86_64-linux", "/r", "/r/tmp/ruby-spec/x86_64-linux-optin", true, []]], stub.calls
-    assert_includes out.string, "ruby/spec on the x86_64-linux ruby:"
-    checked = []
-    records = []
-    fake = Module.new
-    fake.const_set(:PLATFORMS, RubySpec::Phone::PLATFORMS)
-    fake.define_singleton_method(:devices) { |platform, root:, work:| [[:device, platform, work], [:newer, platform, work]] }
-    # The first device's check fails on Android, and the second's on iOS: the worse status is the check's, and a failure on one
-    # device doesn't stop the check of the next.
-    fake.define_singleton_method(:check) do |platform, device:, root:, work:, record:, opt_in:, out:|
-      checked << [platform, device, work, opt_in]
-      records << record
-      failing = (platform == "android") ? :device : :newer
-      (device.first == failing) ? 1 : 0
+  FAILED = NOTHING_FAILED.sub("exceptions:\n", "exceptions:\n- \"Random.rand differs FAILED\\nExpected 1\"\n")
+
+  # A phone's check runs in its app, and every other platform's with the
+  # desktops' check, each in its folder of tmp/ruby-spec, and each run is
+  # reported before the next starts.
+  def test_main_checks_a_phone_on_its_device_and_any_other_ruby_as_the_desktops_do
+    Dir.mktmpdir do |root|
+      calls = []
+      out = StringIO.new
+      desktop = lambda do |platform, root:, work:, opt_in:, flags:|
+        calls << [platform, work.delete_prefix(root), opt_in, flags]
+        run_of(platform)
+      end
+
+      runs = RubySpec.main("x86_64-linux", opt_in: true, root:, phone: RubySpec::Phone, desktop:, out:)
+
+      assert_equal [run_of("x86_64-linux")], runs
+      assert_equal [["x86_64-linux", "/tmp/ruby-spec/x86_64-linux-optin", true, []]], calls
+      assert_includes out.string, "ruby/spec on the x86_64-linux ruby:\n  security: 13 files"
+      reported = []
+      fake = Module.new
+      fake.const_set(:PLATFORMS, RubySpec::Phone::PLATFORMS)
+      fake.define_singleton_method(:devices) { |platform, root:, work:| [34, 37].map { |api| [api, platform, work.delete_prefix(root)] } }
+      check = lambda do |platform, device:, root:, work:, opt_in:, out:|
+        reported << out.string.scan(/API \d+/)
+        calls << [platform, device, work.delete_prefix(root), opt_in]
+        run_of("android API #{device.first}", FAILED)
+      end
+      fake.define_singleton_method(:check) { |*arguments, **options| check.call(*arguments, **options) }
+      out = StringIO.new
+
+      runs = RubySpec.main("android", opt_in: false, root:, phone: fake, out:)
+
+      assert_equal ["android API 34", "android API 37"], runs.map(&:name)
+      assert_equal [[], ["API 34"] * 2], reported
+      assert_equal [
+        ["android", [34, "android", "/tmp/ruby-spec/android/device"], "/tmp/ruby-spec/android/check", false],
+        ["android", [37, "android", "/tmp/ruby-spec/android/device"], "/tmp/ruby-spec/android/check", false],
+      ], calls.drop(1)
     end
-    assert_equal 1, RubySpec.main("android", opt_in: false, root: "/r", phone: fake, out:)
-    assert_equal 1, RubySpec.main("ios", opt_in: true, root: "/r", phone: fake, out:)
-    assert_equal [
-      ["android", [:device, "android", "/r/tmp/ruby-spec/android/device"], "/r/tmp/ruby-spec/android/check", false],
-      ["android", [:newer, "android", "/r/tmp/ruby-spec/android/device"], "/r/tmp/ruby-spec/android/check", false],
-      ["ios", [:device, "ios", "/r/tmp/ruby-spec/ios-optin/device"], "/r/tmp/ruby-spec/ios-optin/check", true],
-      ["ios", [:newer, "ios", "/r/tmp/ruby-spec/ios-optin/device"], "/r/tmp/ruby-spec/ios-optin/check", true],
-    ], checked
-    assert_equal %w[/r/tmp/ruby-spec/lists/android.txt /r/tmp/ruby-spec/lists/ios.txt], records.uniq
   end
 
   # A release's check runs ruby/spec on each ruby that holds its own
   # files: the default ruby, and the opt-in ruby only where it holds more
-  # than the default ruby, phones and all; the worse status is the check's.
+  # than the default ruby, phones and all; a run that fails fails it.
   def test_a_release_checks_the_opt_in_ruby_only_where_it_holds_more
     checked = []
     main = lambda do |platform, opt_in:, root:|
       checked << [platform, opt_in, root]
-      opt_in ? 1 : 0
+      [run_of(platform, opt_in ? FAILED : NOTHING_FAILED)]
     end
     ios = -> (platform) { platform == "ios" }
 

@@ -8,6 +8,8 @@ require_relative "release_name"
 require_relative "../lib/outfit/archive"
 require_relative "../lib/outfit/platform"
 require_relative "ruby_spec/exceptions"
+require_relative "ruby_spec/result"
+require_relative "ruby_spec/run"
 
 # Checks a ruby with all of ruby/spec, every directory, optional
 # included: ruby/spec is the specification of how a Ruby behaves, and a
@@ -53,104 +55,6 @@ module RubySpec
   # reason (Exceptions::Entry), by platform.
   LISTED = Exceptions::NAMES.keys.to_h { |platform| [platform, Exceptions.examples(platform)] }.freeze
 
-  # What MSpec found in one directory: its counts, the examples that
-  # failed or raised, and those that skipped themselves (which only a
-  # phone's MSpec reports, skips.mspec), each named for the directory and
-  # its description, and what MSpec said of each, by name.
-  Result = Data.define(:directory, :files, :examples, :failures, :errors, :failed, :skipped, :messages) do
-    # The result in +text+, as MSpec's YAML formatter writes it, of the
-    # run of +directory+. The formatter writes each exception with
-    # String#inspect, which escapes a # before {, $, or @ as \#, an escape
-    # YAML doesn't have, so the # goes back first. Raises RubySpec::Error
-    # when the text is no YAML, or holds no counts, as when MSpec stopped
-    # before it wrote them.
-    def self.parse(directory, text)
-      data = begin
-        YAML.safe_load(text.to_s.gsub(/\\#(?=[{$@])/, "#"))
-      rescue Psych::SyntaxError => e
-        raise Error, "MSpec's results for #{directory} are no YAML: #{e.message}"
-      end
-      raise Error, "MSpec wrote no results for #{directory}" unless data.is_a?(Hash) && data.key?("examples")
-
-      found = Array(data["exceptions"]).each_with_object({}) do |exception, found|
-        line = exception.lines.map(&:chomp).find { |each| each.end_with?(" FAILED", " ERROR") }
-        (found["#{directory}: #{line.sub(/ (?:FAILED|ERROR)\z/, '')}"] ||= []) << exception.chomp if line
-      end
-      skipped, failed = found.partition { |_, exceptions| exceptions.all?(SKIP) }.map { |some| some.map(&:first).sort }
-      new(directory:, files: data.fetch("files"), examples: data.fetch("examples"), failures: data.fetch("failures"),
-        errors: data.fetch("errors") - found.values.flatten.grep(SKIP).size, failed:, skipped:,
-        messages: found.transform_values { |each| each.join("\n\n") })
-    end
-
-    # The result of a run of +directory+ that left nothing to read, for
-    # the +error+ that says why.
-    def self.unreadable(directory, error)
-      name = "#{directory}: MSpec's run"
-      new(directory:, files: 0, examples: 0, failures: 0, errors: 1, failed: [name], skipped: [], messages: { name => error.message })
-    end
-
-    # Whether MSpec ran the directory and left results to read.
-    def read?
-      files.positive?
-    end
-  end
-
-  # What MSpec's results hold of an example that skipped itself: after its
-  # description, the exception MSpec skips with, and why.
-  SKIP = /^.* ERROR\nSkippedSpecError: (?<why>.*)$/
-
-  # The failures no reason explains; and what is out of date in the list:
-  # the examples that skipped themselves and aren't listed, and the listed
-  # ones that neither failed nor skipped, though they do in every run.
-  Judgment = Data.define(:unexplained, :unlisted, :passing)
-
-  # Judges +results+ against +listed+, a platform's list by example. An
-  # example of a directory whose run left no results is judged by the
-  # failure of that run alone.
-  def self.judge(results, listed)
-    failed = results.flat_map(&:failed)
-    skipped = results.flat_map(&:skipped)
-    ran = results.select(&:read?).map(&:directory)
-    expected = listed.select { |example, entry| !entry.varies && ran.include?(example[/\A\w+/]) }.keys
-    Judgment.new(unexplained: failed - listed.keys, unlisted: skipped - listed.keys, passing: expected - failed - skipped)
-  end
-
-  # What +judged+, of the runs on +platform+'s ruby, says is out of date in
-  # the platform's list, a line for each example, with why each skipped one
-  # skipped itself, from +messages+.
-  def self.outdated(platform, judged, messages)
-    skips = judged.unlisted.map { |example| "skipped on #{platform}, with no reason in #{Exceptions::PATH}: #{example} (#{messages.fetch(example)[SKIP, :why]})" }
-    skips + judged.passing.map { |example| "listed in #{Exceptions::PATH} for #{platform}, and passed, or ruby/spec no longer has it: #{example}" }
-  end
-
-  # Says on +out+ what +results+, the runs on +platform+'s ruby, found,
-  # with GitHub's workflow commands for each failure +listed+ doesn't
-  # explain, followed by what MSpec said of it, and each line of what is
-  # out of date in the list, which it adds to the file +record+ too, and
-  # returns the exit status: 1 when a failure is unexplained, and 0
-  # otherwise. +flags+ are the options Ruby ran with, which it names.
-  def self.report(platform, results, listed, record:, flags: [], out: $stdout)
-    with = " with #{flags.join(' ')}" unless flags.empty?
-    out.puts "ruby/spec on the #{platform} ruby#{with}:"
-    results.each do |result|
-      out.puts "  #{result.directory}: #{result.files} files, #{result.examples} examples, #{result.failures} failures, #{result.errors} errors" \
-        "#{", #{result.skipped.size} skipped" unless result.skipped.empty?}"
-    end
-    judged = judge(results, listed)
-    messages = results.map(&:messages).reduce({}, :merge)
-    outdated = outdated(platform, judged, messages)
-    outdated.each { |line| out.puts "::warning::#{line}" }
-    unless outdated.empty?
-      FileUtils.mkdir_p(File.dirname(record))
-      File.write(record, outdated.map { |line| "#{line}\n" }.join, mode: "a")
-    end
-    judged.unexplained.each do |example|
-      out.puts "::error::failed on #{platform}#{with}, with no reason in #{Exceptions::PATH}: #{example}"
-      out.puts indented(messages.fetch(example))
-    end
-    judged.unexplained.empty? ? 0 : 1
-  end
-
   # The file that holds what a check of +platform+'s rubies found out of
   # date in its list, a line for each example, under +root+'s tmp; none
   # when it found nothing. rubies.yml uploads it, and ruby-issues.yml
@@ -159,17 +63,11 @@ module RubySpec
     File.join(root, "tmp", "ruby-spec", "lists", "#{platform}.txt")
   end
 
-  # +message+ indented four spaces, as a report gives what MSpec said, with
-  # each blank line empty.
-  def self.indented(message)
-    message.lines.map { |line| line.strip.empty? ? "\n" : "    #{line.chomp}\n" }.join
-  end
-
   # Runs every directory of ruby/spec with +platform+'s ruby, or with
   # +opt_in+ its opt-in ruby, which the build of the checkout at +root+
   # left in tmp/ruby, in the folder +work+, with Ruby's tarball from
-  # +downloads+, and returns each directory's Result. +launch+ starts
-  # each directory's MSpec as Kernel.system does, and +flags+ are options
+  # +downloads+, and returns what it found, a Run. +launch+ starts each
+  # directory's MSpec as Kernel.system does, and +flags+ are options
   # that every Ruby of the run starts with.
   def self.run(platform, root:, work:, downloads: DownloadCache.new, opt_in: false, flags: [], launch: Kernel.method(:system))
     sources = YAML.safe_load_file(File.join(root, "inputs", "sources.yml"))
@@ -177,28 +75,25 @@ module RubySpec
     ruby = program(platform, sources, root:, work:, opt_in:)
     specs = unpack_specs(sources.fetch("ruby"), work:, downloads:)
     base = temporary_base(tmp: "/tmp", writable: File.writable?("/tmp"), windows: Gem.win_platform?, system: Dir.tmpdir)
-    Dir.mktmpdir("rs", base) do |temporary|
+    results = Dir.mktmpdir("rs", base) do |temporary|
       DIRECTORIES.map { |directory| run_directory(ruby, directory, specs:, work:, temporary:, flags:, launch:) }
     end
+    Run.new(name: platform, flags:, results:, listed: LISTED.fetch(platform, {}))
   end
 
   # Checks +platform+'s ruby, or with +opt_in+ its opt-in ruby, which the
   # build of the checkout at +root+ left in tmp/ruby, in a folder of
-  # tmp/ruby-spec, and returns the exit status (RubySpec.report): a
-  # phone's in an app on each of its devices (+phone+, Phone), the worse
-  # status being the check's, and any other's with +desktop+
-  # (RubySpec.run), once for each of its .passes.
+  # tmp/ruby-spec, and returns each Run, reported on +out+: a phone's in an
+  # app on each of its devices (+phone+, Phone), and any other's with
+  # +desktop+ (RubySpec.run), once for each of its .passes.
   def self.main(platform, opt_in:, root:, phone: Phone, desktop: method(:run), out: $stdout)
     work = File.join(root, "tmp", "ruby-spec", opt_in ? "#{platform}-optin" : platform)
-    record = record(platform, root)
-    if phone::PLATFORMS.include?(platform)
-      devices = phone.devices(platform, root:, work: File.join(work, "device"))
-      return devices.map { |device| phone.check(platform, device:, root:, work: File.join(work, "check"), record:, opt_in:, out:) }.max
+    runs = if phone::PLATFORMS.include?(platform)
+      phone.devices(platform, root:, work: File.join(work, "device")).lazy.map { |device| phone.check(platform, device:, root:, work: File.join(work, "check"), opt_in:, out:) }
+    else
+      passes(platform, root).lazy.map { |flags| desktop.call(platform, root:, work:, opt_in:, flags:) }
     end
-
-    passes(platform, root).map do |flags|
-      report(platform, desktop.call(platform, root:, work:, opt_in:, flags:), LISTED.fetch(platform, {}), record:, flags:, out:)
-    end.max
+    runs.map { |run| run.tap { run.report(record: record(platform, root), out:) } }.to_a
   end
 
   # The options Ruby starts with in each run of ruby/spec that checks the
@@ -221,16 +116,16 @@ module RubySpec
   # Any other opt-in ruby is the default ruby's files
   # (RubyBuilder::DefaultCopy), which the default ruby's check covers.
   # Checks each with +main+ (RubySpec.main) from the checkout at +root+,
-  # with no record left of an earlier check (RubySpec.record),
-  # and returns the worse exit status, or nil for arguments it can't
-  # read.
+  # with no record left of an earlier check (RubySpec.record), and
+  # returns the exit status: 0 when every run passed, 1 otherwise, and nil
+  # for arguments it can't read.
   def self.command(arguments, root:, main: method(:main), holds_more: method(:holds_more?))
     platform, kind = arguments
     return nil unless platform && arguments.size <= 2 && KINDS.include?(kind)
 
     FileUtils.rm_f(record(platform, root))
     kinds = { "optin" => [true], "released" => [false, *(true if holds_more.call(platform))] }.fetch(kind, [false])
-    kinds.map { |opt_in| main.call(platform, opt_in:, root:) }.max
+    kinds.flat_map { |opt_in| main.call(platform, opt_in:, root:) }.all?(&:passed?) ? 0 : 1
   end
 
   # The words the command takes after a platform, nil being none.

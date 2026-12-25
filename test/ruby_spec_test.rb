@@ -79,30 +79,37 @@ class RubySpecTest < Minitest::Test
 
   LISTED = { "core: File.lchmod changes the mode" => entry("musl has no lchmod"), "core: Dir.home works" => entry("no home") }.freeze
 
+  # A Run of +results+, each a Result or the text of core's.
+  def run_of(*results, name: "x86_64-linux", flags: [], listed: {})
+    results = results.map { |result| result.is_a?(String) ? RubySpec::Result.parse("core", result) : result }
+    RubySpec::Run.new(name:, flags:, results:, listed:)
+  end
+
   # Every failure needs a reason in the platform's list, and an example
   # the list holds that didn't fail makes the list out of date.
   def test_a_failure_not_listed_and_a_listed_example_that_didnt_fail_are_told_apart
-    judged = RubySpec.judge([RubySpec::Result.parse("core", YAML_RESULTS)], LISTED)
+    run = run_of(YAML_RESULTS, listed: LISTED)
 
-    assert_equal ["core: Process.kill signals the process group if the PID is zero"], judged.unexplained
-    assert_equal ["core: Dir.home works"], judged.passing
+    assert_equal ["core: Process.kill signals the process group if the PID is zero"], run.unexplained
+    assert_equal ["listed in tasks/ruby_spec/exceptions.yml for x86_64-linux, and passed, or ruby/spec no longer has it: core: Dir.home works"], run.outdated
   end
 
   # A directory that left no results ran none of its examples to the end,
   # so its failed run is the one problem, not each example listed for it.
   def test_a_listed_example_of_a_directory_with_no_results_is_no_problem_of_its_own
-    judged = RubySpec.judge([RubySpec::Result.unreadable("core", RubySpec::Error.new("MSpec wrote no results for core"))], LISTED)
+    run = run_of(RubySpec::Result.unreadable("core", RubySpec::Error.new("MSpec wrote no results for core")), listed: LISTED)
 
-    assert_equal ["core: MSpec's run"], judged.unexplained
-    assert_empty judged.passing
+    assert_equal ["core: MSpec's run"], run.unexplained
+    assert_empty run.outdated
   end
 
   def test_the_report_gives_each_directorys_counts_and_each_problem
     out = StringIO.new
 
-    status = RubySpec.report("x86_64-linux", [RubySpec::Result.parse("core", YAML_RESULTS)], LISTED, record: File.join(@folder, "lists", "x86_64-linux.txt"), out:)
+    run = run_of(YAML_RESULTS, listed: LISTED)
+    run.report(record: File.join(@folder, "lists", "x86_64-linux.txt"), out:)
 
-    assert_equal 1, status
+    refute_predicate run, :passed?
     assert_equal <<~TEXT, out.string
       ruby/spec on the x86_64-linux ruby:
         core: 2159 files, 23933 examples, 2 failures, 1 errors
@@ -129,7 +136,10 @@ class RubySpecTest < Minitest::Test
     record = File.join(@folder, "lists", "ios.txt")
     found = "listed in tasks/ruby_spec/exceptions.yml for ios, and passed, or ruby/spec no longer has it: core: Dir.home works\n"
 
-    2.times { assert_equal 0, RubySpec.report("ios", [nothing_failed], { "core: Dir.home works" => entry("no home") }, record:, out:) }
+    run = run_of(nothing_failed, name: "ios", listed: { "core: Dir.home works" => entry("no home") })
+    2.times { run.report(record:, out:) }
+
+    assert_predicate run, :passed?
 
     assert_includes out.string, "::warning::#{found}"
     assert_equal found * 2, File.read(record), "the check of each device adds to the record"
@@ -140,7 +150,10 @@ class RubySpecTest < Minitest::Test
     result = RubySpec::Result.unreadable("optional", RubySpec::Error.new("MSpec wrote no results for optional"))
     out = StringIO.new
 
-    assert_equal 1, RubySpec.report("x64-mingw-ucrt", [result], {}, record: File.join(@folder, "none"), out:)
+    run = run_of(result, name: "x64-mingw-ucrt")
+    run.report(record: File.join(@folder, "none"), out:)
+
+    refute_predicate run, :passed?
     assert_includes out.string, <<~TEXT
       ::error::failed on x64-mingw-ucrt, with no reason in tasks/ruby_spec/exceptions.yml: optional: MSpec's run
           MSpec wrote no results for optional
@@ -178,10 +191,10 @@ class RubySpecTest < Minitest::Test
     record = File.join(@folder, "lists", "ios.txt")
     out = StringIO.new
 
-    status = RubySpec.report("ios", [RubySpec::Result.parse("core", SKIPS)],
-      { "core: Process.kill signals" => entry("a"), "core: IO#tty? returns true" => entry("b") }, record:, out:)
+    run = run_of(SKIPS, name: "ios", listed: { "core: Process.kill signals" => entry("a"), "core: IO#tty? returns true" => entry("b") })
+    run.report(record:, out:)
 
-    assert_equal 0, status
+    assert_predicate run, :passed?
     assert_includes out.string, "  core: 13 files, 34 examples, 0 failures, 1 errors, 2 skipped\n"
     assert_equal "skipped on ios, with no reason in tasks/ruby_spec/exceptions.yml: core: The -n command line option runs the code " \
       "(iOS lets no app start a program: ruby -n)\n", File.read(record)
@@ -192,7 +205,7 @@ class RubySpecTest < Minitest::Test
   def test_a_listed_example_that_varies_may_pass
     varying = { "core: Process.groups gets the groups" => entry("on some Macs", varies: true) }
 
-    assert_empty RubySpec.judge([RubySpec::Result.parse("core", SKIPS)], varying).passing
+    assert_empty run_of(YAML_RESULTS, listed: varying).outdated
   end
 
   def entry(...) = self.class.entry(...)
@@ -203,16 +216,15 @@ class RubySpecTest < Minitest::Test
     FileUtils.mkdir_p(File.dirname(record))
     File.write(record, "old\n")
 
-    RubySpec.command(%w[ios], root: @folder, main: -> (*, **) { 0 }, holds_more: -> (_) { false })
+    RubySpec.command(%w[ios], root: @folder, main: -> (*, **) { [] }, holds_more: -> (_) { false })
 
     refute_path_exists record
   end
 
   def test_a_report_with_every_failure_explained_passes
-    status = RubySpec.report("x86_64-linux", [RubySpec::Result.parse("core", YAML_RESULTS)],
-      { "core: File.lchmod changes the mode" => entry("a"), "core: Process.kill signals the process group if the PID is zero" => entry("b") }, record: File.join(@folder, "none"), out: StringIO.new)
+    run = run_of(YAML_RESULTS, listed: { "core: File.lchmod changes the mode" => entry("a"), "core: Process.kill signals the process group if the PID is zero" => entry("b") })
 
-    assert_equal 0, status
+    assert_predicate run, :passed?
   end
 
   # A UNIX socket's path holds at most 104 bytes on macOS and 108 on
@@ -250,11 +262,11 @@ class RubySpecTest < Minitest::Test
     launched = []
     desktop = lambda do |platform, flags:, **|
       launched << [platform, flags]
-      [RubySpec::Result.parse("core", flags.empty? ? YAML_RESULTS.sub(/^exceptions:.*(?=^time)/m, "exceptions:\n") : YAML_RESULTS)]
+      run_of(flags.empty? ? YAML_RESULTS.sub(/^exceptions:.*(?=^time)/m, "exceptions:\n") : YAML_RESULTS, name: platform, flags:)
     end
     out = StringIO.new
 
-    assert_equal 1, RubySpec.main("x64-mingw-ucrt", opt_in: false, root: @folder, desktop:, out:)
+    assert_equal [true, false], RubySpec.main("x64-mingw-ucrt", opt_in: false, root: @folder, desktop:, out:).map(&:passed?)
 
     assert_equal [["x64-mingw-ucrt", []], ["x64-mingw-ucrt", %w[--yjit --yjit-call-threshold=1]]], launched
     assert_includes out.string, "ruby/spec on the x64-mingw-ucrt ruby:\n"
@@ -340,8 +352,10 @@ class RubySpecTest < Minitest::Test
         true
       end
 
-      results = RubySpec.run("x86_64-linux", root:, work: File.join(root, "work"), downloads: Tarballs.new(File.join(root, "ruby-4.0.0.tar.gz")), launch:)
+      run = RubySpec.run("x86_64-linux", root:, work: File.join(root, "work"), downloads: Tarballs.new(File.join(root, "ruby-4.0.0.tar.gz")), launch:)
+      results = run.results
 
+      assert_equal ["x86_64-linux", [], RubySpec::LISTED.fetch("x86_64-linux")], [run.name, run.flags, run.listed]
       assert_equal RubySpec::DIRECTORIES, results.map(&:directory)
       assert_equal RubySpec::DIRECTORIES, launches.map { |each| each.fetch(:env).fetch("SPEC_TEMP_DIR").split(%r{[/\\]}).last }
       assert_equal [File.join(root, "work", "ruby", "ruby-x86_64_linux", "bin", "ruby")], launches.map { |each| each.fetch(:ruby) }.uniq

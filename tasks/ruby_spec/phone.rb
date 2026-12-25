@@ -205,27 +205,25 @@ module RubySpec
 
     # Checks +platform+'s ruby, or with +opt_in+ its opt-in ruby, which
     # the build of the checkout at +root+ left in tmp/ruby, on +device+,
-    # in the folder +work+, with Ruby's tarball from +downloads+: says on
-    # +out+ what ruby/spec found, judged by +listed+, the examples the
-    # platform's ruby may fail or skip (RubySpec.report, which names the
-    # device, and adds what is out of date in the list to +record+), and
-    # returns the exit status. The device is closed however the run ends.
-    def self.check(platform, device:, root:, work:, record:, downloads: DownloadCache.new, opt_in: false, listed: LISTED.fetch(platform), out: $stdout)
+    # in the folder +work+, with Ruby's tarball from +downloads+, and
+    # returns what ruby/spec found, a Run that has the device's name.
+    # Says on +out+ what the checks before ruby/spec found. The device is
+    # closed however the run ends.
+    def self.check(platform, device:, root:, work:, downloads: DownloadCache.new, opt_in: false, out: $stdout)
       sources = YAML.safe_load_file(File.join(root, "inputs", "sources.yml"))
       FileUtils.rm_rf(work)
       ruby = RubySpec.unpack(platform, sources, root:, work:, opt_in:)
       specs = File.dirname(RubySpec.unpack_specs(sources.fetch("ruby"), work:, downloads:))
       FileUtils.cp(SKIPS_REPORTED, specs)
-      results = begin
+      begin
         device.open(ruby, specs, version: sources.fetch("ruby").fetch("version")[/\A\d+\.\d+\.\d+/])
         check_ca_order(platform, device, out:)
         check_integers(platform, device, sources, opt_in:, out:)
         check_hashes(device, out:) if platform == "ios"
-        run(device)
+        Run.new(name: device.name, flags: [], results: run(device), listed: LISTED.fetch(platform))
       ensure
         device.close
       end
-      RubySpec.report(device.name, results, listed, record:, out:)
     end
 
     # The devices that run +platform+'s ruby, as inputs/phones.yml under
