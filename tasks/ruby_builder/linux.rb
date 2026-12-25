@@ -86,11 +86,23 @@ class RubyBuilder
       end
     end
 
+    # The pin of inputs/sources.yml, and the source of the license map's
+    # entries that describe libxcrypt.
+    LIBXCRYPT = "libxcrypt"
+
+    # Whether the ruby of the platform named +platform+, or with +opt_in+
+    # its opt-in ruby, holds libxcrypt: whether the license map +map+ lists
+    # an entry built from its pin for that ruby. licensing.md allows
+    # libxcrypt's LGPL-2.1-or-later only in an opt-in ruby.
+    def self.libxcrypt?(platform, opt_in:, map: YAML.safe_load_file(LicenseAudit::MAP))
+      LicenseAudit.entries(map, platform, opt_in:).any? { |entry| entry["source"] == LIBXCRYPT }
+    end
+
     # Builds libxcrypt from its pin, shared, with LIBXCRYPT_CONFIGURE,
     # into a prefix in +build_dir+, and returns the prefix. RubyArchive
     # builds the same library for the Ruby it publishes.
     def self.build_libxcrypt(builder, build_dir)
-      pin = builder.sources.fetch("libxcrypt")
+      pin = builder.sources.fetch(LIBXCRYPT)
       tarball = builder.fetch(pin.fetch("url"), pin.fetch("sha256"))
       source = File.join(build_dir, "libxcrypt")
       prefix = File.join(build_dir, "libxcrypt-prefix")
@@ -152,8 +164,9 @@ class RubyBuilder
       raise "#{builder.platform}#{' opt-in' if builder.opt_in?} ruby is built against glibc #{linked}, and would carry the source of glibc #{carried}"
     end
 
-    # The opt-in ruby holds libxcrypt, which the default ruby doesn't
-    # (RubyArchive).
+    # The opt-in ruby is built apart from the default ruby on every glibc
+    # platform: aarch64-linux's is linked against another glibc, and
+    # x86_64-linux's holds GMP or libxcrypt as the license map lists them.
     def opt_in_holds_more?
       true
     end

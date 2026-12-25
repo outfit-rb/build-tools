@@ -11,12 +11,11 @@ require_relative "ruby_builder"
 #
 # The Ruby is built as the musl rubies' is (RubyBuilder::RubyBuild),
 # from Ruby's source pin and musl-ruby's library pins, with YJIT and
-# ZJIT, by the Rust compiler ruby-build pins. On glibc Linux, the Ruby
-# of an opt-in ruby links libxcrypt, built from its pin as a ruby
-# builds it, from lib/libcrypt.so.2 beside it, and a default ruby's
-# libruby holds musl's hash functions (RubyBuilder::Crypt); every
-# compiled file must run on the ruby's floor
-# (Outfit::Platform#glibc_minimum and MACOS_MINIMUM).
+# ZJIT, by the Rust compiler ruby-build pins. On glibc Linux, libruby
+# holds musl's hash functions (RubyBuilder::Crypt), or, in an opt-in ruby
+# whose license map lists libxcrypt, links it, built from its pin, from
+# lib/libcrypt.so.2 beside it; every compiled file must run on the ruby's
+# floor (Outfit::Platform#glibc_minimum and MACOS_MINIMUM).
 class RubyArchive
   # The answers to Ruby's configure that say there is no crypt(3)
   # (#ruby_build).
@@ -94,11 +93,10 @@ class RubyArchive
     File.join(build_dir, "libxcrypt-prefix")
   end
 
-  # Whether the Ruby links libxcrypt: an opt-in ruby's on glibc Linux
-  # does, since licensing.md allows its LGPL-2.1-or-later only in the
-  # opt-in ruby.
+  # Whether the Ruby links libxcrypt: one on glibc Linux does where the
+  # license map lists it (RubyBuilder::Linux.libxcrypt?).
   def xcrypt?
-    linux? && @builder.opt_in?
+    linux? && RubyBuilder::Linux.libxcrypt?(@platform.name, opt_in: @builder.opt_in?)
   end
 
   # Whether the Ruby links GMP: an opt-in ruby's does where the license
@@ -112,11 +110,11 @@ class RubyArchive
     RubyBuilder::Gmp.new(builder: @builder, build_dir:)
   end
 
-  # Whether the Ruby's String#crypt calls musl's hash functions: a
-  # default ruby's on glibc Linux does where the license map lists them
-  # for it (RubyBuilder::Crypt.held?).
+  # Whether the Ruby's String#crypt calls musl's hash functions: one on
+  # glibc Linux does where the license map lists them for it
+  # (RubyBuilder::Crypt.held?) and doesn't list libxcrypt.
   def crypt?
-    linux? && !@builder.opt_in? && RubyBuilder::Crypt.held?(@platform.name, opt_in: false)
+    linux? && !xcrypt? && RubyBuilder::Crypt.held?(@platform.name, opt_in: @builder.opt_in?)
   end
 
   # How those functions are built for the Ruby, into a prefix in the build

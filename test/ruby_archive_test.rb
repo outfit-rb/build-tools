@@ -102,6 +102,55 @@ class RubyArchiveTest < Minitest::Test
     end
   end
 
+  # The license map says which crypt(3) an opt-in ruby has: musl's
+  # functions, as a default ruby has, where the map lists them for both,
+  # and libxcrypt where it lists that.
+  def test_an_opt_in_glibc_ruby_has_the_crypt_that_the_map_lists
+    Dir.mktmpdir do |dir|
+      linux = archive("x86_64-linux", dir, Commands.new(opt_in: true))
+      options = -> { linux.ruby_build(linux.prefixes).configure_options("/prefix", "/deps").grep(/\A(?:LIBS|ac_cv_.*crypt)/) }
+
+      with_map(libxcrypt: false, musl: true) do
+        assert_equal ["LIBS=-lmuslcrypt -ldl", "ac_cv_lib_crypt_crypt=no", "ac_cv_func_crypt=no"], options.call
+        assert_equal [linux.gmp.prefix], linux.libraries
+        assert_equal [linux.gmp.prefix, linux.crypt.prefix], linux.prefixes
+        refute_includes linux.outputs, "libxcrypt-prefix"
+      end
+      with_map(libxcrypt: true, musl: true) do
+        assert_equal ["LIBS=-ldl"], options.call
+        assert_equal [linux.xcrypt, linux.gmp.prefix], linux.prefixes
+      end
+    end
+  end
+
+  # Runs its block as with a license map that lists +libxcrypt+ and
+  # +musl+'s functions for every ruby, or for none.
+  def with_map(libxcrypt:, musl:)
+    stand_in(RubyBuilder::Linux.singleton_class, :libxcrypt?, libxcrypt) { stand_in(RubyBuilder::Crypt.singleton_class, :held?, musl) { yield } }
+  end
+
+  def stand_in(owner, name, answer)
+    held = owner.instance_method(name)
+    owner.remove_method(name)
+    owner.define_method(name) { |*, **| answer }
+    yield
+  ensure
+    owner.remove_method(name)
+    owner.define_method(name, held)
+  end
+
+  # This repository's map lists libxcrypt for the opt-in glibc rubies, and
+  # a caller's may list it for none.
+  def test_only_a_ruby_whose_map_lists_libxcrypt_holds_it
+    map = YAML.safe_load_file(LicenseAudit::MAP)
+    held = -> (platform, opt_in) { RubyBuilder::Linux.libxcrypt?(platform, opt_in:, map:) }
+
+    assert held.call("aarch64-linux", true)
+    refute held.call("x86_64-linux", false)
+    map.fetch("components").reject! { |entry| entry.fetch("id").start_with?("libxcrypt") }
+    refute held.call("aarch64-linux", true)
+  end
+
   # glibc 2.39, which only aarch64-linux's default ruby is linked against,
   # has an lchmod that works, and File.lchmod is the same in every glibc
   # ruby.

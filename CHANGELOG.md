@@ -28,6 +28,7 @@ a caller relies on.
   - in `sources.yml`, the pin `musl`;
   - in `licenses.yml`, the entry `musl-crypt`;
   - in `notices/`, the folder `musl-crypt`, and `musl` if you don't have it. The build of each default glibc Linux ruby fails when `musl-crypt` lacks a copyright line of a file that it compiles.
+- An opt-in glibc Linux ruby that `rubies.yml` builds has musl's `crypt` too, compiled into libruby, when your `licenses.yml` lists `musl-crypt` without `opt_in: false` and doesn't list libxcrypt. To switch, take these out in one commit: in `licenses.yml`, the entries `libxcrypt`, `libxcrypt-static`, and `libxcrypt-source`, and the `opt_in: false` of `musl-crypt`; in `sources.yml`, the pin `libxcrypt`; and in `notices/`, the folder `libxcrypt`. The ruby then has no `lib/libcrypt.so.2`, and `String#crypt` raises `Errno::EINVAL` for a salt of a format that only libxcrypt has, such as yescrypt (`$y$`). A caller whose map lists libxcrypt builds as before.
 - The build of each glibc Linux ruby in `rubies.yml` shows what `String#crypt` gives for a salt of each of those formats, and fails when it is any other hash.
 
 ### Changed
