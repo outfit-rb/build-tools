@@ -65,13 +65,10 @@ class ToolsPin
     @texts = texts
   end
 
-  # The numbers of +version+ that name its line: the first two before
-  # 1.0.0, whose middle number Cutter raises for a breaking change, and
-  # the first from 1.0.0 on.
-  def self.line(version)
-    numbers = Gem::Version.new(version).segments
-    numbers.first.zero? ? numbers.first(2) : numbers.first(1)
-  end
+  # The number of +version+ that names its line: the first, which Cutter
+  # raises for a breaking change from 1.0.0 on. A caller runs this code
+  # from the release it pins, so the pin is never of an earlier one.
+  def self.line(version) = Gem::Version.new(version).segments.first
 
   # The hold that the reverts on the history of the calling repository
   # checked out at +root+ keep on its pin, as inputs/upstreams.yml's

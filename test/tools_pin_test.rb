@@ -75,20 +75,18 @@ class ToolsPinTest < Minitest::Test
     assert_nil ToolsPin.new(pinned(OLD)).find(answers).newer
   end
 
-  # Cutter raises a release's middle number for a breaking change before
-  # 1.0.0, and its first number from 1.0.0 on, so the pin stays in that
-  # line: a breaking release changes what a caller declares, which a
-  # person does.
+  # Cutter raises a release's first number for a breaking change, so the
+  # pin stays in that line: a breaking release changes what a caller
+  # declares, which a person does.
   def test_a_pin_moves_to_the_newest_release_of_its_line_and_tells_of_one_beyond
     newest = "d" * 40
-    answers = Answers.new({ ToolsPin::RELEASES => releases("v0.2.0", "v0.1.3", "v0.1.2", "v0.1.0") }
-      .merge(tag("0.1.0", V010), tag("0.1.3", newest)))
+    answers = Answers.new({ ToolsPin::RELEASES => releases("v2.0.0", "v1.1.0", "v1.0.1", "v1.0.0", "v0.23.4") }
+      .merge(tag("1.0.0", V010), tag("1.1.0", newest)))
 
-    finding = ToolsPin.new(pinned(V010, " # v0.1.0")).find(answers)
+    finding = ToolsPin.new(pinned(V010, " # v1.0.0")).find(answers)
 
-    assert_equal ["0.1.0", "0.1.3", newest, "0.2.0"], [finding.current, finding.newer, finding.to, finding.beyond]
-    assert_equal "0.1.0", finding.from
-    assert_equal [[0, 1], [1]], [ToolsPin.line("0.1.3"), ToolsPin.line("1.4.0")]
+    assert_equal ["1.0.0", "1.1.0", newest, "2.0.0"], [finding.current, finding.newer, finding.to, finding.beyond]
+    assert_equal "1.0.0", finding.from
   end
 
   def test_a_pin_at_the_newest_release_of_its_line_stays
@@ -220,12 +218,12 @@ class ToolsPinTest < Minitest::Test
   end
 
   def test_the_command_exits_1_for_a_release_beyond_the_pins_line_and_moves_nothing
-    answers = Answers.new({ ToolsPin::RELEASES => releases("v0.1.0", "v0.2.0") }.merge(tag("0.1.0", V010)))
+    answers = Answers.new({ ToolsPin::RELEASES => releases("v1.0.0", "v2.0.0") }.merge(tag("1.0.0", V010)))
 
-    run_main("--caller", :root, texts: pinned(V010, " # v0.1.0"), answers:) do |status, out, _err, root|
+    run_main("--caller", :root, texts: pinned(V010, " # v1.0.0"), answers:) do |status, out, _err, root|
       assert_equal 1, status
-      assert_includes out, "(beyond its line: 0.2.0, which a person moves it to)"
-      assert_equal pinned(V010, " # v0.1.0")["ci.yml"], File.read(File.join(root, ".github/workflows/ci.yml"))
+      assert_includes out, "(beyond its line: 2.0.0, which a person moves it to)"
+      assert_equal pinned(V010, " # v1.0.0")["ci.yml"], File.read(File.join(root, ".github/workflows/ci.yml"))
     end
   end
 
