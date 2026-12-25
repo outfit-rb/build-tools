@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Added
+
+- Version 1.0.0: from this release on, each breaking change to what a caller relies on, as the top of this file lists it, raises the major version, and `pins.yml` moves your pin of this repository to each later 1.x release. 1.0.0 breaks nothing that 0.23 had. The `pins.yml` of a 0.x release doesn't move your pin to 1.0.0, and its runs fail until you do: write the commit of `v1.0.0` in each `uses:` line that calls a workflow of this repository, and in each `ref` that gives this repository's commit.
+
 ### Changed
 
 - `pins.yml` and `ruby-watch.yml` find a release of Ruby as soon as its tarball can be downloaded and Ruby's maintainers have listed it for [ruby-lang.org](https://www.ruby-lang.org/en/downloads/releases/), instead of waiting up to an hour or more for the index on cache.ruby-lang.org. When a release is listed before its tarball can be downloaded, the run says that the release is on its way, leaves your pin of Ruby where it is, and moves your other pins. You don't need to change anything.
