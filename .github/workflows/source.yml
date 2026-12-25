@@ -77,6 +77,9 @@ jobs:
 
       - name: Make Ruby's source from the record's commit
         id: make
+        # Under the job's limit: GitHub cancels a job past its own, and
+        # setdef/Cutter's build cop blames no commit for that.
+        timeout-minutes: 20
         env:
           RECORD: ${{ inputs.record }}
         run: |

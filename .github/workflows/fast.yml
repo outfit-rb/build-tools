@@ -62,7 +62,9 @@ jobs:
       - name: Set up the checkout
         run: mise x -- ruby tasks/setup.rb
 
+      # Under the job's limit, as the gate's step in ci.yml is.
       - name: Lint
+        timeout-minutes: 10
         run: |
           mise x -- bundle exec rake lint:fix lint steep
           changes=$(git status --porcelain)
@@ -96,5 +98,7 @@ jobs:
       - name: Set up the checkout
         run: mise x -- ruby tasks/setup.rb --readers
 
+      # Under the job's limit, as the gate's step in ci.yml is.
       - name: Run the unit tests
+        timeout-minutes: 10
         run: mise x -- bundle exec rake test

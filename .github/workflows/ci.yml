@@ -91,7 +91,11 @@ jobs:
       - name: Set up the checkout
         run: mise x -- ruby tasks/setup.rb --readers
 
+      # Under the job's limit, so that a test that hangs fails the job:
+      # GitHub cancels a job past its own limit, and Cutter's build cop
+      # blames no commit for that.
       - name: Run the gate
+        timeout-minutes: 20
         run: |
           mise x -- bundle exec rake
           changes=$(git status --porcelain)
