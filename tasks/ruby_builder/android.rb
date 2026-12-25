@@ -37,9 +37,9 @@ class RubyBuilder
     # setresuid are missing "to fix compilation on android"
     # (termux-packages, packages/ruby/build.sh, line 19 at 750b3fc), not
     # for the filter; Outfit's build compiles with them. Without
-    # libcrypt, as for Termux, String#crypt uses Ruby's own
-    # missing/crypt.c, and rb_cv_type_deprecated is Termux's fix for
-    # clang.
+    # libcrypt, as for Termux, String#crypt raises NotImplementedError,
+    # except in the previews of Ruby 4.1, which compile a crypt(3) of
+    # their own, and rb_cv_type_deprecated is Termux's fix for clang.
     CONFIGURE = %w[
       ac_cv_lib_crypt_crypt=no
       rb_cv_type_deprecated=x

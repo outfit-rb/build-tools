@@ -992,12 +992,13 @@ components:
     # a ruby it reaches (license_audit.md, "Ruby's LEGAL"). Where LEGAL
     # names a license in words, the text it quotes, or the file it names,
     # decides the identifier: the "old-style BSD license" of vsnprintf.c,
-    # crypt.c, and setproctitle.c is BSD-3-Clause, whose three clauses
-    # each file holds, and Aladdin's terms of md5.c are Zlib's text. A
-    # file only some platforms compile is listed for the platforms whose
-    # build compiles it: configure replaces a function the C library
-    # lacks with missing/'s (AC_REPLACE_FUNCS), and digest takes MD5,
-    # SHA-1, and SHA-2 from CommonDigest wherever Apple's SDK has it
+    # setproctitle.c, and, in the previews of Ruby 4.1, crypt.c is
+    # BSD-3-Clause, whose three clauses each file holds, and Aladdin's
+    # terms of md5.c are Zlib's text. A file only some platforms compile
+    # is listed for the platforms whose build compiles it: configure
+    # replaces a function the C library lacks with missing/'s
+    # (AC_REPLACE_FUNCS), and digest takes MD5, SHA-1, and SHA-2 from
+    # CommonDigest wherever Apple's SDK has it
     # (ext/digest/digest_conf.rb).
     legal:
       - paths: [addr2line.c]
@@ -1077,8 +1078,10 @@ components:
       - paths: [missing/mt19937.c, vsnprintf.c, missing/setproctitle.c]
         license: BSD-3-Clause
         compiled_into: [library]
-      # String#crypt's DES, where the C library has no crypt: the default
-      # glibc Linux rubies (RubyArchive::NO_CRYPT), Windows, and Android.
+      # String#crypt's DES in the previews of Ruby 4.1, where configure
+      # finds no crypt: the default glibc Linux rubies
+      # (RubyArchive::NO_CRYPT), Windows, and Android. The source of a
+      # later Ruby has no such file.
       - paths: [missing/crypt.c]
         license: BSD-3-Clause
         compiled_into: [library]

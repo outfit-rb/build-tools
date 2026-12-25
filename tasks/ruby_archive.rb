@@ -14,11 +14,11 @@ require_relative "ruby_builder"
 # ZJIT, by the Rust compiler ruby-build pins. On glibc Linux, the Ruby
 # of an opt-in ruby links libxcrypt, built from its pin as a ruby
 # builds it, from lib/libcrypt.so.2 beside it, and a default ruby's
-# takes Ruby's own crypt(3) (#ruby_build); every compiled file must run
-# on the ruby's floor (Outfit::Platform#glibc_minimum and MACOS_MINIMUM).
+# has no crypt(3) (#ruby_build); every compiled file must run on the
+# ruby's floor (Outfit::Platform#glibc_minimum and MACOS_MINIMUM).
 class RubyArchive
-  # The answers to Ruby's configure that leave it to compile its own
-  # crypt(3) (#ruby_build).
+  # The answers to Ruby's configure that say there is no crypt(3)
+  # (#ruby_build).
   NO_CRYPT = %w[ac_cv_lib_crypt_crypt=no ac_cv_func_crypt=no ac_cv_func_crypt_r=no].freeze
 
   # OpenSSL's Configure target for each platform.
@@ -152,10 +152,11 @@ class RubyArchive
   # manylinux image has one, so bin/ruby and the launcher would need
   # libz.so.1; the cached answer no keeps them to the C library, as the
   # musl rubies' Ruby is. Without libxcrypt (#xcrypt?), the cached answers that
-  # neither libcrypt nor the C library has crypt or crypt_r have Ruby
-  # compile its own crypt(3), missing/crypt.c, as it does on Windows,
-  # whatever libcrypt the image has, which a computer running the ruby
-  # may lack. On Linux too, LIBS gives every extension
+  # neither libcrypt nor the C library has crypt or crypt_r keep Ruby from
+  # linking whatever libcrypt the image has, which a computer running the
+  # ruby may lack. String#crypt then raises NotImplementedError, as on
+  # Windows, except in the previews of Ruby 4.1, which compile a crypt(3)
+  # of their own. On Linux too, LIBS gives every extension
   # libdl: with a shared libruby an extension links only LIBS beside it,
   # and the static libcrypto that openssl.so links calls dlopen, which
   # glibc keeps in libdl before 2.34, so without it the extension's
