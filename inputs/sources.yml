@@ -178,10 +178,10 @@ gmp:
 # linking exception (glibc 2.37 and later). aarch64-linux's opt-in ruby
 # is built in the image glibc names, below.
 manylinux:
-  version: 2026.12.19-1
+  version: 2026.12.24-1
   images:
-    x86_64-linux: quay.io/pypa/manylinux_2_28_x86_64:2026.12.19-1@sha256:70ef1f19865cfe172f19bc340a8937d119f29a00822803ae3f1880a6e5ae4de7
-    aarch64-linux: quay.io/pypa/manylinux_2_39_aarch64:2026.12.19-1@sha256:60f2f05763e4e4152ddf43ecfaebe941606bbf2cf26dabfdb00397d0998e2d32
+    x86_64-linux: quay.io/pypa/manylinux_2_28_x86_64:2026.12.24-1@sha256:bebc4d849e2a03ded5255f6ab2bc20accf34e892eb2f2e5d9d8341acf8836058
+    aarch64-linux: quay.io/pypa/manylinux_2_39_aarch64:2026.12.24-1@sha256:22e0fca7869fb86daad2fea248310f6ebde81ece8d7dbf38b7269c912e5b1609
 
 # The glibc aarch64-linux's opt-in ruby is built against, in
 # manylinux_2_28 for aarch64, so that the ruby runs on glibc 2.28: AlmaLinux
