@@ -42,7 +42,7 @@ class LicenseAudit
     # entry lists the file, or the entry's files hold none of its code.
     def holder(snippet)
       ids = snippet.license && Outfit::LicensePolicy.ids(snippet.license)
-      ids && present.find { |component| [*component.patches, *component.build_files].include?(snippet.path) && (ids - Outfit::LicensePolicy.ids(component.license)).empty? }
+      ids && present.find { |component| component.lists?(snippet.path) && (ids - Outfit::LicensePolicy.ids(component.license)).empty? }
     end
 
     # The SPDX expression the file at +path+ is distributed under: the

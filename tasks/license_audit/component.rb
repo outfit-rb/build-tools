@@ -19,5 +19,10 @@ class LicenseAudit
         legal: legal.call(entry.fetch("legal", [])).map { |part| Part.from_map(part) }, patches: Array(entry["patches"]),
         build_files: Array(entry["build_files"]))
     end
+
+    # Whether the entry lists +path+ among its patches or build files.
+    def lists?(path)
+      [*patches, *build_files].include?(path)
+    end
   end
 end
