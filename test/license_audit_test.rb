@@ -21,7 +21,12 @@ class LicenseAuditTest < Minitest::Test
 
   parallelize_me!
 
-  ZLIB = YAML.safe_load_file(File.expand_path("../inputs/sources.yml", __dir__)).dig("musl-ruby", "zlib", "version")
+  PINNED = YAML.safe_load_file(File.expand_path("../inputs/sources.yml", __dir__))
+  ZLIB = PINNED.dig("musl-ruby", "zlib", "version")
+  # The license map names these versions too, so a bundle built from any
+  # other says two versions of one library.
+  LIBXCRYPT = PINNED.dig("libxcrypt", "version")
+  GMP = PINNED.dig("gmp", "version")
 
   # Writes RubyGems' cache/NAME-VERSION.gem holding +files+, as the tar
   # of metadata.gz and data.tar.gz that RubyGems writes; a path with nil
@@ -1465,7 +1470,7 @@ class LicenseAuditTest < Minitest::Test
       path = File.join(directory, "bundles", "ruby-0.0.0.x86_64_linux_optin.sources.tar.gz")
       assert_equal "Wrote #{path}\n", out.string
       unpacked = Outfit::Archive.unpack(path, into: File.join(directory, "unpacked"))
-      assert_equal "pretend libxcrypt-4.5.2.tar.xz", File.read(File.join(unpacked, "ruby-x86_64_linux_optin-sources", "libxcrypt", "libxcrypt-4.5.2.tar.xz"))
+      assert_equal "pretend libxcrypt-#{LIBXCRYPT}.tar.xz", File.read(File.join(unpacked, "ruby-x86_64_linux_optin-sources", "libxcrypt", "libxcrypt-#{LIBXCRYPT}.tar.xz"))
     end
   end
 
@@ -1486,12 +1491,12 @@ class LicenseAuditTest < Minitest::Test
   # GMP's source comes from a mirror of its pin when its URL can't serve
   # it, so that one server's outage stops no build.
   def test_the_source_bundle_takes_a_pins_source_from_a_mirror_when_its_url_cannot_serve_it
-    server = LoopbackServer.new({ "/mirror/gmp-6.3.0.tar.xz" => [200, {}, "pretend gmp-6.3.0.tar.xz"] })
+    server = LoopbackServer.new({ "/mirror/gmp-#{GMP}.tar.xz" => [200, {}, "pretend gmp-#{GMP}.tar.xz"] })
     Dir.mktmpdir do |directory|
-      bundle = linux_bundle(directory, gmp: { "url" => server.url("/gone/gmp-6.3.0.tar.xz"), "mirrors" => [server.url("/mirror/gmp-6.3.0.tar.xz")] })
+      bundle = linux_bundle(directory, gmp: { "url" => server.url("/gone/gmp-#{GMP}.tar.xz"), "mirrors" => [server.url("/mirror/gmp-#{GMP}.tar.xz")] })
       capture_io { bundle.copy_into(@tree) }
 
-      assert_equal "pretend gmp-6.3.0.tar.xz", File.read(File.join(@tree, "notices/sources/gmp/gmp-6.3.0.tar.xz"))
+      assert_equal "pretend gmp-#{GMP}.tar.xz", File.read(File.join(@tree, "notices/sources/gmp/gmp-#{GMP}.tar.xz"))
     end
   ensure
     server.stop
@@ -1504,10 +1509,10 @@ class LicenseAuditTest < Minitest::Test
       { "url" => "https://example.com/#{name}", "sha256" => Digest::SHA256.hexdigest("pretend #{name}") }
     end
     sources = File.join(directory, "sources.yml")
-    gmp_pin = gmp.empty? ? pin.call("gmp-6.3.0.tar.xz") : { "sha256" => Digest::SHA256.hexdigest("pretend gmp-6.3.0.tar.xz"), **gmp }
+    gmp_pin = gmp.empty? ? pin.call("gmp-#{GMP}.tar.xz") : { "sha256" => Digest::SHA256.hexdigest("pretend gmp-#{GMP}.tar.xz"), **gmp }
     File.write(sources, {
-      "libxcrypt" => { "version" => "4.5.2", **pin.call("libxcrypt-4.5.2.tar.xz") },
-      "gmp" => { "version" => "6.3.0", **gmp_pin },
+      "libxcrypt" => { "version" => LIBXCRYPT, **pin.call("libxcrypt-#{LIBXCRYPT}.tar.xz") },
+      "gmp" => { "version" => GMP, **gmp_pin },
     }.to_yaml)
     LicenseAudit::SourceBundle.new(platform: "x86_64-linux", sources:, downloads:, opt_in: true, origin: ORIGIN)
   end
@@ -1526,10 +1531,10 @@ class LicenseAuditTest < Minitest::Test
     owners = report.owners.transform_values(&:id)
 
     assert_empty report.violations.map(&:to_s)
-    assert_equal "libxcrypt-source", owners.fetch("notices/sources/libxcrypt/libxcrypt-4.5.2.tar.xz")
+    assert_equal "libxcrypt-source", owners.fetch("notices/sources/libxcrypt/libxcrypt-#{LIBXCRYPT}.tar.xz")
     assert_equal "libxcrypt-source", owners.fetch("notices/sources/libxcrypt/BUILD.txt")
     sbom = LicenseAudit::Spdx.new(report, origin: ORIGIN, created: Time.utc(2026, 11, 4)).to_h
-    assert_includes sbom.fetch("files").map { |file| file.fetch("fileName") }, "./notices/sources/libxcrypt/libxcrypt-4.5.2.tar.xz"
+    assert_includes sbom.fetch("files").map { |file| file.fetch("fileName") }, "./notices/sources/libxcrypt/libxcrypt-#{LIBXCRYPT}.tar.xz"
     text = LicenseAudit::Notices.new(report, origin: ORIGIN, map: run.map, version: run.ruby_version, legal: LEGAL).text
     lgpl = text[/^LIBRARIES UNDER THE GNU LESSER.*?(?=^LICENSE TEXTS)/m].to_s
     assert_includes lgpl, "in this ruby, in\n\n  notices/sources/libxcrypt/\n"
@@ -1610,21 +1615,21 @@ class LicenseAuditTest < Minitest::Test
       bundle.copy_into(runtime)
       assert_equal Dir.glob("**/*", base: top).sort - ["README.txt"], Dir.glob("**/*", base: File.join(runtime, "notices/sources")).sort
 
-      assert_equal "pretend libxcrypt-4.5.2.tar.xz", File.read(File.join(top, "libxcrypt/libxcrypt-4.5.2.tar.xz"))
+      assert_equal "pretend libxcrypt-#{LIBXCRYPT}.tar.xz", File.read(File.join(top, "libxcrypt/libxcrypt-#{LIBXCRYPT}.tar.xz"))
       assert_includes File.read(File.join(top, "libxcrypt/BUILD.txt")), "--enable-shared --disable-static --disable-obsolete-api"
       assert_path_exists File.join(top, "libxcrypt/COPYING.LIB")
       readme = File.read(File.join(top, "README.txt"))
       assert_includes readme, "  libxcrypt/"
       assert_includes readme, "Built at: #{ORIGIN.url}"
       assert_includes File.read(File.join(top, "libxcrypt/BUILD.txt")), "in the build at\n#{ORIGIN.url},"
-      assert_equal "pretend gmp-6.3.0.tar.xz", File.read(File.join(top, "gmp/gmp-6.3.0.tar.xz"))
+      assert_equal "pretend gmp-#{GMP}.tar.xz", File.read(File.join(top, "gmp/gmp-#{GMP}.tar.xz"))
       gmp = File.read(File.join(top, "gmp/BUILD.txt"))
-      assert_includes gmp, "lib/libgmp.so.10 in Outfit's x86_64-linux opt-in ruby is GMP 6.3.0"
+      assert_includes gmp, "lib/libgmp.so.10 in Outfit's x86_64-linux opt-in ruby is GMP #{GMP}"
       assert_includes gmp, "./configure --prefix=PREFIX --build=x86_64-pc-linux-gnu --host=x86_64-pc-linux-gnu --enable-shared --disable-static --enable-fat " \
         "CC=\"gcc -std=gnu17\"\n"
       assert_includes gmp, "copy\nPREFIX/lib/libgmp.so.10 over the ruby's lib/libgmp.so.10"
       assert_path_exists File.join(top, "gmp/COPYING.LESSERv3")
-      assert_includes readme, "  gmp/  GMP, the GNU Multiple Precision Arithmetic Library, which backs Integer arithmetic on large numbers 6.3.0 " \
+      assert_includes readme, "  gmp/  GMP, the GNU Multiple Precision Arithmetic Library, which backs Integer arithmetic on large numbers #{GMP} " \
         "(LGPL-3.0-or-later OR GPL-2.0-or-later)"
     end
   end

@@ -138,12 +138,18 @@ class PinWatchTest < Minitest::Test
     end
   end
 
+  # The version inputs/sources.yml pins at +path+. The watch moves it, so
+  # a test reads it here rather than writing down today's.
+  def pinned(*path)
+    YAML.safe_load_file(File.join(ROOT, "inputs/sources.yml")).dig(*path)
+  end
+
   # Rust's stable channel names its newest release, which the watch
   # compares with ruby-build's Rust.
   def test_rust_is_watched_by_its_stable_channel
-    rust = PinWatch.load(ROOT).run(Answers.new).find { |finding| finding.name == "rust" }
+    rust = finding({ "ruby-build" => { "rust" => { "version" => "1.99.0" } } }, "rust")
 
-    assert_equal [["ruby-build.rust"], "1.100.1"], [rust&.pins, rust&.newer || rust&.current]
+    assert_equal [["ruby-build.rust"], :newer, "1.100.1"], [rust.pins, rust.status, rust.newer]
   end
 
   # A checkout of a calling repository, whose inputs/sources.yml is this
@@ -200,11 +206,12 @@ class PinWatchTest < Minitest::Test
   # pin of Rust follows build-tools' own pin of it, at the release the
   # caller pins, and never passes it: the code builds no other.
   def test_a_calling_repositorys_pin_that_build_tools_own_files_name_follows_build_tools_pin
-    calling("1.100.1" => "1.99.1") do |root|
+    own = pinned("ruby-build", "rust", "version")
+    calling(own => "1.0.0") do |root|
       answers = Answers.new
       rust = PinWatch.load(root, tools: ROOT).run(answers).find { |finding| finding.name == "rust" }
 
-      assert_equal [:newer, "1.99.1", "1.100.1"], [rust.status, rust.current, rust.newer]
+      assert_equal [:newer, "1.0.0", own], [rust.status, rust.current, rust.newer]
       refute_includes answers.asked, entry("rust").fetch("page"), "the version is build-tools' pin, not the channel's"
     end
     calling do |root|
@@ -218,7 +225,7 @@ class PinWatchTest < Minitest::Test
   # file of build-tools' own names one, so a calling repository's pin of
   # the NDK moves to the newest release Google lists, as any other pin.
   def test_a_calling_repositorys_pin_of_the_ndk_moves_to_the_release_its_upstream_lists
-    calling("30.0.16248370" => "30.0.16138531") do |root|
+    calling(pinned("mobile", "ndk", "revision") => "30.0.16138531") do |root|
       answers = Answers.new
       ndk = PinWatch.load(root, tools: ROOT).run(answers).find { |finding| finding.name == "ndk" }
 
@@ -244,9 +251,9 @@ class PinWatchTest < Minitest::Test
   # ruby, which CI's iOS checks boot a device of. The image's toolset
   # has Xcode 26.6 download none.
   def test_xcode_is_watched_by_the_versions_the_runner_image_installs_an_ios_runtime_for
-    xcode = PinWatch.load(ROOT).run(Answers.new).find { |finding| finding.name == "xcode" }
+    xcode = finding({ "mobile" => { "xcode" => "26.5" } }, "xcode")
 
-    assert_equal [["mobile.xcode"], :withheld, "26.5", nil], [xcode&.pins, xcode&.status, xcode&.current, xcode&.newer]
+    assert_equal [["mobile.xcode"], :withheld, "26.5", nil], [xcode.pins, xcode.status, xcode.current, xcode.newer]
     assert_equal ["26.6"], xcode.withheld.keys
     assert_equal "toolset-26.json has the image download no iOS Simulator runtime for Xcode 26.6 (install_runtimes: \"none\")", xcode.withheld["26.6"]
     assert_equal({ "26.6" => xcode.withheld["26.6"] }, xcode.to_h["withheld"])
