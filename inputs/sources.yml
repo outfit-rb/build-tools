@@ -449,9 +449,9 @@ alpine-packages:
   zstd: 1.6.0-r1
 
 # Ruby's source, which every ruby is built from: Ruby's newest release,
-# as Ruby publishes its tarball on cache.ruby-lang.org with the SHA-256
-# its index (https://cache.ruby-lang.org/pub/ruby/index.txt) gives. The
-# pin watch moves it with the Ruby entries of inputs/licenses.yml
+# as Ruby publishes its tarball on cache.ruby-lang.org, with the SHA-256
+# that the list Ruby's website is made from has for it. The pin watch
+# moves it with the Ruby entries of inputs/licenses.yml
 # (inputs/upstreams.yml, ruby).
 ruby:
   version: 4.1.0-preview2

@@ -3,8 +3,8 @@
 # pin of Ruby (tasks/ruby_watch.rb). It moves and pushes nothing. A
 # repository that calls pins.yml calls this as often as it wants a
 # release noticed, at the commit of this repository it pins. The job
-# installs one tool and asks Ruby's index, and GitHub only when the pin
-# is behind. A repository that gives pins.yml snapshot doesn't call this:
+# installs one tool and asks for Ruby's list of its releases, and asks
+# GitHub's API only when the pin is behind. A repository that gives pins.yml snapshot doesn't call this:
 # its pin watch leaves Ruby's pin, so each run here would start another.
 # Runs that call this wait for one another, and GitHub cancels one that
 # waits when a newer one arrives.

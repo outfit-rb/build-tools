@@ -16,13 +16,15 @@ class RubyWatchTest < Minitest::Test
   # leaves this test as it is.
   PINNED = "9.1.0"
 
-  # Stands in for PinWatch::Fetch, with Ruby's index of its releases, or
-  # the error reading it raises.
-  class Index
+  # Stands in for PinWatch::Fetch, with Ruby's list of its releases, or
+  # the error reading it raises, and a server that serves their tarballs
+  # when +served+.
+  class List
     attr_reader :asked
 
-    def initialize(answer)
+    def initialize(answer, served: true)
       @answer = answer
+      @served = served
       @asked = []
     end
 
@@ -33,7 +35,7 @@ class RubyWatchTest < Minitest::Test
       @answer
     end
 
-    def last_modified(_url) = "Tue, 22 Dec 2026 09:00:00 GMT"
+    def serves?(_url) = @served
   end
 
   # Stands in for GitHubAPI, with the runs of the caller's pin watch.
@@ -75,6 +77,13 @@ class RubyWatchTest < Minitest::Test
     assert_equal [["actions/workflows/pins.yml/dispatches", { ref: "trunk", inputs: { push: "true" } }]], @github.posted
     assert_includes @out.string, "9.1.0 -> 9.1.1"
     assert_includes @out.string, "Started pins.yml on trunk."
+  end
+
+  def test_a_release_whose_tarball_cannot_be_downloaded_yet_starts_nothing_and_fails_nothing
+    status = watch(releases: ["9.1.0", "9.1.1"], served: false)
+
+    assert_equal [0, [], []], [status, @github.asked, @github.posted]
+    assert_includes @out.string, "held back from 9.1.1: it is on its way"
   end
 
   def test_a_pin_at_the_newest_release_asks_github_nothing
@@ -158,14 +167,14 @@ class RubyWatchTest < Minitest::Test
   end
 
   def test_ruby_releases_that_cannot_be_read_fail_the_watch
-    status = watch(releases: PinWatch::Error.new("the index answered 503"))
+    status = watch(releases: PinWatch::Error.new("the list answered 503"))
 
     assert_equal [1, []], [status, @github.posted]
-    assert_includes @err.string, "::error::the index answered 503"
+    assert_includes @err.string, "::error::the list answered 503"
     assert_empty @out.string
   end
 
-  def test_an_index_that_lists_no_release_fails_the_watch
+  def test_a_list_of_no_release_fails_the_watch
     status = watch(releases: [])
 
     assert_equal 1, status
@@ -192,7 +201,7 @@ class RubyWatchTest < Minitest::Test
     watch(releases: ["9.1.1"])
 
     assert_equal [
-      "Asking https://cache.ruby-lang.org/pub/ruby/index.txt for Ruby's releases",
+      "Asking https://raw.githubusercontent.com/ruby/www.ruby-lang.org/master/_data/releases.yml for Ruby's releases",
       "Asking GitHub for the newest runs of pins.yml",
       "Asking GitHub to start pins.yml on trunk",
     ], @err.string.lines(chomp: true)
@@ -203,7 +212,7 @@ class RubyWatchTest < Minitest::Test
     github = -> (**arguments) { Repository.new([]).tap { made << arguments } }
 
     status = RubyWatch.main(["--caller", @root], stdin: StringIO.new("a-token\n"), env: { "GITHUB_REPOSITORY" => "outfit-rb/builds" },
-      fetch: Index.new(index(["9.1.0"])), tools: ROOT, github:, out: StringIO.new, err: StringIO.new)
+      fetch: List.new(list(["9.1.0"])), tools: ROOT, github:, out: StringIO.new, err: StringIO.new)
 
     assert_equal 0, status
     assert_equal [{ repository: "outfit-rb/builds", token: "a-token" }], made
@@ -223,17 +232,17 @@ class RubyWatchTest < Minitest::Test
     assert_equal "usage: ruby tasks/ruby_watch.rb --caller DIR [--pin-watch FILE] < TOKEN\n", err
   end
 
-  private def watch(releases:, runs: [], args: [])
-    answer = releases.is_a?(Exception) ? releases : index(releases)
+  private def watch(releases:, runs: [], args: [], served: true)
+    answer = releases.is_a?(Exception) ? releases : list(releases)
     @github = Repository.new(runs)
     @out = StringIO.new
     @err = StringIO.new
     RubyWatch.main(["--caller", @root, *args], stdin: StringIO.new("a-token"), env: { "GITHUB_REPOSITORY" => "outfit-rb/builds" },
-      fetch: Index.new(answer), tools: ROOT, github: -> (**) { @github }, out: @out, err: @err, now: NOW)
+      fetch: List.new(answer, served:), tools: ROOT, github: -> (**) { @github }, out: @out, err: @err, now: NOW)
   end
 
-  private def index(versions)
-    versions.map { |version| "ruby-#{version}\thttps://cache.ruby-lang.org/pub/ruby/ruby-#{version}.tar.gz\tsha1\tsha256\tsha512\n" }.join
+  private def list(versions)
+    YAML.dump(versions.map { |version| { "version" => version, "url" => { "gz" => "https://cache.ruby-lang.org/pub/ruby/ruby-#{version}.tar.gz" } } })
   end
 
   private def run_of(event, actor, status, hours_ago:)

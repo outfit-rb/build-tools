@@ -9,11 +9,12 @@ require_relative "pin_watch"
 # release newer than the caller's pin of Ruby. On its daily schedule
 # alone, the pin can stay behind for a day or more.
 #
-# It asks Ruby's index, and GitHub about the pin watch's runs, and moves
-# nothing itself: the pin watch does, under its own checks. It reads the
-# release as the pin watch does (tasks/pin_watch.rb), so it starts none
-# for a release the pin watch would leave, such as a preview, or one
-# whose move was reverted (tasks/pin_hold.rb).
+# It asks for Ruby's list of its releases, and GitHub about the pin
+# watch's runs, and moves nothing itself: the pin watch does, under its
+# own checks. It reads the release as the pin watch does
+# (tasks/pin_watch.rb), so it starts none for a release the pin watch
+# would leave, such as a preview, one on its way, or one whose move was
+# reverted (tasks/pin_hold.rb).
 #
 # In a calling repository's checkout with its history:
 #

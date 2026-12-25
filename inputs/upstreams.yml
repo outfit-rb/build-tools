@@ -16,11 +16,13 @@
 #   are left out, but a prerelease counts when the pin is a prerelease
 #   too.
 # page: or the URL of a listing with no API, with pattern, which finds
-#   every version on it. A page that dates no release has modified:
-#   true, and a url capture in its pattern for each release's tarball;
-#   the watch dates a release newer than the pin by one HEAD request to
-#   that tarball and its Last-Modified header, and fails when the answer
-#   has none.
+#   every version on it.
+# ruby-releases: or, for Ruby, the URL of the list its website is made
+#   from, which has each release's version, date, and archives' URLs and
+#   SHA-256s (PinWatch::RubyReleases). A release counts once its tarball
+#   can be downloaded, which the watch asks with one HEAD request for each
+#   release newer than the pin; until then the watch reports it as
+#   withheld, on its way.
 # apk: or the URL of an Alpine branch's index, with {repository} and
 #   {arch} for each of repositories and architectures; its pin is a
 #   mapping of packages, each of which is an upstream of its own, behind
@@ -76,8 +78,8 @@
 # checksum: where each new SHA-256 comes from: github, the digest
 #   GitHub's API lists beside each release asset (the default for a
 #   repository); beside, the .sha256 file the upstream publishes beside
-#   each download; listed, the SHA-256 the page lists beside each
-#   release, which digest, a pattern with {version} for the new
+#   each download; listed, the SHA-256 the listing has beside each
+#   release, which on a page digest, a pattern with {version} for the new
 #   version, finds in its sha256 capture; or download, the file
 #   downloaded and hashed (the default for a page). A github asset with
 #   no digest is downloaded.
@@ -145,16 +147,16 @@
 # letter in it, as 4.1.0-preview2 or 9.6.0-alpha05) counts only when the
 # pin is a prerelease too.
 watched:
-  # Ruby itself, from Ruby's own index of every release it has published,
-  # which gives each tarball's SHA-256. Ruby's minor versions are lines:
+  # Ruby itself, from the list its website is made from. The index on
+  # cache.ruby-lang.org is made about once an hour, so it lists a release
+  # after the release is out. Ruby's minor versions are lines:
   # a move to the next one is a planned change. Every ruby is built from
   # the newest release, and the license map's entries of Ruby name its
   # revision, which the commit ruby/ruby tags v and the version gives.
   ruby:
     pins: [ruby]
-    page: https://cache.ruby-lang.org/pub/ruby/index.txt
-    pattern: '^ruby-(?<version>\d+\.\d+\.\d+(?:-(?:preview|rc)\d+)?)\t(?<url>\S+\.tar\.gz)\t'
-    modified: true
+    ruby-releases: https://raw.githubusercontent.com/ruby/www.ruby-lang.org/master/_data/releases.yml
+    checksum: listed
     names: [Ruby]
     licenses: [ruby]
     named: [mise.toml]

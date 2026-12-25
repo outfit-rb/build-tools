@@ -5,6 +5,7 @@ require_relative "test_helper"
 require_relative "support/loopback_server"
 require_relative "support/msys2_databases"
 require_relative "support/webpki_crates"
+require_relative "../tasks/pin_check"
 require_relative "../tasks/pin_move"
 
 # The move of a pin the watch found behind, on small checkouts written
@@ -399,6 +400,50 @@ class PinMoveTest < Minitest::Test
 
       assert_equal "#{CRATES} lists no SHA-256 for 1.0.1", error.message
     end
+  end
+
+  # Runs the move of a pin of Ruby from 9.1.0 to 9.1.1, by a list that has
+  # +sha256+ beside each archive of 9.1.1, and then the check the pin watch
+  # makes of the move (PinCheck), which downloads the tarball from a
+  # server that serves +tarball+; and gives the block the move and what the
+  # check finds wrong.
+  def ruby_moved(sha256, tarball)
+    entry = entries.fetch("ruby").except("licenses", "evidence")
+    server = LoopbackServer.new("/ruby-9.1.1.tar.gz" => [200, {}, tarball])
+    list = "- version: 9.1.1\n  url:\n    gz: #{server.url('/ruby-9.1.1.tar.gz')}\n"
+    list += "  sha256:\n    zip: #{'e' * 64}\n    gz: #{sha256}\n    xz: #{'f' * 64}\n" if sha256
+    checkout("inputs/sources.yml" => "ruby:\n  version: 9.1.0\n  url: #{server.url('/ruby-9.1.0.tar.gz')}\n  sha256: #{'d' * 64}\n") do |root|
+      move = PinMove.new(root, { "ruby" => entry }, Answers.new(entry.fetch("ruby-releases") => list))
+      before = PinCheck::PATHS.to_h { |path| [path, move.read(path)] }
+      move.call(finding("ruby", "9.1.0", "9.1.1"))
+      after = PinCheck::PATHS.to_h { |path| [path, move.read(path)] }
+      problems = nil
+      capture_io { problems = PinCheck.new(before:, after:, entry:, cache: DownloadCache.new(File.join(root, "downloads"))).problems("9.1.1") }
+      yield move, problems
+    end
+  ensure
+    server&.stop
+  end
+
+  def test_a_move_of_ruby_takes_the_sha256_rubys_list_gives_its_tarball
+    sha256 = Digest::SHA256.hexdigest("the tarball")
+    ruby_moved(sha256, "the tarball") do |move, problems|
+      assert_equal ["9.1.1", sha256], YAML.safe_load(move.read("inputs/sources.yml")).fetch("ruby").values_at("version", "sha256")
+      assert_empty problems
+    end
+  end
+
+  def test_a_move_of_ruby_fails_when_its_tarball_is_not_the_one_rubys_list_gives
+    ruby_moved(Digest::SHA256.hexdigest("the tarball"), "another tarball") do |_, problems|
+      assert_equal 1, problems.size
+      assert_match(%r{/ruby-9\.1\.1\.tar\.gz is not the file whose SHA-256 the pin records as #{Digest::SHA256.hexdigest('the tarball')}}, problems.first)
+    end
+  end
+
+  def test_a_move_of_ruby_stops_when_rubys_list_gives_its_tarball_no_sha256
+    error = assert_raises(PinMove::Error) { ruby_moved(nil, "the tarball") }
+
+    assert_equal "#{entries.fetch('ruby').fetch('ruby-releases')} lists no SHA-256 for 9.1.1", error.message
   end
 
   CRATE_LICENSES = <<~YAML

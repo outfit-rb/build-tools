@@ -17,24 +17,25 @@ class PinWatchTest < Minitest::Test
   ANSWERS = File.join(__dir__, "fixtures/pin_watch")
 
   # Serves each URL its saved answer, or the body +bodies+ gives it, and
-  # counts the requests; and, for each URL of +stamps+, the Last-Modified
-  # header a HEAD request to it gets.
+  # counts the requests; and says of every file that its server serves it,
+  # but those of +files+, each with whether it does, or the error that
+  # keeps the watch from knowing.
   class Answers
-    attr_reader :asked, :stamped
+    attr_reader :asked, :sought
 
-    def initialize(bodies = {}, stamps = {})
+    def initialize(bodies = {}, files = {})
       @bodies = bodies
-      @stamps = stamps
+      @files = files
       @asked = []
-      @stamped = []
+      @sought = []
     end
 
-    def last_modified(url)
-      @stamped << url
-      stamp = @stamps.fetch(url)
-      raise stamp if stamp.is_a?(Exception)
+    def serves?(url)
+      @sought << url
+      served = @files.fetch(url, true)
+      raise served if served.is_a?(Exception)
 
-      stamp
+      served
     end
 
     def call(url)
@@ -90,6 +91,26 @@ class PinWatchTest < Minitest::Test
 
   def finding(sources, name, upstream = entry(name), answers = Answers.new)
     watch(sources, name => upstream).run(answers).first
+  end
+
+  # Where Ruby's website keeps the list of releases it is made from.
+  RUBY_LIST = "https://raw.githubusercontent.com/ruby/www.ruby-lang.org/master/_data/releases.yml"
+
+  # That list with +versions+, each with the files Ruby publishes of it.
+  def ruby_list(*versions)
+    versions.map do |version|
+      files = %w[zip tar.gz].map { |extension| [extension.delete_prefix("tar."), ruby_file(version, extension)] }
+      "- version: #{version}\n  date: 2026-11-02\n  url:\n#{files.map { |key, url| "    #{key}: #{url}\n" }.join}"
+    end.join
+  end
+
+  def ruby_file(version, extension = "tar.gz") = "https://cache.ruby-lang.org/pub/ruby/#{version[/\A\d+\.\d+/]}/ruby-#{version}.#{extension}"
+
+  # What the watch finds for a pin of Ruby at +pin+, by the list +list+,
+  # where the server serves every file but what +files+ says.
+  def ruby_finding(pin, list, files = {}, upstream = entry("ruby"), **)
+    answers = Answers.new({ RUBY_LIST => list }, files)
+    [watch({ "ruby" => { "version" => pin } }, "ruby" => upstream).run(answers, **).first, answers]
   end
 
   def test_every_component_of_the_pins_is_watched_or_says_why_not
@@ -376,16 +397,14 @@ class PinWatchTest < Minitest::Test
   def test_a_prerelease_counts_only_for_a_pin_that_is_one
     libyaml = finding({ "mobile" => { "libyaml" => { "version" => "0.2.5" } } }, "libyaml", entry("libyaml").merge("pins" => ["mobile.libyaml"]))
     agp = finding({ "mobile" => { "agp" => "9.4.1" } }, "agp", AGP)
-    preview = "ruby-4.1.0-preview2\thttps://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview2.tar.gz\tx\n"
-    stamps = { "https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview2.tar.gz" => "Mon, 02 Nov 2026 10:00:00 GMT", "url.tar.gz" => "Mon, 02 Nov 2026 10:00:00 GMT" }
-    ruby = -> (version, body) { finding({ "ruby" => { "version" => version } }, "ruby", entry("ruby").merge("pins" => ["ruby"]), Answers.new({ entry("ruby")["page"] => body }, stamps)) }
+    ruby = -> (version, *released) { finding({ "ruby" => { "version" => version } }, "ruby", entry("ruby").merge("pins" => ["ruby"]), Answers.new(RUBY_LIST => ruby_list(*released))) }
 
     assert_equal "0.2.6", libyaml.newer, "GitHub marks 0.2.6-rc.1 a prerelease"
     assert_equal "9.5.2", agp.newer, "9.6.0-alpha05 is a prerelease"
-    assert_equal "4.1.0-preview2", ruby.("4.1.0-preview1", preview).newer
-    assert_nil ruby.("4.0.0", "ruby-4.0.1\turl.tar.gz\tx\n#{preview}").beyond, "a prerelease does not count for a release"
-    assert_nil ruby.("4.1.0-preview2", "ruby-4.2.0-preview1\turl.tar.gz\tx\n#{preview}").newer, "a preview of a later version does not count for a preview"
-    assert_equal "4.2.0", ruby.("4.1.0-preview2", "ruby-4.2.0\turl.tar.gz\tx\nruby-4.2.0-preview1\turl.tar.gz\tx\n#{preview}").newer
+    assert_equal "4.1.0-preview2", ruby.("4.1.0-preview1", "4.1.0-preview2").newer
+    assert_nil ruby.("4.0.1", "4.0.1", "4.1.0-preview2").newer, "a prerelease does not count for a release"
+    assert_nil ruby.("4.1.0-preview2", "4.2.0-preview1", "4.1.0-preview2").newer, "a preview of a later version does not count for a preview"
+    assert_equal "4.2.0", ruby.("4.1.0-preview2", "4.2.0", "4.2.0-preview1", "4.1.0-preview2").newer
   end
 
   def test_versions_are_compared_as_numbers_dates_included
@@ -531,43 +550,90 @@ class PinWatchTest < Minitest::Test
       "a pin nobody holds is the move's, however long it has been behind"
   end
 
-  RUBY_PREVIEW2 = "https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview2.tar.gz"
-
-  # Ruby's index dates nothing, so a release of Ruby is dated by the
-  # Last-Modified header of its tarball on cache.ruby-lang.org.
-  def held_ruby(today, stamp = "Mon, 02 Nov 2026 10:00:00 GMT")
-    index = "ruby-4.1.0-preview2\t#{RUBY_PREVIEW2}\tsha1\nruby-4.1.0-preview1\t#{RUBY_PREVIEW2.sub('2', '1')}\tsha1\n"
-    answers = Answers.new({ entry("ruby")["page"] => index }, RUBY_PREVIEW2 => stamp)
-    [watch({ "ruby" => { "version" => "4.1.0-preview1" } }, "ruby" => entry("ruby").merge("pins" => ["ruby"], "line" => 2, "hold" => "A person takes this step.")).run(answers, today:).first, answers]
-  end
-
-  def test_a_held_preview_of_ruby_is_dated_by_its_tarball_and_is_overdue_after_the_held_days
+  # Ruby's list dates each release, so a held pin of Ruby is overdue
+  # HELD_DAYS after the oldest release newer than it.
+  def test_a_held_pin_of_ruby_is_dated_by_rubys_list_and_is_overdue_after_the_held_days
+    entry = entry("ruby").merge("hold" => "A person takes this step.")
     day = Date.new(2026, 11, 2)
-    held, answers = held_ruby(day + 10)
-    overdue, = held_ruby(day + PinWatch::HELD_DAYS + 1)
+    held = -> (today) { ruby_finding("4.1.0-preview1", ruby_list("4.1.0-preview2", "4.1.0-preview1"), {}, entry, today:).first }
 
-    assert_equal [:held, "4.1.0-preview2", "2026-11-02"], [held.status, held.newer, held.since]
-    assert_equal [RUBY_PREVIEW2], answers.stamped, "one HEAD request, to the tarball the index gives"
-    assert_equal :held, held_ruby(day + PinWatch::HELD_DAYS).first.status
-    assert_equal [:overdue, 1], [overdue.status, PinWatch.exit_status([overdue])]
+    assert_equal [:held, "4.1.0-preview2", "2026-11-02"], [held.(day).status, held.(day).newer, held.(day).since]
+    assert_equal :held, held.(day + PinWatch::HELD_DAYS).status
+    assert_equal :overdue, held.(day + PinWatch::HELD_DAYS + 1).status
   end
 
-  def test_a_tarball_the_watch_cannot_date_fails_the_watch
-    missing = held_ruby(Date.new(2026, 11, 3), PinWatch::Error.new("#{RUBY_PREVIEW2} sent no Last-Modified")).first
+  def test_a_release_of_ruby_whose_tarball_can_be_downloaded_is_the_pins_next_version
+    found, answers = ruby_finding("4.1.0", ruby_list("4.1.1", "4.1.0", "4.0.10"))
 
-    assert_equal [:error, "#{RUBY_PREVIEW2} sent no Last-Modified"], [missing.status, missing.error]
-    assert_equal 1, PinWatch.exit_status([missing])
+    assert_equal [:newer, "4.1.1", {}], [found.status, found.newer, found.withheld]
+    assert_equal [ruby_file("4.1.1")], answers.sought, "one request, to the tarball of the one release newer than the pin"
   end
 
-  def test_the_fetch_dates_a_file_by_a_head_request_for_its_last_modified
-    server = LoopbackServer.new("/moved" => [302, { "Location" => "/file" }, ""], "/file" => [200, { "Last-Modified" => "Mon, 02 Nov 2026 10:00:00 GMT" }, "bytes"],
-      "/bare" => [200, {}, "bytes"], "/gone" => [404, {}, "no"])
+  # Ruby listed 4.1.0 on 2026-12-25 some 35 minutes before its tarball
+  # could be downloaded.
+  def test_a_release_of_ruby_listed_before_its_tarball_can_be_downloaded_is_on_its_way_and_no_error
+    found, = ruby_finding("4.1.0", ruby_list("4.1.1", "4.1.0"), { ruby_file("4.1.1") => false })
+
+    assert_equal [:withheld, nil, nil], [found.status, found.newer, found.error]
+    assert_equal "withheld ruby               4.1.0 held back from 4.1.1: it is on its way: Ruby lists it, and its tarball can't be downloaded yet", found.summary
+    assert_equal 0, PinWatch.exit_status([found])
+  end
+
+  def test_a_release_of_ruby_on_its_way_keeps_the_pin_from_no_older_release
+    found, = ruby_finding("4.1.0", ruby_list("4.1.2", "4.1.1", "4.1.0"), { ruby_file("4.1.2") => false })
+
+    assert_equal [:newer, "4.1.1", ["4.1.2"]], [found.status, found.newer, found.withheld.keys]
+  end
+
+  # A server that can't answer says nothing of whether the release is out.
+  def test_a_tarball_of_ruby_the_watch_cannot_ask_about_is_an_error
+    found, = ruby_finding("4.1.0", ruby_list("4.1.1", "4.1.0"), { ruby_file("4.1.1") => PinWatch::Error.new("the server answered 503") })
+
+    assert_equal [:error, "the server answered 503"], [found.status, found.error]
+  end
+
+  # The list goes back to 2002, and its older entries give less: some
+  # have no SHA-256, and 1.8 to 2.0 have patch levels, such as
+  # 2.0.0-p648, which are no version the pin can hold.
+  def test_the_versions_of_rubys_list_are_its_releases_previews_and_rcs
+    upstream = PinWatch::Upstream.from("ruby", entry("ruby"))
+
+    assert_equal %w[4.1.0 4.1.0-preview2 4.1.0-preview1 4.0.10 3.4.0-rc1 2.4.1 1.9.3-rc1], upstream.versions(Answers.new.call(RUBY_LIST))
+  end
+
+  # Ruby's maintainers write the list by hand, so what a YAML reader takes
+  # as the same has to read the same: comments, quotes, the order of the
+  # keys, and an entry that gives no tarball yet.
+  def test_rubys_list_is_read_as_yaml_whatever_its_layout
+    list = <<~YAML
+      # 4.1 series
+      - url: {gz: "#{ruby_file('4.1.1')}"}
+        date: "2026-11-02"
+        version: '4.1.1' # a security release
+      - version: 4.1.2
+        date: 2026-11-03
+    YAML
+    found, = ruby_finding("4.1.0", list)
+
+    assert_equal [:newer, "4.1.1", "2026-11-02", ["4.1.2"]], [found.status, found.newer, found.since, found.withheld.keys]
+  end
+
+  def test_an_answer_that_is_no_list_of_rubys_releases_is_an_error
+    found = -> (answer) { ruby_finding("4.1.0", answer).first.error }
+
+    assert_match(/\A#{Regexp.escape(RUBY_LIST)} is no list of Ruby's releases: /, found.("- version: [4.1.1"))
+    assert_equal "#{RUBY_LIST} is no list of Ruby's releases", found.("<html>rate limited</html>")
+    assert_match(/\A#{Regexp.escape(RUBY_LIST)} lists no version /, found.("[]"))
+  end
+
+  def test_the_fetch_asks_whether_a_server_serves_a_file_by_a_head_request
+    server = LoopbackServer.new("/moved" => [302, { "Location" => "/file" }, ""], "/file" => [200, {}, "bytes"], "/down" => [503, {}, "no"])
     fetch = PinWatch::Fetch.new(timeout: 5)
 
-    assert_equal "Mon, 02 Nov 2026 10:00:00 GMT", fetch.last_modified(server.url("/moved"))
+    assert fetch.serves?(server.url("/moved"))
     assert_equal ["HEAD /moved", "HEAD /file"], server.calls
-    assert_equal "#{server.url('/bare')} sent no Last-Modified", assert_raises(PinWatch::Error) { fetch.last_modified(server.url("/bare")) }.message
-    assert_equal "#{server.url('/gone')} answered 404", assert_raises(PinWatch::Error) { fetch.last_modified(server.url("/gone")) }.message
+    refute fetch.serves?(server.url("/gone"))
+    assert_equal "#{server.url('/down')} answered 503", assert_raises(PinWatch::Error) { fetch.serves?(server.url("/down")) }.message
   ensure
     server&.stop
   end
@@ -628,14 +694,15 @@ class PinWatchTest < Minitest::Test
       "newer lines released on two days since 3.0.22, so the page says no more than that OpenSSL has been quiet"
   end
 
-  # Ruby's index dates nothing, so the watch cannot tell when a line of
-  # it has ended, and reports only what is beyond.
+  # GNU's listing of GMP dates nothing the watch reads, so the watch
+  # can't tell when a line of it has ended, and reports only what is
+  # beyond.
   def test_an_upstream_that_dates_nothing_never_ends_a_line
-    body = "ruby-4.1.0\thttps://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0.tar.gz\tx\nruby-4.0.0\turl.tar.gz\tx\n"
-    found = watch({ "ruby" => { "version" => "4.0.0" } }, "ruby" => entry("ruby").merge("pins" => ["ruby"], "line" => 2))
-      .run(Answers.new(entry("ruby")["page"] => body), today: Date.new(2036, 1, 1)).first
+    body = %w[6.3.0 7.0.0].map { |version| "<a href=\"gmp-#{version}.tar.xz\">" }.join("\n")
+    found = watch({ "gmp" => { "version" => "6.3.0" } }, "gmp" => entry("gmp").merge("line" => 1))
+      .run(Answers.new(entry("gmp")["page"] => body), today: Date.new(2036, 1, 1)).first
 
-    assert_equal [:beyond, nil, "4.1.0"], [found.status, found.last, found.beyond]
+    assert_equal [:beyond, nil, "7.0.0"], [found.status, found.last, found.beyond]
   end
 
   def test_every_line_that_ships_is_dated_by_an_upstream_with_a_line_whose_releases_github_dates
@@ -783,10 +850,10 @@ class PinWatchTest < Minitest::Test
     assert_equal pinned.sort, installed.sort
   end
 
-  def test_every_held_pin_is_dated_by_github_by_its_tarball_or_by_a_held_upstream_that_is
+  def test_every_held_pin_is_dated_by_github_by_rubys_list_or_by_a_held_upstream_that_is
     upstreams = PinWatch.load(ROOT).upstreams
-    dated = upstreams.select { |upstream| upstream.hold && (upstream.github? || upstream.modified) }.flat_map(&:pins)
-    undated = upstreams.select(&:hold).reject { |upstream| upstream.github? || upstream.modified || upstream.pins.intersect?(dated) }
+    dated = upstreams.select { |upstream| upstream.hold && (upstream.github? || upstream.ruby) }.flat_map(&:pins)
+    undated = upstreams.select(&:hold).reject { |upstream| upstream.github? || upstream.ruby || upstream.pins.intersect?(dated) }
 
     assert_empty undated.map(&:name), "a held pin nothing dates could stay behind for ever and never call a person"
   end
@@ -826,12 +893,6 @@ class PinWatchTest < Minitest::Test
 
     assert_equal [:error, "latest is not a version"], [found.([preview, release]).status, found.([preview, release]).error]
     assert_match(/lists no version that .* matches\z/, found.([preview]).error)
-  end
-
-  def test_a_file_whose_last_modified_is_no_date_is_an_error
-    held, = held_ruby(Date.new(2026, 11, 3), "yesterday afternoon")
-
-    assert_equal [:error, "#{RUBY_PREVIEW2} sent a Last-Modified that is no HTTP date: yesterday afternoon"], [held.status, held.error]
   end
 
   def test_the_fetch_sends_its_token_and_githubs_media_type_to_githubs_api_alone

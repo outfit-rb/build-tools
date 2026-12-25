@@ -259,7 +259,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
   end
 
   # Where one input is released, as inputs/upstreams.yml says.
-  class Upstream < Data.define(:name, :pins, :field, :current, :url, :pattern, :line, :ships, :hold, :package, :modified,
+  class Upstream < Data.define(:name, :pins, :field, :current, :url, :pattern, :line, :ships, :hold, :package, :ruby,
     :msys2, :reverted, :toolset, :follows)
     # How many releases GitHub lists on one page at most.
     PAGE = 100
@@ -274,6 +274,8 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
         pattern = entry.fetch("tag")
       elsif (url = entry["apk"])
         pattern = "\\A\\z"
+      elsif (url = entry["ruby-releases"])
+        pattern = RubyReleases::VERSION.source
       elsif entry["databases"]
         url = entry.fetch("databases").values.first
         pattern = "\A\z"
@@ -285,7 +287,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
       new(name:, pins: entry.fetch("pins"), field: entry.fetch("field", "version"), current:, url:,
         pattern: Regexp.new(pattern, Regexp::MULTILINE), line: entry["line"], ships: entry.fetch("ships", true), hold: entry["hold"],
         package: entry["package"] && AlpinePackage.new(name: entry["package"], indexes: AlpinePackage.indexes(url, entry)),
-        modified: entry.fetch("modified", false),
+        ruby: entry["ruby-releases"] && RubyReleases.new(url:),
         msys2: entry["databases"] && Msys2Set.from(entry), reverted:,
         toolset: entry["toolset"] && ImageToolset.new(**entry["toolset"].transform_keys(&:to_sym)), follows:)
     end
@@ -305,22 +307,19 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
     # Every version the upstream's answer +body+ lists, for a pin that
     # holds +current+.
     def versions(body, current = nil)
-      found = github? ? tags(body, current) : body.scan(pattern).map { |match| match[pattern.names.index("version")] }
+      found = if github? then tags(body, current)
+      elsif ruby then ruby.versions(body)
+      else body.scan(pattern).map { |match| match[pattern.names.index("version")] }
+      end
       raise Error, "#{url} lists no version that #{pattern.source} matches" if found.empty?
 
       found.uniq
     end
 
-    # The URL of each release's tarball in the answer +body+, from the
-    # pattern's url capture, for an upstream that is dated by its files
-    # (modified).
-    def tarballs(body)
-      body.to_enum(:scan, pattern).to_h { Regexp.last_match.values_at(:version, :url) }
-    end
-
-    # The day each version the answer +body+ lists came out, as GitHub
-    # dates a release; a page dates none.
+    # The day each version the answer +body+ lists came out, as GitHub or
+    # Ruby's list dates a release; a page dates none.
     def dates(body, current = nil)
+      return ruby.dates(body) if ruby
       return {} unless github?
 
       releases(body, current).to_h { |version, release| [version, release["published_at"]&.slice(0, 10)] }.compact
@@ -350,6 +349,9 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
       false
     end
   end
+
+  # A server's answer that it has no file at a URL.
+  class Missing < Error; end
 
   # Fetches an upstream's answer over HTTPS, following redirects, with
   # the token for GitHub's API when there is one (a public listing needs
@@ -400,11 +402,13 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
       bodies
     end
 
-    # The Last-Modified header of the file at +url+, from one HEAD
-    # request, which follows redirects as a GET does; an error when the
-    # answer has none, since nothing else dates the file.
-    def last_modified(url)
-      get(url, verb: Net::HTTP::Head) { |response| response["last-modified"] } or raise Error, "#{url} sent no Last-Modified"
+    # Whether the file at +url+ can be downloaded, from one HEAD request,
+    # which follows redirects as a GET does; an error when the server
+    # answers neither with the file nor that it has none (404).
+    def serves?(url)
+      get(url, verb: Net::HTTP::Head) { true }
+    rescue Missing
+      false
     end
 
     # The SHA-256 of the file at +url+, read as it downloads and never
@@ -442,7 +446,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
           return read.call(response) if response.is_a?(Net::HTTPSuccess)
           return get(URI.join(url, response["location"]).to_s, redirects - 1, verb:, body:, &read) if response.is_a?(Net::HTTPRedirection) && redirects.positive?
 
-          raise Error, "#{url} answered #{response.code}#{spent(response)}"
+          raise (response.is_a?(Net::HTTPNotFound) ? Missing : Error), "#{url} answered #{response.code}#{spent(response)}"
         end
       end
     rescue SystemCallError, IOError, SocketError, Timeout::Error, OpenSSL::SSL::SSLError => e
@@ -485,9 +489,9 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
   end
 
   # What the watch asked upstreams, each URL once: their answers' bodies,
-  # the days their files were last modified, and the bytes a
+  # whether a file can be downloaded, and the bytes a
   # Zstandard-compressed file unpacks to.
-  Asked = Data.define(:bodies, :days, :unpacked)
+  Asked = Data.define(:bodies, :served, :unpacked)
 
   # The watch of the pins of the checkout at +root+, of the upstreams
   # that the checkout of outfit-rb/build-tools at +tools+ lists, but
@@ -638,7 +642,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
   # it stands on +today+.
   def run(fetch, today: Date.today)
     asked = Asked.new(bodies: Hash.new { |cache, url| cache[url] = fetch.call(url) },
-      days: Hash.new { |cache, url| cache[url] = day(fetch.last_modified(url), url) },
+      served: Hash.new { |cache, url| cache[url] = fetch.serves?(url) },
       unpacked: Hash.new { |cache, url| cache[url] = fetch.zstd(url) })
     upstreams.map { |upstream| find(upstream, asked, today) }
   end
@@ -659,13 +663,10 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
 
     body = asked.bodies[upstream.url]
     newer = upstream.versions(body, current).select { |version| newer?(version, current) }
-    withheld = toolset_withheld(upstream, newer, asked)
+    withheld = withheld(upstream, newer, body, asked)
     newer -= withheld.keys
     in_line, beyond = newer.partition { |version| same_line?(upstream, version, current) }
     dates = upstream.dates(body, current)
-    # An upstream that dates no release in its listing is dated by its
-    # files: each newer release in the line by its tarball's Last-Modified.
-    dates = upstream.tarballs(body).slice(*in_line).transform_values { |tarball| asked.days[tarball] } if upstream.modified
     since = dates.values_at(*in_line).compact.min
     quiet = Quiet.from(dates) { |version| place(upstream, version, current) } if upstream.line && in_line.empty? && beyond.any?
     finding(upstream, current:, newer: newest(in_line), beyond: newest(beyond), since:, overdue: PinWatch.overdue?(since, today),
@@ -674,10 +675,14 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
     finding(upstream, current:, error: e.message)
   end
 
-  # The versions of +newer+ that the upstream's toolset gives no iOS
-  # ruby, each with why, asking +asked+ for the toolset.
-  private def toolset_withheld(upstream, newer, asked)
-    upstream.toolset ? upstream.toolset.withheld(newer, asked.bodies[upstream.toolset.url]) : {}
+  # The versions of +newer+, which the upstream's answer +body+ lists,
+  # that the pin can't move to yet, each with why, asking +asked+: those
+  # its toolset gives no iOS ruby, and those of Ruby on their way.
+  private def withheld(upstream, newer, body, asked)
+    if upstream.toolset then upstream.toolset.withheld(newer, asked.bodies[upstream.toolset.url])
+    elsif upstream.ruby then upstream.ruby.withheld(newer, body) { |tarball| asked.served[tarball] }
+    else {}
+    end
   end
 
   # The withheld versions newer than +taken+, the version the watch takes;
@@ -688,14 +693,6 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
 
   # The mapping inputs/sources.yml holds at the one pin of +upstream+.
   private def pinned(upstream) = sources.dig(*upstream.pins.first.split("."))
-
-  # The day, as an ISO 8601 date, of +header+, a Last-Modified header of
-  # the file at +url+ (an HTTP date, always GMT).
-  private def day(header, url)
-    Time.httpdate(header).utc.to_date.iso8601
-  rescue ArgumentError
-    raise Error, "#{url} sent a Last-Modified that is no HTTP date: #{header}"
-  end
 
   # A reverted move's hold (Upstream#reverted) keeps the pin from the
   # release that move took it to, and from no other: a newer release
@@ -758,6 +755,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
 end
 
 require_relative "pin_watch/msys2_set"
+require_relative "pin_watch/ruby_releases"
 
 # ruby tasks/pin_watch.rb [REPORT] [--caller DIR] [--leave NAME]...
 # asks every upstream but each NAME left, prints what it found, writes it

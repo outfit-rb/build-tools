@@ -1,0 +1,69 @@
+- version: 4.1.0
+  date: 2026-12-25
+  url:
+    gz:  https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0.tar.gz
+    zip: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0.zip
+    xz:  https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0.tar.xz
+  sha256:
+    gz:  26d71377347b7d8c608b562684ebdcd052737586da1b0891c4766ec65a6be2d3
+    zip: ceea1ac8ca8e9d33f5a97b5ba47886d29ad79ebbb46bc3b7377cd66b85b16795
+    xz:  8376efd7f7bc01d7ab3af91da06f84eac2116092a06f1d01123eef4c0aba0236
+
+- version: 4.1.0-preview2
+  date: 2026-12-08
+  url:
+    gz:  https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview2.tar.gz
+    zip: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview2.zip
+    xz:  https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview2.tar.xz
+  sha256:
+    gz:  1a7e6b5f74dd41f4ead4b7a5834a7bd824dbb9dccc44c209a94d890872eece4c
+    zip: d7905e963fbeaf819ec9b40f1854eb3e6b8b2bb2273b8a8581a32da15fcaa370
+    xz:  bb628540825971ec4fa3773553e548e7ddf1280061bcd654fc556c6e73ee464a
+
+- version: 4.1.0-preview1
+  date: 2026-10-12
+  url:
+    gz:  https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview1.tar.gz
+    zip: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview1.zip
+    xz:  https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview1.tar.xz
+  sha256:
+    gz:  fb530bb88e90de3ae91c1310a27ae090e6bd989b8726de50ef12a890a85b88ef
+    zip: 2f1ea85203801c24e64ddf02fc2600f582a2544ef8c84d198111e56b0873b125
+    xz:  b81f20bf2bc72aa360785eb77ffa0c9f15343ac7316637fbf347500fc3e2e3a8
+
+- version: 4.0.10
+  date: 2026-11-18
+  url:
+    gz:  https://cache.ruby-lang.org/pub/ruby/4.0/ruby-4.0.10.tar.gz
+    zip: https://cache.ruby-lang.org/pub/ruby/4.0/ruby-4.0.10.zip
+    xz:  https://cache.ruby-lang.org/pub/ruby/4.0/ruby-4.0.10.tar.xz
+  sha256:
+    gz:  b53eef3371fa5d3e3b74340edcd015f06d5d8853968d4e539a5264fce41ed9f1
+    zip: aaa2003c2dcb2bc18cbc8616c953884c6ccc551d6965d2e27bc6cf826ca3f9e0
+    xz:  1537f7a6003c436546ecab6b48b6e7725a9af2328f45a8af7f42f41c5df90ab8
+
+- version: 3.4.0-rc1
+  date: 2024-12-12
+  url:
+    gz:  https://cache.ruby-lang.org/pub/ruby/3.4/ruby-3.4.0-rc1.tar.gz
+    zip: https://cache.ruby-lang.org/pub/ruby/3.4/ruby-3.4.0-rc1.zip
+    xz:  https://cache.ruby-lang.org/pub/ruby/3.4/ruby-3.4.0-rc1.tar.xz
+  sha256:
+    gz:  1f3187d3366e90af6d760994f8bfe1fe8999a8ba3553ea4dcfae63e548236e2a
+    zip: 653162a2db627e8e5feee22a00b20acf215509d88b06ffb281bc8788ed12c74c
+    xz:  9c54225747f7a786727aa6213503083d5d8ff7097505d4b7456ff60880ee4a17
+
+- version: 2.4.1
+  date: 2017-03-22
+  url:
+    gz:  https://cache.ruby-lang.org/pub/ruby/2.4/ruby-2.4.1.tar.gz
+
+- version: 2.0.0-p648
+  date: 2015-12-16
+  url:
+    gz:  https://cache.ruby-lang.org/pub/ruby/2.0/ruby-2.0.0-p648.tar.gz
+
+- version: 1.9.3-rc1
+  date: 2011-09-24
+  url:
+    gz:  https://cache.ruby-lang.org/pub/ruby/1.9/ruby-1.9.3-rc1.tar.gz

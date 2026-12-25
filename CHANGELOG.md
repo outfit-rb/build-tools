@@ -21,6 +21,14 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Changed
+
+- `pins.yml` and `ruby-watch.yml` find a release of Ruby as soon as its tarball can be downloaded and Ruby's maintainers have listed it for [ruby-lang.org](https://www.ruby-lang.org/en/downloads/releases/), instead of waiting up to an hour or more for the index on cache.ruby-lang.org. When a release is listed before its tarball can be downloaded, the run says that the release is on its way, leaves your pin of Ruby where it is, and moves your other pins. You don't need to change anything.
+
+### Fixed
+
+- A move of your pin of Ruby fails when the tarball's SHA-256 isn't the one that Ruby's maintainers list for the release. Before, `pins.yml` pinned the SHA-256 of whatever it downloaded.
+
 ## [0.23.4] - 2026-12-25
 
 ### Fixed

@@ -21,7 +21,7 @@ require_relative "../lib/outfit/error"
 # SHA-256 from upstream's own record of it: GitHub's digest of a
 # release asset, the .sha256 file beside a download, or the SHA-256
 # beside each release in a listing, as crates.io's index has the
-# SHA-256 of each crate. Only where the upstream records none does it
+# SHA-256 of each crate, and Ruby's list that of each tarball. Only where the upstream records none does it
 # download the file and compute it. A container image, pinned as
 # REPOSITORY:TAG@sha256:DIGEST, moves its tag and takes each new digest
 # from the registry's listing of that tag.
@@ -403,11 +403,15 @@ class PinMove
     end
   end
 
-  # The SHA-256 beside the release +to+ in the upstream's listing, which
-  # the entry's digest finds, with {version} for the release.
+  # The SHA-256 beside the release +to+ in the upstream's listing: the one
+  # Ruby's list gives its tarball, or the one the entry's digest finds on
+  # a page, with {version} for the release.
   private def listed(entry, upstream, to)
-    pattern = Regexp.new(entry.fetch("digest").gsub("{version}", Regexp.escape(to)))
-    @fetch.call(upstream.url)[pattern, "sha256"] or raise Error, "#{upstream.url} lists no SHA-256 for #{to}"
+    body = @fetch.call(upstream.url)
+    sha256 = if upstream.ruby then upstream.ruby.sha256(body, to)
+    else body[Regexp.new(entry.fetch("digest").gsub("{version}", Regexp.escape(to))), "sha256"]
+    end
+    sha256 or raise Error, "#{upstream.url} lists no SHA-256 for #{to}"
   end
 
   # GitHub's listing escapes an asset's URL (LLVM's clang+llvm as
