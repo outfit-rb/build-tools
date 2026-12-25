@@ -401,12 +401,14 @@ class PinWatchTest < Minitest::Test
     assert_equal [:newer, "4.5.2", "5.0.0"], [xcrypt.status, xcrypt.newer, xcrypt.beyond]
   end
 
-  # musl's site lists each release with its signature beside it, and the
-  # advisories, which name releases too, above them.
-  def test_musls_release_is_read_from_its_sites_list
-    found = finding({ "musl" => { "version" => "1.2.5" } }, "musl", entry("musl"))
+  # musl's own site can be out of reach for hours, so the watch asks a
+  # record that is kept elsewhere.
+  def test_musls_release_is_read_with_its_own_site_out_of_reach
+    answers = Answers.new
+    found = finding({ "musl" => { "version" => "1.2.5" } }, "musl", entry("musl"), answers)
 
     assert_equal [:newer, "1.2.5", "1.2.6"], [found.status, found.current, found.newer]
+    assert_empty answers.asked.grep(/musl\.libc\.org/)
   end
 
   def test_a_prerelease_counts_only_for_a_pin_that_is_one

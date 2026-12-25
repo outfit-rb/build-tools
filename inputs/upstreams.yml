@@ -265,14 +265,17 @@ watched:
     line: 1
     licenses: [libxcrypt, libxcrypt-static, libxcrypt-source]
     named: [tasks/ruby_builder/linux.rb, test/ruby_builder_test.rb, test/license_audit_test.rb]
-  # musl, from its site's list of its releases; the move downloads the new
-  # tarball and hashes it. A default glibc Linux ruby holds musl's hash
+  # musl, from release-monitoring.org, which Fedora's packagers run and
+  # which reads the list of releases on musl's site: that site can be out
+  # of reach for hours, as on 2026-12-25, and both watches fail when they
+  # can't read a list. The move downloads the new tarball from musl's site
+  # and hashes it. A default glibc Linux ruby holds musl's hash
   # functions and nothing else of it, and OSV's records are of the whole
   # library, so a person reads whether one touches src/crypt/.
   musl:
     pins: [musl]
-    page: https://musl.libc.org/releases.html
-    pattern: 'href="releases/musl-(?<version>\d+\.\d+\.\d+)\.tar\.gz"'
+    page: https://release-monitoring.org/api/v2/versions/?project_id=11688
+    pattern: '"(?<version>\d+\.\d+\.\d+)"'
     names: [musl]
     licenses: [musl-crypt]
     advisories:
