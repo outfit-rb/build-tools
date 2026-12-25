@@ -21,6 +21,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-25
+
 ### Added
 
 - Version 1.0.0: from this release on, each breaking change to what a caller relies on, as the top of this file lists it, raises the major version, and `pins.yml` moves your pin of this repository to each later 1.x release. 1.0.0 breaks nothing that 0.23 had. The `pins.yml` of a 0.x release doesn't move your pin to 1.0.0, and its runs fail until you do: write the commit of `v1.0.0` in each `uses:` line that calls a workflow of this repository, and in each `ref` that gives this repository's commit.
@@ -715,7 +717,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v0.23.5...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/outfit-rb/build-tools/releases/tag/v1.0.0
 [0.23.5]: https://github.com/outfit-rb/build-tools/releases/tag/v0.23.5
 [0.23.4]: https://github.com/outfit-rb/build-tools/releases/tag/v0.23.4
 [0.23.3]: https://github.com/outfit-rb/build-tools/releases/tag/v0.23.3
