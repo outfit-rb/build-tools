@@ -1,0 +1,10 @@
+# setdef/Cutter's settings that no input of its workflows gives (Cutter's
+# docs/reference/release.md, "The settings file"). A key here that is also
+# an input, such as title or release-without-tag, would have Cutter ignore
+# every such input that ci.yml gives.
+
+# Fixes go into the newest release alone (SECURITY.md), so Cutter carries
+# none onto a branch for an older minor version.
+backports:
+  fixed: []
+  security: []

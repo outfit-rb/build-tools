@@ -59,6 +59,7 @@ class RubyProof
     sig/**
     LICENSES/**
     .config/alibi/**
+    .config/cutter.yml
     .config/reuse/**
     .rubocop.yml
     .simplecov
