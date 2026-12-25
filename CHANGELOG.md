@@ -23,7 +23,6 @@ a caller relies on.
 
 ### Added
 
-- `docs.yml` takes `page`, the path of a Markdown page in your repository that it writes whole: everything that the rubies of your `releases` repository may fail, skip, or lack, for each platform, with its reason and the evidence. The page is the newest release's, from `tasks/ruby_spec/exceptions.yml` of the outfit-rb/build-tools that built it, or from the lists in `tasks/ruby_spec/failing/` for a release made before that file. The regions between `<!-- ruby-spec-examples: NAME -->` and `<!-- /ruby-spec-examples: NAME -->` go on having the examples of ruby/spec.
 - `String#crypt` works in the default `x86_64-linux` and `aarch64-linux` rubies that `rubies.yml` builds from Ruby 4.1, where it raised `NotImplementedError`, when your pins have musl's `crypt`. It gives the opt-in rubies' hash for each traditional DES, extended DES, MD5, bcrypt, SHA-256, and SHA-512 salt, and the ruby doesn't use the computer's libcrypt. The opt-in rubies, which hold libxcrypt, take more kinds of salt, such as yescrypt (`$y$`), for which the default ones raise `Errno::EINVAL`. To take it, change these in one commit, as this repository's `inputs/` has them:
   - in `sources.yml`, the pin `musl`;
   - in `licenses.yml`, the entry `musl-crypt`;
@@ -38,6 +37,12 @@ a caller relies on.
   - in `sources.yml`, the pin `musl`;
   - in `licenses.yml`, the entry `musl-crypt`;
   - in `notices/`, the folders `musl-crypt` and `musl`.
+
+## [1.1.0] - 2026-12-25
+
+### Added
+
+- `docs.yml` takes `page`, the path of a Markdown page in your repository that it writes whole: everything that the rubies of your `releases` repository may fail, skip, or lack, for each platform, with its reason and the evidence. The page is the newest release's, from `tasks/ruby_spec/exceptions.yml` of the outfit-rb/build-tools that built it, or from the lists in `tasks/ruby_spec/failing/` for a release made before that file. The regions between `<!-- ruby-spec-examples: NAME -->` and `<!-- /ruby-spec-examples: NAME -->` go on having the examples of ruby/spec.
 
 ## [1.0.0] - 2026-12-25
 
@@ -735,7 +740,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/outfit-rb/build-tools/releases/tag/v1.1.0
 [1.0.0]: https://github.com/outfit-rb/build-tools/releases/tag/v1.0.0
 [0.23.5]: https://github.com/outfit-rb/build-tools/releases/tag/v0.23.5
 [0.23.4]: https://github.com/outfit-rb/build-tools/releases/tag/v0.23.4
