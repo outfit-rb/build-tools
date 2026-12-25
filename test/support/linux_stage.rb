@@ -14,11 +14,11 @@ require_relative "../../tasks/ruby_builder"
 # test's.
 module LinuxStage
   # Writes into +root+ the files of such a ruby, and returns +root+. With
-  # +libxcrypt+ false, the ruby holds musl's hash functions in place of
-  # libxcrypt, as a default ruby does.
-  def self.write(root, libxcrypt: true)
+  # +libxcrypt+, the ruby holds that library too, which no entry of this
+  # repository's license map owns.
+  def self.write(root, libxcrypt: false)
     rust = LicenseEvidence.of("rust-std-macos-linux")
-    musl = LicenseEvidence.of("musl-crypt") unless libxcrypt
+    musl = LicenseEvidence.of("musl-crypt")
     {
       "lib/libruby.so.4.1.0" => Binaries.elf(needed: [*("libcrypt.so.2" if libxcrypt), "libc.so.6"], payload: "#{RubySourcePin.revision} #{rust} #{musl} GCC: ("),
       "bin/ruby" => Binaries.elf(needed: %w[libc.so.6], payload: "GCC: ("),
@@ -36,7 +36,7 @@ module LinuxStage
 
   # The pins of the libraries whose source an opt-in ruby's source bundle
   # holds.
-  BUNDLED = %w[libxcrypt gmp].freeze
+  BUNDLED = %w[gmp].freeze
 
   # A builder of +name+'s ruby, or with +opt_in+ its opt-in ruby, whose
   # pins name files in a download cache in +folder+, so that it downloads

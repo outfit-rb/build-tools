@@ -1,0 +1,47 @@
+# The entries of a caller's license map whose opt-in glibc Linux rubies hold
+# libxcrypt for String#crypt, as this repository's map listed them.
+components:
+  - id: libxcrypt
+    name: libxcrypt, which backs String#crypt
+    version: 4.5.2
+    license: LGPL-2.1-or-later
+    kind: shared_library
+    download: https://github.com/besser82/libxcrypt/releases/download/v4.5.2/libxcrypt-4.5.2.tar.xz
+    notice: libxcrypt
+    source: libxcrypt
+    ships: lib/libcrypt.so.2, a shared library bin/ruby and lib/libruby.so load when they start
+    platforms: [x86_64-linux, aarch64-linux]
+    opt_in: true
+    # lib/libcrypt.so is the link a gem's -lcrypt finds the library by,
+    # which RubyArchive#install_libcrypt makes beside it.
+    files: [lib/libcrypt.so.2, lib/libcrypt.so]
+    binaries: [lib/libcrypt.so.2]
+    embedded:
+      - files: [lib/libcrypt.so.2]
+        evidence: "XCRYPT_4.4\0"
+
+  - id: libxcrypt-static
+    name: libxcrypt's static archive, for compiling native gems
+    version: 4.5.2
+    license: LGPL-2.1-or-later
+    kind: program
+    download: https://github.com/besser82/libxcrypt/releases/download/v4.5.2/libxcrypt-4.5.2.tar.xz
+    notice: libxcrypt
+    ships: lib/libcrypt.a (a ruby leaves it out)
+    platforms: [x86_64-linux, aarch64-linux]
+    opt_in: true
+    files: ["{prefix}lib/libcrypt.a"]
+    binaries: ["{prefix}lib/libcrypt.a"]
+
+  - id: libxcrypt-source
+    name: libxcrypt's source code, as its authors released it, and how the ruby's copy was built
+    version: 4.5.2
+    license: LGPL-2.1-or-later
+    kind: source
+    download: https://github.com/besser82/libxcrypt/releases/download/v4.5.2/libxcrypt-4.5.2.tar.xz
+    notice: libxcrypt
+    source: libxcrypt
+    ships: notices/sources/libxcrypt/, in every app
+    platforms: [x86_64-linux, aarch64-linux]
+    opt_in: true
+    files: ["notices/sources/libxcrypt/**"]

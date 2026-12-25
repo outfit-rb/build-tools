@@ -1,12 +1,12 @@
-/* The crypt_r that a default glibc Linux ruby's String#crypt calls, over
- * musl's hash functions (RubyBuilder::Crypt compiles both).
+/* The crypt_r that a glibc Linux ruby's String#crypt calls, over musl's
+ * hash functions (RubyBuilder::Crypt compiles both).
  *
  * It stands in for musl's crypt_r.c, which returns "*" where it can't
  * hash, and Ruby would give a program that string as the hash. For a
  * setting of a format it lacks, such as yescrypt's, musl's returns a
  * traditional DES hash, which any password with the same first eight
  * characters matches. This one fails with an errno, which Ruby raises, as
- * libxcrypt's does in an opt-in ruby. */
+ * the crypt_r of most Linux distributions, libxcrypt's, does. */
 
 #include <crypt.h>
 #include <errno.h>

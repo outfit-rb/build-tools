@@ -387,18 +387,14 @@ class PinWatchTest < Minitest::Test
 
   # zlib's deflateInit_ and inflateInit_ refuse a caller built against
   # another first character of the version (deflate.c, my_version[0]),
-  # and its soname is libz.so.1; libxcrypt keeps libcrypt.so.1 through
-  # 4.x, and a new soname would be another major. So each takes any
-  # release of its major and reports the next major (rubies.md,
-  # "Keeping the pins current").
-  def test_zlib_and_libxcrypt_take_any_release_of_their_major_and_report_the_next_major
+  # and its soname is libz.so.1. So the pin takes any release of its major,
+  # and the watch reports the next major.
+  def test_zlib_takes_any_release_of_its_major_and_reports_the_next_major
     releases = -> (*tags) { JSON.generate(tags.map { |tag| { "tag_name" => tag, "draft" => false, "prerelease" => false } }) }
     url = -> (repository) { "https://api.github.com/repos/#{repository}/releases?per_page=100" }
     zlib = finding({ "musl-ruby" => { "zlib" => { "version" => "1.3.2" } } }, "zlib", entry("zlib"), Answers.new(url.("madler/zlib") => releases.("v2.0", "v1.4", "v1.3.2")))
-    xcrypt = finding({ "libxcrypt" => { "version" => "4.4.38" } }, "libxcrypt", entry("libxcrypt"), Answers.new(url.("besser82/libxcrypt") => releases.("v5.0.0", "v4.5.2", "v4.4.38")))
 
     assert_equal [:newer, "1.4", "2.0"], [zlib.status, zlib.newer, zlib.beyond]
-    assert_equal [:newer, "4.5.2", "5.0.0"], [xcrypt.status, xcrypt.newer, xcrypt.beyond]
   end
 
   # musl's site lists each release with its signature beside it, and the
@@ -465,9 +461,9 @@ class PinWatchTest < Minitest::Test
   end
 
   def test_an_upstream_that_cannot_be_read_is_an_error_and_the_rest_are_still_asked
-    sources = { "libxcrypt" => { "version" => "4.5.1" }, "rcedit" => { "version" => "2.0.0" }, "nsis" => { "version" => "3.13" } }
-    upstreams = { "libxcrypt" => entry("libxcrypt"), "rcedit" => RCEDIT, "nsis" => NSIS }
-    answers = Answers.new(PinWatch::Upstream.from("libxcrypt", entry("libxcrypt")).url => PinWatch::Error.new("answered 503"),
+    sources = { "llvm-mingw" => { "version" => "20261215" }, "rcedit" => { "version" => "2.0.0" }, "nsis" => { "version" => "3.13" } }
+    upstreams = { "llvm-mingw" => entry("llvm-mingw"), "rcedit" => RCEDIT, "nsis" => NSIS }
+    answers = Answers.new(PinWatch::Upstream.from("llvm-mingw", entry("llvm-mingw")).url => PinWatch::Error.new("answered 503"),
       NSIS["page"] => "<rss>nothing</rss>")
     report = watch(sources, upstreams).run(answers)
 
