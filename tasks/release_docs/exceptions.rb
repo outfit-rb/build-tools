@@ -3,6 +3,7 @@
 require "fileutils"
 require "yaml"
 require_relative "../caller_workflows"
+require_relative "exception_list"
 
 class ReleaseDocs
   # Everything that the rubies of a release may fail, skip, or lack, as
@@ -117,7 +118,7 @@ class ReleaseDocs
     # +reasons+ is what the file holds, or nil when there is nothing to
     # show, and +release+ a link to the release whose rubies it is of.
     def initialize(reasons, release: nil)
-      @reasons = reasons
+      @list = reasons && ExceptionList.new(reasons)
       @release = release
     end
 
@@ -129,14 +130,14 @@ class ReleaseDocs
       text.gsub(REGION) do
         name = Regexp.last_match(:name)
         region = kept.shift
-        @reasons ? "<!-- ruby-spec-examples: #{name} -->\n#{body(name)}<!-- /ruby-spec-examples: #{name} -->" : region
+        @list ? "<!-- ruby-spec-examples: #{name} -->\n#{body(name)}<!-- /ruby-spec-examples: #{name} -->" : region
       end
     end
 
     # Writes the page at +path+, and returns whether that changed it. With
     # no reasons to show, leaves it as it is.
     def write(path)
-      return false unless @reasons
+      return false unless @list
       return false if File.exist?(path) && File.read(path, encoding: Encoding::UTF_8) == page
 
       FileUtils.mkdir_p(File.dirname(path))
@@ -150,11 +151,10 @@ class ReleaseDocs
     # comment for whoever edits it comes after the opening, since RDoculous
     # describes a page to search engines by how it begins.
     private def page
-      groups = @reasons.flat_map { |reason| reason.fetch("exceptions") }
-      sections = (HEADINGS.keys | groups.flat_map { |group| group.fetch("platforms") }).map do |name|
+      sections = (HEADINGS.keys | @list.platforms).map do |name|
         "## #{HEADINGS.fetch(name, name)}\n\n#{explained(name, %w[examples methods])}"
       end
-      methods = ", and the methods that they define and don't implement" if groups.any? { |group| group.key?("methods") }
+      methods = ", and the methods that they define and don't implement" if @list.count("methods").positive?
       <<~MARKDOWN + sections.join("\n")
         # What the rubies fail, skip, or lack
 
@@ -170,29 +170,7 @@ class ReleaseDocs
       "\n#{explained(name, %w[examples])}\n"
     end
 
-    # Each reason for which the platform +name+ has exceptions of +kinds+:
-    # what the reason says, its evidence, and each exception with its
-    # sentence.
-    private def explained(name, kinds)
-      parts = @reasons.filter_map do |reason|
-        groups = reason.fetch("exceptions").select { |group| group.fetch("platforms").include?(name) }
-        listed = kinds.product(groups).flat_map { |kind, group| group.fetch(kind, {}).map { |each, sentence| "- #{code(each)}: #{sentence}\n" } }
-        next if listed.empty?
-
-        evidence = reason.fetch("evidence").map { |url| "<#{url}>" }.join(", ")
-        ["#{reason.fetch('because').strip}\n", *("Only on some computers or in some runs.\n" if reason["varies"]), "Evidence: #{evidence}\n", listed.join].join("\n")
-      end
-      parts.empty? ? "Nothing is listed for this platform.\n" : parts.join("\n")
-    end
-
-    # +text+ as a Markdown code span, whose fence is longer than any run
-    # of backticks in the text.
-    private def code(text)
-      runs = text.scan(/`+/)
-      return "`#{text}`" if runs.empty?
-
-      fence = "`" * (runs.map(&:size).max + 1)
-      "#{fence} #{text} #{fence}"
-    end
+    # The exceptions of +kinds+ that the platform +name+ has, by reason.
+    private def explained(name, kinds) = @list.select { |platforms| platforms.include?(name) }.to_markdown(kinds)
   end
 end
