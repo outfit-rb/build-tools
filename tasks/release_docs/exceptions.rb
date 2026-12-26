@@ -4,6 +4,7 @@ require "fileutils"
 require "yaml"
 require_relative "../caller_workflows"
 require_relative "exception_list"
+require_relative "exception_page"
 
 class ReleaseDocs
   # Everything that the rubies of a release may fail, skip, or lack, as
@@ -33,16 +34,6 @@ class ReleaseDocs
     FILE = "exceptions.yml"
     LISTS = "failing"
 
-    # The page's heading for each platform, by the name the file gives it.
-    HEADINGS = {
-      "macos" => "macOS",
-      "linux" => "glibc Linux",
-      "linux-musl" => "musl Linux",
-      "windows" => "Windows",
-      "ios" => "iOS",
-      "android" => "Android",
-    }.freeze
-
     # The regions of +text+.
     def self.regions(text) = text.to_enum(:scan, REGION).map { Regexp.last_match(0) }
 
@@ -51,15 +42,15 @@ class ReleaseDocs
     def self.outside(text) = text.gsub(REGION, "")
 
     # The exceptions of the build-tools, the Repository +tools+, that the
-    # release +tag+ of +releases+, a Repository, pins at that tag, or none
+    # +release+ of +releases+, a Repository, pins at its tag, or none
     # to show when that build-tools can't be found, so that the rest of the
     # docs still follows the release. Says on +out+ what it asks GitHub
     # before each request, and why it found none.
-    def self.read(releases:, tools:, tag:, out:)
-      commit = pin(Source.new(releases, out).text(WORKFLOW, tag))
-      new(reasons(Source.new(tools, out), commit), release: "[#{releases.name} #{tag}](https://github.com/#{releases.name}/releases/tag/#{tag})")
+    def self.read(releases:, tools:, release:, out:)
+      commit = pin(Source.new(releases, out).text(WORKFLOW, release.tag))
+      new(reasons(Source.new(tools, out), commit), repository: releases.name, release:)
     rescue Unpinned, GitHubAPI::NotFound => e
-      out.puts "::warning::The docs keep the lists of what the rubies fail, skip, or lack as they are, since the build-tools of #{releases.name} #{tag} can't be found: #{e.message.lines.first.chomp}"
+      out.puts "::warning::The docs keep the lists of what the rubies fail, skip, or lack as they are, since the build-tools of #{releases.name} #{release.tag} can't be found: #{e.message.lines.first.chomp}"
       new(nil)
     end
 
@@ -116,9 +107,11 @@ class ReleaseDocs
     end
 
     # +reasons+ is what the file holds, or nil when there is nothing to
-    # show, and +release+ a link to the release whose rubies it is of.
-    def initialize(reasons, release: nil)
+    # show, and +release+ the Release of +repository+, by its name, whose
+    # rubies it is of.
+    def initialize(reasons, repository: nil, release: nil)
       @list = reasons && ExceptionList.new(reasons)
+      @repository = repository
       @release = release
     end
 
@@ -145,32 +138,13 @@ class ReleaseDocs
       true
     end
 
-    # The page: every exception, under a heading for each platform. It
-    # speaks of methods only where the file lists some, or a reader would
-    # take a file that lists none for a ruby that implements all. The
-    # comment for whoever edits it comes after the opening, since RDoculous
-    # describes a page to search engines by how it begins.
-    private def page
-      sections = (HEADINGS.keys | @list.platforms).map do |name|
-        "## #{HEADINGS.fetch(name, name)}\n\n#{explained(name, %w[examples methods])}"
-      end
-      methods = ", and the methods that they define and don't implement" if @list.count("methods").positive?
-      <<~MARKDOWN + sections.join("\n")
-        # What the rubies fail, skip, or lack
-
-        These are the examples of [ruby/spec](https://github.com/ruby/spec) that each platform's rubies of #{@release} may fail or skip#{methods}, each with its reason.
-
-        <!-- docs.yml of outfit-rb/build-tools writes this page whole, so its next run undoes an edit made here. -->
-
-      MARKDOWN
-    end
+    # The page's text.
+    private def page = ExceptionPage.new(@list, repository: @repository, release: @release).to_s
 
     # What fills the region of the platform +name+.
     private def body(name)
-      "\n#{explained(name, %w[examples])}\n"
+      examples = @list.select { |platforms| platforms.include?(name) }.to_markdown(%w[examples])
+      "\n#{examples.empty? ? "Nothing is listed for this platform.\n" : examples}\n"
     end
-
-    # The exceptions of +kinds+ that the platform +name+ has, by reason.
-    private def explained(name, kinds) = @list.select { |platforms| platforms.include?(name) }.to_markdown(kinds)
   end
 end

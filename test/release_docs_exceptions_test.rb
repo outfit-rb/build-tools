@@ -72,27 +72,33 @@ class ReleaseDocsExceptionsTest < Minitest::Test
 
       Android refuses an app a listing of /dev.
 
-      Evidence: <https://example.test/dev>, <https://example.test/selinux>
+      Evidence: [`dev`](https://example.test/dev), [`selinux`](https://example.test/selinux)
 
-      - `core: Dir.scan handles character devices`: Lists `/dev`.
-      - `` core: Kernel#system executes with `sh` ``: Executes a script.
+      | Example | What it does |
+      | - | - |
+      | `core: Dir.scan handles character devices` | Lists `/dev`. |
+      | `` core: Kernel#system executes with `sh` `` | Executes a script. |
 
       An app has no terminal.
 
-      Only on some computers or in some runs.
+      This happens only on some computers, or in some runs.
 
-      Evidence: <https://example.test/tty>
+      Evidence: [`tty`](https://example.test/tty)
 
-      - `core: IO#tty? returns true`: Opens /dev/tty – or skips.
+      | Example | What it does |
+      | - | - |
+      | `core: IO#tty? returns true` | Opens /dev/tty – or skips. |
 
     MARKDOWN
     musl = <<~MARKDOWN
 
       musl logs nothing.
 
-      Evidence: <https://example.test/syslog>
+      Evidence: [`syslog`](https://example.test/syslog)
 
-      - `library: Syslog.log accepts undefined priorities`: Logs with 1337.
+      | Example | What it does |
+      | - | - |
+      | `library: Syslog.log accepts undefined priorities` | Logs with 1337. |
 
     MARKDOWN
 
@@ -146,16 +152,13 @@ class ReleaseDocsExceptionsTest < Minitest::Test
   YAML
 
   def test_the_page_has_every_exception_of_each_platform_with_its_reason
-    path = File.join(@folder, "docs", "reference", "exceptions.md")
-    out = StringIO.new
+    text = page_of(FILE)
 
-    assert_equal ["outfit-rb/builds v0.4.0, Ruby 5.0.0"], docs(tools(file: FILE), out:).update([], page: path)
-
-    text = File.read(path)
-
-    assert_includes text, "each platform's rubies of [outfit-rb/builds v0.4.0](https://github.com/outfit-rb/builds/releases/tag/v0.4.0) may fail or skip, and the methods that they define and don't implement, each with its reason."
-    assert text.start_with?("# What the rubies fail, skip, or lack\n\nThese are the examples"), text[0, 200]
-    assert_equal <<~MARKDOWN, text[/^## .*/m]
+    assert_includes text, "| [macOS](#macos) | 0 | 0 |\n| [glibc Linux](#glibc-linux) | 2 | 1 |\n"
+    assert_includes text, "| [Android](#android) | 1 | 1 |\n| [plan9](#plan9) | 0 | 1 |\n"
+    assert_includes text, "A method is listed when Ruby defines it and the platform's rubies don't implement it."
+    refute_includes text, "very platform"
+    assert_equal <<~MARKDOWN, text[/^## macOS.*/m]
       ## macOS
 
       Nothing is listed for this platform.
@@ -164,13 +167,18 @@ class ReleaseDocsExceptionsTest < Minitest::Test
 
       No terminal is there.
 
-      Only on some computers or in some runs.
+      This happens only on some computers, or in some runs.
 
-      Evidence: <https://example.test/tty>
+      Evidence: [`tty`](https://example.test/tty)
 
-      - `core: IO#tty? returns true`: Opens `/dev/tty`.
-      - `core: IO.popen redirects`: Reads a terminal.
-      - `IO#pressed?`: Reads a key.
+      | Example | What it does |
+      | - | - |
+      | `core: IO#tty? returns true` | Opens `/dev/tty`. |
+      | `core: IO.popen redirects` | Reads a terminal. |
+
+      | Method | What it does |
+      | - | - |
+      | `IO#pressed?` | Reads a key. |
 
       ## musl Linux
 
@@ -188,27 +196,82 @@ class ReleaseDocsExceptionsTest < Minitest::Test
 
       No terminal is there.
 
-      Only on some computers or in some runs.
+      This happens only on some computers, or in some runs.
 
-      Evidence: <https://example.test/tty>
+      Evidence: [`tty`](https://example.test/tty)
 
-      - `core: IO#tty? returns true`: Opens `/dev/tty`.
+      | Example | What it does |
+      | - | - |
+      | `core: IO#tty? returns true` | Opens `/dev/tty`. |
 
       The ruby has no `fork`.
 
-      Evidence: <https://example.test/fork>
+      Evidence: [`fork`](https://example.test/fork)
 
-      - `Process.fork`: Calls it.
+      | Method | What it does |
+      | - | - |
+      | `Process.fork` | Calls it. |
 
       ## plan9
 
       The ruby has no `fork`.
 
-      Evidence: <https://example.test/fork>
+      Evidence: [`fork`](https://example.test/fork)
 
-      - `Process.fork`: Calls it.
+      | Method | What it does |
+      | - | - |
+      | `Process.fork` | Calls it. |
     MARKDOWN
-    refute_includes out.string, "failing"
+  end
+
+  def test_the_page_opens_with_what_it_lists_and_says_which_release_and_specs_the_lists_are_of
+    text = page_of(FILE)
+
+    assert text.start_with?("# Exceptions to Ruby's specs\n\nRuby's specs describe how Ruby behaves, in examples that a program can run. This page"), text[0, 200]
+    assert_includes text, "[outfit-rb/builds v0.4.0](https://github.com/outfit-rb/builds/releases/tag/v0.4.0)"
+    assert_includes text, "[in Ruby 5.0.0's source](https://github.com/ruby/ruby/tree/v5.0.0/spec/ruby)"
+  end
+
+  # What every platform shares is there once, and a platform with nothing
+  # else says where the rest is.
+  def test_the_page_has_what_every_platform_shares_once
+    text = page_of(<<~YAML)
+      - because: ruby/spec skips it.
+        evidence:
+          - https://github.com/ruby/ruby/blob/v5.0.0/spec/ruby/shared/quo.rb
+        exceptions:
+          - platforms: [linux, linux-musl, macos, windows, ios, android]
+            examples:
+              "library: BigDecimal#div | coerces": Divides | skips.
+      - because: iOS starts no program.
+        evidence:
+          - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-76
+          - https://github.com/outfit-rb/build-tools/issues/82
+          - https://example.test
+        exceptions:
+          - platforms: [ios]
+            examples:
+              "core: Kernel#system returns true": Runs `true`.
+    YAML
+
+    assert_includes text, "The examples that every platform shares have a list of their own.\n"
+    assert_includes text, "| Platform | Examples |\n| - | - |\n| [Every platform](#every-platform) | 1 |\n| [macOS](#macos) | 0 |\n"
+    refute_includes text, "A method is listed"
+    assert_equal 1, text.scan("ruby/spec skips it.").size
+    assert_includes text, "## Every platform\n\nruby/spec skips it.\n\nEvidence: [`quo.rb`](https://github.com/ruby/ruby/blob/v5.0.0/spec/ruby/shared/quo.rb)\n\n"
+    assert_includes text, "| `library: BigDecimal#div \\| coerces` | Divides \\| skips. |\n\n## macOS\n\nNothing is listed for this platform but what [every platform](#every-platform) has.\n"
+    assert_includes text, "Evidence: [outfit-rb/build-tools#82 (comment 76)](https://github.com/outfit-rb/build-tools/issues/82#issuecomment-76), " \
+      "[outfit-rb/build-tools#82](https://github.com/outfit-rb/build-tools/issues/82), [example.test](https://example.test)\n"
+  end
+
+  def test_a_long_list_is_folded
+    [[10, false], [11, true]].each do |size, folded|
+      examples = Array.new(size) { |index| "        \"core: IO#read reads #{index}\": Reads.\n" }.join
+      text = page_of("- because: No file is there.\n  evidence: [https://example.test/file]\n  exceptions:\n    - platforms: [ios]\n      examples:\n#{examples}")
+
+      assert_equal folded, text.include?("<details>\n<summary>#{size} examples</summary>\n\n| Example | What it does |\n"), size
+      assert_equal folded, text.include?("| `core: IO#read reads #{size - 1}` | Reads. |\n\n</details>\n"), size
+    end
   end
 
   def test_a_page_that_is_right_already_is_no_change_whichever_folder_it_is_in
@@ -229,8 +292,8 @@ class ReleaseDocsExceptionsTest < Minitest::Test
 
     docs(tools(lists: { "linux-musl" => MUSL, "android" => ANDROID })).update([], page: path)
 
-    assert_includes File.read(path), "may fail or skip, each with its reason."
-    assert_match(/^## musl Linux\n\nmusl logs nothing\.\n\nEvidence: <\S+>\n\n- `library: Syslog\.log accepts undefined priorities`: Logs with 1337\.$/, File.read(path))
+    assert_includes File.read(path), "## musl Linux\n\nmusl logs nothing.\n\nEvidence: [`syslog`](https://example.test/syslog)\n\n"
+    assert_includes File.read(path), "| `library: Syslog.log accepts undefined priorities` | Logs with 1337. |\n"
   end
 
   def test_a_region_has_its_platforms_examples_of_the_file_and_no_methods
@@ -238,7 +301,7 @@ class ReleaseDocsExceptionsTest < Minitest::Test
 
     docs(tools(file: FILE)).update([page])
 
-    assert_equal region("android", "\nNo terminal is there.\n\nOnly on some computers or in some runs.\n\nEvidence: <https://example.test/tty>\n\n- `core: IO#tty? returns true`: Opens `/dev/tty`.\n\n"), File.read(page)
+    assert_equal region("android", "\nNo terminal is there.\n\nThis happens only on some computers, or in some runs.\n\nEvidence: [`tty`](https://example.test/tty)\n\n| Example | What it does |\n| - | - |\n| `core: IO#tty? returns true` | Opens `/dev/tty`. |\n\n"), File.read(page)
   end
 
   def test_docs_with_no_region_ask_nothing_about_lists
@@ -326,6 +389,14 @@ class ReleaseDocsExceptionsTest < Minitest::Test
     assert_includes File.read(page), "## Android\n\nAndroid refuses"
     refute_equal region("android"), File.read(File.join(@folder, "docs", "page.md"))
     assert_includes File.read(message), "- outfit-rb/builds v0.4.0, Ruby 5.0.0\n"
+  end
+
+  # The page that a release whose build-tools has the +file+ of exceptions
+  # gets.
+  private def page_of(file)
+    path = File.join(@folder, "docs", "reference", "exceptions.md")
+    docs(tools(file:)).update([], page: path)
+    File.read(path)
   end
 
   private def docs(tools, releases: releases_repository, out: StringIO.new)

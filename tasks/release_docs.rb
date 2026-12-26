@@ -167,7 +167,7 @@ class ReleaseDocs
   private def exceptions(found, listing:)
     return Exceptions.new(nil) unless listing
 
-    Exceptions.read(releases: @repositories.fetch(:releases), tools: @tools, tag: found.fetch(:releases).tag, out: @out)
+    Exceptions.read(releases: @repositories.fetch(:releases), tools: @tools, release: found.fetch(:releases), out: @out)
   end
 
   # Writes each page of +pages+ that +facts+ and +exceptions+ change, and

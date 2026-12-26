@@ -29,6 +29,10 @@ a caller relies on.
   - in `notices/`, the folders `gcc`, `glibc-start`, `llvm-runtime`, and `rust-crates`, and the files `rust/unicode.txt` and `bionic/NOTICE`.
 - `pins.yml` moves the entries `gcc-runtime-windows` and `compiler-rt-windows` of your `licenses.yml` with MSYS2's packages, when it has them. They take the place of `gcc-runtime-msys2` and `compiler-rt`, and describe the runtime code of the compilers that build the Windows rubies.
 
+### Changed
+
+- The page that `docs.yml` writes at `page` is titled "Exceptions to Ruby's specs". It says what is listed and what isn't, counts each platform's exceptions, lists what every platform shares once, under "Every platform", shows exceptions in tables, and folds a table of more than 10. The headings of the platforms, and so the links to them, are the same. The page links to `rubies.md`, in the same folder. The regions of other pages have the same tables.
+
 ## [1.3.0] - 2026-12-26
 
 ### Added
