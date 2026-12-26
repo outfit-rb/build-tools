@@ -19,6 +19,17 @@ class GitHubAPITest < Minitest::Test
     end
   end
 
+  # A caller that can do without what it asked for tells a 404 from
+  # GitHub's failing.
+  def test_what_github_doesnt_have_is_an_error_of_its_own_at_once
+    { 404 => [GitHubAPI::NotFound, 1], 403 => [GitHubAPI::Error, 1] }.each do |code, (error, asked)|
+      with_server(RUN => -> { [code, {}, "{}"] }) do |server, github|
+        assert_equal error, assert_raises(GitHubAPI::Error) { github.get("actions/runs/1") }.class
+        assert_equal asked, server.requests.size
+      end
+    end
+  end
+
   def test_gives_up_after_its_attempts_and_says_what_github_answered
     with_server(RUN => [502, {}, "Bad Gateway"]) do |server, github|
       error = assert_raises(GitHubAPI::Error) { github.post("actions/runs/1") }

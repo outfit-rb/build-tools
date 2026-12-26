@@ -153,7 +153,7 @@ class ReleaseDocsExceptionsTest < Minitest::Test
 
     text = File.read(path)
 
-    assert_includes text, "each platform's rubies of [outfit-rb/builds v0.4.0](https://github.com/outfit-rb/builds/releases/tag/v0.4.0) may fail or skip"
+    assert_includes text, "each platform's rubies of [outfit-rb/builds v0.4.0](https://github.com/outfit-rb/builds/releases/tag/v0.4.0) may fail or skip, and the methods that they define and don't implement, each with its reason."
     assert_equal <<~MARKDOWN, text[/^## .*/m]
       ## macOS
 
@@ -228,6 +228,7 @@ class ReleaseDocsExceptionsTest < Minitest::Test
 
     docs(tools(lists: { "linux-musl" => MUSL, "android" => ANDROID })).update([], page: path)
 
+    assert_includes File.read(path), "may fail or skip, each with its reason."
     assert_match(/^## musl Linux\n\nmusl logs nothing\.\n\nEvidence: <\S+>\n\n- `library: Syslog\.log accepts undefined priorities`: Logs with 1337\.$/, File.read(path))
   end
 
@@ -250,12 +251,56 @@ class ReleaseDocsExceptionsTest < Minitest::Test
     assert_equal ["releases"], releases.asked
   end
 
-  def test_a_release_whose_workflow_calls_no_rubies_is_an_error
-    releases = releases_repository(workflow: "jobs: {}\n")
-    page = write("docs/page.md", region("ios"))
+  # outfit-rb/builds v1.0.0 gathered rubies that earlier runs had built, so
+  # its workflow calls no rubies.yml.
+  def test_the_build_tools_of_a_release_that_gathered_its_rubies_is_the_one_its_other_calls_pin
+    releases = releases_repository(workflow: <<~YAML)
+      jobs:
+        rubies:
+          steps:
+            - uses: actions/checkout@#{'9' * 40} # v7.0.1
+              with:
+                repository: outfit-rb/build-tools
+                ref: #{COMMIT}
+        issues:
+          uses: outfit-rb/build-tools/.github/workflows/ruby-issues.yml@#{COMMIT}
+          with:
+            ref: #{COMMIT}
+    YAML
+    page = write("docs/page.md", region("android"))
 
-    error = assert_raises(ReleaseDocs::Error) { docs(tools(lists: {}), releases:).update([page]) }
-    assert_equal "outfit-rb/builds v0.4.0's .github/workflows/ci.yml calls no rubies.yml of outfit-rb/build-tools at a commit", error.message
+    docs(tools(file: FILE), releases:).update([page])
+
+    assert_includes File.read(page), "No terminal is there."
+  end
+
+  # What stays as it is, and what still follows the release, when the
+  # release's build-tools can't be found: +why+ is what the run says.
+  private def assert_only_the_lists_stay(why, tools:, releases:)
+    kept = region("android", "- by hand\n")
+    page = write("docs/page.md", "ruby-5.0.0-preview2.macos.tar.gz\n#{kept}")
+    whole = write("docs/exceptions.md", "by hand\n")
+    out = StringIO.new
+
+    assert_equal ["outfit-rb/builds v0.4.0, Ruby 5.0.0"], docs(tools, releases:, out:).update([page], page: whole)
+    assert_equal ["ruby-5.0.0.macos.tar.gz\n#{kept}", "by hand\n"], [File.read(page), File.read(whole)]
+    assert_includes out.string, "::warning::The docs keep the lists of what the rubies fail, skip, or lack as they are, since the build-tools of outfit-rb/builds v0.4.0 can't be found: #{why}\n"
+  end
+
+  def test_a_release_whose_workflow_pins_no_one_build_tools_leaves_the_lists_and_updates_the_rest
+    other = "f" * 40
+    calls = [COMMIT, other].map { |commit| "    uses: outfit-rb/build-tools/.github/workflows/rubies.yml@#{commit}\n" }.join
+
+    assert_only_the_lists_stay(".github/workflows/ci.yml calls its workflows at no commit", tools: tools(file: FILE), releases: releases_repository(workflow: "jobs: {}\n"))
+    assert_only_the_lists_stay(".github/workflows/ci.yml calls its workflows at #{COMMIT} and #{other}", tools: tools(file: FILE), releases: releases_repository(workflow: calls))
+  end
+
+  # A rewrite of build-tools' history can take a commit away.
+  def test_a_release_whose_build_tools_github_no_longer_has_leaves_the_lists_and_updates_the_rest
+    gone = Repository.new({})
+    def gone.get(*, **) = raise(GitHubAPI::NotFound, "GitHub's API answered 404 for GET /contents: {\n}")
+
+    assert_only_the_lists_stay("GitHub's API answered 404 for GET /contents: {", tools: gone, releases: releases_repository)
   end
 
   def test_a_file_github_gives_without_its_content_is_an_error

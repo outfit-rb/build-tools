@@ -10,8 +10,10 @@
 # the rubies of the releases repository may fail, skip, or lack, for each
 # platform, with its reason and the evidence, from
 # tasks/ruby_spec/exceptions.yml at the commit of this repository that the
-# newest release's .github/workflows/ci.yml calls rubies.yml at, or from
-# the lists that this repository had before that file. Where a page of the
+# newest release's .github/workflows/ci.yml calls its workflows at, or from
+# the lists that this repository had before that file. When that commit
+# can't be found, the run gives a warning, leaves these lists as they are,
+# and updates the rest of the docs. Where a page of the
 # docs' own text is to have a platform's examples of ruby/spec alone, put
 # these two comments in it, each on a line of its own, where NAME is
 # android, ios, linux, linux-musl, macos, or windows, and each run

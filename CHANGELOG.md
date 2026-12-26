@@ -38,6 +38,10 @@ a caller relies on.
   - in `licenses.yml`, the entry `musl-crypt`;
   - in `notices/`, the folders `musl-crypt` and `musl`.
 
+### Fixed
+
+- `docs.yml` updates your docs after a release whose `.github/workflows/ci.yml` calls no `rubies.yml`, as outfit-rb/builds v1.0.0's does. It takes the lists of what the rubies fail, skip, or lack from the commit at which that file calls any workflow of this repository. When it finds no one such commit, or GitHub no longer has it, the run gives a warning, leaves those lists as they are, and updates the rest. Before, every run failed until your next release.
+
 ## [1.1.0] - 2026-12-25
 
 ### Added

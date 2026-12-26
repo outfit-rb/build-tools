@@ -15,6 +15,10 @@ class GitHubAPI
   # GitHub's API answered something other than success.
   class Error < StandardError; end
 
+  # GitHub answered 404: it has nothing there, which asking again won't
+  # change.
+  class NotFound < Error; end
+
   # Items asked for on each page. GitHub allows 100, but on 2026-11-03
   # it answered 502 to every request for 100 of the jobs of a run that
   # had been run again (41596806895), and answered 50 at once.
@@ -80,7 +84,7 @@ class GitHubAPI
       response = request(request)
       break unless response.is_a?(Net::HTTPServerError)
     end
-    raise Error, "GitHub's API answered #{response.code} for #{verb::METHOD} #{uri}: #{response.body}" unless response.is_a?(Net::HTTPSuccess)
+    raise (response.is_a?(Net::HTTPNotFound) ? NotFound : Error), "GitHub's API answered #{response.code} for #{verb::METHOD} #{uri}: #{response.body}" unless response.is_a?(Net::HTTPSuccess)
 
     response
   end

@@ -2,6 +2,7 @@
 
 require "fileutils"
 require "yaml"
+require_relative "../caller_workflows"
 
 class ReleaseDocs
   # Everything that the rubies of a release may fail, skip, or lack, as
@@ -22,12 +23,9 @@ class ReleaseDocs
     # its last.
     REGION = %r{^<!-- ruby-spec-examples: (?<name>[\w-]+) -->\n.*?^<!-- /ruby-spec-examples: \k<name> -->$}m
 
-    # The workflow of a repository that releases rubies, whose call of
-    # rubies.yml pins the build-tools that builds them.
+    # The workflow of a repository that releases rubies, whose calls of
+    # build-tools' workflows pin the build-tools that builds them.
     WORKFLOW = ".github/workflows/ci.yml"
-
-    # That call, with the commit it pins.
-    CALL = %r{uses: outfit-rb/build-tools/\.github/workflows/rubies\.yml@(?<commit>\h{40})}
 
     # Where build-tools keeps the file, and where it kept the lists.
     PARENT = "tasks/ruby_spec"
@@ -52,13 +50,30 @@ class ReleaseDocs
     def self.outside(text) = text.gsub(REGION, "")
 
     # The exceptions of the build-tools, the Repository +tools+, that the
-    # release +tag+ of +releases+, a Repository, pins at that tag. Says on
-    # +out+ what it asks GitHub before each request.
+    # release +tag+ of +releases+, a Repository, pins at that tag, or none
+    # to show when that build-tools can't be found, so that the rest of the
+    # docs still follows the release. Says on +out+ what it asks GitHub
+    # before each request, and why it found none.
     def self.read(releases:, tools:, tag:, out:)
-      commit = Source.new(releases, out).text(WORKFLOW, tag)[CALL, :commit]
-      raise Error, "#{releases.name} #{tag}'s #{WORKFLOW} calls no rubies.yml of outfit-rb/build-tools at a commit" unless commit
-
+      commit = pin(Source.new(releases, out).text(WORKFLOW, tag))
       new(reasons(Source.new(tools, out), commit), release: "[#{releases.name} #{tag}](https://github.com/#{releases.name}/releases/tag/#{tag})")
+    rescue Unpinned, GitHubAPI::NotFound => e
+      out.puts "::warning::The docs keep the lists of what the rubies fail, skip, or lack as they are, since the build-tools of #{releases.name} #{tag} can't be found: #{e.message.lines.first.chomp}"
+      new(nil)
+    end
+
+    # A workflow whose text pins no one build-tools.
+    class Unpinned < StandardError; end
+
+    # The commit of build-tools that the calls of its workflows in +text+
+    # pin, whichever workflows they are: a release can gather rubies that
+    # earlier runs built, and call no rubies.yml. The pin watch moves every
+    # call at once, so two commits don't tell which one built the rubies.
+    private_class_method def self.pin(text)
+      commits = CallerWorkflows.new({ WORKFLOW => text }).pins.map(&:first).uniq
+      raise Unpinned, "#{WORKFLOW} calls its workflows at #{commits.empty? ? 'no commit' : commits.join(' and ')}" unless commits.one?
+
+      commits.first
     end
 
     # What the file at +commit+ holds: the reasons, each with its evidence
@@ -129,18 +144,21 @@ class ReleaseDocs
       true
     end
 
-    # The page: every exception, under a heading for each platform.
+    # The page: every exception, under a heading for each platform. It
+    # speaks of methods only where the file lists some, or a reader would
+    # take a file that lists none for a ruby that implements all.
     private def page
       groups = @reasons.flat_map { |reason| reason.fetch("exceptions") }
       sections = (HEADINGS.keys | groups.flat_map { |group| group.fetch("platforms") }).map do |name|
         "## #{HEADINGS.fetch(name, name)}\n\n#{explained(name, %w[examples methods])}"
       end
+      methods = ", and the methods that they define and don't implement" if groups.any? { |group| group.key?("methods") }
       <<~MARKDOWN + sections.join("\n")
         <!-- docs.yml of outfit-rb/build-tools writes this page whole, so its next run undoes an edit made here. -->
 
         # What the rubies fail, skip, or lack
 
-        These are the examples of [ruby/spec](https://github.com/ruby/spec) that each platform's rubies of #{@release} may fail or skip, and the methods that they define and don't implement, each with its reason.
+        These are the examples of [ruby/spec](https://github.com/ruby/spec) that each platform's rubies of #{@release} may fail or skip#{methods}, each with its reason.
 
       MARKDOWN
     end
