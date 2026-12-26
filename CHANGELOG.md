@@ -24,6 +24,15 @@ a caller relies on.
 ### Added
 
 - The check of `rubies.yml` gives a warning for each method that a ruby defines and doesn't implement, such as `Process.fork` on Windows, when `tasks/ruby_spec/exceptions.yml` doesn't list it for the platform.
+
+### Fixed
+
+- `docs.yml` updates your docs after a release whose `.github/workflows/ci.yml` calls no `rubies.yml`, as outfit-rb/builds v1.0.0's does. It takes the lists of what the rubies fail, skip, or lack from the commit at which that file calls any workflow of this repository. When it finds no one such commit, or GitHub no longer has it, the run gives a warning, leaves those lists as they are, and updates the rest. Before, every run failed until your next release.
+
+## [1.2.0] - 2026-12-26
+
+### Added
+
 - `String#crypt` works in the default `x86_64-linux` and `aarch64-linux` rubies that `rubies.yml` builds from Ruby 4.1, where it raised `NotImplementedError`, when your pins have musl's `crypt`. It gives the opt-in rubies' hash for each traditional DES, extended DES, MD5, bcrypt, SHA-256, and SHA-512 salt, and the ruby doesn't use the computer's libcrypt. The opt-in rubies, which hold libxcrypt, take more kinds of salt, such as yescrypt (`$y$`), for which the default ones raise `Errno::EINVAL`. To take it, change these in one commit, as this repository's `inputs/` has them:
   - in `sources.yml`, the pin `musl`;
   - in `licenses.yml`, the entry `musl-crypt`;
@@ -38,10 +47,6 @@ a caller relies on.
   - in `sources.yml`, the pin `musl`;
   - in `licenses.yml`, the entry `musl-crypt`;
   - in `notices/`, the folders `musl-crypt` and `musl`.
-
-### Fixed
-
-- `docs.yml` updates your docs after a release whose `.github/workflows/ci.yml` calls no `rubies.yml`, as outfit-rb/builds v1.0.0's does. It takes the lists of what the rubies fail, skip, or lack from the commit at which that file calls any workflow of this repository. When it finds no one such commit, or GitHub no longer has it, the run gives a warning, leaves those lists as they are, and updates the rest. Before, every run failed until your next release.
 
 ## [1.1.0] - 2026-12-25
 
@@ -745,7 +750,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/outfit-rb/build-tools/releases/tag/v1.2.0
 [1.1.0]: https://github.com/outfit-rb/build-tools/releases/tag/v1.1.0
 [1.0.0]: https://github.com/outfit-rb/build-tools/releases/tag/v1.0.0
 [0.23.5]: https://github.com/outfit-rb/build-tools/releases/tag/v0.23.5
