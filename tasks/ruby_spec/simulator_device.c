@@ -1,6 +1,6 @@
 /*
  * What an app on an iPhone gets that an app in the iOS Simulator doesn't:
- * a user to run as, and EPERM for each program it tries to start.
+ * a user to run as, and a refusal of each program it tries to start.
  *
  * An iPhone's /etc/passwd lists "mobile", the user every app runs as. The
  * Simulator's apps read the Mac's /etc/passwd, which lists only the
@@ -25,7 +25,12 @@
  * where the Simulator would replace the app with the Mac's program, which
  * ends the launch. Ruby's exec makes them, so this library refuses them
  * whatever SPEC_PROGRAMS says, since a program that takes the app's place
- * sets nothing up.
+ * sets nothing up. A folder, and a file that nobody may execute, get
+ * EACCES instead: XNU's exec_check_permissions gives it before it asks the
+ * app's sandbox (bsd/kern/kern_exec.c, lines 7400 to 7467, at
+ * xnu-12377.121.6). XNU makes that check on every Apple system, so it
+ * isn't a program refused. posix_spawn has no such exception, since XNU
+ * refuses the new process before it looks at the file.
  *
  * Ruby's spawn and system call none of these: the iOS ruby, built without
  * fork, fails them itself (outfit-rb/patches'
@@ -52,6 +57,7 @@
 #include <spawn.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
 
@@ -173,44 +179,50 @@ posix_spawn_of_app(pid_t *pid, const char *path, const posix_spawn_file_actions_
     return posix_spawn(pid, path, actions, attributes, argv, setup_environment);
 }
 
+/* Whether XNU takes the file at +path+ for no program at all: anything but a regular file, or one with no execute bit. */
 static int
-refuse_exec(void)
+no_program(const char *path)
 {
-    errno = refuse();
+    struct stat file;
+
+    if (stat(path, &file) != 0) return 0;
+    return !S_ISREG(file.st_mode) || !(file.st_mode & (S_IXUSR | S_IXGRP | S_IXOTH));
+}
+
+static int
+refuse_exec(const char *path)
+{
+    errno = no_program(path) ? EACCES : refuse();
     return -1;
 }
 
 static int
 execve_of_app(const char *path, char *const argv[], char *const envp[])
 {
-    (void)path;
     (void)argv;
     (void)envp;
-    return refuse_exec();
+    return refuse_exec(path);
 }
 
 static int
 execv_of_app(const char *path, char *const argv[])
 {
-    (void)path;
     (void)argv;
-    return refuse_exec();
+    return refuse_exec(path);
 }
 
 static int
 execl_of_app(const char *path, const char *first, ...)
 {
-    (void)path;
     (void)first;
-    return refuse_exec();
+    return refuse_exec(path);
 }
 
 static int
 execle_of_app(const char *path, const char *first, ...)
 {
-    (void)path;
     (void)first;
-    return refuse_exec();
+    return refuse_exec(path);
 }
 
 INTERPOSE(execve_of_app, execve);
