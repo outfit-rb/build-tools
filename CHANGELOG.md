@@ -24,6 +24,12 @@ a caller relies on.
 ### Added
 
 - `rubies.yml` builds rubies for visionOS 1.0 and later when you set its input `visionos: true`. Your release then has `ruby-VERSION.visionos.tar.gz` and `ruby-VERSION.visionos_optin.tar.gz`, each with its notices and SBOM, and the opt-in one with its sources. In each archive is an `OutfittedRuby.xcframework` with a slice for devices, `xros-arm64`, and one for the Simulator, `xros-arm64-simulator`. To take them, also add the platform `visionos` to your `licenses.yml`, under `platforms` and in the `platforms` of each entry that lists `ios`, as this repository's `inputs/licenses.yml` has it, and give a commit of outfit-rb/patches from 818b001 on. The job `Build visionos` runs ruby/spec in the visionOS Simulator. Without the input, your release has the files it had, whatever your `licenses.yml` lists.
+
+## [1.7.0] - 2026-12-26
+
+### Added
+
+- `rubies.yml` builds rubies for visionOS 1.0 and later when you set its input `visionos: true`. Your release then has `ruby-VERSION.visionos.tar.gz` and `ruby-VERSION.visionos_optin.tar.gz`, each with its notices and SBOM, and the opt-in one with its sources. In each archive is an `OutfittedRuby.xcframework` with a slice for devices, `xros-arm64`, and one for the Simulator, `xros-arm64-simulator`. To take them, also add the platform `visionos` to your `licenses.yml`, under `platforms` and in the `platforms` of each entry that lists `ios`, as this repository's `inputs/licenses.yml` has it, and give a commit of outfit-rb/patches from 818b001 on. The job `Build visionos` runs ruby/spec in the visionOS Simulator. In this version it fails after the build, because `tasks/ruby_spec/allowed.yml` doesn't list what visionOS's rubies may skip, so wait for a version that lists it before you set the input. Without the input, your release has the files it had, whatever your `licenses.yml` lists.
 - The page that `docs.yml` writes at `page` has a list for visionOS once your newest release has a ruby for it.
 
 ### Changed
@@ -794,7 +800,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/outfit-rb/build-tools/releases/tag/v1.7.0
 [1.6.0]: https://github.com/outfit-rb/build-tools/releases/tag/v1.6.0
 [1.5.0]: https://github.com/outfit-rb/build-tools/releases/tag/v1.5.0
 [1.4.0]: https://github.com/outfit-rb/build-tools/releases/tag/v1.4.0
