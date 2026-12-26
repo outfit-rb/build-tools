@@ -83,4 +83,21 @@ class LicenseAuditTermsTest < Minitest::Test
       assert_nil reading.unknown
     end
   end
+
+  # The words a ruby's notices carry are the entry's, so an entry of
+  # inputs/licenses.yml that stops short drops the rest from every ruby. The
+  # audit can't see that: text after an entry's words fails it only when it
+  # speaks of copyright or terms, and nothing in a comment marks where an
+  # explanation or a condition ends.
+  def test_the_maps_explanations_and_conditions_reach_their_last_sentence
+    entries = YAML.safe_load_file(LicenseAudit::MAP).fetch("terms").filter_map { |entry| entry["words"]&.split&.join(" ") }
+    {
+      "The algorithm here is the method described in CLISP." => "p[i]*q[i-1]-p[i-1]*q[i] = (-1)^i.",
+      "No copyright is claimed," => "make under a license of your choice.",
+      "You can distribute/modify this program under the same terms of ruby. As a special exception," => "without restriction.",
+      "Rights for redistribution and usage in source and binary forms are granted according to the License. Warranty" => "of any kind is disclaimed.",
+    }.each do |first, last|
+      assert entries.any? { |words| words.start_with?(first) && words.end_with?(last) }, "no entry runs from #{first.inspect} to #{last.inspect}"
+    end
+  end
 end

@@ -1855,11 +1855,16 @@ terms:
   - license: Apache-2.0
     words: |
       The module is, however, dual licensed under OpenSSL and
-      CRYPTOGAMS licenses depending on where you obtain it.
+      CRYPTOGAMS licenses depending on where you obtain it. For further
+      details see http://www.openssl.org/~appro/cryptogams/.
   - license: Apache-2.0
     words: |
       Rights for redistribution and usage in source and binary forms are
       granted according to the License.
+  - license: Apache-2.0
+    words: |
+      Rights for redistribution and usage in source and binary forms are
+      granted according to the License. Warranty of any kind is disclaimed.
   - why: Beside the statement that the file is dual licensed under OpenSSL's license.
     words: Permission to use under GPLv2 terms is granted.
   - license: Apache-2.0
@@ -2369,6 +2374,30 @@ terms:
                 k := c-1          ; k = floor(a), k < a < b <= k+1
                 return y = k + 1/fraction_between(1/(b-k), 1/(a-k))
                                   ; note 1 <= 1/(b-k) < 1/(a-k)
+
+      You can see that we are actually computing a continued fraction expansion.
+
+      Algorithm (iterative):
+        If x is rational, return x.
+        Call (integer-decode-float x). It returns a m,e,s (mantissa,
+          exponent, sign).
+        If m = 0 or e >= 0, return m*2^e*s. (This includes the case x = 0.0.)
+        Create rational numbers a := (2*m-1)*2^(e-1) and b := (2*m+1)*2^(e-1)
+        (positive and already in lowest terms because the denominator is a
+        power of two and the numerator is odd).
+        Start a continued fraction expansion
+          p[-1] := 0, p[0] := 1, q[-1] := 1, q[0] := 0, i := 0.
+        Loop
+          c := (ceiling a)
+          if c >= b
+            then k := c-1, partial_quotient(k), (a,b) := (1/(b-k),1/(a-k)),
+                 goto Loop
+        finally partial_quotient(c).
+        Here partial_quotient(c) denotes the iteration
+          i := i+1, p[i] := c*p[i-1]+p[i-2], q[i] := c*q[i-1]+q[i-2].
+        At the end, return s * (p[i]/q[i]).
+        This rational number is already in lowest terms because
+        p[i]*q[i-1]-p[i-1]*q[i] = (-1)^i.
   # Rust's standard library and the crates in it.
   - license: MIT OR Apache-2.0
     words: |
@@ -2461,6 +2490,20 @@ terms:
       No copyright is claimed, and the software is hereby placed in the public
       domain.  In case this attempt to disclaim copyright and place the software
       in the public domain is deemed null and void, then the software is
+      general public under the following terms:
+
+      Redistribution and use in source and binary forms, with or without
+      modification, are permitted.
+
+      There's ABSOLUTELY NO WARRANTY, express or implied.
+
+      It is my intent that you should be able to use this on your system,
+      as part of a software package, or anywhere else to improve security,
+      ensure compatibility, or for any other purpose.  I would appreciate
+      it if you give credit where it is due and keep your modifications in
+      the public domain as well, but I don't require that in order to let
+      you place this code and any modifications you make under a license
+      of your choice.
   - license: LicenseRef-public-domain
     words: |
       Adapted from the public domain code by D. Bernstein from SUPERCOP.
@@ -2484,6 +2527,17 @@ terms:
   - license: Ruby
     words: |
       You can distribute/modify this program under the same terms of ruby.
+  - license: Ruby
+    words: |
+      You can distribute/modify this program under the same terms of ruby.
+      see the file "COPYING".
+  - license: Ruby
+    words: |
+      You can distribute/modify this program under the same terms of ruby.
+
+      As a special exception, when this code is copied by Racc
+      into a Racc output file, you may use that output file
+      without restriction.
   - why: Names the notice or license beside it.
     words: |
       The original copyright notice follows.
@@ -2547,19 +2601,6 @@ terms:
   - why: A choice of license beside the MIT License, which adler2 offers too.
     words: |
       Permissively licensed (0BSD) clean-room implementation.
-  - why: What follows Solar Designer's dedication to the public domain, for where it has no effect
-    carry: true
-    words: |
-      general public under the following terms:
-
-      Redistribution and use in source and binary forms, with or without
-      modification, are permitted.
-  - why: A wish of the author of musl's crypt_blowfish.c.
-    words: |
-      I would appreciate it if you give credit where it is due and keep your modifications in
-      the public domain as well, but I don't require that in order to let
-      you place this code and any modifications you make under a license
-      of your choice.
   - license: MIT
     words: |
       used here under MIT - see LICENSE-fast_float-MIT in this directory.
@@ -2723,6 +2764,9 @@ terms:
   - license: MIT
     words: |
       SPDX-License-Identifier: MIT
+  - license: MIT OR Apache-2.0
+    words: |
+      SPDX-License-Identifier: MIT OR Apache-2.0
   - why: Terms that Andy Polyakov offers for Camellia's code, which OpenSSL has under Apache-2.0
     carry: true
     words: |
@@ -2730,7 +2774,8 @@ terms:
       Public License version 2 or later, the GNU Lesser General Public
       License version 2.1 or later, the Mozilla Public License version
       1.1 or the BSD License. The exact terms of either license are
-      distributed along with this module.
+      distributed along with this module. For further details see
+      http://www.openssl.org/~appro/camellia/.
   # Words that give no license.
   - why: A statement about the copyright, with no terms.
     words: All rights reserved.
