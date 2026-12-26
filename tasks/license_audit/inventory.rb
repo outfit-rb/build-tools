@@ -54,7 +54,7 @@ class LicenseAudit
         first_party: false, download: "https://rubygems.org/gems/#{spec.name}/versions/#{spec.version}", notice: nil, source: nil,
         ships: default ? "Ruby's default gem; its code is in lib/ruby/#{@audit.abi}" : "files under lib/ruby/gems/#{@audit.abi}/gems/#{full}",
         supplier: nil, files:, binaries: gem_binaries(root, full), embedded: [], sha256: {},
-        fallback: false, gem_dir: "#{gems}/gems/#{full}", legal: carried(full, license, files), patches: [], build_files: [])
+        fallback: false, gem_dir: "#{gems}/gems/#{full}", legal: carried(full, license, files), patches: [], build_files: [], pin: nil, code: nil)
     end
 
     # A gem under a license that asks the ruby to carry its source

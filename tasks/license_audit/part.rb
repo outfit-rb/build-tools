@@ -7,6 +7,8 @@ class LicenseAudit
   # are wholly this code (+files+), and those it is compiled into with
   # other code (+compiled_into+), where "library" stands for the files
   # its component is compiled into. One that no ruby holds says +why+.
+  # LEGAL doesn't list the paths of one that is +unlisted+: the files
+  # themselves give its terms (LicenseAudit::Code).
   class Part < Data.define(:paths, :license, :files, :compiled_into, :why)
     # The token of +compiled_into+ for the files the part's component is
     # compiled into, such as Ruby's library.
@@ -33,8 +35,9 @@ class LicenseAudit
 
     # Whether +path+, a file of its component's source, holds this part's
     # code: a path its component's LEGAL names it by, or a file under one.
+    # LEGAL writes an @ as \\@, as RDoc reads it.
     def covers?(path)
-      paths.any? { |listed| path == listed || path.start_with?("#{listed}/") }
+      paths.map { |listed| listed.gsub("\\@", "@") }.any? { |listed| path == listed || path.start_with?("#{listed}/") }
     end
   end
 end

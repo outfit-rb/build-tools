@@ -5,9 +5,11 @@ class LicenseAudit
   # +patches+ are those of Outfit's patches, by their paths in the
   # patches folder, and its +build_files+ are those of this repository's
   # code that builds a ruby, by their paths from its root, that hold its
-  # code as snippets (LicenseAudit::Snippet); a gem has none.
+  # code as snippets (LicenseAudit::Snippet); a gem has none. Its +pin+
+  # and +code+ say which files of which pinned source it is compiled from,
+  # or is a copy of (LicenseAudit::Code).
   class Component < Data.define(:id, :name, :version, :license, :kind, :first_party, :download, :notice, :source, :ships,
-    :supplier, :files, :binaries, :embedded, :sha256, :fallback, :gem_dir, :legal, :patches, :build_files)
+    :supplier, :files, :binaries, :embedded, :sha256, :fallback, :gem_dir, :legal, :patches, :build_files, :pin, :code)
     # +legal+ chooses which of the entry's legal parts (LicenseAudit::Part)
     # describe the audited ruby, as LicenseAudit.entries chooses entries.
     def self.from_map(entry, expand, legal: -> (_parts) { [] })
@@ -17,7 +19,7 @@ class LicenseAudit
         supplier: entry["supplier"], files: Array(entry["files"]), binaries: Array(entry["binaries"]),
         embedded: Array(entry["embedded"]), sha256: entry.fetch("sha256", {}), fallback: entry.fetch("fallback", false), gem_dir: nil,
         legal: legal.call(entry.fetch("legal", [])).map { |part| Part.from_map(part) }, patches: Array(entry["patches"]),
-        build_files: Array(entry["build_files"]))
+        build_files: Array(entry["build_files"]), pin: entry["pin"], code: entry["code"])
     end
 
     # Whether the entry lists +path+ among its patches or build files. The

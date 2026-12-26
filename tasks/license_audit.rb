@@ -722,6 +722,7 @@ require_relative "license_audit/spdx"
 require_relative "license_audit/notices"
 require_relative "license_audit/texts"
 require_relative "license_audit/source_bundle"
+require_relative "license_audit/code"
 require_relative "license_audit/cli"
 
 exit LicenseAudit::CLI.new(ARGV).call if $PROGRAM_NAME == __FILE__
