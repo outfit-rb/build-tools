@@ -83,10 +83,11 @@ class RubySpecTest < Minitest::Test
 
   LISTED = { "core: File.lchmod changes the mode" => entry("musl has no lchmod"), "core: Dir.home works" => entry("no home") }.freeze
 
-  # A Run of +results+, each a Result or the text of core's.
-  def run_of(*results, name: "x86_64-linux", flags: [], listed: {}, implemented: [])
+  # A Run of +results+, each a Result or the text of core's, +strict+ as
+  # it is once UNLISTED_FAILS is true.
+  def run_of(*results, name: "x86_64-linux", flags: [], listed: {}, implemented: [], unimplemented: [], strict: true)
     results = results.map { |result| result.is_a?(String) ? RubySpec::Result.parse("core", result) : result }
-    RubySpec::Run.new(name:, flags:, results:, listed:, method_list: RubySpec::MethodList.new(implemented:, unimplemented: []))
+    RubySpec::Run.new(name:, flags:, results:, listed:, strict:, method_list: RubySpec::MethodList.new(implemented:, unimplemented:))
   end
 
   # Every failure needs a reason in the platform's list, and an example
@@ -94,8 +95,9 @@ class RubySpecTest < Minitest::Test
   def test_a_failure_not_listed_and_a_listed_example_that_didnt_fail_are_told_apart
     run = run_of(YAML_RESULTS, listed: LISTED)
 
-    assert_equal ["core: Process.kill signals the process group if the PID is zero"], run.unexplained
-    assert_equal ["listed in tasks/ruby_spec/exceptions.yml for x86_64-linux, and passed, or ruby/spec no longer has it: core: Dir.home works"], run.outdated
+    assert_equal ["failed on x86_64-linux, with no reason in tasks/ruby_spec/exceptions.yml: core: Process.kill signals the process group if the PID is zero"],
+      run.faults.map { |found| found.lines.first.chomp }
+    assert_equal ["listed in tasks/ruby_spec/exceptions.yml for x86_64-linux, and passed or implemented, or Ruby no longer has it: core: Dir.home works"], run.outdated
   end
 
   # A directory that left no results ran none of its examples to the end,
@@ -103,7 +105,7 @@ class RubySpecTest < Minitest::Test
   def test_a_listed_example_of_a_directory_with_no_results_is_no_problem_of_its_own
     run = run_of(RubySpec::Result.unreadable("core", RubySpec::Error.new("MSpec wrote no results for core")), listed: LISTED)
 
-    assert_equal ["core: MSpec's run"], run.unexplained
+    assert_equal ["failed on x86_64-linux, with no reason in tasks/ruby_spec/exceptions.yml: core: MSpec's run\n    MSpec wrote no results for core\n"], run.faults
     assert_empty run.outdated
   end
 
@@ -117,7 +119,7 @@ class RubySpecTest < Minitest::Test
     assert_equal <<~TEXT, out.string
       ruby/spec on the x86_64-linux ruby:
         core: 2159 files, 23933 examples, 2 failures, 1 errors
-      ::warning::listed in tasks/ruby_spec/exceptions.yml for x86_64-linux, and passed, or ruby/spec no longer has it: core: Dir.home works
+      ::warning::listed in tasks/ruby_spec/exceptions.yml for x86_64-linux, and passed or implemented, or Ruby no longer has it: core: Dir.home works
       ::error::failed on x86_64-linux, with no reason in tasks/ruby_spec/exceptions.yml: core: Process.kill signals the process group if the PID is zero
           Process.kill signals the process group if the PID is zero FAILED
           Expected exit status is 0 but actual is 1
@@ -138,7 +140,7 @@ class RubySpecTest < Minitest::Test
     out = StringIO.new
 
     record = File.join(@folder, "lists", "ios.txt")
-    found = "listed in tasks/ruby_spec/exceptions.yml for ios, and passed, or ruby/spec no longer has it: core: Dir.home works\n"
+    found = "listed in tasks/ruby_spec/exceptions.yml for ios, and passed or implemented, or Ruby no longer has it: core: Dir.home works\n"
 
     run = run_of(nothing_failed, name: "ios", listed: { "core: Dir.home works" => entry("no home") })
     2.times { run.report(record:, out:) }
@@ -190,20 +192,30 @@ class RubySpecTest < Minitest::Test
     assert_equal 1, result.errors
   end
 
-  # A new Ruby can bring an example that starts a Ruby of its own, which
-  # no app on an iPhone can do. The ruby has no fault, so its release
-  # doesn't wait for a person to list the example.
-  def test_a_skipped_example_that_isnt_listed_is_recorded_and_doesnt_fail_the_check
+  # A skipped example checked nothing of the ruby, so the maintainer
+  # decides whether the ruby may be released without it.
+  def test_a_skipped_example_that_isnt_listed_fails_the_check_and_says_why_it_skipped
     record = File.join(@folder, "lists", "ios.txt")
     out = StringIO.new
 
     run = run_of(SKIPS, name: "ios", listed: { "core: Process.kill signals" => entry("a"), "core: IO#tty? returns true" => entry("b") })
     run.report(record:, out:)
 
-    assert_predicate run, :passed?
+    refute_predicate run, :passed?
     assert_includes out.string, "  core: 13 files, 34 examples, 0 failures, 1 errors, 2 skipped\n"
-    assert_equal "skipped on ios, with no reason in tasks/ruby_spec/exceptions.yml: core: The -n command line option runs the code " \
-      "(iOS lets no app start a program: ruby -n)\n", File.read(record)
+    skipped = "skipped on ios, with no reason in tasks/ruby_spec/exceptions.yml: core: The -n command line option runs the code (iOS lets no app start a program: ruby -n)\n"
+    assert_includes out.string, "::error::#{skipped}"
+    assert_equal skipped, File.read(record)
+  end
+
+  def test_a_method_that_the_ruby_doesnt_implement_and_isnt_listed_fails_the_check
+    listed = { "Process.fork" => entry("a"), "IO#pressed?" => entry("b"), "File.lchmod" => entry("c", varies: true) }
+    run = run_of(unimplemented: %w[Process.fork String#crypt], flags: %w[--yjit], listed:)
+
+    refute_predicate run, :passed?
+    assert_equal ["not implemented on x86_64-linux with --yjit, with no reason in tasks/ruby_spec/exceptions.yml: String#crypt"], run.faults
+    assert_equal ["listed in tasks/ruby_spec/exceptions.yml for x86_64-linux, and passed or implemented, or Ruby no longer has it: IO#pressed?"], run.outdated
+    assert_predicate run_of(unimplemented: %w[Process.fork], listed:), :passed?
   end
 
   # An example that fails on some computers only is right to be listed
@@ -252,6 +264,36 @@ class RubySpecTest < Minitest::Test
       "on x86_64-linux, only the opt-in ruby runs the example core: String#crypt hashes",
     ], default.differences(opt_in)
     assert_empty default.differences(default)
+  end
+
+  # Until UNLISTED_FAILS is true, a ruby may be released with a skip or a
+  # method that nobody listed, and each is a warning. A skip in one ruby
+  # alone is no difference then, since nobody has said yet which vary.
+  def test_what_isnt_listed_but_didnt_fail_is_a_warning_in_a_run_that_isnt_strict
+    listed = { "core: Process.kill signals" => entry("a"), "core: IO#tty? returns true" => entry("b") }
+    run = run_of(SKIPS, name: "ios", listed:, unimplemented: %w[Process.fork], strict: false)
+    record = File.join(@folder, "lists", "ios.txt")
+    out = StringIO.new
+    run.report(record:, out:)
+
+    assert_predicate run, :passed?
+    refute_includes out.string, "::error::"
+    assert_includes out.string, "::warning::skipped on ios, with no reason in tasks/ruby_spec/exceptions.yml: core: The -n command line option runs the code ("
+    assert_includes out.string, "::warning::not implemented on ios, with no reason in tasks/ruby_spec/exceptions.yml: Process.fork\n"
+    assert_equal ["skipped on ios"], File.readlines(record).map { |line| line[/\A[^,]+/] }
+    assert_empty run.differences(run_of(passing("core", "The -n command line option runs the code"), name: "ios", listed:, strict: false))
+    refute_predicate run_of(YAML_RESULTS, strict: false), :passed?, "a failure that isn't listed fails every run"
+  end
+
+  # An example that skips itself in one ruby alone ran in the other alone.
+  # One that is listed as varying says nothing of either ruby.
+  def test_an_example_that_skips_itself_in_one_ruby_alone_is_a_difference_unless_it_varies
+    name = "core: The -n command line option runs the code"
+    [[entry("a"), ["on ios, only the opt-in ruby runs the example #{name}"]], [entry("a", varies: true), []]].each do |reason, differences|
+      skipping, running = [SKIPS, passing("core", name.delete_prefix("core: "))].map { |results| run_of(results, name: "ios", listed: { name => reason }) }
+
+      assert_equal differences, skipping.differences(running)
+    end
   end
 
   def test_a_method_that_one_of_a_platforms_rubies_alone_implements_is_a_difference
@@ -425,9 +467,9 @@ class RubySpecTest < Minitest::Test
   def test_every_listed_failure_has_a_reason
     RubySpec::LISTED.each do |platform, failing|
       assert_includes [*Outfit::Platform.names, *RubySpec::Phone::PLATFORMS], platform
-      failing.each do |example, entry|
-        assert_includes RubySpec::DIRECTORIES, example[/\A\w+(?=: )/], example
-        refute_empty entry.reason.strip, example
+      failing.each do |name, entry|
+        assert_includes [*RubySpec::DIRECTORIES, nil], name[/\A\w+(?=: )/], name
+        refute_empty entry.reason.strip, name
       end
     end
   end

@@ -7,58 +7,74 @@ module RubySpec
   # What one run of all of ruby/spec found of one of a platform's rubies:
   # the +name+ a report gives the platform, or the phone's device; the
   # +flags+ Ruby ran with; each directory's Result; the ruby's
-  # MethodList; and the examples +listed+ for the platform, by example
-  # (Exceptions).
-  Run = Data.define(:name, :flags, :results, :method_list, :listed) do
-    # Whether each example that failed is listed.
+  # MethodList; what is +listed+ for the platform, by the name of the
+  # example or the method (Exceptions); and whether the run is +strict+:
+  # whether a skip or an unimplemented method that isn't listed fails it
+  # (UNLISTED_FAILS).
+  Run = Data.define(:name, :flags, :results, :method_list, :listed, :strict) do
+    # Whether nothing that isn't listed fails the ruby.
     def passed?
-      unexplained.empty?
+      faults.empty?
     end
 
-    # The examples that failed and aren't listed.
-    def unexplained
-      failed - listed.keys
+    # What fails the ruby, as #unlisted gives it: each example that failed
+    # and isn't listed, and in a strict run each skip and method too.
+    def faults
+      strict ? unlisted.values.flatten : unlisted.fetch(:failed)
     end
 
-    # What is out of date in the platform's list, a line for each example:
-    # those that skipped themselves and aren't listed, with why, and the
-    # listed ones that neither failed nor skipped, though they do in every
-    # run. An example of a directory whose run left no results is judged
-    # by the failure of that run alone.
+    # What isn't listed, a line for each: the examples that failed, each
+    # with what MSpec said of it on the lines after; those that skipped
+    # themselves, with why; and the methods that the ruby defines and
+    # doesn't implement.
+    def unlisted
+      {
+        failed: (failed - listed.keys).map { |example| "failed on #{where}, with no reason in #{Exceptions::PATH}: #{example}\n#{indented(messages.fetch(example))}" },
+        skipped: (skipped - listed.keys).map { |example| "skipped on #{where}, with no reason in #{Exceptions::PATH}: #{example} (#{messages.fetch(example)[SKIP, :why]})" },
+        lacking: (method_list.unimplemented - listed.keys).map { |method| "not implemented on #{where}, with no reason in #{Exceptions::PATH}: #{method}" },
+      }
+    end
+
+    # A line for each thing that is listed and that the ruby did after all,
+    # though it varies in no run: an example that neither failed nor
+    # skipped, or a method that it implements. An example of a directory
+    # whose run left no results is judged by the failure of that run alone.
     def outdated
-      skips = (skipped - listed.keys).map { |example| "skipped on #{name}, with no reason in #{Exceptions::PATH}: #{example} (#{messages.fetch(example)[SKIP, :why]})" }
-      expected = listed.select { |example, entry| !entry.varies && read.include?(example[/\A\w+/]) }.keys
-      skips + (expected - failed - skipped).map { |example| "listed in #{Exceptions::PATH} for #{name}, and passed, or ruby/spec no longer has it: #{example}" }
+      directories = DIRECTORIES - read
+      expected = listed.reject { |each, entry| entry.varies || directories.include?(each[/\A\w+(?=: )/]) }.keys
+      (expected - failed - skipped - method_list.unimplemented).map do |each|
+        "listed in #{Exceptions::PATH} for #{name}, and passed or implemented, or Ruby no longer has it: #{each}"
+      end
     end
 
     # A line for each difference between this run, of a platform's default
     # ruby, and +opt_in+, the same run of its opt-in ruby: an example that
-    # started in one alone, in the directories that both ran, and a method
+    # ran in one alone, in the directories that both ran, and a method
     # that one alone implements. ruby/spec's guards leave out an example
     # of what a Ruby lacks, and MSpec says nothing of it, so nothing in
-    # one run shows it.
+    # one run shows it. In a strict run, one that skipped itself didn't run,
+    # unless it is listed as varying.
     def differences(opt_in)
       directories = read & opt_in.read
-      alone("runs the example", started(directories), opt_in.started(directories)) +
+      alone("runs the example", ran(directories), opt_in.ran(directories)) +
         alone("implements the method", method_list.implemented, opt_in.method_list.implemented)
     end
 
-    # Says on +out+ what the run found, with GitHub's workflow commands for
-    # each failure that isn't listed, followed by what MSpec said of it,
-    # and for each line of what is out of date in the list, which it adds
-    # to the file +record+ too.
+    # Says on +out+ what the run found, with GitHub's workflow commands: an
+    # error for each fault, and a warning for whatever else isn't listed or
+    # is out of date in the file. A person has to put the file right, so
+    # what is out of date in it goes to the file +record+ too, and so does
+    # each skip that isn't listed.
     def report(record:, out: $stdout)
       out.puts "ruby/spec on the #{name} ruby#{options}:"
       results.each { |result| out.puts "  #{result.counts}" }
-      outdated.each { |line| out.puts "::warning::#{line}" }
-      unless outdated.empty?
+      stale = unlisted.fetch(:skipped) + outdated
+      (outdated + unlisted.values.flatten - faults).each { |line| out.puts "::warning::#{line}" }
+      unless stale.empty?
         FileUtils.mkdir_p(File.dirname(record))
-        File.write(record, outdated.map { |line| "#{line}\n" }.join, mode: "a")
+        File.write(record, stale.map { |line| "#{line}\n" }.join, mode: "a")
       end
-      unexplained.each do |example|
-        out.puts "::error::failed on #{name}#{options}, with no reason in #{Exceptions::PATH}: #{example}"
-        out.puts indented(messages.fetch(example))
-      end
+      faults.each { |line| out.puts "::error::#{line}" }
     end
 
     # The directories whose runs left results to read.
@@ -66,9 +82,11 @@ module RubySpec
       results.select(&:read?).map(&:directory)
     end
 
-    # The examples of +directories+ that started.
-    protected def started(directories)
-      results.select { |result| directories.include?(result.directory) }.flat_map(&:started)
+    # The examples of +directories+ that ran: that started, and in a strict
+    # run didn't skip themselves, unless they are listed as varying.
+    protected def ran(directories)
+      left_out = strict ? skipped.reject { |example| listed[example]&.varies } : []
+      results.select { |result| directories.include?(result.directory) }.flat_map(&:started) - left_out
     end
 
     # A line for each of the names that only one of the rubies has, of
@@ -77,9 +95,12 @@ module RubySpec
     private def alone(does, default, opt_in)
       { "default" => [default, opt_in], "opt-in" => [opt_in, default] }.flat_map do |ruby, (names, others)|
         counts = others.tally
-        names.tally.select { |each, count| count > counts.fetch(each, 0) }.keys.map { |each| "on #{name}#{options}, only the #{ruby} ruby #{does} #{each}" }
+        names.tally.select { |each, count| count > counts.fetch(each, 0) }.keys.map { |each| "on #{where}, only the #{ruby} ruby #{does} #{each}" }
       end
     end
+
+    # The platform or device, with the options Ruby ran with.
+    private def where = "#{name}#{options}"
 
     private def options
       " with #{flags.join(' ')}" unless flags.empty?

@@ -11,19 +11,19 @@ class RubySpecExceptionsTest < Minitest::Test
   # An example's reason says what it does that fails, and then what makes
   # it fail there.
   def test_an_example_is_listed_with_what_it_does_and_the_reason_that_rests_on
-    entry = Exceptions.examples("android").fetch("core: Dir.scan handles character devices")
+    entry = Exceptions.on("android").fetch("core: Dir.scan handles character devices")
 
     assert_match(/\ALists .+\. Android refuses .+\.\z/, entry.reason)
     refute entry.varies
-    assert Exceptions.examples("ios").fetch("core: Process.groups gets an Array of the gids of groups in the supplemental group access list").varies
+    assert Exceptions.on("ios").fetch("core: Process.groups gets an Array of the gids of groups in the supplemental group access list").varies
   end
 
   def test_a_platform_the_file_doesnt_name_may_fail_nothing
-    assert_empty Exceptions.examples("wasm32-wasi")
+    assert_empty Exceptions.on("wasm32-wasi")
   end
 
   def test_the_two_musl_platforms_share_what_the_file_lists
-    assert_equal Exceptions.examples("x86_64-linux-musl"), Exceptions.examples("aarch64-linux-musl")
+    assert_equal Exceptions.on("x86_64-linux-musl"), Exceptions.on("aarch64-linux-musl")
   end
 
   # A reason is written once, however many platforms it holds on, and each
@@ -41,15 +41,15 @@ class RubySpecExceptionsTest < Minitest::Test
       },
     ]
 
-    assert_equal({ "core: IO#tty? is true" => Exceptions::Entry.new(reason: "Opens one. No terminal.", varies: true) }, Exceptions.examples("x64-mingw-ucrt", reasons))
-    assert_equal ["core: IO#tty? is true", "core: IO.popen reads"], Exceptions.examples("x86_64-linux", reasons).keys
+    assert_equal({ "core: IO#tty? is true" => Exceptions::Entry.new(reason: "Opens one. No terminal.", varies: true) }, Exceptions.on("x64-mingw-ucrt", reasons))
+    assert_equal ["core: IO#tty? is true", "core: IO.popen reads", "IO#pressed?"], Exceptions.on("x86_64-linux", reasons).keys
   end
 
   # ruby/spec's own code skips these on every platform.
   def test_every_platforms_ruby_skips_what_ruby_spec_always_skips
     skipped = "library: BigDecimal#div with precision set to 0 with Object tries to coerce the other operand to self"
 
-    Exceptions::NAMES.each_key { |platform| assert_includes Exceptions.examples(platform).keys, skipped, platform }
+    Exceptions::NAMES.each_key { |platform| assert_includes Exceptions.on(platform).keys, skipped, platform }
   end
 
   def test_the_file_says_who_may_edit_it_as_the_licensing_rulings_do

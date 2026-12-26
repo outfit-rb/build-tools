@@ -23,6 +23,7 @@ a caller relies on.
 
 ### Added
 
+- The check of `rubies.yml` gives a warning for each method that a ruby defines and doesn't implement, such as `Process.fork` on Windows, when `tasks/ruby_spec/exceptions.yml` doesn't list it for the platform.
 - `String#crypt` works in the default `x86_64-linux` and `aarch64-linux` rubies that `rubies.yml` builds from Ruby 4.1, where it raised `NotImplementedError`, when your pins have musl's `crypt`. It gives the opt-in rubies' hash for each traditional DES, extended DES, MD5, bcrypt, SHA-256, and SHA-512 salt, and the ruby doesn't use the computer's libcrypt. The opt-in rubies, which hold libxcrypt, take more kinds of salt, such as yescrypt (`$y$`), for which the default ones raise `Errno::EINVAL`. To take it, change these in one commit, as this repository's `inputs/` has them:
   - in `sources.yml`, the pin `musl`;
   - in `licenses.yml`, the entry `musl-crypt`;

@@ -9,8 +9,10 @@ module RubySpec
   # writes docs, can read it too, and only humans may edit it.
   #
   # An example is named as Result names one: ruby/spec's directory, and
-  # MSpec's description. A reason with `varies: true` makes its examples
-  # fail or skip on some computers or in some runs only.
+  # MSpec's description, and a method as MethodList names one, so no
+  # example has a method's name. A reason with `varies: true` makes a ruby
+  # fail, skip, or lack its exceptions on some computers or in some runs
+  # only.
   module Exceptions
     # Where the file is, from the repository's root and on the disk.
     PATH = "tasks/ruby_spec/exceptions.yml"
@@ -31,17 +33,19 @@ module RubySpec
     }.freeze
 
     # Why something is listed: what it does, and the reason that rests on,
-    # and whether it +varies+, so that a run in which an example passes
-    # says nothing against the file.
+    # and whether it +varies+, so that a run without it says nothing
+    # against the file.
     Entry = Data.define(:reason, :varies)
 
     # The Entry of each example that +platform+'s rubies may fail or skip,
-    # by example, from +reasons+.
-    def self.examples(platform, reasons = self.reasons)
-      name = NAMES[platform]
+    # and of each method that they may define and not implement, by name,
+    # from +reasons+.
+    def self.on(platform, reasons = self.reasons)
       reasons.flat_map do |reason|
-        listed = reason.fetch("exceptions").select { |group| group.fetch("platforms").include?(name) }.map { |group| group.fetch("examples", {}) }
-        listed.reduce({}, :merge).map { |example, does| [example, Entry.new(reason: "#{does} #{reason.fetch('because')}", varies: reason.fetch("varies", false))] }
+        listed = reason.fetch("exceptions").select { |group| group.fetch("platforms").include?(NAMES[platform]) }
+        listed.flat_map { |group| group.except("platforms").values.flat_map(&:to_a) }.map do |name, does|
+          [name, Entry.new(reason: "#{does} #{reason.fetch('because')}", varies: reason.fetch("varies", false))]
+        end
       end.to_h
     end
 

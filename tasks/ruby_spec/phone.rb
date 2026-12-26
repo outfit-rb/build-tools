@@ -227,7 +227,7 @@ module RubySpec
         check_ca_order(platform, device, out:)
         check_integers(platform, device, sources, opt_in:, out:)
         check_hashes(device, out:) if platform == "ios"
-        Run.new(name: device.name, flags: [], method_list: method_list(device), results: run(device), listed: LISTED.fetch(platform))
+        Run.new(name: device.name, flags: [], method_list: method_list(device), results: run(device), listed: LISTED.fetch(platform), strict: UNLISTED_FAILS)
       ensure
         device.close
       end

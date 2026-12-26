@@ -27,11 +27,15 @@ require_relative "ruby_spec/run"
 # headers with the computer's compiler.
 #
 # Every example that fails has to be listed for the platform, with its
-# reason (Exceptions), or the check fails. A listed example that didn't fail
-# is only a warning: Ruby's tarball brings its specs, so a new Ruby can
-# fix, rename, or remove an example, which is no fault of the ruby's and
-# mustn't hold its release until a person edits a list. The check records
-# it (RubySpec.record), and ruby-issues.yml keeps an issue of it.
+# reason, in the one file that only humans edit (Exceptions), or the
+# check fails. An example that skips itself and a method that the ruby
+# defines and doesn't implement have to be listed too: each that isn't
+# is a warning, or a failure once UNLISTED_FAILS is true. Something
+# listed that the ruby does after all is only ever a warning: Ruby's
+# tarball brings its specs, so a new Ruby can fix, rename, or remove an
+# example, which is no fault of the ruby's and mustn't hold its release
+# until a person edits the file. The check records what is out of date
+# (RubySpec.record), and ruby-issues.yml keeps an issue of it.
 #
 # A platform's default and opt-in rubies run every program and gem the
 # same (licensing.md's "Two rubies"), so the check of both fails too
@@ -51,6 +55,13 @@ module RubySpec
   # MSpec wrote no results Outfit can read.
   class Error < StandardError; end
 
+  # THE SWITCH: whether a ruby fails for each skip and each unimplemented
+  # method that Exceptions doesn't list, as it fails for each failure.
+  # Each is a warning while it is false. Make it true once the maintainer
+  # has listed those that the rubies have (outfit-rb/build-tools#156);
+  # nothing else has to change.
+  UNLISTED_FAILS = false
+
   # ruby/spec's directories of specs: all of them.
   DIRECTORIES = %w[command_line language core library security optional].freeze
 
@@ -58,13 +69,13 @@ module RubySpec
   # started, and each that skipped itself.
   RESULTS = File.join(__dir__, "ruby_spec", "results.mspec")
 
-  # The examples each platform's rubies may fail or skip, each with its
+  # What each platform's rubies may fail, skip, or lack, each with its
   # reason (Exceptions::Entry), by platform.
-  LISTED = Exceptions::NAMES.keys.to_h { |platform| [platform, Exceptions.examples(platform)] }.freeze
+  LISTED = Exceptions::NAMES.keys.to_h { |platform| [platform, Exceptions.on(platform)] }.freeze
 
   # The file that holds what a check of +platform+'s rubies found out of
-  # date in its list, a line for each example, under +root+'s tmp; none
-  # when it found nothing. rubies.yml uploads it, and ruby-issues.yml
+  # date in Exceptions, a line for each, under +root+'s tmp; none when it
+  # found nothing. rubies.yml uploads it, and ruby-issues.yml
   # keeps the lines in an issue (RubyIssues::LISTS).
   def self.record(platform, root)
     File.join(root, "tmp", "ruby-spec", "lists", "#{platform}.txt")
@@ -86,7 +97,7 @@ module RubySpec
     results = Dir.mktmpdir("rs", base) do |temporary|
       DIRECTORIES.map { |directory| run_directory(ruby, directory, specs:, work:, temporary:, flags:, launch:) }
     end
-    Run.new(name: platform, flags:, results:, method_list: list.call(ruby, flags:), listed: LISTED.fetch(platform, {}))
+    Run.new(name: platform, flags:, results:, method_list: list.call(ruby, flags:), listed: LISTED.fetch(platform, {}), strict: UNLISTED_FAILS)
   end
 
   # Checks +platform+'s ruby, or with +opt_in+ its opt-in ruby, which the
@@ -138,8 +149,15 @@ module RubySpec
     differences = runs.transpose.flat_map { |default, opt_in| opt_in ? default.differences(opt_in) : [] }
     differences.each { |line| out.puts "::error::#{line}" }
     out.puts DIFFERENT unless differences.empty?
+    out.puts UNLISTED unless runs.flatten.all? { |run| run.unlisted.values.all?(&:empty?) }
     (runs.flatten.all?(&:passed?) && differences.empty?) ? 0 : 1
   end
+
+  # What the check says after what it found that isn't listed.
+  UNLISTED = <<~TEXT
+    Only humans may edit #{Exceptions::PATH}. An agent that meets something it doesn't list reports it to the
+    maintainer, and never adds it.
+  TEXT
 
   # What the check says after the differences it found.
   DIFFERENT = <<~TEXT
