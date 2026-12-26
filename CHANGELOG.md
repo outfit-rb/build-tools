@@ -21,6 +21,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-26
+
 ### Changed
 
 - The page that `docs.yml` writes at `page` is titled "Exceptions to Ruby's specs". It says what is listed and what isn't, counts each platform's exceptions, lists what every platform shares once, under "Every platform", shows exceptions in tables, and folds a table of more than 10. The headings of the platforms, and so the links to them, are the same. The page links to `rubies.md`, in the same folder. The regions of other pages have the same tables.
@@ -766,7 +768,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/outfit-rb/build-tools/releases/tag/v1.5.0
 [1.4.0]: https://github.com/outfit-rb/build-tools/releases/tag/v1.4.0
 [1.3.0]: https://github.com/outfit-rb/build-tools/releases/tag/v1.3.0
 [1.2.0]: https://github.com/outfit-rb/build-tools/releases/tag/v1.2.0
