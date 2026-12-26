@@ -29,9 +29,9 @@ module RubySpec
     # doesn't implement.
     def unlisted
       {
-        failed: (failed - listed.keys).map { |example| "failed on #{where}, with no reason in #{Exceptions::PATH}: #{example}\n#{indented(messages.fetch(example))}" },
-        skipped: (skipped - listed.keys).map { |example| "skipped on #{where}, with no reason in #{Exceptions::PATH}: #{example} (#{messages.fetch(example)[SKIP, :why]})" },
-        lacking: (method_list.unimplemented - listed.keys).map { |method| "not implemented on #{where}, with no reason in #{Exceptions::PATH}: #{method}" },
+        failed: (failed - listed.keys).map { |example| "failed on #{where}, and not listed in #{Exceptions::PATH}: #{example}\n#{indented(messages.fetch(example))}" },
+        skipped: (skipped - listed.keys).map { |example| "skipped on #{where}, and not listed in #{Exceptions::PATH}: #{example} (#{messages.fetch(example)[SKIP, :why]})" },
+        lacking: (method_list.unimplemented - listed.keys).map { |method| "not implemented on #{where}, and not listed in #{Exceptions::PATH}: #{method}" },
       }
     end
 

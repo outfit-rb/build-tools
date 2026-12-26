@@ -165,7 +165,7 @@ class RubyIssues
   LISTS = Kept.new(
     title: "Update the lists of ruby/spec examples that a ruby may fail or skip",
     intro: <<~MARKDOWN,
-      The checks of the rubies found the lists in outfit-rb/build-tools' `tasks/ruby_spec/exceptions.yml` out of date with the ruby/spec of the Ruby they are built from. The rubies passed, since a list out of date is no fault of theirs. Only humans may edit the file: a person gives each of these examples that was skipped a reason there, and takes each that passed out of it, or corrects its name:
+      The checks of the rubies found the lists in outfit-rb/build-tools' `tasks/ruby_spec/allowed.yml` out of date with the ruby/spec of the Ruby they are built from. The rubies passed, since a list out of date is no fault of theirs. Only humans may edit the file: a person lists each of these examples that was skipped, takes out each that passed or corrects its name, and gives each group that changes an alibi again:
 
     MARKDOWN
     footer: "outfit-rb/build-tools' `ruby-issues.yml` keeps this list as each run's checks find it, and closes this issue once a release's checks find none.",

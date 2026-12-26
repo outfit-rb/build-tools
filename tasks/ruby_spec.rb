@@ -26,9 +26,8 @@ require_relative "ruby_spec/run"
 # ruby runs it; optional's C API specs compile against the ruby's own
 # headers with the computer's compiler.
 #
-# Every example that fails has to be listed for the platform, with its
-# reason, in the one file that only humans edit (Exceptions), or the
-# check fails. An example that skips itself and a method that the ruby
+# Every example that fails has to be listed for the platform, in the one
+# file that only humans edit (Exceptions), or the check fails. An example that skips itself and a method that the ruby
 # defines and doesn't implement have to be listed too: each that isn't
 # is a warning, or a failure once UNLISTED_FAILS is true. Something
 # listed that the ruby does after all is only ever a warning: Ruby's
@@ -70,7 +69,7 @@ module RubySpec
   RESULTS = File.join(__dir__, "ruby_spec", "results.mspec")
 
   # What each platform's rubies may fail, skip, or lack, each with its
-  # reason (Exceptions::Entry), by platform.
+  # Exceptions::Entry, by platform.
   LISTED = Exceptions::NAMES.keys.to_h { |platform| [platform, Exceptions.on(platform)] }.freeze
 
   # The file that holds what a check of +platform+'s rubies found out of

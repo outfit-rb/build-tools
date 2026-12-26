@@ -79,7 +79,7 @@ class RubySpecTest < Minitest::Test
   end
 
   # The entry of an example that +varies+ or fails in every run.
-  def self.entry(reason, varies: false) = RubySpec::Exceptions::Entry.new(reason:, varies:)
+  def self.entry(does, varies: false) = RubySpec::Exceptions::Entry.new(does:, varies:)
 
   LISTED = { "core: File.lchmod changes the mode" => entry("musl has no lchmod"), "core: Dir.home works" => entry("no home") }.freeze
 
@@ -90,14 +90,14 @@ class RubySpecTest < Minitest::Test
     RubySpec::Run.new(name:, flags:, results:, listed:, strict:, method_list: RubySpec::MethodList.new(implemented:, unimplemented:))
   end
 
-  # Every failure needs a reason in the platform's list, and an example
+  # Every failure has to be in the platform's list, and an example
   # the list holds that didn't fail makes the list out of date.
   def test_a_failure_not_listed_and_a_listed_example_that_didnt_fail_are_told_apart
     run = run_of(YAML_RESULTS, listed: LISTED)
 
-    assert_equal ["failed on x86_64-linux, with no reason in tasks/ruby_spec/exceptions.yml: core: Process.kill signals the process group if the PID is zero"],
+    assert_equal ["failed on x86_64-linux, and not listed in tasks/ruby_spec/allowed.yml: core: Process.kill signals the process group if the PID is zero"],
       run.faults.map { |found| found.lines.first.chomp }
-    assert_equal ["listed in tasks/ruby_spec/exceptions.yml for x86_64-linux, and passed or implemented, or Ruby no longer has it: core: Dir.home works"], run.outdated
+    assert_equal ["listed in tasks/ruby_spec/allowed.yml for x86_64-linux, and passed or implemented, or Ruby no longer has it: core: Dir.home works"], run.outdated
   end
 
   # A directory that left no results ran none of its examples to the end,
@@ -105,7 +105,7 @@ class RubySpecTest < Minitest::Test
   def test_a_listed_example_of_a_directory_with_no_results_is_no_problem_of_its_own
     run = run_of(RubySpec::Result.unreadable("core", RubySpec::Error.new("MSpec wrote no results for core")), listed: LISTED)
 
-    assert_equal ["failed on x86_64-linux, with no reason in tasks/ruby_spec/exceptions.yml: core: MSpec's run\n    MSpec wrote no results for core\n"], run.faults
+    assert_equal ["failed on x86_64-linux, and not listed in tasks/ruby_spec/allowed.yml: core: MSpec's run\n    MSpec wrote no results for core\n"], run.faults
     assert_empty run.outdated
   end
 
@@ -119,8 +119,8 @@ class RubySpecTest < Minitest::Test
     assert_equal <<~TEXT, out.string
       ruby/spec on the x86_64-linux ruby:
         core: 2159 files, 23933 examples, 2 failures, 1 errors
-      ::warning::listed in tasks/ruby_spec/exceptions.yml for x86_64-linux, and passed or implemented, or Ruby no longer has it: core: Dir.home works
-      ::error::failed on x86_64-linux, with no reason in tasks/ruby_spec/exceptions.yml: core: Process.kill signals the process group if the PID is zero
+      ::warning::listed in tasks/ruby_spec/allowed.yml for x86_64-linux, and passed or implemented, or Ruby no longer has it: core: Dir.home works
+      ::error::failed on x86_64-linux, and not listed in tasks/ruby_spec/allowed.yml: core: Process.kill signals the process group if the PID is zero
           Process.kill signals the process group if the PID is zero FAILED
           Expected exit status is 0 but actual is 1
           /spec/core/process/kill_spec.rb:68
@@ -140,7 +140,7 @@ class RubySpecTest < Minitest::Test
     out = StringIO.new
 
     record = File.join(@folder, "lists", "ios.txt")
-    found = "listed in tasks/ruby_spec/exceptions.yml for ios, and passed or implemented, or Ruby no longer has it: core: Dir.home works\n"
+    found = "listed in tasks/ruby_spec/allowed.yml for ios, and passed or implemented, or Ruby no longer has it: core: Dir.home works\n"
 
     run = run_of(nothing_failed, name: "ios", listed: { "core: Dir.home works" => entry("no home") })
     2.times { run.report(record:, out:) }
@@ -161,7 +161,7 @@ class RubySpecTest < Minitest::Test
 
     refute_predicate run, :passed?
     assert_includes out.string, <<~TEXT
-      ::error::failed on x64-mingw-ucrt, with no reason in tasks/ruby_spec/exceptions.yml: optional: MSpec's run
+      ::error::failed on x64-mingw-ucrt, and not listed in tasks/ruby_spec/allowed.yml: optional: MSpec's run
           MSpec wrote no results for optional
     TEXT
   end
@@ -203,7 +203,7 @@ class RubySpecTest < Minitest::Test
 
     refute_predicate run, :passed?
     assert_includes out.string, "  core: 13 files, 34 examples, 0 failures, 1 errors, 2 skipped\n"
-    skipped = "skipped on ios, with no reason in tasks/ruby_spec/exceptions.yml: core: The -n command line option runs the code (iOS lets no app start a program: ruby -n)\n"
+    skipped = "skipped on ios, and not listed in tasks/ruby_spec/allowed.yml: core: The -n command line option runs the code (iOS lets no app start a program: ruby -n)\n"
     assert_includes out.string, "::error::#{skipped}"
     assert_equal skipped, File.read(record)
   end
@@ -213,8 +213,8 @@ class RubySpecTest < Minitest::Test
     run = run_of(unimplemented: %w[Process.fork String#crypt], flags: %w[--yjit], listed:)
 
     refute_predicate run, :passed?
-    assert_equal ["not implemented on x86_64-linux with --yjit, with no reason in tasks/ruby_spec/exceptions.yml: String#crypt"], run.faults
-    assert_equal ["listed in tasks/ruby_spec/exceptions.yml for x86_64-linux, and passed or implemented, or Ruby no longer has it: IO#pressed?"], run.outdated
+    assert_equal ["not implemented on x86_64-linux with --yjit, and not listed in tasks/ruby_spec/allowed.yml: String#crypt"], run.faults
+    assert_equal ["listed in tasks/ruby_spec/allowed.yml for x86_64-linux, and passed or implemented, or Ruby no longer has it: IO#pressed?"], run.outdated
     assert_predicate run_of(unimplemented: %w[Process.fork], listed:), :passed?
   end
 
@@ -278,8 +278,8 @@ class RubySpecTest < Minitest::Test
 
     assert_predicate run, :passed?
     refute_includes out.string, "::error::"
-    assert_includes out.string, "::warning::skipped on ios, with no reason in tasks/ruby_spec/exceptions.yml: core: The -n command line option runs the code ("
-    assert_includes out.string, "::warning::not implemented on ios, with no reason in tasks/ruby_spec/exceptions.yml: Process.fork\n"
+    assert_includes out.string, "::warning::skipped on ios, and not listed in tasks/ruby_spec/allowed.yml: core: The -n command line option runs the code ("
+    assert_includes out.string, "::warning::not implemented on ios, and not listed in tasks/ruby_spec/allowed.yml: Process.fork\n"
     assert_equal ["skipped on ios"], File.readlines(record).map { |line| line[/\A[^,]+/] }
     assert_empty run.differences(run_of(passing("core", "The -n command line option runs the code"), name: "ios", listed:, strict: false))
     refute_predicate run_of(YAML_RESULTS, strict: false), :passed?, "a failure that isn't listed fails every run"
@@ -360,7 +360,7 @@ class RubySpecTest < Minitest::Test
     assert_equal [["x64-mingw-ucrt", []], ["x64-mingw-ucrt", %w[--yjit --yjit-call-threshold=1]]], launched
     assert_includes out.string, "ruby/spec on the x64-mingw-ucrt ruby:\n"
     assert_includes out.string, "ruby/spec on the x64-mingw-ucrt ruby with --yjit --yjit-call-threshold=1:\n"
-    assert_includes out.string, "::error::failed on x64-mingw-ucrt with --yjit --yjit-call-threshold=1, with no reason in tasks/ruby_spec/exceptions.yml: core: File.lchmod changes the mode\n"
+    assert_includes out.string, "::error::failed on x64-mingw-ucrt with --yjit --yjit-call-threshold=1, and not listed in tasks/ruby_spec/allowed.yml: core: File.lchmod changes the mode\n"
     refute_includes out.string, "::error::failed on x64-mingw-ucrt, with"
   end
 
@@ -462,14 +462,14 @@ class RubySpecTest < Minitest::Test
     assert_equal %w[command_line core language library optional security], RubySpec::DIRECTORIES.sort
   end
 
-  # Each platform's list names only directories that run, and gives each
-  # failure a reason.
-  def test_every_listed_failure_has_a_reason
+  # Each platform's list names only directories that run, and says of each
+  # example and method what it does.
+  def test_everything_listed_says_what_it_does
     RubySpec::LISTED.each do |platform, failing|
       assert_includes [*Outfit::Platform.names, *RubySpec::Phone::PLATFORMS], platform
       failing.each do |name, entry|
         assert_includes [*RubySpec::DIRECTORIES, nil], name[/\A\w+(?=: )/], name
-        refute_empty entry.reason.strip, name
+        refute_empty entry.does.strip, name
       end
     end
   end

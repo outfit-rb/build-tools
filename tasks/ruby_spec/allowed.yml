@@ -1,13 +1,11 @@
 # ONLY HUMANS MAY EDIT THIS FILE!
 
 # Everything a platform's rubies may fail, skip, or lack
-# (RubySpec::Exceptions). Each reason is written once, over the
-# exceptions that rest on it:
+# (RubySpec::Exceptions), in groups. The exceptions of a group rest on
+# one reason:
 #
-#   - because: What makes the ruby fail, skip, or lack each of these.
+#   name-of-the-group:
 #     varies: true            # only where some runs or computers do it
-#     evidence:
-#       - https://example.test/where-that-was-found
 #     exceptions:
 #       - platforms: [linux, linux-musl, macos, windows, ios, android]
 #         examples:
@@ -15,16 +13,16 @@
 #         methods:
 #           Process.fork: What this method would need.
 #
+# The reason, and the evidence for it, are in the group's alibi, in
+# .config/alibi/ruby-spec-allowed.kdl. A group that is new or changed has
+# no alibi, and the gate fails until alibi add writes one. A comment
+# between two groups counts as part of the first.
+#
 # An example is named by ruby/spec's folder and MSpec's description of
 # it, and a method as Process.fork or String#crypt, both as the check
 # prints them. Leave out examples or methods where there are none.
 
-- because: >-
-    ruby/spec skips the example on every platform. It uses the example for more than one method, and leaves it out
-    for the one in the example's name.
-  evidence:
-    - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/library/bigdecimal/shared/quo.rb
-    - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/library/socket/shared/address.rb
+skipped-by-ruby-spec:
   exceptions:
     - platforms: [linux, linux-musl, macos, windows, ios, android]
       examples:
@@ -33,12 +31,8 @@
         "library: BasicSocket#local_address using IPv6 can be used to connect to the server": Connects to the address of an IPv6 socket's other end, and skips itself for the socket's own address.
         "library: BasicSocket#local_address using UNIXSocket can be used to connect to the server": Connects to the address of a UNIX socket's other end, and skips itself for the socket's own address.
 
-- because: >-
-    The example runs only at a terminal. Where ruby/spec runs without one, as in CI, the example skips itself.
+needs-a-terminal:
   varies: true
-  evidence:
-    - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/core/io/tty_spec.rb
-    - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/core/io/popen_spec.rb
   exceptions:
     - platforms: [linux, linux-musl, macos]
       examples:
@@ -48,33 +42,19 @@
       examples:
         "core: IO#tty? returns false for stdio streams if they are not connected to a terminal": Skips itself unless this process's output streams are terminals, to compare a child's with them.
 
-- because: >-
-    When nobody listens on a port of the computer, the system refuses a connection to it at once, so Ruby never
-    waits for it.
-  evidence:
-    - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/library/socket/tcpsocket/initialize_spec.rb
+linux-refuses-at-once:
   exceptions:
     - platforms: [linux, linux-musl]
       examples:
         "library: TCPSocket#initialize with Fiber scheduler raises Errno::ECONNREFUSED once #io_wait returns when no server is listening": Skips itself when the connection is refused before Ruby asks the scheduler to wait.
 
-- because: >-
-    musl's `syslog()` logs nothing, not even to stderr under `LOG_PERROR`, for a priority with a bit outside the
-    facility and the level.
-  evidence:
-    - https://git.musl-libc.org/cgit/musl/tree/src/misc/syslog.c?h=v1.2.6
+musl-syslog-priorities:
   exceptions:
     - platforms: [linux-musl]
       examples:
         "library: Syslog.log accepts undefined priorities": Logs with the priority 1337, which has such a bit, and expects the message on stderr.
 
-- because: >-
-    What a Ruby makes of its options, its main script, and its environment, and the state it starts with, show only
-    in a Ruby started with them. An app on an iPhone can't start a program: iOS answers `fork`, `posix_spawn`, and
-    `execve` with `EPERM`.
-  evidence:
-    - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7684651856
-    - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7762930385
+ios-starting-a-ruby-with-options:
   exceptions:
     - platforms: [ios]
       examples:
@@ -358,12 +338,7 @@
         "library: mkmf can be required with --enable-frozen-string-literal": "Starts a Ruby with `--enable-frozen-string-literal` that requires `mkmf`."
         "library: RbConfig::CONFIG contains no frozen strings even with --enable-frozen-string-literal": "Starts a Ruby with `--enable-frozen-string-literal`, and reads whether any String of `RbConfig::CONFIG` is frozen."
 
-- because: >-
-    What a Ruby does as its process ends shows only to another process, which started it. An app on an iPhone can't
-    start a program: iOS answers `fork`, `posix_spawn`, and `execve` with `EPERM`.
-  evidence:
-    - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7684651856
-    - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7762930385
+ios-end-of-a-process:
   exceptions:
     - platforms: [ios]
       examples:
@@ -450,12 +425,7 @@
         "optional: C-API Kernel function rb_set_end_proc runs a C function on shutdown": "Starts a Ruby whose C extension calls `rb_set_end_proc`, and reads what the function prints as the Ruby ends."
         "optional: C-API Kernel function ruby_vm_at_exit runs a C function after the VM is terminated": "Starts a Ruby whose C extension calls `ruby_vm_at_exit`, and reads what the function prints as the Ruby ends."
 
-- because: >-
-    The example runs its code in a Ruby of its own, apart from the one that runs MSpec. An app on an iPhone can't
-    start a program: iOS answers `fork`, `posix_spawn`, and `execve` with `EPERM`.
-  evidence:
-    - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7684651856
-    - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7762930385
+ios-code-in-a-second-ruby:
   exceptions:
     - platforms: [ios]
       examples:
@@ -512,12 +482,7 @@
         "library: require \"objspace/trace\" shows object allocation sites": "Starts a Ruby that requires `objspace/trace`, which traces every allocation from then on and replaces `p`."
         "optional: C-API Encoding function rb_define_dummy_encoding raises EncodingError if too many encodings": "Starts a Ruby that defines encodings until there is room for no more, which nothing can undo."
 
-- because: >-
-    The example gives a Ruby of its own a standard input, or files to read as its arguments. An app on an iPhone
-    can't start a program: iOS answers `fork`, `posix_spawn`, and `execve` with `EPERM`.
-  evidence:
-    - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7684651856
-    - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7762930385
+ios-input-of-a-second-ruby:
   exceptions:
     - platforms: [ios]
       examples:
@@ -541,12 +506,7 @@
         "core: ARGF.rewind resets ARGF.lineno to 0": "Starts a Ruby with two files as arguments, and reads `ARGF.lineno` before and after it rewinds."
         "library: Binding#irb creates an IRB session with the binding in scope": "Starts a Ruby with `IO.popen` that runs IRB, and types to it."
 
-- because: >-
-    The example compares this process with a second Ruby. An app on an iPhone can't start a program: iOS answers
-    `fork`, `posix_spawn`, and `execve` with `EPERM`. The hashes themselves do differ each time an app starts.
-  evidence:
-    - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7684651856
-    - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7762930385
+ios-hashes-of-a-second-ruby:
   exceptions:
     - platforms: [ios]
       examples:
@@ -561,15 +521,7 @@
         "security: Array#hash resists CVE-2011-4815 by having different hash codes in different processes": "Compares the hash of an Array with the one a second Ruby gives."
         "security: Hash#hash resists CVE-2011-4815 by having different hash codes in different processes": "Compares the hash of a Hash with the one a second Ruby gives."
 
-- because: >-
-    What the example checks is a program that the ruby starts: how it starts, what it writes, how it ends, or who
-    waits for it. An app on an iPhone can't start a program: iOS answers `fork`, `posix_spawn`, and `execve` with
-    `EPERM`. `Process.spawn` raises `Errno::EPERM`, `Kernel#system` returns nil, and backticks and `IO.popen` give
-    an empty output and exit status 127.
-  evidence:
-    - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7684651856
-    - https://github.com/apple-oss-distributions/Libc/blob/Libc-1752.120.2/gen/FreeBSD/popen.c
-    - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7762930385
+ios-child-processes:
   exceptions:
     - platforms: [ios]
       examples:
@@ -785,13 +737,7 @@
         "library: Open3.popen3 executes a process with a pipe to read stderr": "Starts a Ruby with `Open3.popen3`, and reads its standard error."
         "library: Open3.popen3 executes a process with a pipe to write stdin": "Starts a Ruby with `Open3.popen3`, and writes to its standard input."
 
-- because: >-
-    The example asks one of the system's programs for the answer it expects of the ruby, or has one prepare its
-    file. An app on an iPhone can't start a program: iOS answers `fork`, `posix_spawn`, and `execve` with `EPERM`.
-  evidence:
-    - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7684651856
-    - https://github.com/apple-oss-distributions/Libc/blob/Libc-1752.120.2/gen/FreeBSD/popen.c
-    - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7762930385
+ios-answers-from-the-systems-programs:
   exceptions:
     - platforms: [ios]
       examples:
@@ -816,11 +762,7 @@
         "library: Etc::Passwd returns user id": "Compares the user's `uid` with what `id -u` prints."
         "library: Etc::Passwd returns user group id": "Compares the user's `gid` with what `id -g` prints."
 
-- because: >-
-    An app has no terminal: iOS starts it with none, and nobody types to it.
-  evidence:
-    - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/core/io/tty_spec.rb
-    - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/core/io/popen_spec.rb
+ios-no-terminal:
   exceptions:
     - platforms: [ios]
       examples:
@@ -828,13 +770,8 @@
         "core: IO#tty? returns true if this stream is a terminal device (TTY)": Skips itself when opening `/dev/tty` gives `ENXIO`, as it does with no terminal.
         "core: IO#tty? returns false for stdio streams if they are not connected to a terminal": Skips itself unless this process's output streams are terminals, to compare a child's with them.
 
-- because: >-
-    What the example does depends on the groups of the user that runs the app. In the iOS Simulator that is the
-    Mac's user, so the example passes on one Mac and not on another.
+ios-groups-of-the-macs-user:
   varies: true
-  evidence:
-    - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/core/process/groups_spec.rb
-    - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/shared/file/grpowned.rb
   exceptions:
     - platforms: [ios]
       examples:
@@ -843,56 +780,34 @@
         "core: FileTest.grpowned? takes non primary groups into account": "Gives a file to another group of the user's before it calls `FileTest.grpowned?`, and skips itself where the user has one group."
         "core: Process.groups gets an Array of the gids of groups in the supplemental group access list": "Compares `Process.groups` with what `id -G` prints, which is nothing, since no app on an iPhone can start it, and passes where the user has one group."
 
-- because: >-
-    When nobody listens on a port of the phone, iOS refuses a connection to it, in some runs before Ruby has to wait
-    for it.
+ios-refuses-in-some-runs:
   varies: true
-  evidence:
-    - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/library/socket/tcpsocket/initialize_spec.rb
   exceptions:
     - platforms: [ios]
       examples:
         "library: TCPSocket#initialize with Fiber scheduler raises Errno::ECONNREFUSED once #io_wait returns when no server is listening": Skips itself when the connection is refused before Ruby asks the scheduler to wait.
 
-- because: >-
-    Android refuses an app's process a listing of `/dev`. SELinux grants an app only search on the folder, so
-    opening it to read gives `EACCES`.
-  evidence:
-    - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7684518191
-    - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7762930385
+android-listing-dev:
   exceptions:
     - platforms: [android]
       examples:
         "core: Dir.scan handles character devices": Lists `/dev` to find a character device.
 
-- because: >-
-    An app that targets Android 10 (API level 29) or later can't execute a file in its own folders. Android refuses
-    the `execve` with `EACCES`, and an app can run only the programs it ships among its native libraries.
-  evidence:
-    - https://developer.android.com/about/versions/10/behavior-changes-10#execute-permission
-    - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7684518191
+android-executing-an-apps-file:
   exceptions:
     - platforms: [android]
       examples:
         "core: Kernel#system executes with `sh` if the command is executable but not binary and there is no shebang": Writes a shell script to a temporary folder of the app's and executes it.
         "core: Process.spawn uses the passed env['PATH'] to search the executable": Writes a script to a temporary folder of the app's and executes it by its name, along `PATH`.
 
-- because: >-
-    An Android phone has none of a compiler's tools. The paths in `RbConfig` lead to the Android NDK's tools, on
-    the computer that built the ruby.
-  evidence:
-    - https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7682727319
+android-no-compiler-tools:
   exceptions:
     - platforms: [android]
       examples:
         "library: RbConfig::CONFIG ['AR'] exists and can be executed": Starts the archiver at the path in `RbConfig::CONFIG["AR"]`.
         "library: RbConfig::CONFIG ['STRIP'] exists and can be executed": Starts the program at the path in `RbConfig::CONFIG["STRIP"]`, which removes symbols from compiled code.
 
-- because: >-
-    An app has no terminal: Android starts it with none, and nobody types to it.
-  evidence:
-    - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/core/io/tty_spec.rb
-    - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/core/io/popen_spec.rb
+android-no-terminal:
   exceptions:
     - platforms: [android]
       examples:
@@ -900,11 +815,7 @@
         "core: IO#tty? returns true if this stream is a terminal device (TTY)": Skips itself when opening `/dev/tty` gives `ENXIO`, as it does with no terminal.
         "core: IO#tty? returns false for stdio streams if they are not connected to a terminal": Skips itself unless this process's output streams are terminals, to compare a child's with them.
 
-- because: >-
-    When nobody listens on a port of the phone, Android refuses a connection to it at once, so Ruby never waits for
-    it.
-  evidence:
-    - https://github.com/ruby/ruby/blob/v4.1.0-preview2/spec/ruby/library/socket/tcpsocket/initialize_spec.rb
+android-refuses-at-once:
   exceptions:
     - platforms: [android]
       examples:

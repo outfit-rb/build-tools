@@ -21,6 +21,10 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Changed
+
+- `docs.yml` writes the page of the exceptions, and the regions, of a release that this version or a later one built from another file of this repository, `.config/alibi/ruby-spec-allowed.kdl`. The `docs.yml` of an earlier version leaves the page and the regions of such a release as they are, and updates the rest of the docs. To have them follow the release, move your pin of `docs.yml` to this version or a later one.
+
 ## [1.6.0] - 2026-12-26
 
 ### Added

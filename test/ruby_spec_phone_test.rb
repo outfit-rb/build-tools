@@ -348,7 +348,7 @@ class RubySpecPhoneTest < Minitest::Test
       run = RubySpec::Phone.check("ios", device:, root:, work: File.join(root, "work"), downloads: DownloadCache.new(downloads), out:)
       RubySpec::Phone.check("ios", device: opt_in, root:, work: File.join(root, "work-optin"), downloads: DownloadCache.new(downloads), opt_in: true, out: StringIO.new)
 
-      assert_equal ["not implemented on ios, with no reason in tasks/ruby_spec/exceptions.yml: Process.fork"], run.unlisted.fetch(:lacking)
+      assert_equal ["not implemented on ios, and not listed in tasks/ruby_spec/allowed.yml: Process.fork"], run.unlisted.fetch(:lacking)
       assert_equal RubySpec::UNLISTED_FAILS, run.strict
       assert_equal ["ios", RubySpec::DIRECTORIES, RubySpec::LISTED.fetch("ios")], [run.name, run.results.map(&:directory), run.listed]
       assert_equal RubySpec::MethodList.new(implemented: %w[File.open], unimplemented: %w[Process.fork]), run.method_list
@@ -380,7 +380,7 @@ class RubySpecPhoneTest < Minitest::Test
     text = out.string
 
     refute_predicate run, :passed?
-    assert_includes text, "::error::failed on ios, with no reason in tasks/ruby_spec/exceptions.yml: library: MSpec's run\n" \
+    assert_includes text, "::error::failed on ios, and not listed in tasks/ruby_spec/allowed.yml: library: MSpec's run\n" \
       "    MSpec wrote no results for library; the app ended without an exit status, or didn't finish within 1800 seconds, " \
       "and its output ended:\n    starting: Open3.popen3 reads\n"
     assert_includes text, "    rb_thread_call_without_gvl\n"
