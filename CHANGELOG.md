@@ -21,6 +21,15 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Added
+
+- `rubies.yml` builds Ruby for visionOS 1.0 and later into the `OutfittedRuby.xcframework` of the `ios` rubies, default and opt-in, when your `licenses.yml` lists its slices: `xros-arm64` for devices and `xros-arm64-simulator` for the Simulator. To take them, add `OutfittedRuby.xcframework/xros-arm64/` and `OutfittedRuby.xcframework/xros-arm64-simulator/` to the `prefixes` of `ios`, under `platforms`. The `ios` job then also runs ruby/spec in the visionOS Simulator, and fails for an example that isn't listed for iOS. It takes about twice as long. Without them, your rubies are the ones you had.
+
+### Changed
+
+- The check of the `ios` rubies also loads a gem's C extension from a framework in its app, and fails unless the extension can call `rb_nogvl` and `rb_thread_lock_native_thread`, and can be called from a Ractor.
+- The `ios` job of `rubies.yml` can run for 240 minutes, where it could for 120.
+
 ## [1.5.0] - 2026-12-26
 
 ### Changed
