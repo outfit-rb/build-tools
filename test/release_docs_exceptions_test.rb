@@ -154,6 +154,7 @@ class ReleaseDocsExceptionsTest < Minitest::Test
     text = File.read(path)
 
     assert_includes text, "each platform's rubies of [outfit-rb/builds v0.4.0](https://github.com/outfit-rb/builds/releases/tag/v0.4.0) may fail or skip, and the methods that they define and don't implement, each with its reason."
+    assert text.start_with?("# What the rubies fail, skip, or lack\n\nThese are the examples"), text[0, 200]
     assert_equal <<~MARKDOWN, text[/^## .*/m]
       ## macOS
 

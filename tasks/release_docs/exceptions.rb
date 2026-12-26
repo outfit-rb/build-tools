@@ -146,7 +146,9 @@ class ReleaseDocs
 
     # The page: every exception, under a heading for each platform. It
     # speaks of methods only where the file lists some, or a reader would
-    # take a file that lists none for a ruby that implements all.
+    # take a file that lists none for a ruby that implements all. The
+    # comment for whoever edits it comes after the opening, since RDoculous
+    # describes a page to search engines by how it begins.
     private def page
       groups = @reasons.flat_map { |reason| reason.fetch("exceptions") }
       sections = (HEADINGS.keys | groups.flat_map { |group| group.fetch("platforms") }).map do |name|
@@ -154,11 +156,11 @@ class ReleaseDocs
       end
       methods = ", and the methods that they define and don't implement" if groups.any? { |group| group.key?("methods") }
       <<~MARKDOWN + sections.join("\n")
-        <!-- docs.yml of outfit-rb/build-tools writes this page whole, so its next run undoes an edit made here. -->
-
         # What the rubies fail, skip, or lack
 
         These are the examples of [ruby/spec](https://github.com/ruby/spec) that each platform's rubies of #{@release} may fail or skip#{methods}, each with its reason.
+
+        <!-- docs.yml of outfit-rb/build-tools writes this page whole, so its next run undoes an edit made here. -->
 
       MARKDOWN
     end
