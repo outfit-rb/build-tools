@@ -232,6 +232,78 @@ class ReleaseDocsExceptionsTest < Minitest::Test
     assert_includes text, "[in Ruby 5.0.0's source](https://github.com/ruby/ruby/tree/v5.0.0/spec/ruby)"
   end
 
+  # What FILE holds, as alibis, in the form that Alibi writes. It fences a
+  # text with as many # as the text needs, as the second one's snippet is.
+  ALIBIS = <<~'KDL'
+    // Alibi wrote this file.
+    format 1
+
+    about #"""
+        What the rubies may fail.
+        """#
+    files "tasks/ruby_spec/allowed.yml"
+    pattern #"^[^\s#].*"#
+
+    alibi "tasks/ruby_spec/allowed.yml" {
+        id "0a916d4"
+        snippet #"""
+            no-terminal:
+              varies: true
+              exceptions:
+                - platforms: [linux, android]
+                  examples:
+                    "core: IO#tty? returns true": Opens `/dev/tty`.
+                - platforms: [linux]
+                  examples:
+                    "core: IO.popen redirects": Reads a terminal.
+                  methods:
+                    IO#pressed?: Reads a key.
+            """#
+        tried #"""
+            A run at a terminal.
+            """#
+        evidence #"""
+            https://example.test/tty
+            """#
+        unfixable #"""
+            CI has none.
+            """#
+        reason #"""
+            No terminal
+            is there.
+            """#
+    }
+
+    alibi "tasks/ruby_spec/allowed.yml" {
+        id "31c3615"
+        snippet ##"""
+            no-fork:
+              exceptions:
+                - platforms: [android, plan9]
+                  methods:
+                    Process.fork: Calls it.
+            """##
+        tried #"""
+            Nothing.
+            """#
+        evidence #"""
+            https://example.test/fork
+            """#
+        unfixable #"""
+            The system has none.
+            """#
+        reason #"""
+            The ruby has no `fork`.
+            """#
+    }
+
+    seal "sha256:00"
+  KDL
+
+  def test_the_page_from_the_alibis_is_the_page_from_the_file_that_had_the_reasons
+    assert_equal page_of(FILE), page_of(ALIBIS, form: :alibis)
+  end
+
   # What every platform shares is there once, and a platform with nothing
   # else says where the rest is.
   def test_the_page_has_what_every_platform_shares_once
@@ -391,11 +463,11 @@ class ReleaseDocsExceptionsTest < Minitest::Test
     assert_includes File.read(message), "- outfit-rb/builds v0.4.0, Ruby 5.0.0\n"
   end
 
-  # The page that a release whose build-tools has the +file+ of exceptions
-  # gets.
-  private def page_of(file)
+  # The page that a release gets whose build-tools has +text+ in the +form+
+  # that .tools takes: its file of exceptions, or its alibis.
+  private def page_of(text, form: :file)
     path = File.join(@folder, "docs", "reference", "exceptions.md")
-    docs(tools(file:)).update([], page: path)
+    docs(tools(form => text)).update([], page: path)
     File.read(path)
   end
 
@@ -411,9 +483,11 @@ class ReleaseDocsExceptionsTest < Minitest::Test
     Repository.new(["releases", nil] => [release], ["contents/.github/workflows/ci.yml", "v0.4.0"] => content(workflow, encoding:))
   end
 
-  # outfit-rb/build-tools at COMMIT, with the +file+ of exceptions, or,
-  # from before it, +lists+ in its folder failing.
-  private def tools(lists: {}, file: nil)
+  # outfit-rb/build-tools at COMMIT, with the +alibis+ of its list, or, from
+  # before them, the +file+ of exceptions, or, from before it, +lists+ in
+  # its folder failing.
+  private def tools(lists: {}, file: nil, alibis: nil)
+    return Repository.new(["contents/tasks/ruby_spec", COMMIT] => [{ "name" => "allowed.yml" }], ["contents/.config/alibi/ruby-spec-allowed.kdl", COMMIT] => content(alibis)) if alibis
     return Repository.new(["contents/tasks/ruby_spec", COMMIT] => [{ "name" => "exceptions.yml" }], ["contents/tasks/ruby_spec/exceptions.yml", COMMIT] => content(file)) if file
 
     answers = {

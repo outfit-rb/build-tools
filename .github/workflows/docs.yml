@@ -8,10 +8,10 @@
 #
 # The job also writes one page of the docs whole (page): everything that
 # the rubies of the releases repository may fail, skip, or lack, for each
-# platform, with its reason and the evidence, from
-# tasks/ruby_spec/exceptions.yml at the commit of this repository that the
-# newest release's .github/workflows/ci.yml calls its workflows at, or from
-# the lists that this repository had before that file. When that commit
+# platform, with its reason and the evidence, from the alibis in
+# .config/alibi/ruby-spec-allowed.kdl at the commit of this repository that
+# the newest release's .github/workflows/ci.yml calls its workflows at, or
+# from the files that this repository had before them. When that commit
 # can't be found, the run gives a warning, leaves these lists as they are,
 # and updates the rest of the docs. Where a page of the
 # docs' own text is to have a platform's examples of ruby/spec alone, put

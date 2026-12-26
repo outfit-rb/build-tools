@@ -15,11 +15,13 @@ class ReleaseDocs
   #   <!-- ruby-spec-examples: android -->
   #   <!-- /ruby-spec-examples: android -->
   #
-  # It comes from the build-tools that built the release: from its file
-  # of exceptions (RubySpec::Exceptions), or, for a build-tools from
-  # before the file, from the lists of examples that it had, a file for
-  # each platform. Both are read as YAML, and none of that build-tools'
-  # code runs.
+  # It comes from the build-tools that built the release: from the alibis
+  # of its list of what the rubies may fail, skip, or lack
+  # (RubySpec::Exceptions), each of which holds a group of the list whole,
+  # with the reason and its evidence. A build-tools from before the alibis
+  # had the reasons in a file of exceptions, and one from before that file,
+  # in lists of examples, a file for each platform. All are read as data,
+  # and none of that build-tools' code runs.
   class Exceptions
     # A region, with the name of its platform, from its first comment to
     # its last.
@@ -29,10 +31,19 @@ class ReleaseDocs
     # build-tools' workflows pin the build-tools that builds them.
     WORKFLOW = ".github/workflows/ci.yml"
 
-    # Where build-tools keeps the file, and where it kept the lists.
+    # Where build-tools keeps its list and the list's alibis, and where it
+    # kept the file and the lists from before them.
     PARENT = "tasks/ruby_spec"
+    ALLOWED = "allowed.yml"
+    ALIBIS = ".config/alibi/ruby-spec-allowed.kdl"
     FILE = "exceptions.yml"
     LISTS = "failing"
+
+    # An alibi in a file that Alibi wrote, and each text of several lines in
+    # it, by its name. Alibi writes a file one way, and refuses one that
+    # anything else changed.
+    ALIBI = /^alibi .*?^\}$/m
+    TEXT = /^ {4}(?<name>\w+) #+"""\n(?<text>.*?)^ {8}"""#+$/m
 
     # The regions of +text+.
     def self.regions(text) = text.to_enum(:scan, REGION).map { Regexp.last_match(0) }
@@ -54,6 +65,17 @@ class ReleaseDocs
       new(nil)
     end
 
+    # What the alibis in the text +kdl+ excuse, in the form of the file
+    # before them: the reasons, each with its evidence, a URL a line, and
+    # the group of exceptions that it is the snippet of.
+    def self.excused(kdl)
+      kdl.scan(ALIBI).map do |alibi|
+        texts = alibi.scan(TEXT).to_h
+        group = YAML.safe_load(texts.fetch("snippet")).values.first
+        group.merge("because" => texts.fetch("reason").split.join(" "), "evidence" => texts.fetch("evidence").split)
+      end
+    end
+
     # A workflow whose text pins no one build-tools.
     class Unpinned < StandardError; end
 
@@ -68,12 +90,14 @@ class ReleaseDocs
       commits.first
     end
 
-    # What the file at +commit+ holds: the reasons, each with its evidence
-    # and, in groups by the platforms they are of, the exceptions that rest
-    # on it. The lists of a build-tools from before the file come out in the
-    # same form; nil for one that has neither.
+    # What build-tools allowed at +commit+: the reasons, each with its
+    # evidence and, in groups by the platforms they are of, the exceptions
+    # that rest on it. The file and the lists of a build-tools from before
+    # the alibis come out in the same form; nil for one that has none of
+    # them.
     private_class_method def self.reasons(source, commit)
       names = source.names(PARENT, commit)
+      return excused(source.text(ALIBIS, commit)) if names.include?(ALLOWED)
       return YAML.safe_load(source.text("#{PARENT}/#{FILE}", commit)) if names.include?(FILE)
       return unless names.include?(LISTS)
 
@@ -106,7 +130,7 @@ class ReleaseDocs
       end
     end
 
-    # +reasons+ is what the file holds, or nil when there is nothing to
+    # +reasons+ is what build-tools allowed, or nil when there is nothing to
     # show, and +release+ the Release of +repository+, by its name, whose
     # rubies it is of.
     def initialize(reasons, repository: nil, release: nil)
