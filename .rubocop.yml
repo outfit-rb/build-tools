@@ -9,16 +9,6 @@ plugins:
 
 AllCops:
   TargetRubyVersion: "4.0"
-  Exclude:
-    # Build staging directory
-    - "tmp/**/*"
-    # The gems tasks/setup.rb installs here on CI
-    - "vendor/bundle/**/*"
-    # Build output, which .gitignore also lists
-    - "dist/**/*"
-    # The recipes the package-manager proof installs, as each manager reads
-    # them: a Homebrew formula is not written in this repository's style.
-    - "test/fixtures/package_managers/**/*"
 # The LF every checkout has (.gitattributes), on Windows too, where
 # goodcop's native would ask for CRLF and fail every file.
 Layout/EndOfLine:

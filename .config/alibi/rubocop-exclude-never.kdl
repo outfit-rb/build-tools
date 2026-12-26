@@ -5,33 +5,3 @@
 // record with the reason it is not this repository's code to check.
 files "**/.rubocop*.yml"
 pattern #"^[ \t]*Exclude[ \t]*:"#
-
-alibi ".rubocop.yml" {
-  snippet #"""
-    Exclude:
-      # Build staging directory
-      - "tmp/**/*"
-      # The gems tasks/setup.rb installs here on CI
-      - "vendor/bundle/**/*"
-      # Build output, which .gitignore also lists
-      - "dist/**/*"
-      # The recipes the package-manager proof installs, as each manager reads
-      # them: a Homebrew formula is not written in this repository's style.
-      - "test/fixtures/package_managers/**/*"
-    """#
-  reason """
-    `tmp/`, `vendor/bundle/`, and `dist/` are files `.gitignore` lists: what
-    a build writes, and the gems CI installs. No check judges them
-    (tasks/lint_files.rb passes RuboCop only the files git tracks), but
-    RuboCop run on its own lists them unless it excludes them, and this
-    RuboCop has no setting that reads `.gitignore`.
-
-    `test/fixtures/package_managers/` holds the recipes of each package
-    manager, which that manager reads, and Homebrew's formula in it is the
-    one Ruby file. The proof installs that file as it is, with Homebrew,
-    in the package managers' workflow, so a style change to it is not one to make for a linter
-    before a push. RuboCop finds two offenses in it today: a
-    missing `frozen_string_literal` comment, and no space around the `/` of
-    `libexec/"Hello"`.
-    """
-}
