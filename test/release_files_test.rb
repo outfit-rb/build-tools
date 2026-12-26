@@ -15,6 +15,10 @@ class ReleaseFilesTest < Minitest::Test
     "arm64-darwin" => %w[ruby-4.0.0.macos.spdx.json ruby-4.0.0.macos.tar.gz],
   }.freeze
   FILES = EXPECTED.values.flatten.freeze
+  VISIONOS = { "visionos" => %w[ruby-4.0.0.visionos.tar.gz] }.freeze
+
+  # The files a release publishes, by the platforms its caller asked for.
+  EXPECT = -> (asked:) { EXPECTED.merge(VISIONOS.slice(*asked)) }
 
   def test_a_folder_of_exactly_the_releases_files_passes
     in_folder(*FILES) do |folder|
@@ -66,7 +70,7 @@ class ReleaseFilesTest < Minitest::Test
     in_folder(*EXPECTED.fetch("ios")) do |folder|
       out = StringIO.new
 
-      assert_equal 0, ReleaseFiles.main(["--each", folder], expected: EXPECTED, out:, err: StringIO.new)
+      assert_equal 0, ReleaseFiles.main(["--each", folder], expect: EXPECT, out:, err: StringIO.new)
       assert_equal "#{folder} holds the files a release publishes for ios, and none for arm64-darwin\n", out.string
     end
   end
@@ -75,20 +79,40 @@ class ReleaseFilesTest < Minitest::Test
     in_folder(*FILES) do |folder|
       out = StringIO.new
 
-      assert_equal 0, ReleaseFiles.main(["--each", folder], expected: EXPECTED, out:, err: StringIO.new)
+      assert_equal 0, ReleaseFiles.main(["--each", folder], expect: EXPECT, out:, err: StringIO.new)
       assert_equal "#{folder} holds the files a release publishes for ios, arm64-darwin\n", out.string
     end
   end
 
   def test_the_files_a_release_publishes_are_every_rubys_assets
     assert_equal RubyBuilder.platform_assets, ReleaseFiles.expected
+    assert_equal ["visionos"], ReleaseFiles.expected(asked: ["visionos"]).keys - ReleaseFiles.expected.keys
+  end
+
+  # A platform's files in the release of a caller that didn't ask for it
+  # are as much a mistake as their lack where it did.
+  def test_a_platform_that_a_release_holds_only_when_asked_is_checked_only_then
+    in_folder(*FILES, *VISIONOS.values.flatten) do |folder|
+      err = StringIO.new
+
+      assert_equal 0, ReleaseFiles.main(["--with=visionos", folder], expect: EXPECT, out: StringIO.new, err:)
+      assert_equal 1, ReleaseFiles.main([folder], expect: EXPECT, out: StringIO.new, err:)
+      assert_equal "#{folder} doesn't hold the files a release publishes:\n  not a release file: ruby-4.0.0.visionos.tar.gz\n", err.string
+    end
+    in_folder(*FILES) do |folder|
+      err = StringIO.new
+
+      assert_equal 1, ReleaseFiles.main(["--with=visionos", folder], expect: EXPECT, out: StringIO.new, err:)
+      assert_equal "#{folder} doesn't hold the files a release publishes:\n  missing: ruby-4.0.0.visionos.tar.gz\n", err.string
+      assert_equal 0, ReleaseFiles.main(["--with=visionos", "--each", folder], expect: EXPECT, out: StringIO.new, err: StringIO.new)
+    end
   end
 
   def test_the_command_says_how_many_files_it_checked
     in_folder(*FILES) do |folder|
       out = StringIO.new
 
-      assert_equal 0, ReleaseFiles.main([folder], expected: EXPECTED, out:, err: StringIO.new)
+      assert_equal 0, ReleaseFiles.main([folder], expect: EXPECT, out:, err: StringIO.new)
       assert_equal "#{folder} holds the 3 files a release publishes\n", out.string
     end
   end
@@ -97,7 +121,7 @@ class ReleaseFilesTest < Minitest::Test
     in_folder("ruby-4.0.0.ios.tar.gz") do |folder|
       err = StringIO.new
 
-      assert_equal 1, ReleaseFiles.main([folder], expected: EXPECTED, out: StringIO.new, err:)
+      assert_equal 1, ReleaseFiles.main([folder], expect: EXPECT, out: StringIO.new, err:)
       assert_equal <<~TEXT, err.string
         #{folder} doesn't hold the files a release publishes:
           missing: ruby-4.0.0.macos.spdx.json
@@ -106,11 +130,15 @@ class ReleaseFilesTest < Minitest::Test
     end
   end
 
-  def test_the_command_takes_one_folder
-    err = StringIO.new
+  def test_the_command_takes_one_folder_and_only_a_platform_that_can_be_asked_for
+    wrong = { [] => "missing argument: FOLDER", %w[a b] => "needless argument: b", %w[--with=ios a] => "invalid argument: --with=ios" }
 
-    assert_equal 2, ReleaseFiles.main([], expected: EXPECTED, out: StringIO.new, err:)
-    assert_equal "usage: ruby tasks/release_files.rb [--each] FOLDER\n", err.string
+    wrong.each do |argv, message|
+      err = StringIO.new
+
+      assert_equal 2, ReleaseFiles.main(argv, expect: EXPECT, out: StringIO.new, err:)
+      assert_equal "#{message}\nusage: ruby tasks/release_files.rb [--with PLATFORM]... [--each] FOLDER\n", err.string
+    end
   end
 
   private def in_folder(*names)

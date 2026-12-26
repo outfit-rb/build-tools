@@ -21,11 +21,20 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Added
+
+- `rubies.yml` builds rubies for visionOS 1.0 and later when you set its input `visionos: true`. Your release then has `ruby-VERSION.visionos.tar.gz` and `ruby-VERSION.visionos_optin.tar.gz`, each with its notices and SBOM, and the opt-in one with its sources. In each archive is an `OutfittedRuby.xcframework` with a slice for devices, `xros-arm64`, and one for the Simulator, `xros-arm64-simulator`. To take them, also add the platform `visionos` to your `licenses.yml`, under `platforms` and in the `platforms` of each entry that lists `ios`, as this repository's `inputs/licenses.yml` has it, and give a commit of outfit-rb/patches from 818b001 on. The job `Build visionos` runs ruby/spec in the visionOS Simulator. In this version it fails after the build, because `tasks/ruby_spec/allowed.yml` doesn't list what visionOS's rubies may skip, so wait for a version that lists it before you set the input. Without the input, your release has the files it had, whatever your `licenses.yml` lists.
+- The page that `docs.yml` writes at `page` has a list for visionOS once your newest release has a ruby for it.
+
 ### Changed
 
 - The check of a platform's rubies fails for an example of ruby/spec that skips itself, and for a method that Ruby defines and the ruby doesn't implement, when neither is listed for the platform. Each was a warning. Such a ruby holds your release or, with `report-failures`, is left out of it, until a version of this repository lists what it skips or lacks.
 - `ruby-issues.yml`'s issue of the lists of ruby/spec no longer has the examples that a ruby skipped and nobody listed, since such a ruby fails.
 - `docs.yml` writes the page of the exceptions, and the regions, of a release that this version or a later one built from another file of this repository, `.config/alibi/ruby-spec-allowed.kdl`. The `docs.yml` of an earlier version leaves the page and the regions of such a release as they are, and updates the rest of the docs. To have them follow the release, move your pin of `docs.yml` to this version or a later one.
+
+### Deprecated
+
+- Listing `OutfittedRuby.xcframework/xros-arm64/` and `OutfittedRuby.xcframework/xros-arm64-simulator/` in the `prefixes` of `ios`, in your `licenses.yml`, which puts visionOS's slices in the `ios` rubies. A later major version won't build them there. Set `visionos: true` instead.
 
 ## [1.6.0] - 2026-12-26
 

@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
+require "json"
 require "yaml"
 require_relative "test_helper"
+require_relative "../tasks/release_name"
 
 # This repository's workflows. tasks/license_audit.rb loads
 # outfit-rb/patches' series (patches/lib/series.rb), so any run of this
@@ -102,8 +104,28 @@ class WorkflowsTest < Minitest::Test
     rubies = YAML.safe_load_file(File.join(ROOT, ".github", "workflows", "rubies.yml"))
 
     assert_empty self.class.running_when_proven(rubies)
-    assert_equal({ "build" => "${{ inputs.proven && 'ubuntu-24.04' || matrix.os }}", "release-files" => "ubuntu-24.04" },
+    assert_equal({ "build" => "${{ inputs.proven && 'ubuntu-24.04' || matrix.ruby.os }}", "release-files" => "ubuntu-24.04" },
       rubies.fetch("jobs").transform_values { |job| job.fetch("runs-on") })
+  end
+
+  # A move of a caller's pin of this repository gives it no ruby that it
+  # didn't ask for, so nothing but the caller's own word starts a job for
+  # one, and the files' check hears the same word.
+  def test_rubies_yml_builds_a_platform_that_has_to_be_asked_for_only_when_asked
+    rubies = self.class.load("rubies.yml")
+    matrix = rubies.dig("jobs", "build", "strategy", "matrix")
+    unasked = JSON.parse(matrix.fetch("exclude")[/\|\| '(.+)'\)/, 1])
+    built = matrix.fetch("ruby").map { |ruby| ruby.fetch("platform") }
+
+    assert_equal ReleaseName::ASKED_FOR, unasked.map { |entry| entry.dig("ruby", "platform") }
+    assert_equal ReleaseName::PLATFORMS.keys.sort, built.sort
+    ReleaseName::ASKED_FOR.each do |platform|
+      input = self.class.triggers(rubies).dig("workflow_call", "inputs", platform)
+
+      assert_equal ["boolean", false], input.values_at("type", "default")
+      assert_includes matrix.fetch("exclude"), "inputs.#{platform} && '[]'"
+      assert_includes rubies.dig("jobs", "release-files").to_s, "inputs.#{platform} && '--with=#{platform}'"
+    end
   end
 
   def self.load(name) = YAML.safe_load_file(File.join(ROOT, ".github", "workflows", name))

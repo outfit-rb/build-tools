@@ -28,7 +28,7 @@ class TaskScriptsTest < Minitest::Test
 
     assert_equal 2, status.exitstatus
     assert_equal "", out
-    assert_equal "usage: ruby tasks/release_files.rb [--each] FOLDER\n", err
+    assert_equal "missing argument: FOLDER\nusage: ruby tasks/release_files.rb [--with PLATFORM]... [--each] FOLDER\n", err
   end
 
   def test_release_files_names_what_an_empty_folder_lacks
