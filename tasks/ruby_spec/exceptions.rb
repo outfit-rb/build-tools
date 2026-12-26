@@ -5,7 +5,7 @@ require "yaml"
 module RubySpec
   # Everything a platform's rubies may fail, skip, or lack, from the one
   # file that lists it, allowed.yml, whose comment gives its form, and
-  # which only humans may edit. Why a group of them is allowed is in the
+  # whose every change the maintainer OKs. Why a group of them is allowed is in the
   # group's alibi, which the check has no use for: the gate fails for a
   # group without one (rake lint:alibi).
   #

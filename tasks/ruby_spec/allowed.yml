@@ -1,4 +1,8 @@
-# ONLY HUMANS MAY EDIT THIS FILE!
+# NO AGENT MAY COMMIT A CHANGE TO THIS FILE UNTIL THE MAINTAINER HAS OK'D THAT EXACT CHANGE!
+
+# An agent may prepare an exception and its alibi, and may commit neither
+# before that. An exception that is new since outfit-rb/builds v1.0.0
+# always needs the maintainer's OK.
 
 # Everything a platform's rubies may fail, skip, or lack
 # (RubySpec::Exceptions), in groups. The exceptions of a group rest on

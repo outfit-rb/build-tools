@@ -28,13 +28,13 @@ require_relative "ruby_spec/run"
 #
 # Every example that fails or skips itself, and every method that the ruby
 # defines and doesn't implement, has to be listed for the platform, in the
-# one file that only humans edit (Exceptions), or the check fails: a
-# skipped example checked nothing of the ruby. Something listed that the
-# ruby does after all is only ever a warning: Ruby's tarball brings its
-# specs, so a new Ruby can fix, rename, or remove an example, which is no
-# fault of the ruby's and mustn't hold its release until a person edits
-# the file. The check records what is out of date (RubySpec.record), and
-# ruby-issues.yml keeps an issue of it.
+# one file whose every change the maintainer OKs (Exceptions), or the
+# check fails: a skipped example checked nothing of the ruby. Something
+# listed that the ruby does after all is only ever a warning: Ruby's
+# tarball brings its specs, so a new Ruby can fix, rename, or remove an
+# example, which is no fault of the ruby's and mustn't hold its release
+# until someone edits the file. The check records what is out of date
+# (RubySpec.record), and ruby-issues.yml keeps an issue of it.
 #
 # A platform's default and opt-in rubies run every program and gem the
 # same (licensing.md's "Two rubies"), so the check of both fails too
@@ -147,8 +147,8 @@ module RubySpec
 
   # What the check says after what it found that isn't listed.
   UNLISTED = <<~TEXT
-    Only humans may edit #{Exceptions::PATH}. An agent that meets something it doesn't list reports it to the
-    maintainer, and never adds it.
+    The maintainer decides what #{Exceptions::PATH} lists. An agent may prepare an exception and its
+    alibi, and may commit neither until the maintainer has OK'd that exact change.
   TEXT
 
   # What the check says after the differences it found.

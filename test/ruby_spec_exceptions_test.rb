@@ -55,11 +55,9 @@ class RubySpecExceptionsTest < Minitest::Test
     (Exceptions::NAMES.keys - %w[visionos]).each { |platform| assert_includes Exceptions.on(platform).keys, skipped, platform }
   end
 
-  def test_the_file_says_who_may_edit_it_as_the_licensing_rulings_do
-    line = "ONLY HUMANS MAY EDIT THIS FILE!"
-
-    assert_equal "# #{line}\n", File.open(Exceptions::FILE, &:readline)
-    assert_equal "<!-- #{line} -->\n", File.open(File.expand_path("../docs/contributors/licensing.md", __dir__), &:readline)
+  def test_the_file_says_who_decides_on_a_change_to_it_as_the_licensing_rulings_do
+    assert_equal "# NO AGENT MAY COMMIT A CHANGE TO THIS FILE UNTIL THE MAINTAINER HAS OK'D THAT EXACT CHANGE!\n", File.open(Exceptions::FILE, &:readline)
+    assert_equal "<!-- ONLY HUMANS MAY EDIT THIS FILE! -->\n", File.open(File.expand_path("../docs/contributors/licensing.md", __dir__), &:readline)
     assert_equal File.expand_path("../#{Exceptions::PATH}", __dir__), Exceptions::FILE
   end
 
