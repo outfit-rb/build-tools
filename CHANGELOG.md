@@ -21,6 +21,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-26
+
 ### Added
 
 - `rubies.yml` builds Ruby for visionOS 1.0 and later into the `OutfittedRuby.xcframework` of the `ios` rubies, default and opt-in, when your `licenses.yml` lists its slices: `xros-arm64` for devices and `xros-arm64-simulator` for the Simulator. To take them, add `OutfittedRuby.xcframework/xros-arm64/` and `OutfittedRuby.xcframework/xros-arm64-simulator/` to the `prefixes` of `ios`, under `platforms`. The `ios` job then also runs ruby/spec in the visionOS Simulator, and fails for an example that isn't listed for iOS. It takes about twice as long. Without them, your rubies are the ones you had.
@@ -777,7 +779,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/outfit-rb/build-tools/releases/tag/v1.6.0
 [1.5.0]: https://github.com/outfit-rb/build-tools/releases/tag/v1.5.0
 [1.4.0]: https://github.com/outfit-rb/build-tools/releases/tag/v1.4.0
 [1.3.0]: https://github.com/outfit-rb/build-tools/releases/tag/v1.3.0
