@@ -3,6 +3,7 @@
 # SPDX-FileComment: Adapted from test/license_audit_test.rb on Fledge's
 #   spike/permissive branch (58edf27d27912d062ccfa5c4960533a220c9eb24).
 require_relative "test_helper"
+require_relative "support/ios_slices"
 require_relative "support/loopback_server"
 require_relative "support/license_audit_tree"
 require_relative "support/ruby_source_pin"
@@ -1851,18 +1852,18 @@ class LicenseAuditTest < Minitest::Test
   # into Android's libruby.so.
   ANDROID_RUST = "#{LicenseEvidence.of('rust-std-android')}library/core/src/panicking.rs\0".freeze
 
-  # An iOS ruby's tree: an XCFramework whose two slices each carry Ruby's
+  # An iOS ruby's tree: an XCFramework whose +slices+ each carry Ruby's
   # framework, holding +library+ (Ruby's revision and the change to
   # vm_dump.c that Outfit's patch adapted from xord/cruby), and the Ruby
   # it runs, its extensions files there, as CPython's iOS XCFramework
   # does.
-  def write_ios_tree(tree, library: "Ruby #{REVISION}\n#{LicenseEvidence.of('xord-cruby')}\n")
+  def write_ios_tree(tree, library: "Ruby #{REVISION}\n#{LicenseEvidence.of('xord-cruby')}\n", slices: IosSlices::IOS)
     put = lambda do |path, bytes|
       FileUtils.mkdir_p(File.dirname(File.join(tree, path)))
       File.binwrite(File.join(tree, path), bytes)
     end
     put.call("OutfittedRuby.xcframework/Info.plist", "<plist/>\n")
-    %w[ios-arm64 ios-arm64-simulator].each do |slice|
+    slices.each do |slice|
       root = "OutfittedRuby.xcframework/#{slice}"
       framework = "#{root}/OutfittedRuby.framework"
       put.call("#{framework}/OutfittedRuby", library)
@@ -1899,6 +1900,28 @@ class LicenseAuditTest < Minitest::Test
       assert_equal "openssl-mobile", owners.fetch("OutfittedRuby.xcframework/ios-arm64/privacy/outfittedrubyext.openssl.bundle.xcprivacy")
       assert_includes report.embeds.fetch("OutfittedRuby.xcframework/ios-arm64/lib/ruby/4.1.0+5/arm64-darwin/openssl.bundle"), "openssl-mobile"
       %w[ruby openssl-mobile libyaml-mobile ca-certificates xord-cruby].each { |id| assert_includes report.present.map(&:id), id }
+    end
+  end
+
+  # The build makes the slices that the map's prefixes list, and the audit
+  # accounts for those alone: visionOS's files are the same components' as
+  # iOS's, and a map that doesn't list its slices fails a ruby that has
+  # them.
+  def test_an_ios_ruby_accounts_for_visionos_slices_where_the_map_lists_them
+    Dir.mktmpdir do |folder|
+      write_ios_tree(tree = File.join(folder, "tree"), slices: IosSlices::IOS + IosSlices::VISIONOS)
+      reports = [IosSlices::IOS + IosSlices::VISIONOS, IosSlices::IOS].map do |slices|
+        map = YAML.safe_load_file(LicenseAudit::MAP)
+        map.fetch("platforms").fetch("ios").merge!(IosSlices.map(*slices).fetch("platforms").fetch("ios"))
+        File.write(path = File.join(folder, "map.yml"), map.to_yaml)
+        LicenseAudit.new(platform: "ios", tree:, map: path, outfit: "0.0.0", readers: TestReaders.all).call
+      end
+
+      assert_empty reports.first.violations.map(&:to_s)
+      assert_equal %w[openssl-mobile ruby], ["privacy/outfittedrubyext.openssl.bundle.xcprivacy", "lib/ruby/4.1.0+5/set.rb"]
+        .map { |path| reports.first.owners.fetch("OutfittedRuby.xcframework/xros-arm64-simulator/#{path}").id }
+      assert_includes rules(reports.last), ["unaccounted", "OutfittedRuby.xcframework/xros-arm64/lib/ruby/4.1.0+5/set.rb"]
+      assert_empty reports.last.violations.map(&:path).grep_v(%r{\AOutfittedRuby\.xcframework/xros-arm64(?:-simulator)?/})
     end
   end
 

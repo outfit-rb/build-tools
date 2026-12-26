@@ -8,11 +8,13 @@ require_relative "mobile"
 require_relative "ios_cross_build"
 
 class RubyBuilder
-  # iOS and iPadOS: Ruby for devices and for the Simulator, both arm64,
-  # built with Xcode's compilers after xord/cruby's Rakefile (at 11d62c4,
-  # lines 499 to 724), as a shared library with each extension a dynamic
-  # library of its own, and packed with Xcode's own tools as an
-  # XCFramework of two dynamic frameworks, OutfittedRuby.xcframework.
+  # iOS and iPadOS, and visionOS where the license map lists its slices
+  # (Mobile::Platform#held): Ruby for each system's devices and for its
+  # Simulator, all arm64, built with Xcode's compilers after xord/cruby's
+  # Rakefile (at 11d62c4, lines 499 to 724), as a shared library with each
+  # extension a dynamic library of its own, and packed with Xcode's own
+  # tools as an XCFramework of a dynamic framework for each,
+  # OutfittedRuby.xcframework.
   #
   # Each slice holds OutfittedRuby.framework (Ruby's shared library,
   # under the install name <tt>@rpath/OutfittedRuby.framework/OutfittedRuby</tt>,
@@ -103,7 +105,7 @@ class RubyBuilder
       "#{EXTENSION}.#{feature.tr('/', '.').gsub(/[^A-Za-z0-9.-]/, '-')}"
     end
 
-    # One framework per slice and the XCFramework of both; then each
+    # One framework per slice and the XCFramework of them all; then each
     # slice's Ruby beside its framework, with its extensions listed.
     private def package(stage)
       frameworks = @roots.to_h { |target, root| [target, framework(target, root)] }

@@ -14,10 +14,11 @@ class RubySpecSimulatorTest < Minitest::Test
 "runtimes" => [
   { "platform" => "iOS", "version" => "24.1", "isAvailable" => true, "identifier" => "iOS-24-1", "name" => "iOS 24.1" },
   { "platform" => "iOS", "version" => "24.5", "isAvailable" => true, "identifier" => "iOS-24-5", "name" => "iOS 24.5" },
+  { "platform" => "xrOS", "version" => "24.5", "isAvailable" => true, "identifier" => "xrOS-24-5", "name" => "visionOS 24.5" },
   ],
 }.freeze
 
-  DEVICE_TYPES = { "devicetypes" => [{ "name" => "iPhone 17", "identifier" => "iPhone-17" }] }.freeze
+  DEVICE_TYPES = { "devicetypes" => [{ "name" => "iPhone 17", "identifier" => "iPhone-17" }, { "name" => "Apple Vision Pro", "identifier" => "Vision-Pro" }] }.freeze
 
   SLICE_LIBRARY = "4.0.0/arm64-darwin"
 
@@ -69,12 +70,12 @@ class RubySpecSimulatorTest < Minitest::Test
     }.merge(answers), **)
   end
 
-  # The ruby's slice for the iOS Simulator.
-  TARGET = RubyBuilder::Mobile::PLATFORMS.fetch("ios").targets.find { |target| target.sdk == "iphonesimulator" }
+  # The ruby's slices for the iOS Simulator and for visionOS's.
+  TARGET, VISION = RubyBuilder::Mobile::PLATFORMS.fetch("ios").targets.select(&:simulator?)
 
-  def simulator(shell, runtime: "24.5", answer_prompts: true)
+  def simulator(shell, runtime: "24.5", answer_prompts: true, target: TARGET, device: "iPhone 17")
     @out = StringIO.new
-    RubySpec::Phone::Simulator.new(target: TARGET, shell:, work: File.join(@root, "work"), runtime:, device: "iPhone 17", answer_prompts:, out: @out)
+    RubySpec::Phone::Simulator.new(target:, shell:, work: File.join(@root, "work"), runtime:, device:, answer_prompts:, out: @out)
   end
 
   # What a launch does in the app: each of +launches+ in turn, the last
@@ -136,6 +137,42 @@ class RubySpecSimulatorTest < Minitest::Test
     assert shell.ran?("codesign", "--force", "--sign", "-", app)
     assert shell.ran?("xcrun", "simctl", "create", "outfit-ruby-spec-#{Process.pid}", "iPhone-17", "iOS-24-5")
     assert shell.ran?("xcrun", "simctl", "install", "UDID", app)
+  end
+
+  # visionOS's app is made of the ruby's slice for its Simulator, with
+  # its compiler, and runs on a Vision Pro of a runtime that simctl gives
+  # the platform xrOS.
+  def test_a_visionos_app_is_made_of_its_slice_and_installed_on_a_vision_pro
+    make_visionos_slice
+    plists = []
+    shell = self.shell(answers: {
+      %w[xcrun --sdk xrsimulator --show-sdk-path] => "/visionos\n",
+      %w[xcrun --sdk xrsimulator --find clang] => "/xcode/clang\n",
+      %w[plutil] => -> (command) { plists << JSON.parse(File.read(command.last)) },
+    })
+    opened(shell, target: VISION, device: "Apple Vision Pro")
+
+    compile = shell.commands.find { |command| command.last == File.join(app, "RubySpec") }
+    assert_equal ["/xcode/clang", "-target", "arm64-apple-xros1.0-simulator", "-isysroot", "/visionos"], compile.first(5)
+    assert shell.ran?("xcrun", "simctl", "create", "outfit-ruby-spec-#{Process.pid}", "Vision-Pro", "xrOS-24-5")
+    assert_equal [["XRSimulator"]], plists.map { |plist| plist.fetch("CFBundleSupportedPlatforms") }.uniq
+    assert_equal RubySpec::Phone::Simulator.info(VISION), plists.last
+  end
+
+  # Gives the ruby the slice of #setup for visionOS's Simulator, and none
+  # for iOS's.
+  def make_visionos_slice
+    slices = File.join(@ruby, "OutfittedRuby.xcframework")
+    FileUtils.mv(File.join(slices, TARGET.slice), File.join(slices, VISION.slice))
+  end
+
+  def test_a_visionos_runtime_xcode_lacks_fails_though_it_has_an_ios_one_of_that_version
+    make_visionos_slice
+    shell = self.shell(answers: { %w[xcrun --sdk xrsimulator --find clang] => "/xcode/clang\n" })
+
+    error = assert_raises(RubySpec::Phone::Shell::Failure) { simulator(shell, runtime: "24.1", target: VISION, device: "Apple Vision Pro").open(@ruby, @specs, version: "4.0.0") }
+
+    assert_equal "Xcode has no visionOS 24.1 Simulator runtime; it has iOS 24.1, iOS 24.5, visionOS 24.5", error.message
   end
 
   # The Simulator has no user for its app's process, where an iPhone has
@@ -409,7 +446,7 @@ class RubySpecSimulatorTest < Minitest::Test
   def test_a_runtime_xcode_lacks_fails_with_the_runtimes_it_has
     error = assert_raises(RubySpec::Phone::Shell::Failure) { simulator(shell, runtime: "27.0").open(@ruby, @specs, version: "4.0.0") }
 
-    assert_equal "Xcode has no iOS 27.0 Simulator runtime; it has iOS 24.1, iOS 24.5", error.message
+    assert_equal "Xcode has no iOS 27.0 Simulator runtime; it has iOS 24.1, iOS 24.5, visionOS 24.5", error.message
   end
 
   def test_a_device_xcode_doesnt_simulate_fails
@@ -428,5 +465,7 @@ class RubySpecSimulatorTest < Minitest::Test
 
     assert_equal ["RubySpec", "org.setdef.outfit.RubySpec", "APPL", ["iPhoneSimulator"], "15.0"],
       info.values_at("CFBundleExecutable", "CFBundleIdentifier", "CFBundlePackageType", "CFBundleSupportedPlatforms", "MinimumOSVersion")
+    assert_equal [true, [1, 2]], info.values_at("LSRequiresIPhoneOS", "UIDeviceFamily")
+    assert_equal ["1.0", nil, [7]], RubySpec::Phone::Simulator.info(VISION).values_at("MinimumOSVersion", "LSRequiresIPhoneOS", "UIDeviceFamily")
   end
 end

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "support/ios_slices"
 require_relative "../tasks/ruby_builder"
 
 # The Ruby an iOS ruby's build keeps by the digest of its inputs
@@ -36,7 +37,7 @@ class RubyBuilderIOSRubiesTest < Minitest::Test
     path = File.join(@work, "sources-#{sources.hash}.yml")
     File.write(path, YAML.dump(sources))
     toolchain = @toolchain
-    RubyBuilder.new(platform: RubyBuilder.platform("ios"), host: Outfit::Platform.find("arm64-darwin"),
+    RubyBuilder.new(platform: IosSlices.ruby(*IosSlices::IOS), host: Outfit::Platform.find("arm64-darwin"),
       work: File.join(@work, "runtime"), sources: path, rubies: @store, opt_in:).tap do |builder|
       builder.define_singleton_method(:toolchain) { toolchain }
     end

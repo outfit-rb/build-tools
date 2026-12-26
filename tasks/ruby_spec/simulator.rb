@@ -6,9 +6,10 @@ require "tmpdir"
 
 module RubySpec
   module Phone
-    # The iOS Simulator, as a device Phone runs ruby/spec on: an app made
-    # of the iOS ruby's Simulator slice, installed on a simulated iPhone
-    # that the check creates, boots, and deletes, all with Xcode's simctl.
+    # Apple's Simulator, of iOS or of visionOS, as a device Phone runs
+    # ruby/spec on: an app made of the iOS ruby's slice for it, installed on
+    # a simulated iPhone or Vision Pro that the check creates, boots, and
+    # deletes, all with Xcode's simctl.
     #
     # The app is made as an app's build makes one from the ruby's
     # XCFramework (RubyBuilder::IOS): OutfittedRuby.framework in its
@@ -46,11 +47,21 @@ module RubySpec
 
       attr_reader :folder
 
-      # A Simulator of the runtime of iOS +runtime+ (a version, such as
-      # 26.5) simulating +device+ (such as iPhone 17), whose app is made
-      # in +work+ of the ruby's slice for +target+
-      # (RubyBuilder::Mobile::Target), with commands run by +shell+ (Shell). With
-      # +answer_prompts+, the simulator answers macOS's local network
+      # What the check calls each system's Simulator in its reports, where
+      # visionOS's names iOS too, whose list of exceptions judges it; the
+      # platform simctl gives the system's runtimes; and what the app's
+      # Info.plist says of the system's devices, whose family is 1 for an
+      # iPhone, 2 for an iPad, and 7 for a Vision Pro.
+      SYSTEMS = {
+        "iOS" => { name: "ios", simctl: "iOS", info: { "LSRequiresIPhoneOS" => true, "UIDeviceFamily" => [1, 2] } },
+        "visionOS" => { name: "ios (visionOS)", simctl: "xrOS", info: { "UIDeviceFamily" => [7] } },
+      }.freeze
+
+      # A Simulator of version +runtime+ (such as 26.5) of the system of
+      # +target+ (RubyBuilder::Mobile::Target), whose slice of the ruby its
+      # app is made of in +work+, simulating +device+ (such as iPhone 17),
+      # with commands run by +shell+ (Shell). With +answer_prompts+, the
+      # simulator answers macOS's local network
       # prompt for the app (see #open); without it, whoever is at the Mac
       # does. A launch that is tried again is warned of on +out+.
       def initialize(target:, shell:, work:, runtime:, device:, answer_prompts:, out: $stdout)
@@ -63,9 +74,8 @@ module RubySpec
         @device = device
       end
 
-      # How a report names the Simulator: the platform.
       def name
-        "ios"
+        facts.fetch(:name)
       end
 
       # Makes the app from the ruby unpacked in the folder +ruby+, boots a
@@ -232,12 +242,18 @@ module RubySpec
         thread.scan(/^ {4}[+!:| ]*\d+ (.+?) {2}\[0x\h+\]$/).flatten.map { |frame| frame.squeeze(" ") }
       end
 
-      # The identifier of the runtime of iOS @runtime among those Xcode has.
+      # What SYSTEMS gives the target's system.
+      private def facts
+        SYSTEMS.fetch(@target.system.name)
+      end
+
+      # The identifier of the runtime of the target's system at @runtime
+      # among those Xcode has.
       private def runtime_identifier
         runtimes = JSON.parse(@shell.capture("xcrun", "simctl", "list", "runtimes", "--json")).fetch("runtimes")
-        found = runtimes.find { |each| each["platform"] == "iOS" && each["version"] == @runtime && each["isAvailable"] }
+        found = runtimes.find { |each| each["platform"] == facts.fetch(:simctl) && each["version"] == @runtime && each["isAvailable"] }
         found&.fetch("identifier") or
-          raise Shell::Failure, "Xcode has no iOS #{@runtime} Simulator runtime; it has #{runtimes.map { |each| each.fetch('name') }.join(', ')}"
+          raise Shell::Failure, "Xcode has no #{@target.system.name} #{@runtime} Simulator runtime; it has #{runtimes.map { |each| each.fetch('name') }.join(', ')}"
       end
 
       # The identifier of the device type named @device.
@@ -321,9 +337,8 @@ module RubySpec
           "CFBundleShortVersionString" => "1.0",
           "CFBundleSupportedPlatforms" => [target.bundle_platform],
           "CFBundleVersion" => "1",
-          "LSRequiresIPhoneOS" => true,
           "MinimumOSVersion" => target.system.minimum,
-          "UIDeviceFamily" => [1, 2],
+          **SYSTEMS.fetch(target.system.name).fetch(:info),
         }
       end
     end

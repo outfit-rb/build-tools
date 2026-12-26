@@ -1,6 +1,6 @@
 # What checks the phone rubies with all of ruby/spec, each inside an
-# app (RubySpec::Phone): the iOS Simulator and Android's emulator, and
-# the tools that build and install the app. No ruby holds any of it, so
+# app (RubySpec::Phone): the iOS and visionOS Simulators, and Android's
+# emulator with the tools that build and install the app. No ruby holds any of it, so
 # a caller's pins never take its place, and no ruby's key reads it
 # (RubyBuilder::Key::LEFT_OUT). Nothing moves these pins: a person moves
 # each, with its SHA-256.
@@ -15,6 +15,13 @@
 ios:
   runtime: "26.5"
   device: iPhone 17
+
+# The visionOS Simulator, which checks the slices for visionOS of an iOS
+# ruby that holds them, chosen as iOS's is: the one device that Xcode
+# simulates.
+visionos:
+  runtime: "26.5"
+  device: Apple Vision Pro
 
 # Android's emulator, the system images it boots, and the SDK's tools
 # that build, sign, and install the app, from Google's SDK repository

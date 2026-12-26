@@ -4,8 +4,9 @@ require "stringio"
 
 module RubySpec
   # All of ruby/spec on a phone's ruby, which runs only inside a program
-  # that embeds it: in an app (app.c) on the iOS Simulator (Simulator) or
-  # on Android's emulator (Emulator), each a device. MSpec runs each
+  # that embeds it: in an app (app.c) on the iOS Simulator, and visionOS's
+  # where the ruby holds its slices (Simulator), or on Android's emulator
+  # (Emulator), each a device. MSpec runs each
   # directory in a launch of its own, as a desktop's bin/ruby runs each
   # in a process of its own, with the same arguments and the same YAML
   # results, which the device hands back for Result.parse; so the phones'
@@ -235,21 +236,26 @@ module RubySpec
 
     # The devices that run +platform+'s ruby, as inputs/phones.yml under
     # +root+ pins them, working in +work+, with commands run by +shell+:
-    # the iOS Simulator, and for Android an emulator of each pinned
-    # image, the oldest API level first, each in a folder of its own. A
-    # Mac whose Xcode lacks the pinned iOS Simulator runtime names another
-    # in +env+'s OUTFIT_IOS_RUNTIME. The iOS Simulator answers macOS's
-    # prompts for the app only when +env+ sets CI to something: on a
-    # person's Mac, the person at it answers.
-    def self.devices(platform, root:, work:, shell: Shell.new, env: ENV)
-      pins = YAML.safe_load_file(File.join(root, "inputs", "phones.yml")).fetch(platform)
+    # the Simulator of each system the iOS ruby has slices for, and for
+    # Android an emulator of each pinned image, the oldest API level first,
+    # each in a folder of its own. On a Mac whose Xcode lacks a pinned
+    # Simulator runtime, a person names another in +env+'s
+    # OUTFIT_IOS_RUNTIME or OUTFIT_VISIONOS_RUNTIME. A Simulator answers
+    # macOS's prompts for the app only when +env+ sets CI to something: on
+    # a person's Mac, the person at it answers. +ruby+ is the phone's
+    # (RubyBuilder::Mobile::Platform).
+    def self.devices(platform, root:, work:, shell: Shell.new, env: ENV, ruby: RubyBuilder.platform(platform))
+      phones = YAML.safe_load_file(File.join(root, "inputs", "phones.yml"))
       if platform == "ios"
-        RubyBuilder.platform(platform).targets.select(&:simulator?).map do |target|
-          Simulator.new(target:, shell:, work:, runtime: env.fetch("OUTFIT_IOS_RUNTIME") { pins.fetch("runtime") }, device: pins.fetch("device"),
-            answer_prompts: !env.fetch("CI", "").empty?)
+        ruby.targets.select(&:simulator?).map do |target|
+          system = target.system.name
+          pins = phones.fetch(system.downcase)
+          Simulator.new(target:, shell:, work: File.join(work, target.slice), runtime: env.fetch("OUTFIT_#{system.upcase}_RUNTIME") { pins.fetch("runtime") },
+            device: pins.fetch("device"), answer_prompts: !env.fetch("CI", "").empty?)
         end
       else
-        builder = RubyBuilder.new(platform: RubyBuilder.platform(platform))
+        pins = phones.fetch(platform)
+        builder = RubyBuilder.new(platform: ruby)
         pins.fetch("images").map do |image|
           Emulator.new(shell:, builder:, work: File.join(work, "api-#{image.fetch('api')}"), pins:, image:)
         end

@@ -2,6 +2,7 @@
 
 require "stringio"
 require_relative "test_helper"
+require_relative "support/ios_slices"
 require_relative "support/without_gmp"
 require_relative "support/ruby_source_tarball"
 require_relative "../tasks/ruby_spec"
@@ -347,8 +348,9 @@ class RubySpecPhoneTest < Minitest::Test
   def test_each_phone_has_its_device_as_inputs_phones_yml_pins_it
     root = File.expand_path("..", __dir__)
 
-    simulators = RubySpec::Phone.devices("ios", root:, work: "/w", env: {})
-    local = RubySpec::Phone.devices("ios", root:, work: "/w", env: { "OUTFIT_IOS_RUNTIME" => "26.1" })
+    ruby = IosSlices.ruby(*IosSlices::IOS)
+    simulators = RubySpec::Phone.devices("ios", root:, work: "/w", env: {}, ruby:)
+    local = RubySpec::Phone.devices("ios", root:, work: "/w", env: { "OUTFIT_IOS_RUNTIME" => "26.1" }, ruby:)
     emulators = RubySpec::Phone.devices("android", root:, work: "/w")
 
     pins = YAML.safe_load_file(File.join(root, "inputs", "phones.yml")).fetch("ios")
@@ -358,6 +360,23 @@ class RubySpecPhoneTest < Minitest::Test
     assert_equal "26.1", local.first.instance_variable_get(:@runtime)
     assert_equal ["ios"], simulators.map(&:name)
     assert_equal [RubySpec::Phone::Emulator], emulators.map(&:class).uniq
+  end
+
+  # A ruby that holds visionOS's slices is checked on a Vision Pro too,
+  # after the iPhone, as its slice for the Simulator, in a folder of its
+  # own.
+  def test_an_ios_ruby_with_slices_for_visionos_has_its_simulator_too
+    root = File.expand_path("..", __dir__)
+    pins = YAML.safe_load_file(File.join(root, "inputs", "phones.yml")).fetch("visionos")
+    devices = -> (env) { RubySpec::Phone.devices("ios", root:, work: "/w", env:, ruby: IosSlices.ruby(*IosSlices::IOS, *IosSlices::VISIONOS)) }
+    held = -> (device, *names) { names.map { |name| device.instance_variable_get(name) } }
+
+    phone, vision = devices.call({ "OUTFIT_IOS_RUNTIME" => "26.1" })
+
+    assert_equal ["ios", "ios (visionOS)"], [phone.name, vision.name]
+    assert_equal ["26.1", "/w/ios-arm64-simulator"], held.call(phone, :@runtime, :@work)
+    assert_equal [*pins.values_at("runtime", "device"), "/w/xros-arm64-simulator"], held.call(vision, :@runtime, :@device, :@work)
+    assert_equal "26.2", held.call(devices.call({ "OUTFIT_VISIONOS_RUNTIME" => "26.2" }).last, :@runtime).first
   end
 
   # Android's ruby is checked on the oldest API level it runs on and on

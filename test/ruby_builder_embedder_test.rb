@@ -285,10 +285,10 @@ class RubyBuilderEmbedderTest < Minitest::Test
   # the slice's openssl extension takes the variable from the framework.
   def test_an_ios_ruby_build_links_a_program_that_embeds_each_slice_and_reads_the_extensions_import
     Dir.mktmpdir do |dir|
-      slice = File.join(dir, "ios-arm64-simulator")
+      target = RubyBuilder::Mobile::PLATFORMS.fetch("ios").targets.last
+      slice = File.join(dir, target.slice)
       make_slice(slice)
       builder = XcodeBuilder.new
-      target = RubyBuilder::Mobile::PLATFORMS.fetch("ios").targets.last
       folder = File.join(dir, target.name, "embedder")
 
       ios(builder, dir).check_embedder(target, slice)
@@ -298,7 +298,7 @@ class RubyBuilderEmbedderTest < Minitest::Test
         "-target",
         target.triple,
         "-isysroot",
-        "/sdk/iphonesimulator",
+        "/sdk/#{target.sdk}",
         "-I#{File.join(slice, 'OutfittedRuby.framework', 'Headers')}",
         File.join(folder, "embedder.c"),
         "-F#{slice}",

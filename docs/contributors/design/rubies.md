@@ -225,7 +225,7 @@ outfit-rb/builds releases nothing until every ruby builds and passes ruby/spec, 
 
 ## ruby/spec on a phone
 
-A phone's ruby runs only inside a program that embeds it, so its check builds one: an app (`tasks/ruby_spec/app.c`) made of the ruby as an app's build makes it, which the check installs on the iOS Simulator (`RubySpec::Phone::Simulator`) or on Android's emulator (`RubySpec::Phone::Emulator`) in the same job as the build. The app runs `mspec-run` with the arguments the desktops' `bin/ruby` gets, one directory to a launch, and the check reads MSpec's YAML back, so the check judges a phone's failures as it judges every other platform's ([What a ruby may fail, skip, or lack](#what-a-ruby-may-fail-skip-or-lack)), and a failure fails the platform's job, `report-failures` and all, as the build's does.
+A phone's ruby runs only inside a program that embeds it, so its check builds one: an app (`tasks/ruby_spec/app.c`) made of the ruby as an app's build makes it, which the check installs on the iOS Simulator, and on visionOS's for [an iOS ruby that has its slices](#visionos-in-the-ios-ruby) (`RubySpec::Phone::Simulator`), or on Android's emulator (`RubySpec::Phone::Emulator`) in the same job as the build. The app runs `mspec-run` with the arguments the desktops' `bin/ruby` gets, one directory to a launch, and the check reads MSpec's YAML back, so the check judges a phone's failures as it judges every other platform's ([What a ruby may fail, skip, or lack](#what-a-ruby-may-fail-skip-or-lack)), and a failure fails the platform's job, `report-failures` and all, as the build's does.
 
 - **One launch for each directory, with files for what goes in and comes out.** An app runs Ruby once a launch, and whoever launches it can't hand it Ruby's arguments, so the check writes the launch's `arguments` and `environment` into the app's folder, and the app writes `output.txt`, MSpec's YAML, and its exit status there. A single launch of every directory would need a formatter that names each failure's directory, and would let one directory's state reach the next; the system logs (os_log, logcat) drop lines without telling the app, so nothing is read from them but a crash.
 - **The check reaches the app's folder without the app.** The Simulator keeps an app's data container in a folder of the Mac's, which the check writes and reads in place. On Android, `run-as` reaches the files of a debuggable app, and a tar pushed to `/data/local/tmp` carries the ruby and ruby/spec in.
@@ -252,7 +252,7 @@ A phone's ruby runs only inside a program that embeds it, so its check builds on
 ### Traps
 
 - **Outside CI, or on a Mac that doesn't let osascript script System Events, the local network prompt waits for whoever is at it.** Until someone answers, each lookup of a loopback address's host name takes 35 seconds, and the check may outlast its limit. The script finds the prompt by the app's name and its button by its English title, Allow, so on a Mac in another language it clicks nothing.
-- **Nothing moves `inputs/phones.yml`.** The pin watch doesn't read it, and its runtime has to be one the pinned Xcode brings on GitHub's runner. On a Mac without that runtime, a person gives another as `OUTFIT_IOS_RUNTIME`.
+- **Nothing moves `inputs/phones.yml`.** The pin watch doesn't read it, and its runtime has to be one the pinned Xcode brings on GitHub's runner. On a Mac without the runtime for iOS or visionOS, a person gives another as `OUTFIT_IOS_RUNTIME` or `OUTFIT_VISIONOS_RUNTIME`.
 - **The app renames its process.** ruby/spec's examples of `$0=` and `Process.setproctitle` change the name `pidof` finds, so the emulator follows the app by the pid it had at its launch.
 - **An example that waits in C with Ruby's lock on its VM held stops MSpec's `--timeout` too.** The timeout is a Ruby thread, which can't run until the lock is free, so such a launch runs to the check's limit and MSpec writes no results. On iOS, `ios.mspec` writes each example's description to the app's output as the example starts, and the Simulator samples the app's process before it ends a launch that didn't finish, so the report names the example and the call it waits in. Android's launch names neither.
 - **`app.c` gives the process a UTF-8 locale, as the desktops' checks have.** `bin/ruby`'s `main` calls `setlocale(LC_CTYPE, "")`, which `ruby_sysinit` leaves to the program that embeds Ruby, and iOS starts an app with no `LANG`. Without both, Ruby's default external and filesystem encodings are US-ASCII, and ruby/spec's darwin examples of non-UTF-8 paths get back `"\xE3\x81\x82"` where they expect the UTF-8 path. A Mac gives the same answer to `env -i ruby`. `app.c` sets `LANG` to `en_US.UTF-8` unless the check gave one, and calls `setlocale`.
@@ -319,6 +319,26 @@ Every platform has an opt-in ruby beside its default one (`docs/contributors/lic
 
 - **An example that skips itself has started,** so a skip in one ruby's run alone isn't a difference while `UNLISTED_FAILS` is off. Once it is on, one is, unless the example is listed with `varies: true`. Some examples skip themselves in one run and not in the next of the same ruby, as one does when the system refuses a connection before Ruby waits for it.
 - **A difference that neither an example nor a method shows passes,** such as another answer from a method that both implement and that ruby/spec doesn't check.
+
+### visionOS in the iOS ruby
+
+`OutfittedRuby.xcframework` has a slice for each system and kind of device it runs on: iOS's devices and Simulator, and, where the license map lists them, visionOS's devices (`xros-arm64`) and Simulator (`xros-arm64-simulator`). An app's build takes the slice of the system it builds for. The slices for visionOS are Ruby cross-compiled as iOS's is, with iOS's patches and Xcode's compiler for visionOS.
+
+- **The slices are in the iOS ruby, not in a ruby of visionOS's.** An app's developer embeds one XCFramework for every system the app runs on, and an XCFramework is what Xcode picks a slice from. A platform of its own would need a series of its own in outfit-rb/patches with the same patches as iOS's, and a developer of an app for both systems would embed two frameworks of one name.
+- **The license map lists the slices, and the build makes those** (`RubyBuilder::Mobile::Platform#held`). The audit already needs each slice in the platform's `prefixes`, and fails a ruby with a file that no component owns, so a list anywhere else, such as in `sources.yml` or an input of `rubies.yml`, would be a second one that has to agree with the first. A caller whose map has only iOS's slices builds the ruby it built before, after its pin of this repository moves.
+- **The map lists both of a system's slices or neither.** Only the Simulator's slice runs in a check, so a device's slice by itself would ship with no check of its system. A misspelled slice fails the build too, which would otherwise make one slice less than its caller asked for.
+- **OpenSSL is built with its targets for iOS and visionOS's compiler.** OpenSSL has no target for visionOS. Its targets for iOS ask `xcrun` for iOS's compiler unless `CC` gives another, and with iOS's compiler the linker refuses the objects as built for iOS. A target of Outfit's own, as ARM64 Windows has in `inputs/openssl/`, would hold the same settings as iOS's under another name.
+- **The check runs all of ruby/spec on each Simulator, against iOS's list of exceptions.** The visionOS Simulator runs an app as the iOS Simulator does, with the Mac's files, users, and programs in reach, so `ios.mspec` and `simulator_device.c` serve both. A failure on it has `ios (visionOS)` in its report, since the list that lacks it is iOS's.
+
+#### Traps
+
+- **`simctl` calls visionOS `xrOS`,** and so do its SDKs (`xros`), the compiler's triples, and `CFBundleSupportedPlatforms` (`XROS`).
+- **A gem can't tell visionOS from iOS by asking Ruby.** `RUBY_PLATFORM` is `arm64-darwin` in every slice, as it is on a Mac, so an `extconf.rb` has to ask the compiler.
+- **An Xcode has the SDK for visionOS and may lack its Simulator.** On a Mac without the runtime that `inputs/phones.yml` pins, the check of the iOS ruby fails at visionOS after it reports on iOS. A person gives another runtime as `OUTFIT_VISIONOS_RUNTIME`.
+
+#### What it doesn't do
+
+- Run on a Vision Pro. The Simulator stands in for it, as for an iPhone, and nothing here shows that visionOS refuses an app's `fork` and `posix_spawn`, as iOS does. The visionOS Ruby is built as if it did.
 
 ### GMP on a phone
 

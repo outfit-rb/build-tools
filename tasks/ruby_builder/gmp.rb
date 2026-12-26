@@ -121,7 +121,7 @@ class RubyBuilder
           phone.name,
           Target.new(host: "aarch64-apple-darwin", cc: "xcrun --sdk #{phone.sdk} clang -target #{phone.triple}",
             env: { "MACOSX_DEPLOYMENT_TARGET" => Outfit::Platform::MACOS_MINIMUM }, native: false,
-            installed: "lib/libgmp.10.dylib", library: "OutfittedRuby.xcframework/#{phone.slice}/lib/libgmp.dylib",
+            installed: "lib/libgmp.10.dylib", library: "#{phone.prefix}lib/libgmp.dylib",
             finish: [%W[install_name_tool -id #{INSTALL_NAME}], %w[strip -x]], built: "on macOS, with Xcode's clang",
             loads: "An app's build makes the framework #{FRAMEWORK} of it, as the slice's outfit.links lists it, and OutfittedRuby.framework " \
               "loads it from there as #{INSTALL_NAME}, when the app starts; iOS loads it only signed, as Xcode signs what an app embeds"),
@@ -146,10 +146,11 @@ class RubyBuilder
     OPTIONS = %w[--enable-shared --disable-static].freeze
 
     # How GMP is built for each library the ruby of the platform named
-    # +platform+ holds: one, or a phone's one for each of its targets.
-    def self.targets(platform)
+    # +platform+ holds: one, or a phone's one for each of the targets that
+    # the license map +map+ has it hold.
+    def self.targets(platform, map: YAML.safe_load_file(LicenseAudit::MAP))
       phone = Mobile::PLATFORMS[platform]
-      phone ? phone.targets.map { |target| PHONES.fetch(target.name) } : [TARGETS.fetch(platform)]
+      phone ? phone.held(map:).targets.map { |target| PHONES.fetch(target.name) } : [TARGETS.fetch(platform)]
     end
 
     # Whether the ruby of the platform named +platform+, or with +opt_in+
@@ -191,10 +192,11 @@ class RubyBuilder
 
     # How whoever receives the ruby of the platform named +platform+
     # builds GMP from the tarball of +pin+ as the ruby's build did, and
-    # replaces each of the ruby's copies, for its source bundle's
-    # BUILD.txt, with +origin+ the URL of the build.
-    def self.build_text(platform, pin, origin:)
-      targets(platform).map { |target| target_text(platform, target, pin, origin) }.join("\n")
+    # replaces each of the ruby's copies, those of the targets that the
+    # license map +map+ gives it, for its source bundle's BUILD.txt, with
+    # +origin+ the URL of the build.
+    def self.build_text(platform, pin, origin:, map: YAML.safe_load_file(LicenseAudit::MAP))
+      targets(platform, map:).map { |target| target_text(platform, target, pin, origin) }.join("\n")
     end
 
     private_class_method def self.target_text(platform, target, pin, origin)

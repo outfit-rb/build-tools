@@ -18,8 +18,9 @@ class RubyBuilderIosTest < Minitest::Test
     FileUtils.rm_rf(@dir)
   end
 
+  # iOS's two, and visionOS's two.
   def targets
-    RubyBuilder.platform("ios").targets
+    RubyBuilder::Mobile::PLATFORMS.fetch("ios").targets
   end
 
   def answers
@@ -29,6 +30,11 @@ class RubyBuilderIosTest < Minitest::Test
       %w[xcrun --sdk iphoneos --find clang] => "/bin/clang\n",
       %w[xcrun --sdk iphoneos --find clang++] => "/bin/clang++\n",
       %w[xcrun --sdk iphonesimulator --find clang] => "/bin/clang\n",
+      %w[xcrun --sdk xros --show-sdk-path] => "/sdk/xros\n",
+      %w[xcrun --sdk xrsimulator --show-sdk-path] => "/sdk/xrsimulator\n",
+      %w[xcrun --sdk xros --find clang] => "/bin/clang\n",
+      %w[xcrun --sdk xros --find clang++] => "/bin/clang++\n",
+      %w[xcrun --sdk xrsimulator --find clang] => "/bin/clang\n",
     }
   end
 
@@ -107,15 +113,45 @@ class RubyBuilderIosTest < Minitest::Test
     assert_equal ["-mios-simulator-version-min=15.0"], recipe.__send__(:openssl_options, simulator)
   end
 
-  def test_the_sdks_stub_vnode_header_is_written_before_ruby_is_compiled
+  def test_visionos_ruby_is_built_with_its_compiler_and_its_floor
     recipe, = ios
+    vision = targets[2]
+
+    assert_equal "aarch64-apple-darwin", recipe.__send__(:host_triple, vision)
+    assert_equal({
+      "CC" => "/bin/clang -target arm64-apple-xros1.0 -isysroot /sdk/xros",
+      "CXX" => "/bin/clang++ -target arm64-apple-xros1.0 -isysroot /sdk/xros",
+      "XROS_DEPLOYMENT_TARGET" => "1.0",
+    }, recipe.__send__(:environment, vision))
+  end
+
+  # OpenSSL has no target for visionOS, and its targets for iOS ask xcrun
+  # for iOS's compiler unless they are given one.
+  def test_visionos_openssl_is_built_with_visionos_compiler_and_none_of_ios_flags
+    recipe, = ios
+    vision, simulator = targets.last(2)
+
+    assert_equal({ "XROS_DEPLOYMENT_TARGET" => "1.0", "CC" => "/bin/clang -target arm64-apple-xros1.0 -isysroot /sdk/xros" }, recipe.__send__(:openssl_environment, vision))
+    assert_equal "/bin/clang -target arm64-apple-xros1.0-simulator -isysroot /sdk/xrsimulator", recipe.__send__(:openssl_environment, simulator).fetch("CC")
+    assert_empty recipe.__send__(:openssl_options, vision) + recipe.__send__(:openssl_options, simulator)
+  end
+
+  def test_a_visionos_slices_frameworks_name_its_platform_and_its_floor
+    device, simulator = targets.last(2).map { |target| RubyBuilder::IOS.info("OutfittedRuby", version: "4.0.0", target:) }
+
+    assert_equal [["XROS"], "1.0"], device.values_at("CFBundleSupportedPlatforms", "MinimumOSVersion")
+    assert_equal ["XRSimulator"], simulator.fetch("CFBundleSupportedPlatforms")
+  end
+
+  def test_the_sdks_stub_vnode_header_is_written_before_ruby_is_compiled
+    recipe, recorder = ios
     recipe.define_singleton_method(:prepare_source) { |source| source }
     recipe.define_singleton_method(:build_host_miniruby) { "host" }
     recipe.define_singleton_method(:build_target, &:name)
 
     roots = recipe.__send__(:compile_rubies)
 
-    assert_equal({ targets.first => "arm64-ios", targets.last => "arm64-ios-simulator" }, roots)
+    assert_equal recorder.platform.targets.to_h { |target| [target, target.name] }, roots
     assert_equal RubyBuilder::IOS::VNODE, File.read(File.join(@dir, "build", "stub", "sys", "vnode.h"))
   end
 

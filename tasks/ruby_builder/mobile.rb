@@ -40,6 +40,12 @@ class RubyBuilder
         super
       end
 
+      # Where the slice is in the ruby, as the license map's prefixes give
+      # it.
+      def prefix
+        "#{PACKAGE}.xcframework/#{slice}/"
+      end
+
       # Whether the slice is for Apple's Simulator.
       def simulator?
         sdk.to_s.end_with?("simulator")
@@ -49,6 +55,24 @@ class RubyBuilder
     # A mobile ruby: its name, which its release assets carry, the
     # platforms whose computers build it, and its targets.
     class Platform < Data.define(:name, :hosts, :targets)
+      # The ruby with those of its targets whose slices the license map
+      # +map+ lists among the platform's prefixes. The audit fails a slice
+      # that the map doesn't list, so the one list also says what to build,
+      # and a caller whose map lists no slice for visionOS builds none.
+      # Raises when the list has a slice that no target is for, or one of a
+      # system's two alone: only the Simulator's is checked, so a device's
+      # alone would ship with no check. Android's ruby has no slices, and
+      # always all of its targets.
+      def held(map: YAML.safe_load_file(LicenseAudit::MAP))
+        listed = map.fetch("platforms").fetch(name)["prefixes"] or return self
+        systems = targets.select { |target| listed.include?(target.prefix) }.map(&:system)
+        held = targets.select { |target| systems.include?(target.system) }
+        return with(targets: held) if held.map(&:prefix).sort == listed.sort
+
+        raise "inputs/licenses.yml's prefixes for #{name} are #{listed.join(', ')}, where an #{name} ruby holds both slices of a system or neither, " \
+          "of these: #{targets.map(&:prefix).join(', ')}"
+      end
+
       def windows?
         false
       end
@@ -67,12 +91,18 @@ class RubyBuilder
     # iOS and iPadOS, whose oldest version is xord/cruby's floor.
     IPHONEOS = AppleSystem.new(name: "iOS", minimum: "15.0", deployment_target: "IPHONEOS_DEPLOYMENT_TARGET")
 
+    # visionOS, from its first version, whose Ruby is built as iOS's is, with
+    # iOS's patches.
+    XROS = AppleSystem.new(name: "visionOS", minimum: "1.0", deployment_target: "XROS_DEPLOYMENT_TARGET")
+
     # The oldest Android: API 34, Android 14, the oldest that Google still
     # gave security updates on 2026-12-16 (https://endoflife.date/android),
     # since Outfit doesn't support a platform after its end of life. The
     # check runs ruby/spec on an emulator of it (inputs/phones.yml).
     ANDROID_API = 34
 
+    # Every target a phone's ruby can hold: which slices the iOS ruby holds
+    # is the license map's to say (Platform#held).
     PLATFORMS = {
       "ios" => Platform.new(name: "ios", hosts: %w[arm64-darwin], targets: [
         Target.new(name: "arm64-ios", ruby_platform: "arm64-darwin", triple: "arm64-apple-ios#{IPHONEOS.minimum}", openssl: "ios64-xcrun",
@@ -80,6 +110,11 @@ class RubyBuilder
         Target.new(name: "arm64-ios-simulator", ruby_platform: "arm64-darwin", triple: "arm64-apple-ios#{IPHONEOS.minimum}-simulator",
           openssl: "iossimulator-arm64-xcrun", system: IPHONEOS, sdk: "iphonesimulator", slice: "ios-arm64-simulator",
           bundle_platform: "iPhoneSimulator"),
+        Target.new(name: "arm64-visionos", ruby_platform: "arm64-darwin", triple: "arm64-apple-xros#{XROS.minimum}", openssl: "ios64-xcrun",
+          system: XROS, sdk: "xros", slice: "xros-arm64", bundle_platform: "XROS"),
+        Target.new(name: "arm64-visionos-simulator", ruby_platform: "arm64-darwin", triple: "arm64-apple-xros#{XROS.minimum}-simulator",
+          openssl: "iossimulator-arm64-xcrun", system: XROS, sdk: "xrsimulator", slice: "xros-arm64-simulator",
+          bundle_platform: "XRSimulator"),
       ]),
       "android" => Platform.new(name: "android", hosts: %w[x86_64-linux arm64-darwin], targets: [
         Target.new(name: "aarch64-linux-android", ruby_platform: "aarch64-linux-android", triple: "aarch64-linux-android",
@@ -230,7 +265,7 @@ class RubyBuilder
 
     # The build machine's own compiler, whatever a cross build set.
     private def host_environment
-      %w[CC CXX CFLAGS CPPFLAGS LDFLAGS AR RANLIB IPHONEOS_DEPLOYMENT_TARGET].to_h { |name| [name, nil] }
+      %w[CC CXX CFLAGS CPPFLAGS LDFLAGS AR RANLIB IPHONEOS_DEPLOYMENT_TARGET XROS_DEPLOYMENT_TARGET].to_h { |name| [name, nil] }
     end
 
     # Builds Ruby, with the libraries it links, for +target+, and

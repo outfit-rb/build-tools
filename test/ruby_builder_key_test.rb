@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "support/ios_slices"
 require_relative "../tasks/ruby_builder"
 
 # Whether a ruby left in tmp/ruby is reused or built again: the key
@@ -224,6 +225,16 @@ class RubyBuilderKeyTest < Minitest::Test
     found = RubyBuilder::Key.toolchain([[RbConfig.ruby, "-e", "puts 'first'; puts 'second'"], [RbConfig.ruby, "-e", "exit 1"]])
 
     assert_equal({ "#{RbConfig.ruby} -e puts 'first'; puts 'second'" => "first", "#{RbConfig.ruby} -e exit 1" => "failed" }, found)
+  end
+
+  # Listing visionOS's slices is a change to the key, and to the key of the
+  # Ruby that a build keeps, while a ruby without them keeps the key it
+  # had.
+  def test_an_ios_ruby_probes_the_sdk_of_each_slice_it_holds
+    probes = -> (*slices) { RubyBuilder::Key.probes(IosSlices.ruby(*slices), cc: "cc").filter_map { |command| command[2] if command[1] == "--sdk" } }
+
+    assert_equal %w[iphoneos iphonesimulator], probes.call(*IosSlices::IOS)
+    assert_equal %w[iphoneos iphonesimulator xros xrsimulator], probes.call(*IosSlices::IOS, *IosSlices::VISIONOS)
   end
 
   def test_each_platform_probes_its_own_toolchain

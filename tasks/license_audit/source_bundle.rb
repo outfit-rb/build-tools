@@ -272,7 +272,7 @@ class LicenseAudit
 
     private def gmp_text(pin)
       require_relative "../ruby_builder"
-      RubyBuilder::Gmp.build_text(@platform, pin, origin: origin.url)
+      RubyBuilder::Gmp.build_text(@platform, pin, origin: origin.url, map: @map)
     end
 
     private def libxcrypt_text(pin)

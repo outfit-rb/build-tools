@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
 class RubyBuilder
-  # How iOS's Ruby, and the libraries it links, are cross-compiled with
-  # Xcode's compilers (IOS includes it), kept apart from how the
-  # XCFramework is packed so that the Ruby a build keeps (BuiltRuby)
-  # depends on this file and not on the packing.
+  # How the iOS ruby's Rubies, for iOS and for visionOS, and the libraries
+  # they link, are cross-compiled with Xcode's compilers (IOS includes it),
+  # kept apart from how the XCFramework is packed so that the Ruby a build
+  # keeps (BuiltRuby) depends on this file and not on the packing.
   module IOSCrossBuild
     # What iOS declares in its headers but forbids or lacks, for
     # configure (after xord/cruby's Rakefile, line 578): fork, which the
@@ -14,8 +14,9 @@ class RubyBuilder
     # the SDK marks __IOS_PROHIBITED (_stdlib.h); syscall, deprecated
     # there and turned off on macOS too (configure.ac, lines 1155 to
     # 1165); getentropy, which the SDK does not declare; and dup3 and
-    # pipe2, which are iOS 27's, past the iOS 15 floor. xord/cruby's list
-    # also names backtrace, which the SDK has had since iPhone OS 2.0
+    # pipe2, which are iOS 27's, past the iOS 15 floor. visionOS's SDK
+    # has the same declarations, and its Ruby is built as iOS's is.
+    # xord/cruby's list also names backtrace, which the SDK has had since iPhone OS 2.0
     # (execinfo.h, line 39), and with which a [BUG] report lists the C
     # frames, as on macOS, so it is not here.
     MISSING = %w[fork system syscall __syscall getentropy dup3 pipe2].freeze
@@ -123,15 +124,24 @@ class RubyBuilder
       { "CC" => compiler(target), "CXX" => compiler(target, "clang++"), target.system.deployment_target => target.system.minimum }
     end
 
-    # OpenSSL's own iOS targets; the Simulator's needs its own minimum
-    # flag, since with -mios-version-min its assembly is tagged for
+    # The flag that gives the oldest system to the compiler that OpenSSL's
+    # own iOS targets ask xcrun for, by the SDK; the Simulator's needs its
+    # own, since with -mios-version-min its assembly is tagged for
     # devices and the Simulator's link fails.
+    #
+    # OpenSSL has no target for visionOS, whose libraries are built with
+    # iOS's targets, with visionOS's compiler in place of the one they ask
+    # for: its triple names the oldest system, and either flag would have
+    # it compile for iOS.
+    OPENSSL_MINIMUM = { "iphoneos" => "-mios-version-min", "iphonesimulator" => "-mios-simulator-version-min" }.freeze
+
     private def openssl_environment(target)
-      { target.system.deployment_target => target.system.minimum }
+      environment = { target.system.deployment_target => target.system.minimum }
+      OPENSSL_MINIMUM.key?(target.sdk) ? environment : environment.merge("CC" => compiler(target))
     end
 
     private def openssl_options(target)
-      ["#{(target.sdk == 'iphonesimulator') ? '-mios-simulator-version-min' : '-mios-version-min'}=#{target.system.minimum}"]
+      OPENSSL_MINIMUM.slice(target.sdk).values.map { |flag| "#{flag}=#{target.system.minimum}" }
     end
 
     # Each extension is linked as a dynamic library, which iOS loads from

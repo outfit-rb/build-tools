@@ -154,7 +154,7 @@ class RubyBuilderMobileTest < Minitest::Test
       host.first.first(5)
     assert_equal ["make", "-j#{Etc.nprocessors}", "miniruby", "dump_ast"], make.first
     assert_equal [File.join(@dir, "build", "host")] * 2, [host.last, make.last]
-    assert_equal(%w[CC CXX CFLAGS CPPFLAGS LDFLAGS AR RANLIB IPHONEOS_DEPLOYMENT_TARGET].to_h { |name| [name, nil] }, host[1])
+    assert_equal(%w[CC CXX CFLAGS CPPFLAGS LDFLAGS AR RANLIB IPHONEOS_DEPLOYMENT_TARGET XROS_DEPLOYMENT_TARGET].to_h { |name| [name, nil] }, host[1])
   end
 
   # Each phone's series of patches changes Ruby's source as the patches

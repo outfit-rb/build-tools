@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "support/ios_slices"
 require_relative "../tasks/ruby_builder"
 
 # The parts of the mobile rubies that need no Xcode or NDK:
@@ -13,12 +14,40 @@ class MobileRubyTest < Minitest::Test
     RubyBuilder.platform(name)
   end
 
-  def test_ios_and_android_are_runtimes_of_two_targets_each
+  def test_ios_and_android_are_rubies_of_a_target_for_each_slice_or_abi
     assert_equal %w[ios android], RubyBuilder::Mobile::PLATFORMS.keys
-    assert_equal %w[arm64-ios arm64-ios-simulator], mobile("ios").targets.map(&:name)
+    assert_equal %w[arm64-ios arm64-ios-simulator arm64-visionos arm64-visionos-simulator], RubyBuilder::Mobile::PLATFORMS.fetch("ios").targets.map(&:name)
     assert_equal %w[aarch64-linux-android x86_64-linux-android], mobile("android").targets.map(&:name)
     assert_equal "ios", mobile("ios").to_s
     refute_predicate mobile("android"), :windows?
+  end
+
+  # A caller's license map lists the slices of its iOS ruby, so a caller
+  # whose map lists none for visionOS builds what it did before Outfit had
+  # one.
+  def test_an_ios_ruby_holds_the_slices_that_the_license_map_lists
+    assert_equal %w[arm64-ios arm64-ios-simulator], IosSlices.ruby(*IosSlices::IOS).targets.map(&:name)
+    assert_equal RubyBuilder::Mobile::PLATFORMS.fetch("ios"), IosSlices.ruby(*IosSlices::VISIONOS, *IosSlices::IOS)
+    assert_equal %w[arm64-visionos arm64-visionos-simulator], IosSlices.ruby(*IosSlices::VISIONOS).targets.map(&:name)
+  end
+
+  # Android's ruby has no slices for the map to choose from.
+  def test_an_android_ruby_holds_every_target
+    android = RubyBuilder::Mobile::PLATFORMS.fetch("android")
+
+    assert_same android, android.held(map: { "platforms" => { "android" => { "os" => "android" } } })
+  end
+
+  # A misspelled slice would otherwise build nothing, and say nothing, and
+  # a device's slice without the Simulator's would ship unchecked.
+  def test_a_map_that_lists_an_unknown_slice_or_half_of_a_systems_is_refused
+    [["xros-arm46", "xros-arm64-simulator"], ["xros-arm64"], ["watchos-arm64"]].each do |slices|
+      error = assert_raises(RuntimeError) { IosSlices.ruby(*IosSlices::IOS, *slices) }
+
+      assert_equal "inputs/licenses.yml's prefixes for ios are #{[*IosSlices::IOS, *slices].map { |slice| "OutfittedRuby.xcframework/#{slice}/" }.join(', ')}, " \
+        "where an ios ruby holds both slices of a system or neither, of these: OutfittedRuby.xcframework/ios-arm64/, " \
+        "OutfittedRuby.xcframework/ios-arm64-simulator/, OutfittedRuby.xcframework/xros-arm64/, OutfittedRuby.xcframework/xros-arm64-simulator/", error.message
+    end
   end
 
   # iOS's CRuby reports arm64-darwin, as macOS's does, so a target named
@@ -38,7 +67,7 @@ class MobileRubyTest < Minitest::Test
       x86_64-linux
       x86_64-linux-musl
     ]
-    %w[arm64-ios arm64-ios-simulator aarch64-linux-android x86_64-linux-android].each do |target|
+    RubyBuilder::Mobile::PLATFORMS.values.flat_map(&:targets).map(&:name).each do |target|
       desktop.each { |name| refute Gem::Platform.new(name) === Gem::Platform.new(target), "#{name} fits #{target}" }
     end
     assert_equal %w[arm64 darwin], mobile("ios").targets.map(&:ruby_platform).uniq.first.split("-")
@@ -46,10 +75,13 @@ class MobileRubyTest < Minitest::Test
   end
 
   def test_each_target_names_the_toolchain_it_builds_with
-    device, simulator = mobile("ios").targets
+    device, simulator, vision, vision_simulator = RubyBuilder::Mobile::PLATFORMS.fetch("ios").targets
     assert_equal ["iphoneos", "arm64-apple-ios15.0", "ios64-xcrun", "ios-arm64"], [device.sdk, device.triple, device.openssl, device.slice]
     assert_equal ["iphonesimulator", "arm64-apple-ios15.0-simulator", "iossimulator-arm64-xcrun", "ios-arm64-simulator"],
       [simulator.sdk, simulator.triple, simulator.openssl, simulator.slice]
+    assert_equal ["xros", "arm64-apple-xros1.0", "ios64-xcrun", "xros-arm64"], [vision.sdk, vision.triple, vision.openssl, vision.slice]
+    assert_equal ["xrsimulator", "arm64-apple-xros1.0-simulator", "iossimulator-arm64-xcrun", "xros-arm64-simulator"],
+      [vision_simulator.sdk, vision_simulator.triple, vision_simulator.openssl, vision_simulator.slice]
     arm, intel = mobile("android").targets
     assert_equal %w[arm64-v8a aarch64-linux-android android-arm64], [arm.abi, arm.triple, arm.openssl]
     assert_equal %w[x86_64 x86_64-linux-android android-x86_64], [intel.abi, intel.triple, intel.openssl]

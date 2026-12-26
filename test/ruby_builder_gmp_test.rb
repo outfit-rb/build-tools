@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "support/ios_slices"
 require_relative "../tasks/ruby_builder"
 
 # How each recipe builds GMP into an opt-in ruby whose license map lists
@@ -285,6 +286,16 @@ class RubyBuilderGmpTest < Minitest::Test
     assert_includes android, "  ./configure --prefix=PREFIX --host=x86_64-linux-android --enable-shared --disable-static --enable-fat CC=x86_64-linux-android34-clang " \
       "AR=llvm-ar NM=llvm-nm RANLIB=llvm-ranlib STRIP=llvm-strip LDFLAGS=-Wl,-z,max-page-size=16384\n  make\n  make install\n" \
       "  llvm-strip --strip-unneeded PREFIX/lib/libgmp.so\n"
+  end
+
+  # The text describes the copies the ruby holds, which are those of the
+  # slices its license map lists.
+  def test_the_build_text_of_an_ios_ruby_gives_visionos_gmp_where_the_map_lists_its_slices
+    text = -> (*slices) { RubyBuilder::Gmp.build_text("ios", PIN, origin: "https://example.com/run", map: IosSlices.map(*slices)) }
+
+    refute_includes text.call(*IosSlices::IOS), "xros"
+    assert_includes text.call(*IosSlices::IOS, *IosSlices::VISIONOS), "CC=\"xcrun --sdk xros clang -target arm64-apple-xros1.0\"\n"
+    assert_includes text.call(*IosSlices::IOS, *IosSlices::VISIONOS), "over the ruby's OutfittedRuby.xcframework/xros-arm64-simulator/lib/libgmp.dylib."
   end
 
   # A phone's GMP is cross-compiled with its target's tools, whose folder

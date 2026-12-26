@@ -77,7 +77,11 @@ platforms:
   x64-mingw-ucrt: {os: windows, arch: x64-mingw-ucrt, gem_arch: x64-mingw-ucrt, so: so}
   aarch64-mingw-ucrt: {os: windows, arch: aarch64-mingw-ucrt, gem_arch: aarch64-mingw-ucrt, so: so}
   # iOS's Ruby reports arm64-darwin on devices and in the Simulator, and
-  # each XCFramework slice carries its own;
+  # each XCFramework slice carries its own. The iOS ruby holds the slices
+  # that prefixes lists, since the build reads them here
+  # (RubyBuilder::Mobile::Platform#held): iOS's two, and visionOS's two,
+  # OutfittedRuby.xcframework/xros-arm64/ and
+  # OutfittedRuby.xcframework/xros-arm64-simulator/, where both are listed.
   # Android's one tree holds each ABI's arch folder, named for its
   # platform.
   ios:

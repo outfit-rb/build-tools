@@ -220,10 +220,12 @@ class RubyBuilder
   end
 
   # The ruby named +name+: a desktop platform's (Outfit::Platform), or
-  # a phone's (Mobile::PLATFORMS). Raises Outfit::UsageError for any
+  # a phone's (Mobile::PLATFORMS), with the targets the license map has it
+  # hold (Mobile::Platform#held). Raises Outfit::UsageError for any
   # other name.
   def self.platform(name)
-    Mobile::PLATFORMS.fetch(name) { Outfit::Platform.find(name) }
+    phone = Mobile::PLATFORMS[name]
+    phone ? phone.held : Outfit::Platform.find(name)
   end
 
   # Whether this is a phone's ruby (iOS or Android).
