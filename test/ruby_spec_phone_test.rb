@@ -85,7 +85,7 @@ class RubySpecPhoneTest < Minitest::Test
 
     private def methods_listed
       @launches << [:methods]
-      @printed = "warning: callcc is obsolete\n+ File.open\n- Process.fork\n"
+      @printed = "warning: callcc is obsolete\n+ File.open\n- Dir.home\n"
       0
     end
 
@@ -348,10 +348,10 @@ class RubySpecPhoneTest < Minitest::Test
       run = RubySpec::Phone.check("ios", device:, root:, work: File.join(root, "work"), downloads: DownloadCache.new(downloads), out:)
       RubySpec::Phone.check("ios", device: opt_in, root:, work: File.join(root, "work-optin"), downloads: DownloadCache.new(downloads), opt_in: true, out: StringIO.new)
 
-      assert_equal ["not implemented on ios, and not listed in tasks/ruby_spec/allowed.yml: Process.fork"], run.unlisted.fetch(:lacking)
+      assert_equal ["not implemented on ios, and not listed in tasks/ruby_spec/allowed.yml: Dir.home"], run.unlisted.fetch(:lacking)
       assert_equal RubySpec::UNLISTED_FAILS, run.strict
       assert_equal ["ios", RubySpec::DIRECTORIES, RubySpec::LISTED.fetch("ios")], [run.name, run.results.map(&:directory), run.listed]
-      assert_equal RubySpec::MethodList.new(implemented: %w[File.open], unimplemented: %w[Process.fork]), run.method_list
+      assert_equal RubySpec::MethodList.new(implemented: %w[File.open], unimplemented: %w[Dir.home]), run.method_list
       assert_equal File.read(RubySpec::LIST_METHODS), device.files.fetch("list_methods.rb")
       assert_equal File.join(root, "work-optin", "ruby", "ruby-ios_optin"), opt_in.opened.first
       ruby, specs, opened_version = device.opened

@@ -1206,4 +1206,233 @@ alibi "tasks/ruby_spec/allowed.yml" {
         """#
 }
 
-seal "sha256:218c265a32c4e1788240ed99e5d408ebdff8041caf3f2cee9542fdfed7f7c2cd"
+alibi "tasks/ruby_spec/allowed.yml" {
+    id "73e0088"
+    snippet #"""
+        macos-refuses-in-some-runs:
+          varies: true
+          exceptions:
+            - platforms: [macos]
+              examples:
+                "library: TCPSocket#initialize with Fiber scheduler raises Errno::ECONNREFUSED once #io_wait returns when no server is listening": Skips itself when the connection is refused before Ruby asks the scheduler to wait.
+        """#
+    tried #"""
+        Nothing in the check can put the refusal off. The example closes its server itself, and then connects to that port
+        of 127.0.0.1. One check of the macOS rubies reported the skip, and a later release's didn't (the second link).
+        """#
+    evidence #"""
+        https://github.com/ruby/ruby/blob/v4.1.0/spec/ruby/library/socket/tcpsocket/initialize_spec.rb
+        https://github.com/outfit-rb/builds/issues/29
+        """#
+    unfixable #"""
+        macOS decides whether its answer comes before `connect` returns. Ruby asks the scheduler to wait only for a
+        connection that has no answer yet.
+        """#
+    reason #"""
+        When nobody listens on a port of the computer, macOS refuses a connection to it, in some runs before Ruby has to
+        wait for it.
+        """#
+}
+
+alibi "tasks/ruby_spec/allowed.yml" {
+    id "aeade09"
+    snippet #"""
+        windows-console-methods:
+          exceptions:
+            - platforms: [linux, linux-musl, macos, ios, android]
+              methods:
+                "IO#check_winsize_changed": Reads the console's events for a change of the window's size.
+                "IO#console_input_events": Reads the console's events.
+                "IO#pressed?": Asks the console whether a key is down.
+        """#
+    tried #"""
+        Nothing was tried in place of the Windows calls. The check of every other platform's rubies reports the three
+        methods as not implemented.
+        """#
+    evidence #"""
+        https://github.com/ruby/ruby/blob/v4.1.0/ext/io/console/console.c
+        """#
+    unfixable #"""
+        The methods read events and keys of the Windows console, which no other system has. Code for them would be a feature
+        of Outfit's that Ruby lacks.
+        """#
+    reason #"""
+        Ruby's io/console has the method for the Windows console alone. On every other system it defines the method and
+        doesn't implement it.
+        """#
+}
+
+alibi "tasks/ruby_spec/allowed.yml" {
+    id "ee5249e"
+    snippet #"""
+        glibc-lchmod:
+          exceptions:
+            - platforms: [linux]
+              methods:
+                "File.lchmod": Calls `lchmod`.
+        """#
+    tried #"""
+        The ARM64 default ruby was built with the working `lchmod` of its glibc, 2.39. A program that called `File.lchmod`
+        then ran in the default ruby and failed in the opt-in one, whose glibc is 2.28.
+        """#
+    evidence #"""
+        https://github.com/bminor/glibc/blob/glibc-2.28/io/lchmod.c
+        https://sourceware.org/bugzilla/show_bug.cgi?id=14578
+        """#
+    unfixable #"""
+        A ruby built against glibc 2.28 gets that glibc's `lchmod`, and both of a platform's rubies have to run every
+        program the same (`docs/contributors/licensing.md`, "Two rubies").
+        """#
+    reason #"""
+        The glibc that the rubies are built to run on, 2.28, has only an `lchmod` that always fails with `ENOSYS`. Later
+        ones have an `lchmod` that works, and ARM64's default ruby, whose glibc is 2.39, is built without it, so that every
+        glibc ruby does the same.
+        """#
+}
+
+alibi "tasks/ruby_spec/allowed.yml" {
+    id "69def10"
+    snippet #"""
+        apple-syscall:
+          exceptions:
+            - platforms: [macos, ios]
+              methods:
+                "Kernel.syscall": Calls `syscall`.
+        """#
+    tried #"""
+        Nothing was tried to turn the method back on.
+        """#
+    evidence #"""
+        https://github.com/ruby/ruby/blob/v4.1.0/configure.ac
+        """#
+    unfixable #"""
+        Apple tells programs not to call `syscall`, and Ruby's maintainers follow that in `configure.ac`. Outfit builds
+        what Ruby's configure chooses for the system.
+        """#
+    reason #"""
+        Apple deprecates `syscall`, and Ruby's configure leaves out a deprecated one.
+        """#
+}
+
+alibi "tasks/ruby_spec/allowed.yml" {
+    id "9fc59cc"
+    snippet #"""
+        ios-fork:
+          exceptions:
+            - platforms: [ios]
+              methods:
+                "Kernel.fork": Calls `fork`.
+                "Process.fork": Calls `fork`.
+                "Process._fork": Calls `fork`.
+                "Process.daemon": Calls `fork` to go on in the background.
+        """#
+    tried #"""
+        The iOS ruby was once built with `fork`. The examples of `fork` then passed in the Simulator, where it works, and on
+        an iPhone it gave `EPERM` (the link).
+        """#
+    evidence #"""
+        https://github.com/outfit-rb/build-tools/issues/82#issuecomment-7684651856
+        """#
+    unfixable #"""
+        iOS refuses `fork` to every app. A ruby that implements these methods would answer `respond_to?` with true for what
+        can only fail.
+        """#
+    reason #"""
+        An app on an iPhone can't call `fork`, which iOS answers with `EPERM`, so the iOS ruby is built without it.
+        """#
+}
+
+alibi "tasks/ruby_spec/allowed.yml" {
+    id "cf21bda"
+    snippet #"""
+        no-such-function-in-the-system:
+          exceptions:
+            - platforms: [linux, linux-musl, android, windows]
+              methods:
+                "Process::Sys.setrgid": Calls `setrgid`.
+                "Process::Sys.setruid": Calls `setruid`.
+            - platforms: [linux, android, windows]
+              methods:
+                "Process::Sys.issetugid": Calls `issetugid`.
+            - platforms: [macos, ios, windows]
+              methods:
+                "Process::Sys.setresgid": Calls `setresgid`.
+                "Process::Sys.setresuid": Calls `setresuid`.
+            - platforms: [android, windows]
+              methods:
+                "Etc.confstr": Calls `confstr`.
+                "File.lchmod": Calls `lchmod`.
+                "String#crypt": Calls `crypt_r` or `crypt`.
+            - platforms: [windows]
+              methods:
+                "BasicSocket#getpeereid": Calls `getpeereid`, or reads the socket option `SO_PEERCRED`.
+                "Dir#fileno": Calls `dirfd`.
+                "Dir.chroot": Calls `chroot`.
+                "Dir.fchdir": Calls `fchdir`.
+                "Dir.for_fd": Calls `fdopendir`.
+                "Etc.sysconf": Calls `sysconf`.
+                "File.lutime": Calls `lutimes` or `utimensat`.
+                "File.mkfifo": Calls `mkfifo`.
+                "IO#ioctl": Calls `ioctl`.
+                "IO#nonblock?": Calls `fcntl` with `F_GETFL`.
+                "IO#pathconf": Calls `fpathconf`.
+                "Kernel.fork": Calls `fork`.
+                "Kernel.syscall": Calls `syscall`.
+                "Process._fork": Calls `fork`.
+                "Process.daemon": Calls `daemon`, or `fork` and `setsid`.
+                "Process.egid=": Calls `setresgid`, `setregid`, `setegid`, or `setgid`.
+                "Process.euid=": Calls `setresuid`, `setreuid`, `seteuid`, or `setuid`.
+                "Process.fork": Calls `fork`.
+                "Process.getpgid": Calls `getpgid`.
+                "Process.getpgrp": Calls `getpgrp` or `getpgid`.
+                "Process.getpriority": Calls `getpriority`.
+                "Process.getrlimit": Calls `getrlimit`.
+                "Process.getsid": Calls `getsid`.
+                "Process.gid=": Calls `setresgid`, `setregid`, `setrgid`, or `setgid`.
+                "Process.groups": Calls `getgroups`.
+                "Process.groups=": Calls `setgroups`.
+                "Process.initgroups": Calls `initgroups`.
+                "Process.maxgroups": Reads `_SC_NGROUPS_MAX` or `NGROUPS_MAX`.
+                "Process.maxgroups=": Sets the limit for `setgroups`.
+                "Process.setpgid": Calls `setpgid`.
+                "Process.setpgrp": Calls `setpgid` or `setpgrp`.
+                "Process.setpriority": Calls `setpriority`.
+                "Process.setrlimit": Calls `setrlimit`.
+                "Process.setsid": Calls `setsid`, or `setpgrp` and the `TIOCNOTTY` of `ioctl`.
+                "Process.uid=": Calls `setresuid`, `setreuid`, `setruid`, or `setuid`.
+                "Process::GID.from_name": Calls `getgrnam`.
+                "Process::Sys.setegid": Calls `setegid`.
+                "Process::Sys.seteuid": Calls `seteuid`.
+                "Process::Sys.setgid": Calls `setgid`.
+                "Process::Sys.setregid": Calls `setregid`.
+                "Process::Sys.setreuid": Calls `setreuid`.
+                "Process::Sys.setuid": Calls `setuid`.
+                "Process::UID.from_name": Calls `getpwnam`.
+                "UNIXSocket#recv_io": Receives a file descriptor with `recvmsg`.
+                "UNIXSocket#send_io": Sends a file descriptor with `sendmsg`.
+        """#
+    tried #"""
+        Nothing was tried in place of the missing functions. The group has what the check of each platform's
+        rubies reported as not implemented, and no more.
+        """#
+    evidence #"""
+        https://github.com/ruby/ruby/blob/v4.1.0/process.c
+        https://github.com/ruby/ruby/blob/v4.1.0/file.c
+        https://github.com/ruby/ruby/blob/v4.1.0/dir.c
+        https://github.com/ruby/ruby/blob/v4.1.0/io.c
+        https://github.com/ruby/ruby/blob/v4.1.0/string.c
+        https://github.com/ruby/ruby/blob/v4.1.0/ext/etc/etc.c
+        https://github.com/ruby/ruby/blob/v4.1.0/ext/io/nonblock/nonblock.c
+        https://github.com/ruby/ruby/blob/v4.1.0/ext/socket/basicsocket.c
+        https://github.com/ruby/ruby/blob/v4.1.0/ext/socket/unixsocket.c
+        """#
+    unfixable #"""
+        Ruby compiles each method only where its configure finds the function. A function of Outfit's in its place would
+        make the method do something that Ruby doesn't do on that system.
+        """#
+    reason #"""
+        Ruby implements the method with a function or a constant of the system's C library, and this system's has none.
+        """#
+}
+
+seal "sha256:b1e229e88ce21a7133dfea7413379aad4a419c3b7188a2271fcfb19140a7e952"

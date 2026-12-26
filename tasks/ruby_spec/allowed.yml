@@ -820,3 +820,105 @@ android-refuses-at-once:
     - platforms: [android]
       examples:
         "library: TCPSocket#initialize with Fiber scheduler raises Errno::ECONNREFUSED once #io_wait returns when no server is listening": Skips itself when the connection is refused before Ruby asks the scheduler to wait.
+
+macos-refuses-in-some-runs:
+  varies: true
+  exceptions:
+    - platforms: [macos]
+      examples:
+        "library: TCPSocket#initialize with Fiber scheduler raises Errno::ECONNREFUSED once #io_wait returns when no server is listening": Skips itself when the connection is refused before Ruby asks the scheduler to wait.
+
+windows-console-methods:
+  exceptions:
+    - platforms: [linux, linux-musl, macos, ios, android]
+      methods:
+        "IO#check_winsize_changed": Reads the console's events for a change of the window's size.
+        "IO#console_input_events": Reads the console's events.
+        "IO#pressed?": Asks the console whether a key is down.
+
+glibc-lchmod:
+  exceptions:
+    - platforms: [linux]
+      methods:
+        "File.lchmod": Calls `lchmod`.
+
+apple-syscall:
+  exceptions:
+    - platforms: [macos, ios]
+      methods:
+        "Kernel.syscall": Calls `syscall`.
+
+ios-fork:
+  exceptions:
+    - platforms: [ios]
+      methods:
+        "Kernel.fork": Calls `fork`.
+        "Process.fork": Calls `fork`.
+        "Process._fork": Calls `fork`.
+        "Process.daemon": Calls `fork` to go on in the background.
+
+no-such-function-in-the-system:
+  exceptions:
+    - platforms: [linux, linux-musl, android, windows]
+      methods:
+        "Process::Sys.setrgid": Calls `setrgid`.
+        "Process::Sys.setruid": Calls `setruid`.
+    - platforms: [linux, android, windows]
+      methods:
+        "Process::Sys.issetugid": Calls `issetugid`.
+    - platforms: [macos, ios, windows]
+      methods:
+        "Process::Sys.setresgid": Calls `setresgid`.
+        "Process::Sys.setresuid": Calls `setresuid`.
+    - platforms: [android, windows]
+      methods:
+        "Etc.confstr": Calls `confstr`.
+        "File.lchmod": Calls `lchmod`.
+        "String#crypt": Calls `crypt_r` or `crypt`.
+    - platforms: [windows]
+      methods:
+        "BasicSocket#getpeereid": Calls `getpeereid`, or reads the socket option `SO_PEERCRED`.
+        "Dir#fileno": Calls `dirfd`.
+        "Dir.chroot": Calls `chroot`.
+        "Dir.fchdir": Calls `fchdir`.
+        "Dir.for_fd": Calls `fdopendir`.
+        "Etc.sysconf": Calls `sysconf`.
+        "File.lutime": Calls `lutimes` or `utimensat`.
+        "File.mkfifo": Calls `mkfifo`.
+        "IO#ioctl": Calls `ioctl`.
+        "IO#nonblock?": Calls `fcntl` with `F_GETFL`.
+        "IO#pathconf": Calls `fpathconf`.
+        "Kernel.fork": Calls `fork`.
+        "Kernel.syscall": Calls `syscall`.
+        "Process._fork": Calls `fork`.
+        "Process.daemon": Calls `daemon`, or `fork` and `setsid`.
+        "Process.egid=": Calls `setresgid`, `setregid`, `setegid`, or `setgid`.
+        "Process.euid=": Calls `setresuid`, `setreuid`, `seteuid`, or `setuid`.
+        "Process.fork": Calls `fork`.
+        "Process.getpgid": Calls `getpgid`.
+        "Process.getpgrp": Calls `getpgrp` or `getpgid`.
+        "Process.getpriority": Calls `getpriority`.
+        "Process.getrlimit": Calls `getrlimit`.
+        "Process.getsid": Calls `getsid`.
+        "Process.gid=": Calls `setresgid`, `setregid`, `setrgid`, or `setgid`.
+        "Process.groups": Calls `getgroups`.
+        "Process.groups=": Calls `setgroups`.
+        "Process.initgroups": Calls `initgroups`.
+        "Process.maxgroups": Reads `_SC_NGROUPS_MAX` or `NGROUPS_MAX`.
+        "Process.maxgroups=": Sets the limit for `setgroups`.
+        "Process.setpgid": Calls `setpgid`.
+        "Process.setpgrp": Calls `setpgid` or `setpgrp`.
+        "Process.setpriority": Calls `setpriority`.
+        "Process.setrlimit": Calls `setrlimit`.
+        "Process.setsid": Calls `setsid`, or `setpgrp` and the `TIOCNOTTY` of `ioctl`.
+        "Process.uid=": Calls `setresuid`, `setreuid`, `setruid`, or `setuid`.
+        "Process::GID.from_name": Calls `getgrnam`.
+        "Process::Sys.setegid": Calls `setegid`.
+        "Process::Sys.seteuid": Calls `seteuid`.
+        "Process::Sys.setgid": Calls `setgid`.
+        "Process::Sys.setregid": Calls `setregid`.
+        "Process::Sys.setreuid": Calls `setreuid`.
+        "Process::Sys.setuid": Calls `setuid`.
+        "Process::UID.from_name": Calls `getpwnam`.
+        "UNIXSocket#recv_io": Receives a file descriptor with `recvmsg`.
+        "UNIXSocket#send_io": Sends a file descriptor with `sendmsg`.
