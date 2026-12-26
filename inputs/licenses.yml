@@ -89,11 +89,7 @@ platforms:
     arch: arm64-darwin
     gem_arch: arm64-darwin
     so: bundle
-    prefixes:
-      - OutfittedRuby.xcframework/ios-arm64/
-      - OutfittedRuby.xcframework/ios-arm64-simulator/
-      - OutfittedRuby.xcframework/xros-arm64/
-      - OutfittedRuby.xcframework/xros-arm64-simulator/
+    prefixes: [OutfittedRuby.xcframework/ios-arm64/, OutfittedRuby.xcframework/ios-arm64-simulator/]
   android: {os: android, arch: "{aarch64,x86_64}-linux-android", gem_arch: "{aarch64,x86_64}-linux-android", so: so}
 
 # Code of copyleft libraries that must never be compiled into another
