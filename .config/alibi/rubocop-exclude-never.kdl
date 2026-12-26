@@ -1,7 +1,14 @@
-// RuboCop's checks hold on every file this repository tracks, with no
-// exception: fix the code instead of excluding it. This bans Exclude in
-// .rubocop.yml, in .rubocop_todo.yml, and in any other file whose name starts
-// with .rubocop and ends with .yml, so that every excluded path is on the
-// record with the reason it is not this repository's code to check.
+// Alibi wrote this file. Change it only with alibi init, add, amend, or remove: an edit by hand breaks its seal.
+format 1
+
+about #"""
+    RuboCop's checks hold on every file this repository tracks, with no
+    exception: fix the code instead of excluding it. This bans Exclude in
+    .rubocop.yml, in .rubocop_todo.yml, and in any other file whose name starts
+    with .rubocop and ends with .yml, so that every excluded path is on the
+    record with the reason it is not this repository's code to check.
+    """#
 files "**/.rubocop*.yml"
 pattern #"^[ \t]*Exclude[ \t]*:"#
+
+seal "sha256:8a6fe5e08ea486e6918b2210d33c0253783b2e63de64e0070ab838c2618a229c"

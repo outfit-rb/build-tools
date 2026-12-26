@@ -1,8 +1,15 @@
-// RuboCop's checks hold everywhere in this repository, with no exception: fix
-// the code instead of switching a cop off. This bans the comments that switch a
-// cop off (disable, todo, push, next, and the -next forms of disable and todo),
-// with any spaces around the colon, as RuboCop allows. A comment that only
-// switches a cop back on (enable, pop) is left alone, and so is a string that
-// opens with the marker, such as "# rubocop:disable".
+// Alibi wrote this file. Change it only with alibi init, add, amend, or remove: an edit by hand breaks its seal.
+format 1
+
+about #"""
+    RuboCop's checks hold everywhere in this repository, with no exception: fix
+    the code instead of switching a cop off. This bans the comments that switch a
+    cop off (disable, todo, push, next, and the -next forms of disable and todo),
+    with any spaces around the colon, as RuboCop allows. A comment that only
+    switches a cop back on (enable, pop) is left alone, and so is a string that
+    opens with the marker, such as "# rubocop:disable".
+    """#
 files "{**/*.{rb,rbs,rake,gemspec,ru},**/{Gemfile,Rakefile,Steepfile},exe/*}"
 pattern #"(?<!["'])#\s*rubocop\s*:\s*(?:disable|todo|push|next)\b"#
+
+seal "sha256:ce97bafc0c92f06269c9e9961331843df3bcc903fde8e284617b8283d03285d3"

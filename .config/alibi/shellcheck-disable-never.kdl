@@ -1,7 +1,14 @@
-// shellcheck's checks hold in every script this repository tracks, with no
-// exception: quote the expansion, or write the code another way, instead of
-// telling shellcheck to look away. This bans its disable directive, in the
-// scripts under bin/ and .github/scripts/ and in the workflows, whose run steps
-// actionlint passes to shellcheck.
+// Alibi wrote this file. Change it only with alibi init, add, amend, or remove: an edit by hand breaks its seal.
+format 1
+
+about #"""
+    shellcheck's checks hold in every script this repository tracks, with no
+    exception: quote the expansion, or write the code another way, instead of
+    telling shellcheck to look away. This bans its disable directive, in the
+    scripts under bin/ and .github/scripts/ and in the workflows, whose run steps
+    actionlint passes to shellcheck.
+    """#
 files "{bin/*,.github/scripts/*,.github/workflows/*.yml}"
 pattern #"#\s*shellcheck\s+disable\s*="#
+
+seal "sha256:682119856dcaf5b808306a09e2f025e3c844f1dea5b68403ee6fcc4e5a78b2e7"

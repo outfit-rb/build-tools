@@ -93,9 +93,10 @@ platforms.windows-arm64 = { url = "https://github.com/astral-sh/python-build-sta
 # a day old, and a gate that moves under a push is no gate. Alibi has no
 # build for an Intel Mac, so os leaves one out, where the entry would fail
 # every setup there; rake lint:alibi then fails, as it does for any tool
-# missing from PATH.
+# missing from PATH. It has none for Windows on ARM64 since 0.4.0 either,
+# where Windows runs the x64 build.
 [tools."github:setdef/Alibi"]
-version = "0.2.0"
+version = "0.5.3"
 os = ["linux", "macos/arm64", "windows"]
 strip_components = 1
 bin_path = "."
@@ -105,7 +106,7 @@ macos-arm64 = { asset_pattern = "alibi-arm64-darwin.tar.gz" }
 linux-x64 = { asset_pattern = "alibi-x86_64-linux.tar.gz" }
 linux-arm64 = { asset_pattern = "alibi-aarch64-linux.tar.gz" }
 windows-x64 = { asset_pattern = "alibi-x64-mingw-ucrt.zip" }
-windows-arm64 = { asset_pattern = "alibi-aarch64-mingw-ucrt.zip" }
+windows-arm64 = { asset_pattern = "alibi-x64-mingw-ucrt.zip" }
 
 # patchelf removes the RUNPATH of the build's deps folder from openssl.so,
 # zlib.so, and fiddle.so when rake ruby builds a Linux ruby

@@ -1,7 +1,14 @@
-// RuboCop's checks hold everywhere in this repository, with no exception: fix
-// the code instead of turning a cop off. This bans Enabled: false in
-// .rubocop.yml, in .rubocop_todo.yml, and in any other file whose name starts
-// with .rubocop and ends with .yml. A comment, and a setting with another name,
-// such as EnabledByDefault, are left alone.
+// Alibi wrote this file. Change it only with alibi init, add, amend, or remove: an edit by hand breaks its seal.
+format 1
+
+about #"""
+    RuboCop's checks hold everywhere in this repository, with no exception: fix
+    the code instead of turning a cop off. This bans Enabled: false in
+    .rubocop.yml, in .rubocop_todo.yml, and in any other file whose name starts
+    with .rubocop and ends with .yml. A comment, and a setting with another name,
+    such as EnabledByDefault, are left alone.
+    """#
 files "**/.rubocop*.yml"
 pattern #"^[ \t]*Enabled[ \t]*:[ \t]*false\b"#
+
+seal "sha256:773cafba2e159c2ec858b10ab675c6809c7c42690d2f9f201c3c3e1d4a514db0"

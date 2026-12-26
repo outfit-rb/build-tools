@@ -1,6 +1,13 @@
-// Tests cover every line and branch of this repository, with no exception: test
-// the code, or delete it, instead of leaving it out of what SimpleCov counts.
-// This bans, in .simplecov, the settings that drop a file, or a kind of branch,
-// from the count: skip, add_filter, and ignore.
+// Alibi wrote this file. Change it only with alibi init, add, amend, or remove: an edit by hand breaks its seal.
+format 1
+
+about #"""
+    Tests cover every line and branch of this repository, with no exception: test
+    the code, or delete it, instead of leaving it out of what SimpleCov counts.
+    This bans, in .simplecov, the settings that drop a file, or a kind of branch,
+    from the count: skip, add_filter, and ignore.
+    """#
 files "**/.simplecov"
 pattern #"\b(?:skip|add_filter|ignore)\b"#
+
+seal "sha256:3c5a8d32de4123048790875db8b559cdfbad290a564e54dcb97680ca24b6eaa1"
