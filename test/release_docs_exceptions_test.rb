@@ -336,6 +336,29 @@ class ReleaseDocsExceptionsTest < Minitest::Test
       "[outfit-rb/build-tools#82](https://github.com/outfit-rb/build-tools/issues/82), [example.test](https://example.test)\n"
   end
 
+  # A build-tools can list what visionOS's rubies may fail before the
+  # repository asks for them, and then nobody has such a ruby to look up.
+  def test_visionos_is_on_the_page_of_a_release_that_holds_its_ruby_alone
+    file = <<~YAML
+      - because: ruby/spec skips it.
+        evidence: [https://example.test/spec]
+        exceptions:
+          - platforms: [linux, linux-musl, macos, windows, ios, android, visionos]
+            examples:
+              "core: IO#read reads": Reads.
+          - platforms: [visionos]
+            examples:
+              "core: IO#write writes": Writes.
+    YAML
+
+    without, with = [%w[macos], %w[macos visionos]].map { |words| page_of(file, words:) }
+
+    refute_match(/visionos/i, without)
+    [without, with].each { |text| assert_includes text, "| [Every platform](#every-platform) | 1 |\n" }
+    assert_includes with, "| [visionOS](#visionos) | 1 |\n"
+    assert_includes with, "## visionOS\n\nruby/spec skips it.\n"
+  end
+
   def test_a_long_list_is_folded
     [[10, false], [11, true]].each do |size, folded|
       examples = Array.new(size) { |index| "        \"core: IO#read reads #{index}\": Reads.\n" }.join
@@ -464,10 +487,11 @@ class ReleaseDocsExceptionsTest < Minitest::Test
   end
 
   # The page that a release gets whose build-tools has +text+ in the +form+
-  # that .tools takes: its file of exceptions, or its alibis.
-  private def page_of(text, form: :file)
+  # that .tools takes: its file of exceptions, or its alibis. The release
+  # holds the rubies +words+.
+  private def page_of(text, form: :file, words: %w[macos])
     path = File.join(@folder, "docs", "reference", "exceptions.md")
-    docs(tools(form => text)).update([], page: path)
+    docs(tools(form => text), releases: releases_repository(words:)).update([], page: path)
     File.read(path)
   end
 
@@ -477,8 +501,8 @@ class ReleaseDocsExceptionsTest < Minitest::Test
   end
 
   # outfit-rb/builds, with one release, whose workflow calls rubies.yml.
-  private def releases_repository(workflow: "    uses: outfit-rb/build-tools/.github/workflows/rubies.yml@#{COMMIT} # v0.30.0\n", encoding: "base64")
-    assets = [{ "name" => "ruby-5.0.0.macos.tar.gz", "browser_download_url" => "https://example.test/ruby" }]
+  private def releases_repository(workflow: "    uses: outfit-rb/build-tools/.github/workflows/rubies.yml@#{COMMIT} # v0.30.0\n", encoding: "base64", words: %w[macos])
+    assets = words.map { |word| { "name" => "ruby-5.0.0.#{word}.tar.gz", "browser_download_url" => "https://example.test/ruby" } }
     release = { "tag_name" => "v0.4.0", "draft" => false, "prerelease" => false, "assets" => assets }
     Repository.new(["releases", nil] => [release], ["contents/.github/workflows/ci.yml", "v0.4.0"] => content(workflow, encoding:))
   end

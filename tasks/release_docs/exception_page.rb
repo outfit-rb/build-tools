@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "../release_name"
+
 class ReleaseDocs
   # The page of a release's exceptions (Exceptions), for a person who looks
   # up a platform: what being listed means, how much each platform has,
@@ -17,6 +19,7 @@ class ReleaseDocs
       "linux-musl" => "musl Linux",
       "windows" => "Windows",
       "ios" => "iOS",
+      "visionos" => "visionOS",
       "android" => "Android",
     }.freeze
 
@@ -25,9 +28,14 @@ class ReleaseDocs
 
     # +list+ is an ExceptionList, and +release+ the Release of
     # +repository+, by its name, whose rubies it is of.
+    #
+    # A platform whose rubies a release holds only when its repository asks
+    # for them is on the page of a release that holds them, and on no other.
     def initialize(list, repository:, release:)
+      absent = ReleaseName::ASKED_FOR.reject { |platform| release.holds?([[ReleaseName.platform(platform), ".tar.gz"]]) }
+      @names = HEADINGS.keys - absent
       @shared = list.select { |platforms| shared?(platforms) }
-      @lists = (HEADINGS.keys | list.platforms).to_h do |name|
+      @lists = ((@names | list.platforms) - absent).to_h do |name|
         [HEADINGS.fetch(name, name), list.select { |platforms| platforms.include?(name) && !shared?(platforms) }]
       end
       @kinds = ExceptionList::KINDS.keys.select { |kind| kind == "examples" || list.count(kind).positive? }
@@ -64,8 +72,8 @@ class ReleaseDocs
       MARKDOWN
     end
 
-    # Whether +platforms+ are all those that Outfit has rubies for.
-    private def shared?(platforms) = (HEADINGS.keys - platforms).empty?
+    # Whether +platforms+ are all those that the release has rubies for.
+    private def shared?(platforms) = (@names - platforms).empty?
 
     # How many exceptions of each kind each list has.
     private def counts

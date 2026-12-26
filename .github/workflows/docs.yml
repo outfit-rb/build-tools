@@ -16,7 +16,7 @@
 # and updates the rest of the docs. Where a page of the
 # docs' own text is to have a platform's examples of ruby/spec alone, put
 # these two comments in it, each on a line of its own, where NAME is
-# android, ios, linux, linux-musl, macos, or windows, and each run
+# android, ios, linux, linux-musl, macos, visionos, or windows, and each run
 # replaces what is between them:
 #
 #   <!-- ruby-spec-examples: NAME -->
