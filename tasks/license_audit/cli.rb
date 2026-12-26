@@ -75,10 +75,11 @@ class LicenseAudit
     private def audit
       tree = @options.fetch(:tree) { raise OptionParser::MissingArgument, "--tree" }
       origin = LicenseAudit.origin
-      source = source(YAML.safe_load_file(@pins).fetch("ruby"))
+      pins = YAML.safe_load_file(@pins)
+      source = source(pins.fetch("ruby"))
       legal = RubySource.legal(source)
       audit = LicenseAudit.new(platform: @options.fetch(:platform), tree:, sources: @pins, outfit: origin.commit, opt_in: opt_in?, readers: @readers, legal:,
-        source:)
+        source:, code: Code.new(map: YAML.safe_load_file(MAP), sources: pins, fetch: method(:source)))
       report = audit.call
       notices = Notices.new(report, origin:, map: audit.map, version: audit.ruby_version, legal:)
       outputs = { "sbom.spdx.json" => "#{JSON.pretty_generate(Spdx.new(report, origin:, texts: Texts.new(audit.map, legal:)).to_h)}\n", "NOTICES.txt" => notices.text }
@@ -88,7 +89,7 @@ class LicenseAudit
       verdict(LicenseAudit.problems(report, notices))
     end
 
-    # The tarball of the source of Ruby that +pin+ pins.
+    # The archive of source that +pin+ pins.
     private def source(pin)
       DownloadCache.new(@downloads).fetch(pin.fetch("url"), pin.fetch("sha256"), mirrors: pin.fetch("mirrors", []))
     end

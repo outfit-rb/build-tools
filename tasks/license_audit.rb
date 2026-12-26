@@ -101,9 +101,11 @@ class LicenseAudit
   # dropped. +patches+ is the folder of Outfit's
   # patches, whose series for +platform+ the ruby's build applied, and
   # +root+ the folder of the code that builds it (BUILD_CODE)
-  # (#snippets).
+  # (#snippets). With +code+, a LicenseAudit::Code, the audit reads the
+  # source files the ruby's components are compiled from, and holds each
+  # component's entry to what they say (#check_code).
   def initialize(platform:, tree:, map: MAP, sources: SOURCES, outfit: nil, readers: LicenseAudit.readers, opt_in: false, legal: nil,
-    source: nil, patches: PATCHES, root: ROOT
+    source: nil, patches: PATCHES, root: ROOT, code: nil
   )
     @platform = platform
     @patches = patches
@@ -112,6 +114,7 @@ class LicenseAudit
     @source = source && RubySource::Tarball.new(source)
     @opt_in = opt_in
     @readers = readers
+    @code = code
     @tree = File.expand_path(tree)
     @map = YAML.safe_load_file(map)
     @sources = YAML.safe_load_file(sources)
@@ -164,8 +167,9 @@ class LicenseAudit
     texts.check_files(files, owners, binaries, wholes)
     texts.check_gem_archives(files, owners)
     report = Report.new(platform:, opt_in:, tree:, components: ordered, owners:, binaries:, links:, embeds:, violations: @violations,
-      archived: @archived, wholes:, within:, snippets:, unmapped:)
+      archived: @archived, wholes:, within:, snippets:, unmapped:, credits: {})
     check_snippets(report)
+    report = report.with(credits: check_code(report))
     policy = Policy.new(@sources, method(:violate), source: @source, patched:)
     report.present.each { |component| policy.check(component, report) }
     report
@@ -643,6 +647,24 @@ class LicenseAudit
     end
   end
 
+  # What the source files of each component the ruby holds say of copyright
+  # and terms (LicenseAudit::Credits), by the component's id, for the ruby's
+  # notices. What the map doesn't account for fails the ruby, since its
+  # notices would lack the words, or its SBOM the license.
+  private def check_code(report)
+    code = @code or return {}
+    credits = report.present.to_h { |component| [component.id, code.credits(component, platform:, absent: absent_parts(component))] }.compact
+    credits.each_value { |found| found.problems.each { |problem| violate(problem.rule, problem.path, problem.message) } }
+  end
+
+  # The parts of +component+ that the map lists for other rubies, or for
+  # none, but no part it lists for this one: their files are in no file of
+  # this ruby.
+  private def absent_parts(component)
+    entry = LicenseAudit.entries(@map, platform, opt_in:).find { |each| each.fetch("id") == component.id } || {}
+    entry.fetch("legal", []).map { |part| Part.from_map(part) }.reject { |part| part.why.nil? && component.legal.any? { |held| held.paths == part.paths } }
+  end
+
   # Ruby's LEGAL lists each path of others' code in its own line, in
   # brackets. Each must be one that a legal part of the map names, on any
   # platform or as code no ruby holds, or one whose terms are those the
@@ -667,7 +689,7 @@ class LicenseAudit
       mapped.recognize(path) or
         violate("legal", "LEGAL", "Ruby's LEGAL lists #{path}, which no entry's legal in inputs/licenses.yml names, under terms no path it names comes with")
     end
-    dropped = (mapped.named - legal.paths).filter_map do |path|
+    dropped = (mapped.named - mapped.unlisted - legal.paths).filter_map do |path|
       next LegalMap::Dropped.new(path:) if @source&.listed(path)&.empty?
 
       violate("legal", "LEGAL", "an entry's legal in inputs/licenses.yml names #{path}, which Ruby's LEGAL doesn't list#{", and Ruby's source holds" if @source}")
@@ -690,12 +712,18 @@ class LicenseAudit
       left_out: File.file?(left_out = File.join(tree, LEFT_OUT)) ? File.read(left_out) : nil)
     @copies = placement&.copies || {}
     recognized.each do |found|
-      @map.fetch("components").find { |entry| entry.key?("legal") }.fetch("legal") << placement.part(found) if placement
+      listing.fetch("legal") << placement.part(found) if placement
       refusal = Policy.refusal(found.license, opt_in:) or next
 
       unplaced = placement ? placement.remainder(found) : [found.path]
       violate("policy", "LEGAL", "#{found}, and the policy #{refusal}, and no build can leave out what no file of the ruby is a copy of: #{unplaced.join(', ')}") unless unplaced.empty?
     end
+  end
+
+  # The map's entry whose legal lists the code of Ruby's LEGAL: another
+  # entry's parts are all unlisted.
+  private def listing
+    @map.fetch("components").select { |entry| entry.key?("legal") }.max_by { |entry| entry.fetch("legal").count { |part| !part["unlisted"] } }
   end
 
   private def violate(rule, path, message)

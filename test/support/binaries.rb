@@ -143,13 +143,17 @@ needed: [
     "pe" => { delayed: [], program: nil },
   }.freeze
 
+  # What the start files that GCC links into each ELF file it makes say of
+  # the GCC that compiled them, in the images the Linux rubies build in.
+  GCC = "\0GCC: (GNU) 14.2.1\0GCC: (Alpine 15.2.0) 15.2.0\0".b
+
   # An ELF shared object for +cpu+ (x86_64 unless given: aarch64, i386,
   # arm) that needs +needed+, and from libc.so.6 the symbol versions
   # +versions+, such as "GLIBC_2.34", whose SONAME is +soname+ (none
   # when +nil+), and whose RUNPATH is +runpath+ (none when +nil+),
-  # followed by +payload+.
+  # followed by +payload+ and GCC.
   def self.elf(needed: [], payload: "", versions: [], soname: nil, cpu: nil, runpath: nil)
-    file({ format: "elf", needed:, versions:, soname:, cpu:, runpath: }.compact, payload)
+    file({ format: "elf", needed:, versions:, soname:, cpu:, runpath: }.compact, payload.b + GCC)
   end
 
   # A Mach-O bundle for +cpu+ (arm64 unless given: x86_64) that loads

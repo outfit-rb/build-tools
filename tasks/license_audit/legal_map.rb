@@ -33,12 +33,18 @@ class LicenseAudit
       @named = parts.each_with_object(Hash.new { |hash, key| hash[key] = [] }) do |part, named|
         part.fetch("paths").each { |path| named[path] << part["license"] }
       end
+      @unlisted = parts.select { |part| part["unlisted"] }.flat_map { |part| part.fetch("paths") }
       @pins = map.fetch("components").map { |entry| entry.fetch("legal_sections", {}) }.reduce({}, :merge)
     end
 
     # The paths the map names, on any platform.
     def named
       @named.keys
+    end
+
+    # The paths of the map's parts that say LEGAL doesn't list them.
+    def unlisted
+      @unlisted
     end
 
     # The paths LEGAL lists that the map doesn't name.

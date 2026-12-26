@@ -11,9 +11,11 @@ class LicenseAudit
   # +unmapped+ are the paths Ruby's LEGAL lists that inputs/licenses.yml
   # doesn't name, under terms the audit recognized
   # (LegalMap::Recognized), and those it names that LEGAL and Ruby's
-  # source no longer hold (LegalMap::Dropped), for a person to map.
+  # source no longer hold (LegalMap::Dropped), for a person to map;
+  # +credits+ is what the source files of each component say of copyright
+  # and terms (Credits), by its id.
   class Report < Data.define(:platform, :opt_in, :tree, :components, :owners, :binaries, :links, :embeds, :violations, :archived, :wholes, :within,
-    :snippets, :unmapped)
+    :snippets, :unmapped, :credits)
     # The bytes of the file at +path+ in the tree, or of the archive
     # entry it names.
     def bytes(path)

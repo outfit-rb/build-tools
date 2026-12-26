@@ -24,16 +24,15 @@ class LicenseAudit
       pin(name).fetch("version").to_s
     end
 
-    # Each file of the archive +name+ that has such comments, by its path
-    # under the top folder, with them (Comments).
+    # The comments of each file of the archive +name+ (Comments), by the
+    # file's path under the top folder.
     def comments(name)
       @comments[name] ||= Zlib::GzipReader.open(@fetch.call(pin(name))) do |gz|
         Gem::Package::TarReader.new(gz).each.filter_map do |entry|
           next unless entry.file?
 
           path = entry.full_name.sub(%r{\A[^/]+/}, "")
-          found = Comments.in(path, entry.read.to_s)
-          [path, found] unless found.empty?
+          [path, Comments.in(path, entry.read.to_s)]
         end
       end
     end

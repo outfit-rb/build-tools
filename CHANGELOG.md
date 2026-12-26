@@ -21,6 +21,14 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Added
+
+- The `notices/NOTICES.txt` of each ruby that `rubies.yml` builds lists the copyright lines of the source files that its components are compiled from, under the license each file gives, and has the words of those terms, when your `licenses.yml` has `code` and `terms`. The build of a ruby then fails when a source file speaks of copyright or terms in words that `terms` doesn't list, when it is under a license that its component's entry doesn't give, when the entry's version isn't its pin's, or when a pattern of `files` in `code` matches nothing. A map without them builds as before. To take it, change these in one commit, as this repository's `inputs/` has them:
+  - in `licenses.yml`, the tables `code` and `terms`; each entry of `components` that you lack, or that differs from yours, for its `pin`, `code`, `license`, `notice`, or `legal`; and the entries `bigdecimal`, `nkf`, and `rbs` of `gems`;
+  - in `sources.yml`, `src` under `ruby-build.rust`, and the pin `alpine-rust`. `pins.yml` moves the first with Rust. When it moves Alpine's Rust to another version, move `alpine-rust` and the licenses in `notices/rust-crates/` by hand;
+  - in `notices/`, the folders `gcc`, `glibc-start`, `llvm-runtime`, and `rust-crates`, and the files `rust/unicode.txt` and `bionic/NOTICE`.
+- `pins.yml` moves the entries `gcc-runtime-windows` and `compiler-rt-windows` of your `licenses.yml` with MSYS2's packages, when it has them. They take the place of `gcc-runtime-msys2` and `compiler-rt`, and describe the runtime code of the compilers that build the Windows rubies.
+
 ## [1.3.0] - 2026-12-26
 
 ### Added

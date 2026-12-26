@@ -20,7 +20,7 @@ class LicenseAuditCodeTest < Minitest::Test
     ],
     "code" => {
       "libexample" => {
-        "files" => ["src/**", "LICENSE"],
+        "files" => ["src/**"],
         "copied" => ["src/lib/**"],
         "except" => [
           { "files" => ["src/tests/**"], "why" => "Tests." },
@@ -32,9 +32,9 @@ class LicenseAuditCodeTest < Minitest::Test
   }.freeze
 
   SOURCES = {
-    "ruby" => { "version" => "4.1.0", "file" => "ruby" },
+    "ruby" => { "version" => "9.0.0", "file" => "ruby" },
     "libraries" => { "example" => { "version" => "1.2", "file" => "example" } },
-    "rust" => { "version" => "1.100.1", "src" => { "file" => "example" } },
+    "rust" => { "version" => "3.4", "src" => { "file" => "example" } },
   }.freeze
 
   def setup
@@ -100,6 +100,14 @@ class LicenseAuditCodeTest < Minitest::Test
     assert_empty found.problems
   end
 
+  # A release can move the files that a pattern lists, or publish its source
+  # without them.
+  def test_a_pattern_that_matches_no_file_is_a_problem
+    problems = credits({ "lib/a.c" => "/* Copyright 2001 Ada */\n" }).problems
+
+    assert_equal [["files", "src/**", "matches no file of the source of example"]], problems.map { |problem| problem.to_h.values }
+  end
+
   def test_a_file_left_out_on_one_platform_counts_on_another
     files = { "src/windows.c" => "/* Copyright 2005 Ed */\n" }
 
@@ -143,9 +151,9 @@ class LicenseAuditCodeTest < Minitest::Test
   end
 
   def test_an_entry_of_another_version_than_its_pins_is_a_problem
-    assert_equal [["pin", "libraries/example", "is version 1.2, and the entry example is version 1.20"]], credits({}, version: "1.20").problems.map { |problem| problem.to_h.values }
-    assert_empty credits({}, version: "1.2 (abcdef)").problems
-    assert_empty credits({}, version: "1.100.1", pin: "rust/src").problems
+    assert_equal [["pin", "libraries/example", "is version 1.2, and the entry example is version 1.20"]], credits({ "src/a.c" => "" }, version: "1.20").problems.map { |problem| problem.to_h.values }
+    assert_empty credits({ "src/a.c" => "" }, version: "1.2 (abcdef)").problems
+    assert_empty credits({ "src/a.c" => "" }, version: "3.4", pin: "rust/src").problems
   end
 
   def test_a_component_whose_files_the_map_does_not_give_has_no_credits
@@ -155,11 +163,31 @@ class LicenseAuditCodeTest < Minitest::Test
   # A bundled gem's files are in Ruby's source, under the gem's name.
   def test_a_bundled_gem_is_read_from_its_folder_of_rubys_source
     archive("ruby", { ".bundle/gems/a-1.0/ext/a.c" => "/* Copyright 2001 Ada */\n", ".bundle/gems/b-1.0/ext/b.c" => "/* Copyright 2002 Bo */\n" })
-    gem = component(pin: nil, code: nil).with(gem_dir: "lib/ruby/gems/4.1.0/gems/a-1.0", version: "1.0")
+    gem = component(pin: nil, code: nil).with(gem_dir: "lib/ruby/gems/9.0.0/gems/a-1.0", version: "1.0")
 
     found = code.credits(gem, platform: "x86_64-linux")
 
     assert_equal({ "MIT" => ["Copyright 2001 Ada"] }, found.copyrights)
     assert_empty found.problems
+  end
+
+  # Each entry of this repository's map that says where its code is names a
+  # pin and a table that are there, and the words of each license that
+  # source files give name one the policy knows.
+  def test_the_license_map_gives_each_pins_code_and_the_license_of_each_terms_words
+    map = YAML.safe_load_file(LicenseAudit::MAP)
+    sources = YAML.safe_load_file(LicenseAudit::SOURCES)
+    read = map.fetch("components").select { |entry| entry.key?("code") }
+
+    refute_empty read
+    read.each do |entry|
+      assert_includes map.fetch("code"), entry.fetch("code")
+      assert_match(/\A\h{64}\z/, sources.dig(*entry.fetch("pin").split("/"), "sha256"), entry.fetch("id"))
+    end
+    map.fetch("terms").each do |term|
+      assert_equal 1, term.slice("license", "why").size, term.inspect
+      refute_equal :forbidden, LicenseAudit.category(term["license"]), term.inspect if term["license"]
+    end
+    map.fetch("code").each_value { |table| table.fetch("except", []).each { |each| refute_empty each.fetch("why") } }
   end
 end

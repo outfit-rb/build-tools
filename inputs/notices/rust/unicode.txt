@@ -1,0 +1,5 @@
+The tables of characters in Rust's standard library
+(library/core/src/unicode) are made from Unicode's data files, under the
+Unicode License v3.
+
+Copyright 1991-2024 Unicode, Inc

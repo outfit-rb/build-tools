@@ -28,6 +28,11 @@ class LicenseAuditTest < Minitest::Test
   LIBXCRYPT = PINNED.dig("libxcrypt", "version")
   GMP = PINNED.dig("gmp", "version")
 
+  # The licenses of libxcrypt's code, and those of what GCC links into each
+  # program and shared library of a glibc Linux ruby.
+  LIBXCRYPT_LICENSE = "LGPL-2.1-or-later AND BSD-2-Clause AND BSD-3-Clause AND LicenseRef-public-domain"
+  TOOLCHAIN = "GPL-3.0-or-later WITH GCC-exception-3.1 AND LGPL-2.1-or-later WITH GCC-exception-2.0-note"
+
   # Writes RubyGems' cache/NAME-VERSION.gem holding +files+, as the tar
   # of metadata.gz and data.tar.gz that RubyGems writes; a path with nil
   # for its bytes is a folder.
@@ -53,7 +58,7 @@ class LicenseAuditTest < Minitest::Test
     report = audit
 
     assert_empty report.violations.map(&:to_s)
-    assert_equal %w[gem-csv-3.3.5 libxcrypt openssl-macos-linux jdx-ruby-certificates ruby rust-std-macos-linux ca-certificates gcc-runtime glibc-startup-x86_64].sort,
+    assert_equal %w[gem-csv-3.3.5 libxcrypt openssl-macos-linux jdx-ruby-certificates ruby rust-std-macos-linux rust-crates-macos-linux ca-certificates gcc-runtime glibc-startup-x86_64].sort,
       report.present.map(&:id).sort
     assert_equal "lib/libcrypt.so.2", report.links.fetch("lib/libruby.so.4.1.0").fetch("libcrypt.so.2")
     assert_equal :system, report.links.fetch("lib/libruby.so.4.1.0").fetch("libc.so.6")
@@ -245,7 +250,7 @@ class LicenseAuditTest < Minitest::Test
     jdx = report.present.find { |component| component.id == "jdx-ruby-certificates" }
 
     assert_includes report.embedded_in(jdx), "lib/libcrypto.a"
-    assert_equal "Apache-2.0 AND BSD-2-Clause", report.license_of("lib/libcrypto.a")
+    assert_equal "Apache-2.0 AND CC0-1.0 AND LicenseRef-public-domain AND BSD-2-Clause", report.license_of("lib/libcrypto.a")
   end
 
   # The patches that x86_64-linux-musl's build applies and that hold
@@ -858,7 +863,7 @@ class LicenseAuditTest < Minitest::Test
     assert(files.each_value.all? { |file| file.fetch("checksums").map { |checksum| checksum.fetch("algorithm") } == %w[SHA1 SHA256] })
     assert_includes relationships, [libruby, "DYNAMIC_LINK", files.fetch("./lib/libcrypt.so.2").fetch("SPDXID")]
     assert_includes relationships, [libruby, "STATIC_LINK", "SPDXRef-Package-rust-std-macos-linux"]
-    assert_equal "LGPL-2.1-or-later", sbom.fetch("packages").find { |package| package["name"].start_with?("libxcrypt") }.fetch("licenseConcluded")
+    assert_equal LIBXCRYPT_LICENSE, sbom.fetch("packages").find { |package| package["name"].start_with?("libxcrypt") }.fetch("licenseConcluded")
   end
 
   # A file is distributed under the license of the component that owns
@@ -872,8 +877,8 @@ class LicenseAuditTest < Minitest::Test
 
     refute_includes files.values, "NOASSERTION"
     assert_equal "Ruby OR BSD-2-Clause", files.fetch("./lib/ruby/4.1.0+5/set.rb")
-    assert_equal "LGPL-2.1-or-later AND LGPL-2.1-or-later WITH GCC-exception-2.0-note", files.fetch("./lib/libcrypt.so.2")
-    assert_equal "(Ruby OR BSD-2-Clause) AND LGPL-2.1-or-later WITH GCC-exception-2.0-note AND Apache-2.0 AND BSD-2-Clause", files.fetch("./#{ARCH}/openssl.so")
+    assert_equal "#{LIBXCRYPT_LICENSE} AND #{TOOLCHAIN}", files.fetch("./lib/libcrypt.so.2")
+    assert_equal "(Ruby OR BSD-2-Clause) AND #{TOOLCHAIN} AND Apache-2.0 AND CC0-1.0 AND LicenseRef-public-domain AND BSD-2-Clause", files.fetch("./#{ARCH}/openssl.so")
     assert_equal Outfit::LicensePolicy.all_of(report.present.map { |component| report.license_declared(component) }), ruby.fetch("licenseDeclared")
     assert_equal ruby.fetch("licenseDeclared"), ruby.fetch("licenseConcluded")
   end
@@ -887,7 +892,46 @@ class LicenseAuditTest < Minitest::Test
 
     assert_includes listed, "LGPL-2.1-or-later"
     assert_empty listed.grep(/exception/i)
-    assert_includes sbom.fetch("files").map { |file| file.fetch("licenseConcluded") }, "LGPL-2.1-or-later AND LGPL-2.1-or-later WITH GCC-exception-2.0-note"
+    assert_includes sbom.fetch("files").map { |file| file.fetch("licenseConcluded") }, "#{LIBXCRYPT_LICENSE} AND #{TOOLCHAIN}"
+  end
+
+  # An audit of the tree with what the source files of its components say
+  # (LicenseAudit::Code), where crypto/a.c of OpenSSL's archive has the text
+  # +text+, and every other file of an archive none; and its notices.
+  def audit_reading(text)
+    Dir.mktmpdir do |folder|
+      openssl, other = [["openssl"], RubySourceTarball::MAP.fetch("code").keys].map do |names|
+        File.join(folder, "#{names.size}.tar.gz").tap do |path|
+          RubySourceTarball.pin(path, "source", RubySourceTarball.files(names).merge(names.one? ? { "crypto/a.c" => text } : {}), File.join(folder, "downloads"))
+        end
+      end
+      code = LicenseAudit::Code.new(map: RubySourceTarball::MAP, sources: PINNED, fetch: -> (pin) { pin.fetch("url").include?("openssl") ? openssl : other })
+      run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, outfit: "0.0.0", opt_in: true, readers: TestReaders.all, code:)
+      report = run.call
+      [report, LicenseAudit::Notices.new(report, origin: ORIGIN, map: run.map, version: run.ruby_version, legal: LEGAL)]
+    end
+  end
+
+  # The notices list the copyright lines of the source files, under the
+  # license the files give, and the words that give it.
+  def test_the_notices_carry_the_copyright_lines_and_terms_of_the_source_files
+    report, notices = audit_reading("/* Copyright 2001 Ada\n * #{LicenseAudit::Snippet::SPDX}License-Identifier: CC0-1.0 */\nint a;\n/* Copyright 2002 Bo\n * Adapted from the public domain code by D. Bernstein from SUPERCOP. */\n")
+    text = notices.text
+
+    assert_equal ["terms: crypto/a.c:1"], report.violations.map { |violation| "#{violation.rule}: #{violation.path}" }
+    assert_includes text, "OpenSSL, compiled into Ruby's openssl extension, with its headers and static libraries for compiling gems\n" \
+      "  Apache-2.0 AND CC0-1.0 AND LicenseRef-public-domain\n    Copyright 2001 Ada\n  LicenseRef-public-domain\n    Copyright 2002 Bo\n"
+    assert_includes text, "=== LicenseRef-public-domain, in source files\n\nAdapted from the public domain code by D. Bernstein from SUPERCOP.\n"
+  end
+
+  def test_a_source_file_under_a_license_its_component_lacks_fails_the_ruby
+    report, notices = audit_reading("/* #{LicenseAudit::Snippet::SPDX}License-Identifier: MIT */\n")
+
+    assert_equal ["license: crypto/a.c:1: is under MIT, which the entry openssl-macos-linux doesn't give it"], LicenseAudit.problems(report, notices)
+  end
+
+  def test_notices_of_components_whose_files_state_no_copyright_have_no_list_of_lines
+    refute_includes audit_reading("int a;\n").last.text, "COPYRIGHT LINES"
   end
 
   # The license map with +legal+ as the code of others that Ruby's entry
@@ -955,9 +999,9 @@ class LicenseAuditTest < Minitest::Test
 
     assert_empty report.violations.map(&:to_s)
     assert_empty %w[BSD-3-Clause Bison-exception-2.2 CC0-1.0 ISC LicenseRef-public-domain dtoa] - Outfit::LicensePolicy.ids(report.license_of("lib/libruby.so.4.1.0"))
-    assert_equal %w[BSD-2-Clause GCC-exception-2.0-note LGPL-2.1-or-later LicenseRef-X0213-tables Ruby Unicode-3.0],
+    assert_equal %w[BSD-2-Clause GCC-exception-2.0-note GCC-exception-3.1 GPL-3.0-or-later LGPL-2.1-or-later LicenseRef-X0213-tables Ruby Unicode-3.0],
       Outfit::LicensePolicy.ids(report.license_of("lib/ruby/4.1.0+5/x86_64-linux/enc/trans/japanese_euc.so"))
-    assert_equal "(Ruby OR BSD-2-Clause) AND Zlib AND LGPL-2.1-or-later WITH GCC-exception-2.0-note", report.license_of("lib/ruby/4.1.0+5/x86_64-linux/digest/md5.so")
+    assert_equal "(Ruby OR BSD-2-Clause) AND Zlib AND #{TOOLCHAIN}", report.license_of("lib/ruby/4.1.0+5/x86_64-linux/digest/md5.so")
     assert_equal "MIT", report.license_of("lib/ruby/4.1.0+5/bundler/vendor/thor/lib/thor.rb")
     assert_equal "LicenseRef-public-domain", report.license_of("include/ruby-4.1.0+5/ruby/st.h")
   end
@@ -1175,6 +1219,13 @@ class LicenseAuditTest < Minitest::Test
     assert_empty audit_with_legal([ONIGMO, WIN32, BENCHMARKS]).violations.map(&:to_s)
   end
 
+  # The map can name a path LEGAL doesn't list by saying so.
+  def test_a_part_that_says_legal_does_not_list_it_passes
+    unlisted = { "paths" => ["prism/encoding.c"], "license" => "MIT", "compiled_into" => ["library"], "unlisted" => true }
+
+    assert_empty audit_with_legal([ONIGMO, unlisted], text: "= LEGAL\n\n[regcomp.c]\n[regexec.c]\n\n  Terms.\n").violations.map(&:to_s)
+  end
+
   # A path Ruby's LEGAL lists anew, with the terms a path the map names
   # comes with, has that path's license: under a license the policy
   # allows in both rubies, the audit passes, and lists the path for a
@@ -1262,7 +1313,7 @@ class LicenseAuditTest < Minitest::Test
     assert_includes notices.text, "=== licenses/GPL-3.0-or-later.txt\n\n#{gpl.strip}\n"
     assert_includes notices.text, "=== licenses/LicenseRef-public-domain.txt\n"
     assert_empty notices.missing_texts
-    assert_includes notices.text, "License text: licenses/GCC-exception-3.1.txt, licenses/GPL-3.0-or-later.txt, below"
+    assert_includes notices.text, "License text: gcc/, below"
 
     map = audit_run.map.merge("texts" => audit_run.map.fetch("texts").except("GCC-exception-3.1"))
     unmapped = LicenseAudit::Notices.new(report, origin: ORIGIN, map:, version: audit_run.ruby_version, legal: LEGAL)
@@ -1784,7 +1835,7 @@ class LicenseAuditTest < Minitest::Test
 
     assert_equal %w[rust-std-android rust-std-macos-linux rust-std-musl rust-std-windows], entries.map { |entry| entry.fetch("id") }.sort
     entries.each do |entry|
-      assert_equal ["MIT AND Apache-2.0 WITH LLVM-exception AND (MIT OR Apache-2.0)", %w[rust compiler-builtins]],
+      assert_equal ["MIT AND Apache-2.0 WITH LLVM-exception AND (MIT OR Apache-2.0) AND BSD-2-Clause AND Unicode-3.0", %w[rust compiler-builtins]],
         entry.values_at("license", "notice"), entry.fetch("id")
     end
   end

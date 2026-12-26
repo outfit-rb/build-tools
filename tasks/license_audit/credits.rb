@@ -22,12 +22,14 @@ class LicenseAudit
     # The most of a comment's words that a Problem quotes.
     QUOTED = 300
 
-    # +said+ is what the comments of +component+'s files say, and +version+
-    # the version of its pin, or nil when it has none.
-    def initialize(component:, said:, version: nil)
+    # +said+ is what the comments of +component+'s files say, +version+ the
+    # version of its pin, or nil when it has none, and +unmatched+ the
+    # patterns of its files that match none.
+    def initialize(component:, said:, version:, unmatched:)
       @component = component
       @said = said
       @version = version
+      @unmatched = unmatched
     end
 
     # Each statement of copyright in the files, by what it is under: the
@@ -50,7 +52,7 @@ class LicenseAudit
     # so only the files compiled into others count here.
     def problems
       compiled = @said.reject(&:copied)
-      [*stale, *compiled.filter_map { |each| unknown(each) }, *compiled.flat_map { |each| unlisted(each) }]
+      [*stale, *lacking, *compiled.filter_map { |each| unknown(each) }, *compiled.flat_map { |each| unlisted(each) }]
     end
 
     private def under(said)
@@ -73,6 +75,12 @@ class LicenseAudit
       return if @version.nil? || "#{@component.version} ".start_with?("#{@version} ")
 
       Problem.new(rule: "pin", path: @component.pin, message: "is version #{@version}, and the entry #{@component.id} is version #{@component.version}")
+    end
+
+    # A file that a pattern expects is where the archive doesn't have it, so
+    # nothing would read it.
+    private def lacking
+      @unmatched.map { |pattern| Problem.new(rule: "files", path: pattern, message: "matches no file of the source of #{@component.id}") }
     end
 
     private def unknown(said)

@@ -16,6 +16,9 @@
 #     except that library's own shared library;
 #   - every text file whose words name a copyleft license is one a person
 #     has reviewed (reviewed);
+#   - every comment that speaks of copyright or terms in the source files a
+#     component is compiled from does so in words a person listed (terms),
+#     under a license that the component's entry gives (code);
 #   - every snippet of another project's code in the patches the ruby's
 #     build applied belongs to a component the ruby holds, whose notice
 #     carries the snippet's copyright (patches);
@@ -140,6 +143,12 @@ signatures:
 #              an entry lists it for unless that entry's evidence is in
 #              the ruby's files and its notice carries each of the
 #              snippet's copyright lines
+#   pin:       the pin of inputs/sources.yml whose archive holds the source
+#              the component is compiled from, as the path of its keys
+#              (musl-ruby/openssl), in which the audit reads what each file
+#              says of copyright and terms; the component's version must be
+#              the pin's
+#   code:      which of that archive's files count, by a name in code, below
 #   legal:     the code inside the component that its LEGAL lists under
 #              terms of its own, as Ruby's does: for each, the paths LEGAL
 #              names it by (paths), its license, the files that are
@@ -148,7 +157,9 @@ signatures:
 #              other code (compiled_into, where library stands for the
 #              files the component is compiled into), which take its
 #              license beside the others; platforms and opt_in as for an
-#              entry; and for code no ruby holds, why
+#              entry; and for code no ruby holds, why. unlisted: true is for
+#              code whose own files give its terms, and which LEGAL doesn't
+#              list, or whose component has no LEGAL
 #   legal_sections: the sections at the end of the component's LEGAL
 #              that the terms of its code refer to, each by its name with
 #              the SHA-256 of its words (LicenseAudit::Legal#section_digest)
@@ -190,10 +201,26 @@ components:
   - id: rust-std-macos-linux
     name: The Rust standard library, compiled into Ruby's YJIT and ZJIT
     version: 1.100.1
-    license: MIT AND Apache-2.0 WITH LLVM-exception AND (MIT OR Apache-2.0)
+    license: MIT AND Apache-2.0 WITH LLVM-exception AND (MIT OR Apache-2.0) AND BSD-2-Clause AND Unicode-3.0
     kind: program
     download: https://github.com/rust-lang/rust/tree/1.100.1
     notice: [rust, compiler-builtins]
+    pin: ruby-build/rust/src
+    code: rust-std
+    ships: compiled into the shared libruby in lib/
+    platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
+    embedded:
+      - files: ["{prefix}lib/libruby{.so.*.*.*,.*.dylib}"]
+        evidence: /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/
+
+  - id: rust-crates-macos-linux
+    name: The crates that Rust's standard library is made of beside Rust's code (hashbrown, gimli, and others)
+    version: 1.100.1
+    license: MIT AND (MIT OR Apache-2.0)
+    kind: program
+    download: https://github.com/rust-lang/rust/tree/1.100.1
+    pin: ruby-build/rust/src
+    code: rust-crates
     ships: compiled into the shared libruby in lib/
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
     embedded:
@@ -204,10 +231,26 @@ components:
   - id: rust-std-windows
     name: The Rust standard library, compiled into Ruby's YJIT
     version: 1.100.1
-    license: MIT AND Apache-2.0 WITH LLVM-exception AND (MIT OR Apache-2.0)
+    license: MIT AND Apache-2.0 WITH LLVM-exception AND (MIT OR Apache-2.0) AND BSD-2-Clause AND Unicode-3.0
     kind: program
     download: https://github.com/rust-lang/rust/tree/1.100.1
     notice: [rust, compiler-builtins]
+    pin: ruby-build/rust/src
+    code: rust-std
+    ships: compiled into Ruby's DLL in bin/
+    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
+    embedded:
+      - files: ["{prefix}bin/*-ruby*.dll"]
+        evidence: /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/
+
+  - id: rust-crates-windows
+    name: The crates that Rust's standard library is made of beside Rust's code (hashbrown, gimli, and others)
+    version: 1.100.1
+    license: MIT AND (MIT OR Apache-2.0)
+    kind: program
+    download: https://github.com/rust-lang/rust/tree/1.100.1
+    pin: ruby-build/rust/src
+    code: rust-crates
     ships: compiled into Ruby's DLL in bin/
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     embedded:
@@ -220,41 +263,44 @@ components:
   # ruby, and manylinux_2_39's AlmaLinux 10 GCC for aarch64-linux's
   # default ruby.
   - id: gcc-runtime
-    name: GCC's runtime library (libgcc), linked statically into bin/ruby and libruby (-static-libgcc)
+    name: GCC's runtime library (libgcc), linked statically into bin/ruby, libruby, and each extension (-static-libgcc)
     version: 14.2.1
     license: GPL-3.0-or-later WITH GCC-exception-3.1
     kind: program
     download: https://gcc.gnu.org/
-    ships: compiled into bin/ruby and the shared libruby in lib/
+    notice: gcc
+    ships: compiled into bin/ruby, the shared libraries in lib/, and the extensions in lib/ruby/
     platforms: [x86_64-linux]
     embedded:
-      - files: [bin/ruby, "lib/libruby.so.*.*.*"]
+      - files: [bin/ruby, "lib/*.so*", "lib/ruby/**/*.so"]
         evidence: "GCC: ("
 
   - id: gcc-runtime-aarch64-opt-in
-    name: GCC's runtime library (libgcc), linked statically into bin/ruby and libruby (-static-libgcc)
+    name: GCC's runtime library (libgcc), linked statically into bin/ruby, libruby, and each extension (-static-libgcc)
     version: 14.2.1
     license: GPL-3.0-or-later WITH GCC-exception-3.1
     kind: program
     download: https://gcc.gnu.org/
-    ships: compiled into bin/ruby and the shared libruby in lib/
+    notice: gcc
+    ships: compiled into bin/ruby, the shared libraries in lib/, and the extensions in lib/ruby/
     platforms: [aarch64-linux]
     opt_in: true
     embedded:
-      - files: [bin/ruby, "lib/libruby.so.*.*.*"]
+      - files: [bin/ruby, "lib/*.so*", "lib/ruby/**/*.so"]
         evidence: "GCC: ("
 
   - id: gcc-runtime-aarch64
-    name: GCC's runtime library (libgcc), linked statically into bin/ruby and libruby (-static-libgcc)
+    name: GCC's runtime library (libgcc), linked statically into bin/ruby, libruby, and each extension (-static-libgcc)
     version: 14.4.1
     license: GPL-3.0-or-later WITH GCC-exception-3.1
     kind: program
     download: https://gcc.gnu.org/
-    ships: compiled into bin/ruby and the shared libruby in lib/
+    notice: gcc
+    ships: compiled into bin/ruby, the shared libraries in lib/, and the extensions in lib/ruby/
     platforms: [aarch64-linux]
     opt_in: false
     embedded:
-      - files: [bin/ruby, "lib/libruby.so.*.*.*"]
+      - files: [bin/ruby, "lib/*.so*", "lib/ruby/**/*.so"]
         evidence: "GCC: ("
 
   # The start files of the C library that the linker puts into each
@@ -272,7 +318,7 @@ components:
     license: LGPL-2.1-or-later WITH GCC-exception-2.0-note
     kind: program
     download: https://sourceware.org/git/?p=glibc.git;a=tree;hb=glibc-2.28
-    notice: glibc
+    notice: [glibc, glibc-start]
     ships: compiled into bin/ruby, the shared libraries in lib/, and every extension
     platforms: [x86_64-linux]
     embedded:
@@ -284,7 +330,7 @@ components:
     license: LGPL-2.1-or-later WITH GCC-exception-2.0-note
     kind: program
     download: https://sourceware.org/git/?p=glibc.git;a=tree;hb=glibc-2.39
-    notice: glibc
+    notice: [glibc, glibc-start]
     ships: compiled into bin/ruby, the shared libraries in lib/, and every extension
     platforms: [aarch64-linux]
     opt_in: false
@@ -297,7 +343,7 @@ components:
     license: LGPL-2.1-or-later WITH GCC-exception-2.0-note
     kind: program
     download: https://sourceware.org/git/?p=glibc.git;a=tree;hb=glibc-2.28
-    notice: glibc
+    notice: [glibc, glibc-start]
     ships: compiled into bin/ruby, the shared libraries in lib/, and every extension
     platforms: [aarch64-linux]
     opt_in: true
@@ -325,10 +371,28 @@ components:
   - id: rust-std-musl
     name: The Rust standard library, compiled into Ruby's YJIT and ZJIT
     version: 1.96.1
-    license: MIT AND Apache-2.0 WITH LLVM-exception AND (MIT OR Apache-2.0)
+    license: MIT AND Apache-2.0 WITH LLVM-exception AND (MIT OR Apache-2.0) AND BSD-2-Clause AND Unicode-3.0
     kind: program
     download: https://github.com/rust-lang/rust/tree/1.96.1
     notice: [rust, compiler-builtins]
+    pin: alpine-rust
+    code: rust-std
+    ships: compiled into the shared libruby in lib/
+    platforms: [x86_64-linux-musl, aarch64-linux-musl]
+    embedded:
+      - files: ["{prefix}lib/libruby{.so.*.*.*,.*.dylib}"]
+        evidence: /rustc/31fca3adb283cc9dfd56b49cdee9a96eb9c96ffd/
+
+  # The source that Rust 1.96 publishes of its standard library lacks the
+  # crates, so their licenses are in a folder of notices, from each crate at
+  # the version that library/Cargo.lock gives.
+  - id: rust-crates-musl
+    name: The crates that Rust's standard library is made of beside Rust's code (hashbrown, gimli, and others)
+    version: 1.96.1
+    license: MIT AND (MIT OR Apache-2.0)
+    kind: program
+    download: https://github.com/rust-lang/rust/tree/1.96.1
+    notice: rust-crates
     ships: compiled into the shared libruby in lib/
     platforms: [x86_64-linux-musl, aarch64-linux-musl]
     embedded:
@@ -341,23 +405,24 @@ components:
     license: GPL-3.0-or-later WITH GCC-exception-3.1
     kind: program
     download: https://gcc.gnu.org/
-    ships: compiled into bin/ruby, the shared libruby in lib/, and the extensions in lib/ruby/
+    notice: gcc
+    ships: compiled into bin/ruby, the shared libraries in lib/, and the extensions in lib/ruby/
     platforms: [x86_64-linux-musl, aarch64-linux-musl]
     embedded:
-      - files: [bin/ruby, "lib/libruby.so.*.*.*"]
+      - files: [bin/ruby, "lib/*.so*", "lib/ruby/**/*.so"]
         evidence: "GCC: (Alpine 15.2.0) 15.2.0"
 
-  - id: gcc-runtime-msys2
-    name: GCC's runtime library (libgcc), linked statically by MSYS2's GCC into Ruby's DLL and extensions
-    version: "13 to 16"
+  - id: gcc-runtime-windows
+    name: GCC's runtime library (libgcc), linked statically into each program, DLL, and extension, from MSYS2's GCC 16.2.0-8
+    version: 16.2.0
     license: GPL-3.0-or-later WITH GCC-exception-3.1
     kind: program
-    download: https://github.com/msys2/MINGW-packages/tree/master/mingw-w64-gcc
-    ships: compiled into the DLLs and extensions MSYS2's GCC built
+    download: https://repo.msys2.org/mingw/sources/mingw-w64-gcc-16.2.0-8.src.tar.zst
+    notice: gcc
+    ships: compiled into bin/ruby.exe and rubyw.exe, and every DLL and extension
     platforms: [x64-mingw-ucrt]
-    # Not ruby.exe and rubyw.exe, which a ruby compiles with llvm-mingw.
     embedded:
-      - files: ["{prefix}bin/*.dll", "{prefix}lib/ruby/**/*.{dll,so}"]
+      - files: ["{prefix}bin/*.{dll,exe}", "{prefix}lib/ruby/**/*.{dll,so}"]
         evidence: "Built by MSYS2 project"
 
   - id: mingw-w64-runtime
@@ -372,24 +437,27 @@ components:
     embedded:
       - files: ["{prefix}bin/*.{dll,exe}", "{prefix}lib/ruby/**/*.{dll,so}"]
 
-  - id: compiler-rt
-    name: LLVM's compiler-rt builtins, linked into ruby.exe by llvm-mingw
-    version: "20261215"
+  - id: compiler-rt-windows
+    name: LLVM's compiler-rt builtins, linked into each program, DLL, and extension, from MSYS2's compiler-rt 23.1.8-1
+    version: 23.1.8
     license: Apache-2.0 WITH LLVM-exception
     kind: program
-    download: https://github.com/mstorsjo/llvm-mingw/releases/tag/20261215
-    ships: compiled into bin/ruby.exe and rubyw.exe
-    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
+    download: https://repo.msys2.org/mingw/sources/mingw-w64-compiler-rt-23.1.8-1.src.tar.zst
+    notice: llvm-runtime
+    ships: compiled into bin/ruby.exe and rubyw.exe, and every DLL and extension
+    platforms: [aarch64-mingw-ucrt]
     embedded:
-      - files: ["{prefix}bin/{ruby,rubyw}.exe"]
+      - files: ["{prefix}bin/*.{dll,exe}", "{prefix}lib/ruby/**/*.{dll,so}"]
 
   - id: openssl-musl
     name: OpenSSL, compiled into Ruby's openssl extension, with its headers and static libraries for compiling gems
     version: 3.5.10
-    license: Apache-2.0
+    license: Apache-2.0 AND CC0-1.0 AND LicenseRef-public-domain
     kind: program
     download: https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
     notice: openssl
+    pin: musl-ruby/openssl
+    code: openssl
     ships: "compiled into lib/ruby/{abi}/{arch}/openssl.{so}, and as include/openssl/, lib/libssl.a, and lib/libcrypto.a for compiling gems against"
     platforms: [x86_64-linux-musl, aarch64-linux-musl]
     files: ["{prefix}lib/lib{ssl,crypto}.a", "{prefix}include/openssl/*.h", "{prefix}lib/pkgconfig/{openssl,libssl,libcrypto}.pc"]
@@ -405,10 +473,12 @@ components:
   - id: openssl-macos-linux
     name: OpenSSL, compiled into Ruby's openssl extension, with its headers and static libraries for compiling gems
     version: 3.5.10
-    license: Apache-2.0
+    license: Apache-2.0 AND CC0-1.0 AND LicenseRef-public-domain
     kind: program
     download: https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
     notice: openssl
+    pin: musl-ruby/openssl
+    code: openssl
     ships: "compiled into lib/ruby/{abi}/{arch}/openssl.{so}, and as include/openssl/, lib/libssl.a, and lib/libcrypto.a for compiling gems against"
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
     files: ["{prefix}lib/lib{ssl,crypto}.a", "{prefix}include/openssl/*.h", "{prefix}lib/pkgconfig/{openssl,libssl,libcrypto}.pc"]
@@ -420,10 +490,12 @@ components:
   - id: openssl-mobile
     name: OpenSSL, compiled into the phones' rubies' openssl extension
     version: 3.5.10
-    license: Apache-2.0
+    license: Apache-2.0 AND CC0-1.0 AND LicenseRef-public-domain
     kind: program
     download: https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
     notice: openssl
+    pin: mobile/openssl
+    code: openssl
     ships: compiled into lib/ruby/{abi}/{arch}/openssl.{so}, with, on iOS, its privacy manifest (os-dep/Apple/PrivacyInfo.xcprivacy in its source) in each slice's privacy folder
     platforms: [ios, android]
     files: ["{prefix}privacy/outfittedrubyext.openssl.bundle.xcprivacy"]
@@ -442,6 +514,8 @@ components:
     kind: program
     download: https://github.com/yaml/libyaml/releases/download/0.2.7/yaml-0.2.7.tar.gz
     notice: libyaml
+    pin: musl-ruby/libyaml
+    code: libyaml
     ships: "compiled into lib/ruby/{abi}/{arch}/psych.{so}, and as include/yaml.h and lib/libyaml.a for compiling gems against"
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
     files: ["{prefix}lib/libyaml.a", "{prefix}include/yaml.h", "{prefix}lib/pkgconfig/yaml-0.1.pc"]
@@ -457,6 +531,8 @@ components:
     kind: program
     download: https://github.com/yaml/libyaml/releases/download/0.2.7/yaml-0.2.7.tar.gz
     notice: libyaml
+    pin: musl-ruby/libyaml
+    code: libyaml
     ships: "compiled into lib/ruby/{abi}/{arch}/psych.{so}, and as include/yaml.h and lib/libyaml.a for compiling gems against"
     platforms: [x86_64-linux-musl, aarch64-linux-musl]
     files: ["{prefix}lib/libyaml.a", "{prefix}include/yaml.h", "{prefix}lib/pkgconfig/yaml-0.1.pc"]
@@ -472,6 +548,8 @@ components:
     kind: program
     download: https://github.com/yaml/libyaml/releases/download/0.2.7/yaml-0.2.7.tar.gz
     notice: libyaml
+    pin: mobile/libyaml
+    code: libyaml
     ships: compiled into lib/ruby/{abi}/{arch}/psych.{so}
     platforms: [ios, android]
     embedded:
@@ -487,6 +565,8 @@ components:
     kind: program
     download: https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz
     notice: zlib
+    pin: musl-ruby/zlib
+    code: zlib
     ships: "compiled into lib/ruby/{abi}/{arch}/zlib.{so}"
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
     embedded:
@@ -500,6 +580,8 @@ components:
     kind: program
     download: https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz
     notice: zlib
+    pin: musl-ruby/zlib
+    code: zlib
     ships: "compiled into lib/ruby/{abi}/{arch}/zlib.so"
     platforms: [x86_64-linux-musl, aarch64-linux-musl]
     embedded:
@@ -515,7 +597,7 @@ components:
   # Windows on x64, MSYS2's GCC compiles one of its functions into a call
   # to libgcc's __popcountdi2. The build links libgcc statically
   # (-static-libgcc, in windows_ruby.rb), so blake3.so holds that code,
-  # which gcc-runtime-msys2 covers, and imports no libgcc_s_seh-1.dll,
+  # which gcc-runtime-windows covers, and imports no libgcc_s_seh-1.dll,
   # which check_imports would refuse.
   - id: blake3
     name: BLAKE3, compiled into Ruby's digest/blake3 extension
@@ -539,11 +621,21 @@ components:
     kind: program
     download: https://github.com/libffi/libffi/releases/download/v3.8.3/libffi-3.8.3.tar.gz
     notice: libffi
+    pin: musl-ruby/libffi
+    code: libffi
     ships: compiled into the fiddle gem's extension
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
     embedded:
       - files: ["{prefix}lib/ruby/gems/{abi}/extensions/{gem_arch}/*/fiddle-*/fiddle.{so}"]
         evidence: "3.8.3\0"
+    # Doug Lea's dlmalloc, which src/closures.c includes where a closure's
+    # memory comes from no table of Apple's.
+    legal:
+      - paths: [src/dlmalloc.c]
+        unlisted: true
+        license: LicenseRef-public-domain
+        compiled_into: [library]
+        platforms: [x86_64-linux, aarch64-linux]
 
   - id: libffi-musl
     name: libffi, compiled into the fiddle gem's extension
@@ -552,11 +644,20 @@ components:
     kind: program
     download: https://github.com/libffi/libffi/releases/download/v3.8.3/libffi-3.8.3.tar.gz
     notice: libffi
+    pin: musl-ruby/libffi
+    code: libffi
     ships: compiled into the fiddle gem's extension
     platforms: [x86_64-linux-musl, aarch64-linux-musl]
     embedded:
       - files: ["{prefix}lib/ruby/gems/{abi}/extensions/{gem_arch}/*/fiddle-*/fiddle.so"]
         evidence: "3.8.3\0"
+    # Doug Lea's dlmalloc, which src/closures.c includes where a closure's
+    # memory comes from no table of Apple's.
+    legal:
+      - paths: [src/dlmalloc.c]
+        unlisted: true
+        license: LicenseRef-public-domain
+        compiled_into: [library]
 
   - id: libffi-mobile
     name: libffi, compiled into the phones' rubies' fiddle extension
@@ -565,11 +666,21 @@ components:
     kind: program
     download: https://github.com/libffi/libffi/releases/download/v3.8.3/libffi-3.8.3.tar.gz
     notice: libffi
+    pin: mobile/libffi
+    code: libffi
     ships: compiled into the fiddle gem's extension
     platforms: [ios, android]
     embedded:
       - files: ["{prefix}lib/ruby/gems/{abi}/{extensions/{gem_arch}/*/fiddle-*,gems/fiddle-*/lib}/fiddle.{so}"]
         evidence: "3.8.3\0"
+    # Doug Lea's dlmalloc, which src/closures.c includes where a closure's
+    # memory comes from no table of Apple's.
+    legal:
+      - paths: [src/dlmalloc.c]
+        unlisted: true
+        license: LicenseRef-public-domain
+        compiled_into: [library]
+        platforms: [android]
 
   # The NDK's clang links its own ruby into every library it links:
   # compiler-rt's builtins and LLVM's libunwind, under LLVM's exception,
@@ -580,6 +691,7 @@ components:
     license: Apache-2.0 WITH LLVM-exception
     kind: program
     download: https://developer.android.com/ndk/downloads
+    notice: llvm-runtime
     ships: compiled into libruby.so, the ruby program librubyexe.so, and each of Ruby's extensions
     platforms: [android]
     embedded:
@@ -607,10 +719,26 @@ components:
   - id: rust-std-android
     name: The Rust standard library, compiled into Ruby's YJIT and ZJIT
     version: 1.100.1
-    license: MIT AND Apache-2.0 WITH LLVM-exception AND (MIT OR Apache-2.0)
+    license: MIT AND Apache-2.0 WITH LLVM-exception AND (MIT OR Apache-2.0) AND BSD-2-Clause AND Unicode-3.0
     kind: program
     download: https://github.com/rust-lang/rust/tree/1.100.1
     notice: [rust, compiler-builtins]
+    pin: ruby-build/rust/src
+    code: rust-std
+    ships: compiled into libruby.so
+    platforms: [android]
+    embedded:
+      - files: [OutfittedRuby.aar!jni/*/libruby.so]
+        evidence: /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/
+
+  - id: rust-crates-android
+    name: The crates that Rust's standard library is made of beside Rust's code (hashbrown, gimli, and others)
+    version: 1.100.1
+    license: MIT AND (MIT OR Apache-2.0)
+    kind: program
+    download: https://github.com/rust-lang/rust/tree/1.100.1
+    pin: ruby-build/rust/src
+    code: rust-crates
     ships: compiled into libruby.so
     platforms: [android]
     embedded:
@@ -620,7 +748,7 @@ components:
   - id: libxcrypt
     name: libxcrypt, which backs String#crypt
     version: 4.5.2
-    license: LGPL-2.1-or-later
+    license: LGPL-2.1-or-later AND BSD-2-Clause AND BSD-3-Clause AND LicenseRef-public-domain
     kind: shared_library
     download: https://github.com/besser82/libxcrypt/releases/download/v4.5.2/libxcrypt-4.5.2.tar.xz
     notice: libxcrypt
@@ -667,6 +795,8 @@ components:
     kind: program
     download: https://musl.libc.org/releases/musl-1.2.6.tar.gz
     notice: [musl, musl-crypt]
+    pin: musl
+    code: musl-crypt
     ships: compiled into the shared libruby in lib/
     platforms: [x86_64-linux, aarch64-linux]
     opt_in: false
@@ -788,7 +918,7 @@ components:
     license: LGPL-2.1-or-later
     kind: program
     download: https://vault.almalinux.org/8.10/BaseOS/Source/Packages/glibc-2.28-251.el8_10.53.src.rpm
-    notice: glibc
+    notice: [glibc, glibc-start]
     source: glibc
     ships: compiled into bin/ruby
     platforms: [aarch64-linux]
@@ -961,6 +1091,8 @@ components:
     supplier: "Organization: Ruby core team"
     download: https://github.com/ruby/ruby/tree/149c31e378
     notice: ruby
+    pin: ruby
+    code: ruby
     ships: "compiled into its shared libruby in lib/ (on iOS, OutfittedRuby.framework, on Android, libruby.so, and on Windows, Ruby's DLL in bin/), with bin/ruby (on Windows, ruby.exe and rubyw.exe; on Android, librubyexe.so), its main.c, beside it, and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries"
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, aarch64-mingw-ucrt, ios, android]
     fallback: true
@@ -1180,6 +1312,32 @@ components:
       - paths: [lib/error_highlight, lib/error_highlight.rb, test/error_highlight]
         license: MIT
         files: ["{prefix}lib/ruby/{abi}/error_highlight{.rb,/**/*}"]
+      # Code whose own files give its terms, and which LEGAL doesn't list
+      # by these paths.
+      - paths: [prism/encoding.c]
+        unlisted: true
+        license: MIT
+        compiled_into: [library]
+      - paths: [zjit/src/backend/parcopy.rs]
+        unlisted: true
+        license: MIT
+        compiled_into: [library]
+        platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, android]
+      - paths: [win32/win32.c]
+        unlisted: true
+        license: LicenseRef-public-domain
+        compiled_into: [library]
+        platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
+      # A copy of st.h for the parser, and the parser that Lrama makes for
+      # ripper.
+      - paths: [parser_st.h]
+        unlisted: true
+        license: LicenseRef-public-domain
+        compiled_into: [library]
+      - paths: [ext/ripper/ripper.c]
+        unlisted: true
+        license: GPL-3.0-or-later WITH Bison-exception-2.2
+        compiled_into: ["{prefix}lib/ruby/{abi}/{arch}/ripper.{so}"]
       # The code no ruby holds.
       - paths: [configure, tool/config.guess, tool/config.sub, tool/lib/test/*, tool/lib/core_assertions.rb]
         why: Ruby's build tools, which build a ruby and never install into one.
@@ -1219,10 +1377,12 @@ components:
   - id: openssl-windows
     name: OpenSSL, compiled into Ruby's openssl extension, with its headers and static libraries for compiling gems
     version: 3.5.10
-    license: Apache-2.0
+    license: Apache-2.0 AND CC0-1.0 AND LicenseRef-public-domain
     kind: program
     download: https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
     notice: openssl
+    pin: musl-ruby/openssl
+    code: openssl
     ships: "compiled into lib/ruby/{abi}/{arch}/openssl.so, and as include/openssl/, lib/libssl.a, and lib/libcrypto.a, each again as a .dll.a file, for compiling gems against"
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     files: ["{prefix}lib/lib{ssl,crypto}.{a,dll.a}", "{prefix}include/openssl/*.h", "{prefix}lib/pkgconfig/{openssl,libssl,libcrypto}.pc"]
@@ -1238,6 +1398,8 @@ components:
     kind: program
     download: https://github.com/yaml/libyaml/releases/download/0.2.7/yaml-0.2.7.tar.gz
     notice: libyaml
+    pin: musl-ruby/libyaml
+    code: libyaml
     ships: "compiled into lib/ruby/{abi}/{arch}/psych.so, and as include/yaml.h and ruby/lib/libyaml.a for compiling gems against"
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     files: ["{prefix}lib/libyaml.a", "{prefix}include/yaml.h", "{prefix}lib/pkgconfig/yaml-0.1.pc"]
@@ -1253,6 +1415,8 @@ components:
     kind: program
     download: https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz
     notice: zlib
+    pin: musl-ruby/zlib
+    code: zlib
     ships: "compiled into lib/ruby/{abi}/{arch}/zlib.so"
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     embedded:
@@ -1266,11 +1430,20 @@ components:
     kind: program
     download: https://github.com/libffi/libffi/releases/download/v3.8.3/libffi-3.8.3.tar.gz
     notice: libffi
+    pin: musl-ruby/libffi
+    code: libffi
     ships: compiled into the fiddle gem's extension
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     embedded:
       - files: ["{prefix}lib/ruby/gems/{abi}/extensions/{gem_arch}/*/fiddle-*/fiddle.{so}"]
         evidence: "3.8.3\0"
+    # Doug Lea's dlmalloc, which src/closures.c includes where a closure's
+    # memory comes from no table of Apple's.
+    legal:
+      - paths: [src/dlmalloc.c]
+        unlisted: true
+        license: LicenseRef-public-domain
+        compiled_into: [library]
 
   - id: ca-certificates-windows
     name: The Common CA Database's root certificates that Mozilla trusts for TLS, as rustls publishes them in webpki-root-certs
@@ -1309,7 +1482,7 @@ components:
   - id: libffi-msys2-dll
     name: libffi (libffi-8.dll), from MSYS2's libffi 3.8.3-1
     version: 3.8.3
-    license: MIT
+    license: MIT AND LicenseRef-public-domain
     kind: shared_library
     download: https://repo.msys2.org/mingw/sources/mingw-w64-libffi-3.8.3-1.src.tar.zst
     notice: [libffi, msys2]
@@ -1350,13 +1523,14 @@ components:
   # static library of the CLANGARM64 MSYS2 that built the ARM64 Ruby
   # (RubyBuilder::WindowsRuby::LINK_FLAGS), under LLVM's exception, which
   # asks nothing of a binary that holds it. On x64, libgcc unwinds it
-  # (gcc-runtime-msys2).
+  # (gcc-runtime-windows).
   - id: libunwind-windows
     name: LLVM's libunwind, linked into Ruby's DLL, from MSYS2's libc++ 23.1.8-1
     version: 23.1.8
     license: Apache-2.0 WITH LLVM-exception
     kind: program
     download: https://repo.msys2.org/mingw/sources/mingw-w64-libc++-23.1.8-1.src.tar.zst
+    notice: llvm-runtime
     ships: compiled into Ruby's DLL in bin/
     platforms: [aarch64-mingw-ucrt]
     embedded:
@@ -1413,10 +1587,19 @@ texts:
 # platforms, where given, lists the platforms whose rubies hold the gem,
 # for a license that asks the ruby to carry its source.
 gems:
+  bigdecimal:
+    license: (Ruby OR BSD-2-Clause) AND dtoa AND BSD-2-Clause
+    why: Its ext/bigdecimal/missing/dtoa.c is David M. Gay's and David Schultz's, under their notices.
   minitest:
     text: README.rdoc
+  nkf:
+    license: (Ruby OR BSD-2-Clause) AND Zlib
+    why: Its extension is compiled from nkf's source (ext/nkf/nkf-utf8), under zlib's license.
   prism:
     notice: prism
+  rbs:
+    license: (BSD-2-Clause OR Ruby) AND MIT
+    why: Its src/util/rbs_encoding.c holds Bjoern Hoehrmann's decoder of UTF-8, under the MIT License.
   syntax_suggest:
     notice: syntax_suggest
   win32-registry:
@@ -1471,3 +1654,1093 @@ reviewed:
     why: rdoc 8's gemspec lists Ruby and GPL-2.0-only, the two choices of Ruby's old license (its LICENSE.rdoc); Ruby's apply.
   - files: ["{prefix}lib/ruby/gems/{abi}/gems/rbs-*/core/dir.rbs", "{prefix}{include/ruby-{abi},OutfittedRuby.framework/Headers}/ruby/internal/ctype.h"]
     why: Mentions the word (a file name in an example, a comment about compatibility); no license.
+
+# The files of each pinned source that a ruby is compiled from, or holds,
+# by the name that an entry's code gives. Every file counts but those of
+# except, each with why, on its platforms or on every one, and those that a
+# legal part lists for other rubies than the audited one or for none; so a
+# file that a new release adds counts until a person leaves it out. files,
+# where given, lists the only files that count, and the audit fails when a
+# pattern of it matches no file. The audit gives what their
+# comments say of copyright and terms to the ruby's notices
+# (LicenseAudit::Code), and fails on words that terms, below, doesn't list
+# and on a license that the entry doesn't have. gems is for the gems that
+# Ruby bundles, whose files Ruby's source holds in .bundle/gems/NAME-VERSION/,
+# each path from that folder.
+code:
+  libffi:
+    except:
+      - files: [testsuite/**, doc/**, man/**, ChangeLog*, README.md]
+        why: Tests and documentation, which no build compiles.
+      - files: ["*", "m4/**", "**/Makefile*", libffi.xcodeproj/**, msvc_build/**, include/ffi.h.vc]
+        why: What configures and builds libffi, and its LICENSE, which the entry's notice has.
+      - files: ["src/{alpha,arc,arm,avr32,bfin,cris,csky,frv,ia64,kvx,loongarch,m32r,m68k,m88k,metag,microblaze,mips,moxie,or1k,pa,powerpc,riscv,s390,sh,sh64,sparc,tile,vax,wasm,xtensa}/**"]
+        why: Processors that no ruby is built for.
+      - files: [src/x86/**]
+        platforms: [arm64-darwin, aarch64-linux, aarch64-linux-musl, aarch64-mingw-ucrt, ios]
+        why: Another processor's.
+      - files: [src/aarch64/**]
+        platforms: [x86_64-linux, x86_64-linux-musl, x64-mingw-ucrt]
+        why: Another processor's.
+      - files: [src/debug.c]
+        why: Compiled only with --enable-debug.
+  libyaml:
+    files: ["include/**/*.h", "src/*.{c,h}", License]
+  zlib:
+    files: ["*.{c,h}", LICENSE]
+  musl-crypt:
+    files: [src/crypt/crypt_des.c, src/crypt/crypt_md5.c, src/crypt/crypt_blowfish.c, src/crypt/crypt_sha256.c, src/crypt/crypt_sha512.c, include/crypt.h]
+  openssl:
+    files: [crypto/**, engines/**, include/**, providers/**, ssl/**]
+    except:
+      - files: ["**/build.info", "**/*.{num,txt,md,cnf,ec,sources,checksums,ld,pem}", "**/README*", crypto/objects/*.pl, "crypto/perlasm/{riscv,s390x,sparcv9_modes,ppc-xlate,x86asm,x86gas,x86masm,x86nasm}*", "providers/fips*{,/**}"]
+        why: What builds OpenSSL, for people to read, or for its FIPS module, which no ruby holds.
+      - files: ["**/asm/*{alpha,armv4,armv8-neon,c64x,c64xplus,ia64,loongarch64,loongarch,mips,parisc,ppc,ppc64,ppc64le,ppcfp,riscv32,riscv64,riscv64-zb,riscv64-zvb,riscv64-zvbc,riscv64-zvkb,s390x,sparc,sparcv8,sparcv8plus,sparcv9,sparcv9a,sparct4,t4,vis3}*",
+          "**/asm/*{-586,-x86,-mmx}.pl", "**/asm/{x86-gf2m,x86-mont,bn-586,co-586,des-586,crypt586}.pl", "**/*{alpha,armv4,c64xplus,ia64,loongarch64,parisc,ppc,riscv,riscv32,riscv64,s390x,sparc,sparcv9}cpuid*", "**/*{_ppc,_riscv,_s390x,_sparc,_sparct4,_loongarch}*.{c,h,inc,S}", "**/asm/*.S"]
+        why: Processors that no ruby is built for.
+      - files: ["engines/{e_dasync,e_devcrypto,e_loader_attic,e_ossltest}*"]
+        why: Engines that no build of a ruby's OpenSSL compiles.
+      - files: ["crypto/LPdir_{vms,wince,nyi}.c"]
+        why: Other systems'.
+  rust-std:
+    files:
+      - rust-src/lib/rustlib/src/rust/library/alloc/**
+      - rust-src/lib/rustlib/src/rust/library/backtrace/**
+      - rust-src/lib/rustlib/src/rust/library/compiler-builtins/**
+      - rust-src/lib/rustlib/src/rust/library/core/**
+      - rust-src/lib/rustlib/src/rust/library/panic_abort/**
+      - rust-src/lib/rustlib/src/rust/library/panic_unwind/**
+      - rust-src/lib/rustlib/src/rust/library/portable-simd/**
+      - rust-src/lib/rustlib/src/rust/library/std/**
+      - rust-src/lib/rustlib/src/rust/library/std_detect/**
+      - rust-src/lib/rustlib/src/rust/library/stdarch/crates/core_arch/**
+      - rust-src/lib/rustlib/src/rust/library/sysroot/**
+      - rust-src/lib/rustlib/src/rust/library/unwind/**
+      - rust-src/lib/rustlib/src/rust/library/stdarch/LICENSE*
+    except:
+      - files: ["**/{tests,benches,examples,ci,etc,fuzz,scripts}/**", "**/tests.rs", "**/{README,Readme,CHANGELOG,CONTRIBUTING}*", "**/*.{toml,yml,yaml,json,py,sh,lock,orig}", "**/.*{,/**}", "**/crates/{musl-math-sys,libm-macros,libm-test,util,symcheck,panic-handler,test_helpers}/**", "**/{builtins,libm}-{shim,test,test-intrinsics}/**", "**/libm-test/**"]
+        why: Tests, documentation, and what builds the library.
+      - files: ["**/sys/**/fuchsia*"]
+        why: Fuchsia's.
+  # The crates that Rust's standard library links on some platform of
+  # Outfit's, which its source holds in vendor/.
+  rust-crates:
+    files:
+      - rust-src/lib/rustlib/src/rust/library/vendor/addr2line-*/**
+      - rust-src/lib/rustlib/src/rust/library/vendor/adler2-*/**
+      - rust-src/lib/rustlib/src/rust/library/vendor/cfg-if-*/**
+      - rust-src/lib/rustlib/src/rust/library/vendor/gimli-*/**
+      - rust-src/lib/rustlib/src/rust/library/vendor/hashbrown-*/**
+      - rust-src/lib/rustlib/src/rust/library/vendor/libc-*/**
+      - rust-src/lib/rustlib/src/rust/library/vendor/memchr-*/**
+      - rust-src/lib/rustlib/src/rust/library/vendor/miniz_oxide-*/**
+      - rust-src/lib/rustlib/src/rust/library/vendor/object-*/**
+      - rust-src/lib/rustlib/src/rust/library/vendor/rustc-demangle-*/**
+      - rust-src/lib/rustlib/src/rust/library/vendor/rustc-literal-escaper-*/**
+    except:
+      - files: ["**/{tests,benches,examples,ci,etc,fuzz,scripts}/**", "**/{README,Readme,CHANGELOG,CONTRIBUTING}*", "**/*.{toml,yml,yaml,json,py,sh,lock,orig}"]
+        why: Tests, documentation, and what builds a crate.
+      - files: ["**/libc-*/src/fuchsia/**"]
+        why: Fuchsia's.
+      - files: ["**/{UNLICENSE,LICENSE-0BSD,LICENSE-ZLIB*,COPYING}", "**/adler2-*/LICENSE-APACHE"]
+        why: A choice of license beside the MIT License, which the crate offers too.
+  ruby:
+    # What a ruby holds as it is.
+    copied: ["lib/**", "ext/**/*.rb", "bin/**", "libexec/**"]
+    except:
+      - files: ["{test,spec,benchmark,bootstraptest,basictest,sample,doc,man,coverage,misc,tool,wasm,cygwin,.bundle,gems,.github}/**", "ext/-test-/**"]
+        why: What tests, documents, and builds Ruby, and the bundled gems (gems, below).
+      - files: ["*.md", "NEWS*", "README*", "COPYING*", BSDL, GPL, LEGAL, KNOWNBUGS.rb, "configure*", aclocal.m4, autogen.sh, "**/{Makefile,depend,extconf}*", "**/*.{gemspec,mk,md,m4}", "ext/Setup*", vcpkg.json, "goruby.c", "golf_prelude*"]
+        why: For people to read, the entry's own license, and what builds Ruby.
+      - files: ["lib/bundler/templates/**"]
+        why: What Bundler writes for a new gem, whose notice is for its author to fill in.
+      - files: [ext/digest/blake3/**]
+        why: BLAKE3's, whose own entry has its licenses.
+      - files: ["gc/{mmtk,wbcheck}/**"]
+        why: Garbage collectors that a build has to ask for.
+      - files: ["{win32,ext/win32,coroutine/win32,coroutine/win64}/**", thread_win32.*]
+        platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, ios, android]
+        why: Windows'.
+      - files: ["win32/{vcpkg-ports,bin}/**", "win32/*.{bat,rb,sub,cmd}", win32/README*]
+        why: What builds Ruby with Visual C++.
+      - files: ["coroutine/{arm32,asyncify,emscripten,loongarch64,ppc,ppc64,ppc64le,riscv64,x86,win32}/**", sparc.c]
+        why: Processors that no ruby is built for.
+      - files: ["zjit/**", "zjit.*"]
+        platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt, ios]
+        why: ZJIT, which these rubies don't have.
+      - files: ["yjit/**", "yjit.*", "jit/**"]
+        platforms: [ios]
+        why: The JITs, which the iOS ruby doesn't have.
+      - files: ["{yjit,zjit}/bindgen/**", "**/tests.rs", "**/*_tests.rs"]
+        why: What makes the JITs' bindings, and tests.
+  gems:
+    copied: ["**/*.{rb,rbs,css,js,kpeg,ry,rhtml,erb,md,rdoc,txt,gemspec,yml,ja,en}", "{bin,exe,doc,sig,stdlib,core,sample,samples}/**", "{LICENSE,LICENCE,COPYING,BSDL,LEGAL,MIT-LICENSE,PSFL,NOTICE,license_of_}*"]
+    except:
+      - files: ["{test,spec,rakelib,tool,.github}/**", "{Rakefile,Gemfile,Makefile,Steepfile,BSDmakefile}*", ext/java/**, "**/{depend,extconf.rb,Makefile}"]
+        why: What tests and builds a gem, and nkf's Java code, which no ruby holds.
+
+# The words that give the terms of code, as the comments of the files that
+# code, above, counts write them, each with the license it gives, which a
+# person read there. The audit compares words alone, whatever their
+# capitals, punctuation, and line breaks, and fails on a comment that still
+# speaks of copyright or terms once these words are taken out of it, so new
+# terms fail every ruby until a person adds them here. A ruby's notices
+# carry the words of each that its components' files have. why, in place of
+# a license, says what words that give none are, and carry: true has the
+# notices carry them all the same. text, in place of words, is a file of
+# inputs/notices/ that has them.
+terms:
+  # Whole licenses.
+  - license: Apache-2.0
+    text: rust/LICENSE-APACHE
+  - license: MIT
+    words: |
+      Permission is hereby granted, free of charge, to any person obtaining a copy
+      of this software and associated documentation files (the "Software"), to deal
+      in the Software without restriction, including without limitation the rights
+      to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+      copies of the Software, and to permit persons to whom the Software is
+      furnished to do so, subject to the following conditions:
+
+      The above copyright notice and this permission notice shall be included in
+      all copies or substantial portions of the Software.
+
+      THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+      IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+      FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+      AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+      LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+      OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+      THE SOFTWARE.
+  - license: BSD-2-Clause
+    words: |
+      Redistribution and use in source and binary forms, with or without
+      modification, are permitted provided that the following conditions
+      are met:
+      1. Redistributions of source code must retain the above copyright
+         notice, this list of conditions and the following disclaimer.
+      2. Redistributions in binary form must reproduce the above copyright
+         notice, this list of conditions and the following disclaimer in the
+         documentation and/or other materials provided with the distribution.
+
+      THIS SOFTWARE IS PROVIDED BY THE AUTHOR AND CONTRIBUTORS "AS IS" AND
+      ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+      IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+      ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHOR OR CONTRIBUTORS BE LIABLE
+      FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+      DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+      OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+      HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+      LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+      OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+      SUCH DAMAGE.
+  # OpenSSL.
+  - license: Apache-2.0
+    words: |
+      Licensed under the Apache License 2.0 (the "License").  You may not use
+      this file except in compliance with the License.  You can obtain a copy
+      in the file LICENSE in the source distribution or at
+      https://www.openssl.org/source/license.html
+  - license: Apache-2.0
+    words: |
+      Licensed under the Apache License 2.0 (the "License");
+      you may not use this file except in compliance with the License.
+      You may obtain a copy of the License at
+      https://www.openssl.org/source/license.html
+      or in the file LICENSE in the source distribution.
+  - license: Apache-2.0
+    words: |
+      The module is, however, dual licensed under OpenSSL and
+      CRYPTOGAMS licenses depending on where you obtain it.
+  - license: Apache-2.0
+    words: |
+      Rights for redistribution and usage in source and binary forms are
+      granted according to the License.
+  - why: Beside the statement that the file is dual licensed under OpenSSL's license.
+    words: Permission to use under GPLv2 terms is granted.
+  - license: Apache-2.0
+    words: |
+      The same code is also part of OpenBSD OS where it is shipped under BSD
+      license. David Gwynne agrees to include modified version to openssl and
+      ship it under openssl (Apache 2.0) license.
+  # Ruby's license, by reference.
+  - license: Ruby
+    words: |
+      This file is a part of the programming language Ruby. Permission is hereby
+      granted, to either redistribute and/or modify this file, provided that
+      the conditions mentioned in the file COPYING are met.  Consult the file
+      for details.
+  - license: Ruby
+    words: |
+      This program is licensed under the same licence as Ruby.
+      (See the file 'COPYING'.)
+  - license: Ruby
+    words: |
+      This program is licenced under the same licence as Ruby.
+      (See the file 'COPYING'.)
+  - license: Ruby
+    words: |
+      All the files in this distribution are covered under the Ruby's
+      license (see the file COPYING).
+  - license: Ruby
+    words: "License: Ruby's"
+  # Coroutine.
+  - license: MIT
+    words: |
+      This file is part of the "Coroutine" project and released under the MIT License.
+  # Files that OpenSSL has under its license and under the BSD license whose
+  # words follow.
+  - license: Apache-2.0 OR BSD-2-Clause
+    words: |
+      This file is dual-licensed and is also available under the following
+      terms:
+
+      All rights reserved.
+
+      Redistribution and use in source and binary forms, with or without
+      modification, are permitted provided that the following conditions
+      are met:
+      1. Redistributions of source code must retain the above copyright
+         notice, this list of conditions and the following disclaimer.
+      2. Redistributions in binary form must reproduce the above copyright
+         notice, this list of conditions and the following disclaimer in the
+         documentation and/or other materials provided with the distribution.
+
+      THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+      ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+      LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+      A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+      OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+      SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+      LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+      DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+      THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+      (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+      OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+  - license: Apache-2.0 OR BSD-2-Clause
+    words: |
+      This file is dual-licensed and is also available under the following
+      terms:
+
+      All rights reserved.
+
+      Redistribution and use in source and binary forms, with or without
+      modification, are permitted provided that the following conditions
+      are met:
+      1. Redistributions of source code must retain the above copyright
+         notice, this list of conditions and the following disclaimer.
+      2. Redistributions in binary form must reproduce the above copyright
+         notice, this list of conditions and the following disclaimer in the
+         documentation and/or other materials provided with the distribution.
+
+      THIS SOFTWARE IS PROVIDED BY THE REGENTS AND CONTRIBUTORS ``AS IS'' AND
+      ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+      IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+      ARE DISCLAIMED.  IN NO EVENT SHALL THE REGENTS OR CONTRIBUTORS BE LIABLE
+      FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+      DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+      OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+      HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+      LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+      OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+      SUCH DAMAGE.
+  - license: Apache-2.0 OR BSD-3-Clause
+    words: |
+      This file is dual-licensed and is also available under the following
+      terms:
+  - license: Apache-2.0 OR BSD-3-Clause
+    words: |
+      Redistribution and use in source and binary forms, with or without
+      modification, are permitted provided that the following conditions
+      are met:
+
+      1. Redistributions of source code must retain the above copyright
+         notice, this list of conditions and the following disclaimer.
+
+      2. Redistributions in binary form must reproduce the above copyright
+         notice, this list of conditions and the following disclaimer in the
+         documentation and/or other materials provided with the distribution.
+
+      3. Neither the name of the Institute nor the names of its contributors
+         may be used to endorse or promote products derived from this software
+         without specific prior written permission.
+
+      THIS SOFTWARE IS PROVIDED BY THE INSTITUTE AND CONTRIBUTORS ``AS IS'' AND
+      ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+      IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+      ARE DISCLAIMED.  IN NO EVENT SHALL THE INSTITUTE OR CONTRIBUTORS BE LIABLE
+      FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+      DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+      OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+      HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+      LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+      OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+      SUCH DAMAGE.
+  - why: Terms that ask source code to keep its notice, of files that OpenSSL has under Apache-2.0 too
+    carry: true
+    words: |
+      Redistribution and use in source and binary forms, with or without
+      modification, are permitted provided that the following conditions
+      are met:
+      1. Redistributions of source code must retain the above copyright
+         notice, this list of conditions and the following disclaimer.
+      2. Neither the name of author nor the names of its contributors may
+         be used to endorse or promote products derived from this software
+         without specific prior written permission.
+
+      THIS SOFTWARE IS PROVIDED BY AUTHOR AND CONTRIBUTORS ``AS IS'' AND
+      ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+      IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+      ARE DISCLAIMED.  IN NO EVENT SHALL AUTHOR OR CONTRIBUTORS BE LIABLE
+      FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+      DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+      OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+      HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+      LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+      OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+      SUCH DAMAGE.
+  - why: Terms that ask source code to keep its notice, of files that OpenSSL has under Apache-2.0 too
+    carry: true
+    words: |
+      It may be used for any purpose as long as this notice remains intact
+      on all source code distributions.
+  - license: LicenseRef-public-domain
+    words: |
+      This code is hereby placed in the public domain.
+
+      THIS SOFTWARE IS PROVIDED BY THE AUTHORS ''AS IS'' AND ANY EXPRESS
+      OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+      WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+      ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHORS OR CONTRIBUTORS BE
+      LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+      CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+      SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+      BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+      WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+      OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
+      EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+  - license: Apache-2.0
+    words: |
+      Licensed under the Apache License 2.0 (the "License").  You may not use
+      this file except in compliance with the License.  You can obtain a copy
+      in the file LICENSE in the source distribution or at
+      https://www.openssl.org/source/license.html
+
+
+      Copyright 2011 Google Inc.
+
+      Licensed under the Apache License, Version 2.0 (the "License");
+
+      you may not use this file except in compliance with the License.
+      You may obtain a copy of the License at
+
+          http://www.apache.org/licenses/LICENSE-2.0
+
+       Unless required by applicable law or agreed to in writing, software
+       distributed under the License is distributed on an "AS IS" BASIS,
+       WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+       See the License for the specific language governing permissions and
+       limitations under the License.
+  - license: CC0-1.0
+    words: |
+      To the extent possible under law, the author(s) have dedicated all copyright
+      and related and neighboring rights to this software to the public domain
+      worldwide. This software is distributed without any warranty.
+
+      You should have received a copy of the CC0 Public Domain Dedication along
+      with this software. If not, see
+      <http://creativecommons.org/publicdomain/zero/1.0/>.
+  # Ruby's source.
+  - license: BSD-3-Clause
+    words: |
+      Redistribution and use in source and binary forms, with or without
+      modification, are permitted provided that the following conditions
+      are met:
+      1. Redistributions of source code must retain the above copyright
+         notice, this list of conditions and the following disclaimer.
+      2. Redistributions in binary form must reproduce the above copyright
+         notice, this list of conditions and the following disclaimer in the
+         documentation and/or other materials provided with the distribution.
+      3. Neither the name of the project nor the names of its contributors
+         may be used to endorse or promote products derived from this software
+         without specific prior written permission.
+
+      THIS SOFTWARE IS PROVIDED BY THE PROJECT AND CONTRIBUTORS ``AS IS'' AND
+      ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+      IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+      ARE DISCLAIMED.  IN NO EVENT SHALL THE PROJECT OR CONTRIBUTORS BE LIABLE
+      FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+      DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+      OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+      HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+      LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+      OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+      SUCH DAMAGE.
+  - license: LicenseRef-Unicode-mapping-files
+    words: |
+      The file was used to create a product supporting
+      Unicode, as explicitly permitted in the file's copyright notice. Please note
+      that Unicode, Inc. never made any claims as to fitness of that file for any
+      particular purpose, and has ceased to publish the file many years ago.
+  - license: Unicode-3.0
+    words: |
+      For terms of use, see http://www.unicode.org/terms_of_use.html
+  - license: LicenseRef-X0213-tables
+    words: |
+      License:
+           You can use, modify, distribute this table freely.
+  - license: CC0-1.0
+    words: |
+      CC0 (Public domain) - see ccan/licenses/CC0 file for details
+  - license: MIT
+    words: |
+      Licensed under BSD-MIT - see ccan/licenses/BSD-MIT file for details
+  - license: LicenseRef-public-domain
+    words: |
+      This is a public domain general purpose hash table package
+  - license: LicenseRef-public-domain
+    words: |
+      public domain rewrite of
+  - license: LicenseRef-public-domain
+    words: |
+      public domain implementation of
+  - license: LicenseRef-public-domain
+    words: |
+      100% Public Domain
+  - license: LicenseRef-public-domain
+    words: |
+      License: Public Domain, copied from mingw headers
+  - license: dtoa
+    words: |
+      Permission to use, copy, modify, and distribute this software for any
+      purpose without fee is hereby granted, provided that this entire notice
+      is included in all copies of any software which is or includes a copy
+      or modification of this software and in all copies of the supporting
+      documentation for such software.
+
+      THIS SOFTWARE IS BEING PROVIDED "AS IS", WITHOUT ANY EXPRESS OR IMPLIED
+      WARRANTY.  IN PARTICULAR, NEITHER THE AUTHOR NOR LUCENT MAKES ANY
+      REPRESENTATION OR WARRANTY OF ANY KIND CONCERNING THE MERCHANTABILITY
+      OF THIS SOFTWARE OR ITS FITNESS FOR ANY PARTICULAR PURPOSE.
+  - license: BSD-3-Clause
+    words: |
+      Redistribution and use in source and binary forms, with or without
+      modification, are permitted provided that the following conditions
+      are met:
+
+      1. Redistributions of source code must retain the above copyright
+      notice, this list of conditions and the following disclaimer.
+
+      2. Redistributions in binary form must reproduce the above copyright
+      notice, this list of conditions and the following disclaimer in the
+      documentation and/or other materials provided with the distribution.
+
+      3. The names of its contributors may not be used to endorse or promote
+      products derived from this software without specific prior written
+      permission.
+
+      THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+      "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+      LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+      A PARTICULAR PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNER OR
+      CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+      EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+      PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+      PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+      LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+      NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+      SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+  - license: BSD-3-Clause
+    words: |
+      Redistribution and use in source and binary forms, with or without
+      modification, are permitted provided that the following conditions
+      are met:
+      1. Redistributions of source code must retain the above copyright
+         notice, this list of conditions and the following disclaimer.
+      2. Redistributions in binary form must reproduce the above copyright
+         notice, this list of conditions and the following disclaimer in the
+         documentation and/or other materials provided with the distribution.
+      3. Neither the name of the University nor the names of its contributors
+         may be used to endorse or promote products derived from this software
+         without specific prior written permission.
+
+      THIS SOFTWARE IS PROVIDED BY THE REGENTS AND CONTRIBUTORS ``AS IS'' AND
+      ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+      IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+      ARE DISCLAIMED.  IN NO EVENT SHALL THE REGENTS OR CONTRIBUTORS BE LIABLE
+      FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+      DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+      OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+      HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+      LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+      OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+      SUCH DAMAGE.
+  - license: BSD-3-Clause
+    words: |
+      Redistribution and use in source and binary forms, with or without
+      modification, are permitted provided that the following conditions
+      are met:
+      1. Redistributions of source code must retain the above copyright
+         notice, this list of conditions and the following disclaimer.
+      2. Redistributions in binary form must reproduce the above copyright
+         notice, this list of conditions and the following disclaimer in the
+         documentation and/or other materials provided with the distribution.
+      3. Neither the name of the copyright holder nor the names of contributors
+         may be used to endorse or promote products derived from this software
+         without specific prior written permission.
+
+      THIS SOFTWARE IS PROVIDED BY THE AUTHOR AND CONTRIBUTOR(S) ``AS IS'' AND
+      ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+      IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+      ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHOR OR CONTRIBUTOR(S) BE LIABLE
+      FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+      DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+      OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+      HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+      LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+      OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+      SUCH DAMAGE.
+  - license: ISC
+    words: |
+      Permission to use, copy, modify, and distribute this software for any
+      purpose with or without fee is hereby granted, provided that the above
+      copyright notice and this permission notice appear in all copies.
+
+      THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+      WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+      MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+      ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+      WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+      ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+      OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+  - license: HPND-Markus-Kuhn
+    words: |
+      Permission to use, copy, modify, and distribute this software
+      for any purpose and without fee is hereby granted. The author
+      disclaims all warranties with regard to this software.
+  - license: Zlib
+    words: |
+      This software is provided 'as-is', without any express or implied
+      warranty.  In no event will the authors be held liable for any damages
+      arising from the use of this software.
+
+      Permission is granted to anyone to use this software for any purpose,
+      including commercial applications, and to alter it and redistribute it
+      freely, subject to the following restrictions:
+
+      1. The origin of this software must not be misrepresented; you must not
+      claim that you wrote the original software. If you use this software
+      in a product, an acknowledgment in the product documentation would be
+      appreciated but is not required.
+      2. Altered source versions must be plainly marked as such, and must not be
+      misrepresented as being the original software.
+      3. This notice may not be removed or altered from any source distribution.
+  - license: BSL-1.0
+    words: |
+      Boost Software License - Version 1.0 - August 17th, 2003
+
+      Permission is hereby granted, free of charge, to any person or organization
+      obtaining a copy of the software and accompanying documentation covered by
+      this license (the "Software") to use, reproduce, display, distribute,
+      execute, and transmit the Software, and to prepare derivative works of the
+      Software, and to permit third-parties to whom the Software is furnished to
+      do so, all subject to the following:
+
+      The copyright notices in the Software and this entire statement, including
+      the above license grant, this restriction and the following disclaimer,
+      must be included in all copies of the Software, in whole or in part, and
+      all derivative works of the Software, unless such copies or derivative
+      works are solely in the form of machine-executable object code generated by
+      a source language processor.
+
+      THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+      IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+      FITNESS FOR A PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT. IN NO EVENT
+      SHALL THE COPYRIGHT HOLDERS OR ANYONE DISTRIBUTING THE SOFTWARE BE LIABLE
+      FOR ANY DAMAGES OR OTHER LIABILITY, WHETHER IN CONTRACT, TORT OR OTHERWISE,
+      ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+      DEALINGS IN THE SOFTWARE.
+  - license: GPL-3.0-or-later WITH Bison-exception-2.2
+    words: |
+      This program is free software: you can redistribute it and/or modify
+      it under the terms of the GNU General Public License as published by
+      the Free Software Foundation, either version 3 of the License, or
+      (at your option) any later version.
+
+      This program is distributed in the hope that it will be useful,
+      but WITHOUT ANY WARRANTY; without even the implied warranty of
+      MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+      GNU General Public License for more details.
+
+      You should have received a copy of the GNU General Public License
+      along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+      As a special exception, you may create a larger work that contains
+      part or all of the Bison parser skeleton and distribute that work
+      under terms of your choice, so long as that work isn't itself a
+      parser generator using the skeleton or a modified version thereof
+      as a parser skeleton.  Alternatively, if you modify or redistribute
+      the parser skeleton itself, you may (at your option) remove this
+      special exception, which will cause the skeleton and the resulting
+      Bison output files to be licensed under the GNU General Public
+      License without this special exception.
+
+      This special exception was added by the Free Software Foundation in
+      version 2.2 of Bison.
+  - license: Ruby
+    words: |
+      This is an auto-generated file and is a part of the programming language
+      Ruby. The person who created a program to generate this file (``I''
+      hereafter) would like to refrain from defining licensing of this generated
+      source code.
+
+      This file consists of many small parts of codes copyrighted by each author,
+      not only the ``I'' person. Those original authors agree with some
+      open-source license. I believe that the license we agree is the condition
+      mentioned in the file COPYING. It states "4. You may modify and include
+      the part of the software into any other software ...". But the problem is,
+      the license never makes it clear if such modified parts still remain in the
+      same license, or not. The fact that we agree with the source code's
+      licensing terms does not automatically define that of generated ones. This
+      is the reason why this file is under an unclear situation. All what I know
+      is that above provision guarantees this file to exist.
+
+      Please let me hesitate to declare something about this nuanced contract. I
+      am not in the position to take over other authors' license to merge into my
+      one. Changing them to (say) GPLv3 is not doable by myself. Perhaps someday
+      it might turn out to be okay to say this file is under a license. I wish
+      the situation would become more clear in the future.
+  - license: Ruby OR BSD-2-Clause
+    words: |
+      You can redistribute this program under the terms of the Ruby's or 2-clause
+      BSD License.  For details, see the COPYING and LICENSE.txt files.
+  - license: Ruby-pty
+    words: |
+      This software may be redistributed freely for this purpose, in full
+      or in part, provided that this entire copyright notice is included
+      on any copies of this software and applications and derivations thereof.
+
+      This software is provided on an "as is" basis, without warranty of any
+      kind, either expressed or implied, as to any matter including, but not
+      limited to warranty of fitness of purpose, or merchantability, or
+      results obtained from use of this software.
+  - license: MIT
+    words: This file is released under the terms of the MIT License.
+  - license: MIT
+    words: with the original license listed below.
+  - license: Apache-2.0 OR MIT
+    words: It's also Apache-2.0 licensed
+  - why: The permission to use CLISP's algorithm, which asks for this explanation
+    carry: true
+    words: |
+      The algorithm here is the method described in CLISP.  Bruno Haible has
+      graciously given permission to use this algorithm.  He says, "You can use
+      it, if you present the following explanation of the algorithm."
+
+      Algorithm (recursively presented):
+        If x is a rational number, return x.
+        If x = 0.0, return 0.
+        If x < 0.0, return (- (rationalize (- x))).
+        If x > 0.0:
+          Call (integer-decode-float x). It returns a m,e,s=1 (mantissa,
+          exponent, sign).
+          If m = 0 or e >= 0: return x = m*2^e.
+          Search a rational number between a = (m-1/2)*2^e and b = (m+1/2)*2^e
+          with smallest possible numerator and denominator.
+          Note 1: If m is a power of 2, we ought to take a = (m-1/4)*2^e.
+            But in this case the result will be x itself anyway, regardless of
+            the choice of a. Therefore we can simply ignore this case.
+          Note 2: At first, we need to consider the closed interval [a,b].
+            but since a and b have the denominator 2^(|e|+1) whereas x itself
+            has a denominator <= 2^|e|, we can restrict the search to the open
+            interval (a,b).
+          So, for given a and b (0 < a < b) we are searching a rational number
+          y with a <= y <= b.
+          Recursive algorithm fraction_between(a,b):
+            c := (ceiling a)
+            if c < b
+              then return c       ; because a <= c < b, c integer
+              else
+                ; a is not integer (otherwise we would have had c = a < b)
+                k := c-1          ; k = floor(a), k < a < b <= k+1
+                return y = k + 1/fraction_between(1/(b-k), 1/(a-k))
+                                  ; note 1 <= 1/(b-k) < 1/(a-k)
+  # Rust's standard library and the crates in it.
+  - license: MIT OR Apache-2.0
+    words: |
+      Licensed under the Apache License, Version 2.0
+      <LICENSE-APACHE or http://www.apache.org/licenses/LICENSE-2.0> or the MIT license
+      <LICENSE-MIT or http://opensource.org/licenses/MIT>, at your
+      option. This file may not be copied, modified, or distributed
+      except according to those terms.
+  - why: Sun Microsystems' permission, which asks that its notice be preserved
+    carry: true
+    words: |
+      Permission to use, copy, modify, and distribute this
+      software is freely granted, provided that this notice
+      is preserved.
+  - license: BSD-3-Clause
+    words: |
+      Redistribution and use in source and binary forms, with or without
+      modification, are permitted provided that the following conditions
+      are met:
+      1. Redistributions of source code must retain the above copyright
+         notice, this list of conditions and the following disclaimer.
+      2. Redistributions in binary form must reproduce the above copyright
+         notice, this list of conditions and the following disclaimer in the
+         documentation and/or other materials provided with the distribution.
+      3. Neither the name of the University nor the names of its contributors
+         may be used to endorse or promote products derived from this software
+         without specific prior written permission.
+
+      THIS SOFTWARE IS PROVIDED BY THE REGENTS AND CONTRIBUTORS ``AS IS'' AND
+      ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+      IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+      ARE DISCLAIMED.  IN NO EVENT SHALL THE REGENTS OR CONTRIBUTORS BE LIABLE
+      FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+      DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+      OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+      HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+      LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+      OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+      SUCH DAMAGE.
+  - license: Zlib
+    words: |
+      This software is provided 'as-is', without any express or implied warranty. In
+      no event will the authors be held liable for any damages arising from the use of
+      this software.
+
+      Permission is granted to anyone to use this software for any purpose, including
+      commercial applications, and to alter it and redistribute it freely, subject to
+      the following restrictions:
+
+      1. The origin of this software must not be misrepresented; you must not claim
+      that you wrote the original software. If you use this software in a product,
+      an acknowledgment in the product documentation would be appreciated but is
+      not required.
+
+      2. Altered source versions must be plainly marked as such, and must not be
+      misrepresented as being the original software.
+
+      3. This notice may not be removed or altered from any source distribution.
+  # The rest of the libraries.
+  - license: Zlib
+    words: |
+      For conditions of distribution and use, see copyright notice in zlib.h
+  - why: A wish of zlib's authors, which the string in a ruby's zlib extension meets.
+    words: |
+      If you use the zlib library in a product, an acknowledgment is welcome
+      in the documentation of your product. If for some reason you cannot
+      include such an acknowledgment, I would appreciate that you keep this
+      copyright string in the executable of your product.
+  - license: LicenseRef-public-domain
+    words: |
+      Doug Lea and released to the public domain, as explained at
+      http://creativecommons.org/publicdomain/zero/1.0/
+  - license: LicenseRef-public-domain
+    words: |
+      public domain sha512 crypt implementation
+  - license: LicenseRef-public-domain
+    words: |
+      public domain sha512 implementation based on fips180-3
+  - license: LicenseRef-public-domain
+    words: |
+      public domain sha256 crypt implementation
+  - license: LicenseRef-public-domain
+    words: |
+      public domain sha256 implementation based on fips180-3
+  - license: LicenseRef-public-domain
+    words: |
+      public domain md5 implementation based on rfc1321, and libtomcrypt
+  - license: LicenseRef-public-domain
+    words: |
+      No copyright is claimed, and the software is hereby placed in the public
+      domain.  In case this attempt to disclaim copyright and place the software
+      in the public domain is deemed null and void, then the software is
+  - license: LicenseRef-public-domain
+    words: |
+      Adapted from the public domain code by D. Bernstein from SUPERCOP.
+  - license: LicenseRef-public-domain
+    words: |
+      2009-03-19 ### ### Public domain
+  - license: LicenseRef-public-domain
+    words: |
+      By Mike Hamburg (Stanford University), 2009.
+      Public domain.
+  - why: Where another version of the code is, which OpenSSL's isn't.
+    words: |
+      Public domain version is distributed above.
+  - why: What inspired OpenSSL's code.
+    words: |
+      Daniel J. Bernstein's public domain nistp224 implementation
+      and Adam Langley's public domain 64-bit C implementation of curve25519
+  - license: MIT OR Apache-2.0
+    words: |
+      distributed under either MIT or Apache 2.0 licenses.
+  - license: Ruby
+    words: |
+      You can distribute/modify this program under the same terms of ruby.
+  - why: Names the notice or license beside it.
+    words: |
+      The original copyright notice follows.
+  - why: Names the notice or license beside it.
+    words: |
+      Copyright notice:
+  - why: Names the notice or license beside it.
+    words: |
+      The copyright string for ruby
+  - why: Names the notice or license beside it.
+    words: |
+      Prints the copyright notice of the CRuby interpreter to stdout.
+  - why: Names the notice or license beside it.
+    words: |
+      MIT License
+  - why: Names the notice or license beside it.
+    words: |
+      The MIT License (MIT)
+  - license: Apache-2.0
+    words: |
+      The module is, however, dual licensed under OpenSSL and
+      SPDX BSD-3-Clause licenses depending on where you obtain it.
+  - license: Apache-2.0
+    words: |
+      Licensed under the Apache License, Version 2.0 (the "License");
+      you may not use this file except in compliance with the License.
+      You may obtain a copy of the License at
+
+          https://www.apache.org/licenses/LICENSE-2.0
+
+      Unless required by applicable law or agreed to in writing, software
+      distributed under the License is distributed on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+      See the License for the specific language governing permissions and
+      limitations under the License.
+  - license: Apache-2.0
+    words: |
+      Licensed under the Apache License, Version 2.0 (the "License");
+      you may not use this file except in compliance with the License.
+      You may obtain a copy of the License at
+
+          http://www.apache.org/licenses/LICENSE-2.0
+
+      Unless required by applicable law or agreed to in writing, software
+      distributed under the License is distributed on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+      See the License for the specific language governing permissions and
+      limitations under the License.
+  - why: The Apache License's advice to who applies it.
+    words: |
+      APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+  - why: A choice of license beside the MIT License, which adler2 offers too.
+    words: |
+      Permissively licensed (0BSD) clean-room implementation.
+  - why: What follows Solar Designer's dedication to the public domain, for where it has no effect
+    carry: true
+    words: |
+      general public under the following terms:
+
+      Redistribution and use in source and binary forms, with or without
+      modification, are permitted.
+  - why: A wish of the author of musl's crypt_blowfish.c.
+    words: |
+      I would appreciate it if you give credit where it is due and keep your modifications in
+      the public domain as well, but I don't require that in order to let
+      you place this code and any modifications you make under a license
+      of your choice.
+  - license: MIT
+    words: |
+      used here under MIT - see LICENSE-fast_float-MIT in this directory.
+  - license: MIT AND Apache-2.0 WITH LLVM-exception
+    words: |
+      The compiler-builtins crate is available for use under both the MIT license
+      and the Apache-2.0 license with the LLVM exception (MIT AND Apache-2.0 WITH
+      LLVM-exception).
+
+      The libm crate is available for use under the MIT license.
+
+      As a contributor, you agree that your code may be used under any of the
+      following: the MIT license, the Apache-2.0 license, or the Apache-2.0 license
+      with the LLVM exception. In other words, original (non-derivative) work is
+      licensed under MIT OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception. This is
+      the default license for all other source in this repository.
+  - license: Apache-2.0 WITH LLVM-exception
+    words: |
+      ---- LLVM Exceptions to the Apache 2.0 License ----
+
+      As an exception, if, as a result of your compiling your source code, portions
+      of this Software are embedded into an Object form of such source code, you
+      may redistribute such embedded portions in such Object form without complying
+      with the conditions of Sections 4(a), 4(b) and 4(d) of the License.
+
+      In addition, if you combine or link compiled forms of this Software with
+      software that is licensed under the GPLv2 ("Combined Software") and if a
+      court of competent jurisdiction determines that the patent provision (Section
+      3), the indemnity provision (Section 9) or other Section of the License
+      conflicts with the conditions of the GPLv2, you may retroactively and
+      prospectively choose to deem waived or otherwise exclude such Section(s) of
+      the License, but only in their entirety and only with respect to the Combined
+      Software.
+  - why: How the license of Rust's compiler_builtins, or of its libm, says whose code it holds.
+    words: |
+      Portions of this software are derived from third-party works licensed under
+      terms compatible with the above Apache-2.0 WITH LLVM-exception AND MIT
+      license:
+
+      * compiler-builtins is derived from LLVM's compiler-rt (https://llvm.org/).
+        Work derived from compiler-rt prior to 2019-01-19 is usable under the MIT
+        license, with the following copyright:
+  - why: How the license of Rust's compiler_builtins, or of its libm, says whose code it holds.
+    words: |
+      The relevant CREDITS.TXT is located at
+        https://github.com/llvm/llvm-project/blob/main/compiler-rt/CREDITS.TXT.
+
+      * Work derived from compiler-rt after 2019-01-19 is usable under the
+        Apache-2.0 license with the LLVM exception.
+
+      * The bundled `math` module is from the libm crate, usable under the MIT
+        license. For further details and copyrights, see see libm/LICENSE.txt at
+        https://github.com/rust-lang/compiler-builtins.
+
+      Additionally, some source files may contain comments with specific copyrights
+      or licenses.
+  - license: MIT
+    words: |
+      rust-lang/libm as a whole is available for use under the MIT license:
+  - why: How the license of Rust's compiler_builtins, or of its libm, says whose code it holds.
+    words: |
+      As a contributor, you agree that your code can be used under either the MIT
+      license or the Apache-2.0 license:
+  - why: How the license of Rust's compiler_builtins, or of its libm, says whose code it holds.
+    words: |
+      This Rust library contains the following copyrights:
+  - why: How the license of Rust's compiler_builtins, or of its libm, says whose code it holds.
+    words: |
+      Portions of this software are derived from third-party works licensed under
+      terms compatible with the above MIT license:
+
+      * musl libc https://www.musl-libc.org/. This library contains the following
+        copyright:
+  - why: How the license of Rust's compiler_builtins, or of its libm, says whose code it holds.
+    words: |
+      * The CORE-MATH project https://core-math.gitlabpages.inria.fr/. CORE-MATH
+        routines are available under the MIT license on a per-file basis.
+
+      The musl libc COPYRIGHT file also includes the following notice relevant to
+      math portions of the library:
+
+      ------------------------------------------------------------------------------
+      Much of the math library code (src/math/* and src/complex/*) is
+  - why: How the license of Rust's compiler_builtins, or of its libm, says whose code it holds.
+    words: |
+      and labelled as such in comments in the individual source files. All
+      have been licensed under extremely permissive terms.
+      ------------------------------------------------------------------------------
+
+      Copyright notices are retained in src/* files where relevant.
+  - why: Where Rust's COPYRIGHT is, which the notices have.
+    words: |
+      file at the top-level directory of this distribution and at
+      http://rust-lang.org/COPYRIGHT.
+  - why: Lines of COPYING, which an example reads.
+    words: |
+      Ruby is copyrighted free software by Yukihiro Matsumoto <matz@netlab.jp>.
+  - why: What Ruby's ctype.h says of code it doesn't hold.
+    words: |
+      we do not share their implementation with GPL-ed programs
+  - why: How the license of Rust's compiler_builtins, or of its libm, says whose code it holds.
+    words: |
+      Text of the relevant licenses is provided below:
+  - license: BSD-3-Clause
+    words: |
+      Redistribution and use in source and binary forms, with or without
+      modification, are permitted provided that the following conditions
+      are met:
+      1. Redistributions of source code must retain the above copyright
+         notice, this list of conditions and the following disclaimer.
+      2. Redistributions in binary form must reproduce the above copyright
+         notice, this list of conditions and the following disclaimer in the
+         documentation and/or other materials provided with the distribution.
+      3. Neither the name of the author nor the names of other contributors
+         may be used to endorse or promote products derived from this software
+         without specific prior written permission.
+
+      THIS SOFTWARE IS PROVIDED BY THE AUTHOR AND CONTRIBUTORS ``AS IS'' AND
+      ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+      IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+      ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHOR OR CONTRIBUTORS BE LIABLE
+      FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+      DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+      OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+      HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+      LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+      OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+      SUCH DAMAGE.
+  - license: Ruby OR BSD-2-Clause
+    words: |
+      BigDecimal is released under the Ruby and 2-clause BSD licenses.
+      See LICENSE.txt for details.
+  # Ruby's code for Windows.
+  - license: GPL-1.0-or-later OR Artistic-1.0-Perl
+    words: |
+      You may distribute under the terms of either the GNU General Public
+      License or the Artistic License, as specified in the perl README file.
+  - license: GPL-1.0-or-later OR Artistic-1.0-Perl
+    words: |
+      You may distribute under the terms of either the GNU General Public
+      License or the Artistic License, as specified in the README file
+      of the Perl distribution.
+  - license: GPL-1.0-or-later OR Artistic-1.0-Perl
+    words: |
+      License: Artistic or GPL
+  - license: Ruby
+    words: |
+      The parts licensed under above copyright notice are marked as "Artistic or GPL".
+      Another parts are licensed under Ruby's License.
+  - why: Where code whose terms are listed above begins.
+    words: |
+      Artistic or GPL part start
+  - why: Where code whose terms are listed above ends.
+    words: |
+      Artistic or GPL part end
+  - why: What win32ole does with the license of a server.
+    words: |
+      If :license keyword argument is provided,
+      IClassFactory2::CreateInstanceLic is used to create instance of
+      licensed server.
+  - license: MIT
+    words: |
+      SPDX-License-Identifier: MIT
+  - why: Terms that Andy Polyakov offers for Camellia's code, which OpenSSL has under Apache-2.0
+    carry: true
+    words: |
+      This module may be used under the terms of either the GNU General
+      Public License version 2 or later, the GNU Lesser General Public
+      License version 2.1 or later, the Mozilla Public License version
+      1.1 or the BSD License. The exact terms of either license are
+      distributed along with this module.
+  # Words that give no license.
+  - why: A statement about the copyright, with no terms.
+    words: All rights reserved.
+  - why: A statement about the copyright, with no terms.
+    words: Some Rights Reserved.
+  - why: The mark of what follows it, in a comment for Doxygen.
+    words: |
+      @copyright
+  - why: The Apache License's advice to who applies it.
+    words: |
+      Copyright [yyyy] [name of copyright owner]
+  - why: A line of the history of Unicode's file, whose terms are beside it.
+    words: |
+      updates to copyright notice and terms of use
+  - why: A line of the history of Unicode's file, whose terms are beside it.
+    words: |
+      Updated terms of use to current wording.

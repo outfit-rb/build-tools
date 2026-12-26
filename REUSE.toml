@@ -108,6 +108,26 @@ SPDX-FileCopyrightText = "The LLVM Project contributors"
 SPDX-License-Identifier = "Apache-2.0 WITH LLVM-exception"
 
 [[annotations]]
+path = "inputs/notices/llvm-runtime/**"
+precedence = "override"
+SPDX-FileCopyrightText = "The LLVM Project contributors"
+SPDX-License-Identifier = "Apache-2.0 WITH LLVM-exception"
+
+# The copyright lines and notices of libgcc's source and of glibc's start
+# files, whose compiled code GCC links into a ruby.
+[[annotations]]
+path = "inputs/notices/gcc/**"
+precedence = "override"
+SPDX-FileCopyrightText = "Free Software Foundation, Inc."
+SPDX-License-Identifier = "GPL-3.0-or-later WITH GCC-exception-3.1"
+
+[[annotations]]
+path = "inputs/notices/glibc-start/**"
+precedence = "override"
+SPDX-FileCopyrightText = "Free Software Foundation, Inc."
+SPDX-License-Identifier = "LGPL-2.1-or-later WITH GCC-exception-2.0-note"
+
+[[annotations]]
 path = "inputs/notices/msys2/**"
 precedence = "override"
 SPDX-FileCopyrightText = "2013 \u0410\u043B\u0435\u043A\u0441\u0435\u0439"
@@ -142,6 +162,12 @@ path = "inputs/notices/rust/**"
 precedence = "override"
 SPDX-FileCopyrightText = "The Rust Project Developers"
 SPDX-License-Identifier = "MIT OR Apache-2.0"
+
+[[annotations]]
+path = "inputs/notices/rust-crates/**"
+precedence = "override"
+SPDX-FileCopyrightText = "The authors of each crate"
+SPDX-License-Identifier = "MIT"
 
 [[annotations]]
 path = "inputs/notices/syntax_suggest/**"

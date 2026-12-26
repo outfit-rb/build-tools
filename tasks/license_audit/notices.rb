@@ -82,10 +82,34 @@ class LicenseAudit
         *present.map { |component| entry(component) },
         *lgpl(present),
         *published(present),
+        *copyrights(present),
         "LICENSE TEXTS",
         "",
         *texts(present),
       ].join("\n")
+    end
+
+    # The lines that state a copyright in the source files of each component
+    # (LicenseAudit::Code), under the license those files give, whose text
+    # LICENSE TEXTS has as they word it.
+    private def copyrights(present)
+      credited = present.to_h { |component| [component.name, @report.credits[component.id]&.copyrights || {}] }.reject { |_name, copyrights| copyrights.empty? }
+      return [] if credited.empty?
+
+      intro = <<~COPYRIGHTS
+        COPYRIGHT LINES IN THE SOURCE
+
+        The source files of the components below have these copyright lines,
+        each under the license it is listed with. Some of those files are
+        compiled only for another processor or system, or only when a build
+        asks for them, and aren't in this ruby.
+
+      COPYRIGHTS
+      [intro, *credited.map { |name, copyrights| credit(name, copyrights) }]
+    end
+
+    private def credit(name, copyrights)
+      [name, *copyrights.sort.flat_map { |license, lines| ["  #{license}", *lines.map { |line| "    #{line}" }] }, ""].join("\n")
     end
 
     private def header(present)
@@ -316,7 +340,15 @@ class LicenseAudit
       given = (folders + gem_folders).uniq.flat_map { |folder| notice_texts(folder).map { |name, text| ["#{folder}/#{name}", text] } }
       shown = given.map(&:first)
       licenses = held.filter_map { |id| (path = @texts.path(id)) && !shown.include?(path) && [path, @texts.text(id).to_s] }.uniq(&:first)
-      (given + licenses).map { |path, text| "=== #{path}\n\n#{text.strip}\n" }
+      (given + licenses + words(present, shown + licenses.map(&:first))).map { |path, text| "=== #{path}\n\n#{text.strip}\n" }
+    end
+
+    # The words that give the terms of the components' source files, as the
+    # files have them (Terms), each under its license, but those that are a
+    # text among +shown+.
+    private def words(present, shown)
+      carried = present.flat_map { |component| @report.credits[component.id]&.terms || [] }.uniq.select { |term| term.carry && !shown.include?(term.path) }
+      carried.sort_by { |term| [term.license.to_s, term.words] }.map { |term| ["#{term.license || term.why}, in source files", term.words] }
     end
 
     # The license texts in +folder+ of the notices, by file name, and in

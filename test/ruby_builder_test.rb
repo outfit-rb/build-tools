@@ -478,7 +478,7 @@ class RubyBuilderTest < Minitest::Test
       report = nil
       out, = Dir.mktmpdir { |folder| capture_io { report = LinuxStage.builder("x86_64-linux", folder).license(LinuxStage.write(stage, libxcrypt: false), readers: TestReaders.all) } }
 
-      assert_equal "x86_64-linux: 6 files in 7 components meet the license policy\n", out
+      assert_equal "x86_64-linux: 6 files in 8 components meet the license policy\n", out
       assert_empty report.violations
       assert_equal %w[NOTICES.txt sbom.spdx.json], Dir.children(File.join(stage, "notices")).sort
       refute_includes File.read(File.join(stage, "notices/NOTICES.txt")), "libxcrypt"

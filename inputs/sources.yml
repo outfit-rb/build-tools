@@ -463,6 +463,17 @@ alpine-packages:
   xz: 5.8.5-r0
   zstd: 1.6.0-r1
 
+# The source of the standard library of Alpine's Rust (alpine-packages,
+# above), which the musl rubies hold, for the license audit, as
+# ruby-build's rust has its own. A person moves it when the pin watch moves
+# Alpine's Rust to another version, with the licenses of its crates
+# (inputs/notices/rust-crates/), and the audit fails the musl rubies until
+# then.
+alpine-rust:
+  version: 1.96.1
+  url: https://static.rust-lang.org/dist/rust-src-1.96.1.tar.gz
+  sha256: 656e4a03f41df472a74a4f8e9c1e183e29db1868cc87a9b8a4e8c501c8b0e2e5
+
 # Ruby's source, which every ruby is built from: Ruby's newest release,
 # as Ruby publishes its tarball on cache.ruby-lang.org, with the SHA-256
 # that the list Ruby's website is made from has for it. The pin watch
@@ -568,6 +579,12 @@ musl-ruby:
 ruby-build:
   rust:
     version: 1.100.1
+    # The source of the standard library, with the crates it is made of,
+    # which the license audit reads the notices of (LicenseAudit::Code). No
+    # build compiles it.
+    src:
+      url: https://static.rust-lang.org/dist/rust-src-1.100.1.tar.gz
+      sha256: 6371047fbdd595fa0df700f45b829d2c26e69b35e8556f8fe43b0c5ac6656e92
     platforms:
       x86_64-linux:
         rustc:

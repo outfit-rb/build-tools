@@ -549,6 +549,10 @@ class PinMoveTest < Minitest::Test
         version: 1.96.1
         download: https://github.com/rust-lang/rust/tree/1.96.1
         evidence: /rustc/31fca3adb283cc9dfd56b49cdee9a96eb9c96ffd/
+
+      - id: rust-crates-musl
+        version: 1.96.1
+        evidence: /rustc/31fca3adb283cc9dfd56b49cdee9a96eb9c96ffd/
   YAML
 
   def alpine_checkout(&)
@@ -586,7 +590,7 @@ class PinMoveTest < Minitest::Test
       move = PinMove.load(root, answers)
       move.call(finding("alpine-packages.rust", "1.96.1-r0", "1.100.1-r0"))
 
-      assert_equal ALPINE_LICENSES.gsub("1.96.1", "1.100.1").sub(old, new), move.read("inputs/licenses.yml")
+      assert_equal ALPINE_LICENSES.gsub("1.96.1", "1.100.1").gsub(old, new), move.read("inputs/licenses.yml")
     end
   end
 
@@ -594,6 +598,9 @@ class PinMoveTest < Minitest::Test
     ruby-build:
       rust:
         version: 1.99.1
+        src:
+          url: https://static.rust-lang.org/dist/rust-src-1.99.1.tar.gz
+          sha256: #{'a5' * 32}
         platforms:
           arm64-darwin:
             rustc:
@@ -615,6 +622,14 @@ class PinMoveTest < Minitest::Test
         version: 1.99.1
         download: https://github.com/rust-lang/rust/tree/1.99.1
         evidence: /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/panicking.rs
+
+      - id: rust-crates-macos-linux
+        version: 1.99.1
+        evidence: /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/
+
+      - id: rust-crates-android
+        version: 1.99.1
+        evidence: /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/
   YAML
 
   # A license map that lists the Rust of the Windows rubies too, as
@@ -624,6 +639,10 @@ class PinMoveTest < Minitest::Test
       - id: rust-std-windows
         version: 1.99.1
         download: https://github.com/rust-lang/rust/tree/1.99.1
+        evidence: /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/
+
+      - id: rust-crates-windows
+        version: 1.99.1
         evidence: /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/
   YAML
 
@@ -643,13 +662,14 @@ class PinMoveTest < Minitest::Test
       "#{dist}/channel-rust-1.99.1.toml" => manifest.call("1.99.1", "58cf8f9c35b355199727627d07ae34a4e2846d67"),
       "#{dist}/channel-rust-1.100.1.toml" => manifest.call("1.100.1", "20ddd01716a87c0fcf06ae4752d85a4abc15bcdf"),
       "#{dist}/rustc-1.100.1-aarch64-apple-darwin.tar.xz.sha256" => "#{'a3' * 32}  rustc-1.100.1-aarch64-apple-darwin.tar.xz\n",
-      "#{dist}/rust-std-1.100.1-aarch64-apple-darwin.tar.xz.sha256" => "#{'a4' * 32}  rust-std-1.100.1-aarch64-apple-darwin.tar.xz\n"
+      "#{dist}/rust-std-1.100.1-aarch64-apple-darwin.tar.xz.sha256" => "#{'a4' * 32}  rust-std-1.100.1-aarch64-apple-darwin.tar.xz\n",
+      "#{dist}/rust-src-1.100.1.tar.gz.sha256" => "#{'a6' * 32}  rust-src-1.100.1.tar.gz\n"
     )
     checkout(RUST_FILES.merge("inputs/sources.yml" => RUST_SOURCES, "inputs/licenses.yml" => RUST_LICENSES_WITH_WINDOWS)) do |root|
       move = PinMove.new(root, entries, answers, changelog: "CHANGELOG.md")
       changed = move.call(finding("rust", "1.99.1", "1.100.1"))
 
-      assert_equal RUST_SOURCES.gsub("1.99.1", "1.100.1").sub("a1" * 32, "a3" * 32).sub("a2" * 32, "a4" * 32), move.read("inputs/sources.yml")
+      assert_equal RUST_SOURCES.gsub("1.99.1", "1.100.1").sub("a1" * 32, "a3" * 32).sub("a2" * 32, "a4" * 32).sub("a5" * 32, "a6" * 32), move.read("inputs/sources.yml")
       assert_equal RUST_LICENSES_WITH_WINDOWS.gsub("1.99.1", "1.100.1").gsub("58cf8f9c35b355199727627d07ae34a4e2846d67", "20ddd01716a87c0fcf06ae4752d85a4abc15bcdf"),
         move.read("inputs/licenses.yml")
       RUST_FILES.each { |path, text| assert_equal text.gsub("1.99.1", "1.100.1"), move.read(path), path }
@@ -669,7 +689,8 @@ class PinMoveTest < Minitest::Test
       "#{dist}/channel-rust-1.99.1.toml" => manifest.call("1.99.1", "58cf8f9c35b355199727627d07ae34a4e2846d67"),
       "#{dist}/channel-rust-1.100.1.toml" => manifest.call("1.100.1", "20ddd01716a87c0fcf06ae4752d85a4abc15bcdf"),
       "#{dist}/rustc-1.100.1-aarch64-apple-darwin.tar.xz.sha256" => "#{'a3' * 32}  rustc-1.100.1-aarch64-apple-darwin.tar.xz\n",
-      "#{dist}/rust-std-1.100.1-aarch64-apple-darwin.tar.xz.sha256" => "#{'a4' * 32}  rust-std-1.100.1-aarch64-apple-darwin.tar.xz\n"
+      "#{dist}/rust-std-1.100.1-aarch64-apple-darwin.tar.xz.sha256" => "#{'a4' * 32}  rust-std-1.100.1-aarch64-apple-darwin.tar.xz\n",
+      "#{dist}/rust-src-1.100.1.tar.gz.sha256" => "#{'a6' * 32}  rust-src-1.100.1.tar.gz\n"
     )
     checkout("inputs/sources.yml" => "#{RUST_SOURCES}alpine-packages: {}\n", "inputs/licenses.yml" => RUST_LICENSES) do |root|
       move = PinMove.load(root, answers, changelog: "CHANGELOG.md", tools: ROOT)

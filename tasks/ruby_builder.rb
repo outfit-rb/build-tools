@@ -275,7 +275,7 @@ class RubyBuilder
     origin = LicenseAudit.origin
     source = fetch_pin(sources.fetch("ruby"))
     legal = RubySource.legal(source)
-    audit = LicenseAudit.new(platform: platform.name, tree: stage, outfit: origin.commit, readers:, opt_in: @opt_in, legal:, source:)
+    audit = LicenseAudit.new(platform: platform.name, tree: stage, outfit: origin.commit, readers:, opt_in: @opt_in, legal:, source:, code:)
     report = audit.call
     notices = LicenseAudit::Notices.new(report, origin:, map: audit.map, version: audit.ruby_version, legal:)
     problems = LicenseAudit.problems(report, notices)
@@ -287,6 +287,12 @@ class RubyBuilder
     puts "#{platform}: #{report.owners.size} files in #{report.present.size} components meet the license policy"
     record_unmapped(report.unmapped)
     report
+  end
+
+  # What the license audit reads the source files of the ruby's components
+  # with, from the pins' archives (LicenseAudit::Code).
+  private def code
+    LicenseAudit::Code.new(map: YAML.safe_load_file(LicenseAudit::MAP), sources:, fetch: method(:fetch_pin))
   end
 
   # The record of the paths of Ruby's LEGAL that the license map should

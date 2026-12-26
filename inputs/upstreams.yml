@@ -219,7 +219,7 @@ watched:
       musl-dev: {ships: true, licenses: [musl-startup]}
       rust:
         ships: true
-        licenses: [rust-std-musl]
+        licenses: [rust-std-musl, rust-crates-musl]
         evidence:
           url: https://static.rust-lang.org/dist/channel-rust-{version}.toml
           pattern: '\[pkg\.rustc\]\nversion = "[^"]*"\ngit_commit_hash = "(?<evidence>\h{40})"'
@@ -242,6 +242,8 @@ watched:
       libffi-msys2-dll: mingw-w64-libffi
       llvm-cxx-runtime-msys2-dll: mingw-w64-libc++
       libunwind-windows: mingw-w64-libc++
+      compiler-rt-windows: mingw-w64-compiler-rt
+      gcc-runtime-windows: mingw-w64-gcc
     advisories:
       packages:
         mingw-w64-zlib: zlib
@@ -252,12 +254,16 @@ watched:
         # published security advisory of the repository.
         mingw-w64-libc++:
           none: OSV holds no record of LLVM's repository, and LLVM publishes no security advisories on GitHub.
+        mingw-w64-compiler-rt:
+          none: OSV holds no record of LLVM's repository, and LLVM publishes no security advisories on GitHub.
+        mingw-w64-gcc:
+          none: OSV has no ecosystem for GCC's releases, and its records of GCC are those of distributions' packages.
       none: "The compilers and tools that build the Windows ruby: OSV has no ecosystem for MSYS2's packages."
   llvm-mingw:
     pins: [llvm-mingw]
     github: mstorsjo/llvm-mingw
     tag: '\A(?<version>\d{8})\z'
-    licenses: [compiler-rt]
+    ships: false
   libxcrypt:
     pins: [libxcrypt]
     github: besser82/libxcrypt
@@ -308,7 +314,7 @@ watched:
     checksum: beside
     advisories:
       git: https://github.com/rust-lang/rust
-    licenses: [rust-std-macos-linux, rust-std-windows, rust-std-android]
+    licenses: [rust-std-macos-linux, rust-std-windows, rust-std-android, rust-crates-macos-linux, rust-crates-windows, rust-crates-android]
     evidence:
       url: https://static.rust-lang.org/dist/channel-rust-{version}.toml
       pattern: '\[pkg\.rustc\]\nversion = "[^"]*"\ngit_commit_hash = "(?<evidence>\h{40})"'
@@ -399,6 +405,7 @@ watched:
 
 # Components that are not watched on their own, each with the reason.
 unwatched:
+  alpine-rust: The source of the standard library of Alpine's Rust, which the pin watch moves as alpine-packages.rust; the license audit fails the musl rubies when the two name different versions, and a person moves this one then.
   msys2.base: Runs the build's shell and make, and ships nothing; the move cannot rewrite the mirrors and signature beside its URL, so a person moves it when the MSYS programs of msys2.packages (make, Perl) need a newer MSYS2 runtime than it holds.
   msys2.keyring: Checks the packages' signatures, and ships nothing; it moves when MSYS2 signs a package with a key it lacks.
   manylinux-ruby: Runs the glibc rubies' builder in the manylinux images, and ships nothing; a person moves it with the ruby pin.

@@ -22,6 +22,9 @@ class LicenseAudit
     RUBY = "ruby"
     BUNDLED = ".bundle/gems"
 
+    # The pattern of every file.
+    ALL = "**"
+
     # Which files of an archive count on a platform: those that match
     # +files+, but none that matches +except+; a file that matches +copied+
     # is one a ruby holds as it is, its comments with it. Every file counts
@@ -30,7 +33,7 @@ class LicenseAudit
       # Those that +entry+ of the map's table gives for +platform+.
       def self.from_map(entry, platform)
         except = entry.fetch("except", []).select { |each| each.fetch("platforms") { [platform] }.include?(platform) }
-        new(files: entry.fetch("files", ["**"]), except: except.flat_map { |each| each.fetch("files") }, copied: entry.fetch("copied", []))
+        new(files: entry.fetch("files", [ALL]), except: except.flat_map { |each| each.fetch("files") }, copied: entry.fetch("copied", []))
       end
 
       def counts?(path)
@@ -39,6 +42,13 @@ class LicenseAudit
 
       def copied?(path)
         matches?(copied, path)
+      end
+
+      # The patterns of +files+ that match none of +paths+, but the one for
+      # every file, which a default gem's folder has none for: its files are
+      # Ruby's.
+      def unmatched(paths)
+        (files - [ALL]).reject { |pattern| paths.any? { |path| matches?([pattern], path) } }
       end
 
       private def matches?(patterns, path)
@@ -62,9 +72,10 @@ class LicenseAudit
     def credits(component, platform:, absent: [])
       table = @tables[component.gem_dir ? GEMS : component.code] or return nil
       files = Files.from_map(table, platform)
-      said = comments(component).select { |path, _found| files.counts?(path) && absent.none? { |part| part.covers?(path) } }
+      comments = comments(component)
+      said = comments.select { |path, _found| files.counts?(path) && absent.none? { |part| part.covers?(path) } }
         .flat_map { |path, found| found.map { |comment| Credits::Said.new(path:, line: comment.line, copied: files.copied?(path), reading: @terms.read(comment.lines)) } }
-      Credits.new(component:, said:, version: component.pin && @archives.version(component.pin))
+      Credits.new(component:, said:, version: component.pin && @archives.version(component.pin), unmatched: files.unmatched(comments.map(&:first)))
     end
 
     # The comments of each file of +component+'s archive, by the file's path

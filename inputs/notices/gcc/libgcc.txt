@@ -1,0 +1,64 @@
+libgcc, the runtime library of GCC, whose object files GCC links into the
+programs and libraries it makes. The files they are compiled from have
+these copyright lines.
+
+GCC 14.2.0:
+
+Copyright (C) 1989-2024 Free Software Foundation, Inc.
+Copyright (C) 1991-2024 Free Software Foundation, Inc.
+Copyright (C) 1997-2024 Free Software Foundation, Inc.
+Copyright (C) 2001-2024 Free Software Foundation, Inc.
+Copyright (C) 2004-2024 Free Software Foundation, Inc.
+Copyright (C) 2009-2024 Free Software Foundation, Inc.
+Copyright (C) 2012-2024 Free Software Foundation, Inc.
+Copyright (C) 2017-2024 Free Software Foundation, Inc.
+Copyright (C) 2019-2024 Free Software Foundation, Inc.
+Copyright (C) 2022-2024 Free Software Foundation, Inc.
+
+GCC 15.2.0:
+
+Copyright (C) 1989-2025 Free Software Foundation, Inc.
+Copyright (C) 1991-2025 Free Software Foundation, Inc.
+Copyright (C) 1997-2025 Free Software Foundation, Inc.
+Copyright (C) 2001-2025 Free Software Foundation, Inc.
+Copyright (C) 2004-2025 Free Software Foundation, Inc.
+Copyright (C) 2009-2025 Free Software Foundation, Inc.
+Copyright (C) 2012-2025 Free Software Foundation, Inc.
+Copyright (C) 2017-2025 Free Software Foundation, Inc.
+Copyright (C) 2019-2025 Free Software Foundation, Inc.
+Copyright (C) 2022-2025 Free Software Foundation, Inc.
+
+GCC 16.2.0:
+
+Copyright (C) 1989-2026 Free Software Foundation, Inc.
+Copyright (C) 1991-2026 Free Software Foundation, Inc.
+Copyright (C) 1993-2026 Free Software Foundation, Inc.
+Copyright (C) 1996-2026 Free Software Foundation, Inc.
+Copyright (C) 1997-2026 Free Software Foundation, Inc.
+Copyright (C) 2000-2026 Free Software Foundation, Inc.
+Copyright (C) 2001-2026 Free Software Foundation, Inc.
+Copyright (C) 2002-2026 Free Software Foundation, Inc.
+Copyright (C) 2004-2026 Free Software Foundation, Inc.
+Copyright (C) 2007-2026 Free Software Foundation, Inc.
+Copyright (C) 2009-2026 Free Software Foundation, Inc.
+Copyright (C) 2010-2026 Free Software Foundation, Inc.
+Copyright (C) 2012-2026 Free Software Foundation, Inc.
+Copyright (C) 2017-2026 Free Software Foundation, Inc.
+Copyright (C) 2019-2026 Free Software Foundation, Inc.
+Copyright (C) 2022-2026 Free Software Foundation, Inc.
+
+Each file has this notice:
+
+GCC is free software; you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free
+Software Foundation; either version 3, or (at your option) any later
+version.
+
+GCC is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+for more details.
+
+Under Section 7 of GPL version 3, you are granted additional
+permissions described in the GCC Runtime Library Exception, version
+3.1, as published by the Free Software Foundation.
