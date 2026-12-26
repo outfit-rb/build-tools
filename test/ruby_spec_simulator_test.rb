@@ -127,6 +127,20 @@ class RubySpecSimulatorTest < Minitest::Test
     assert File.file?(File.join(app, "libexec", "cert.pem"))
   end
 
+  # A gem's extension is a framework too, with a link where the app's
+  # program requires it from.
+  def test_the_app_holds_a_gems_extension_compiled_against_the_rubys_headers
+    shell = self.shell
+    device = opened(shell)
+
+    compile = shell.commands.find { |command| command.include?(RubySpec::Phone::Simulator::EXTENSION_SOURCE) }
+    assert_equal ["-o", File.join(app, "program", "app_extension.bundle")], compile.last(2)
+    assert_includes compile, "-I#{File.join(app, 'Frameworks', 'OutfittedRuby.framework', 'Headers')}"
+    assert_equal "../Frameworks/gem.app_extension.bundle.framework/gem.app_extension.bundle", File.readlink(File.join(app, "program", "app_extension.bundle"))
+    assert shell.ran?("codesign", "--force", "--sign", "-", File.join(app, "Frameworks", "gem.app_extension.bundle.framework"))
+    assert_equal File.join(@bundle, "program", "app_extension.bundle"), device.extension
+  end
+
   def test_the_app_is_compiled_for_the_simulator_and_signed_and_installed_on_a_new_simulator_of_the_pinned_runtime
     shell = self.shell
     opened(shell)
@@ -246,7 +260,7 @@ class RubySpecSimulatorTest < Minitest::Test
 
     assert File.file?(File.join(@data, "spec", "mspec", "bin", "mspec-run"))
     assert_equal File.join(@data, "spec", "ruby"), device.specs
-    compile = shell.commands.find { |command| command.include?("-dynamiclib") && command.include?(File.join(@data, "spec", "ruby", "optional", "capi", "ext", "array_spec.c")) }
+    compile = shell.commands.find { |command| command.include?(File.join(@data, "spec", "ruby", "optional", "capi", "ext", "array_spec.c")) }
     assert_equal ["-o", File.join(@data, "spec", "ruby", "ext", "ruby", "4.0.0", "array_spec.bundle")], compile.last(2)
     assert_includes compile, "-F#{File.join(@bundle, 'Frameworks')}"
     assert_equal [File.join(@data, "ios.mspec")], device.configuration
@@ -450,10 +464,7 @@ class RubySpecSimulatorTest < Minitest::Test
   end
 
   def test_a_device_xcode_doesnt_simulate_fails
-    shell = ShellRecorder.new({
-      %w[xcrun simctl list runtimes] => JSON.generate(RUNTIMES),
-      %w[xcrun simctl list devicetypes] => JSON.generate({ "devicetypes" => [] }),
-    })
+    shell = self.shell(answers: { %w[xcrun simctl list devicetypes] => JSON.generate({ "devicetypes" => [] }) })
 
     error = assert_raises(RubySpec::Phone::Shell::Failure) { simulator(shell).open(@ruby, @specs, version: "4.0.0") }
 

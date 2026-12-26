@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "open3"
 require "stringio"
 require_relative "test_helper"
 require_relative "support/ios_slices"
@@ -59,6 +60,7 @@ class RubySpecPhoneTest < Minitest::Test
       return ca_order(words, seconds) if words.first == "/app/files/ca-order.rb"
       return integers(words) if words.first == "/app/files/integers.rb"
       return hashes if words.first == "/app/files/hashes.rb"
+      return extension_loaded(words) if words.first == "/app/files/extension.rb"
       return methods_listed if words.first == "/app/files/list_methods.rb"
 
       directory = words[words.index("-o") + 2]
@@ -66,6 +68,13 @@ class RubySpecPhoneTest < Minitest::Test
       @launches << [directory, seconds, @files.fetch("arguments"), @files.fetch("environment")]
       @files["#{directory}.yml"] = @results[directory] if @results.key?(directory)
       @statuses.fetch(directory, 0)
+    end
+
+    def extension = "/app/program/app_extension.bundle"
+
+    private def extension_loaded(words)
+      @launches << [:extension, words[1]]
+      @statuses.fetch("extension", 0)
     end
 
     private def hashes
@@ -251,6 +260,7 @@ class RubySpecPhoneTest < Minitest::Test
 
     assert_equal RubySpec::DIRECTORIES, run.results.map(&:directory)
     refute_includes device.launches, [:hashes]
+    refute_includes device.launches.map(&:first), :extension
   end
 
   def test_a_hash_that_two_launches_share_fails_the_check
@@ -259,6 +269,53 @@ class RubySpecPhoneTest < Minitest::Test
     error = assert_raises(RubySpec::Error) { RubySpec::Phone.check_hashes(device, out: StringIO.new) }
 
     assert_equal "ios's Ruby gives the same hash in two launches: Symbol:2", error.message
+  end
+
+  # An app holds a gem's C extension in a framework, and the check loads
+  # one from there and calls it.
+  def test_an_ios_app_calls_a_gems_extension
+    out = StringIO.new
+    device = Device.new(output: "a gem's extension loads\n")
+
+    RubySpec::Phone.check_extension(device, out:)
+
+    assert_equal [[:extension, "/app/program/app_extension.bundle"]], device.launches
+    assert_equal RubySpec::Phone::EXTENSION_SCRIPT, device.files.fetch("extension.rb")
+    assert_equal "ios: a gem's extension loads\n", out.string
+
+    broken = Device.new(statuses: { "extension" => 1 }, output: "cannot load such file\n")
+    error = assert_raises(RubySpec::Error) { RubySpec::Phone.check_extension(broken, out:) }
+    assert_equal "ios's Ruby can't use a gem's C extension: the app's Ruby exited with 1, and its output ended:\ncannot load such file\n", error.message
+  end
+
+  # Runs what the app runs with +ruby+, Ruby code, in place of the C
+  # extension, whose methods it changes, and returns what it said and
+  # whether it passed.
+  private def call_extension(ruby = "")
+    Dir.mktmpdir do |folder|
+      File.write(script = File.join(folder, "extension.rb"), RubySpec::Phone::EXTENSION_SCRIPT)
+      File.write(extension = File.join(folder, "app_extension.rb"), <<~RUBY)
+        module AppExtension
+          def self.wait_for_byte(descriptor) = IO.for_fd(descriptor, autoclose: false).read(1).size
+          def self.lock_native_thread = false
+          def self.native_thread = 1
+          #{ruby}
+        end
+      RUBY
+      text, status = Open3.capture2e(RbConfig.ruby, script, extension)
+      [text, status.success?]
+    end
+  end
+
+  def test_the_script_passes_an_extension_that_waits_without_rubys_lock_and_locks_its_native_thread
+    assert_equal ["a gem's extension loads, waits without Ruby's lock, and keeps a Ractor's thread on one native thread\n", true], call_extension
+  end
+
+  def test_the_script_fails_an_extension_that_reads_nothing_or_whose_thread_isnt_locked
+    assert_equal ["an extension read 0 bytes without Ruby's lock, not 1\n", false],
+      call_extension("def self.wait_for_byte(descriptor) = IO.for_fd(descriptor, autoclose: false).read(1).size - 1")
+    assert_equal ["a Ractor's thread left the native thread that an extension locked it to\n", false], call_extension("def self.native_thread = rand")
+    assert_equal ["a Ractor's thread that an extension locked to a native thread wasn't\n", false], call_extension("def self.lock_native_thread = true")
   end
 
   # What the app runs prints the hash of each of the ten objects, which
@@ -301,7 +358,7 @@ class RubySpecPhoneTest < Minitest::Test
       assert_equal [File.join(root, "work", "ruby", "ruby-ios"), version[/\A\d+\.\d+\.\d+/]], [ruby, opened_version]
       assert File.file?(File.join(specs, "mspec", "bin", "mspec-run"))
       assert device.closed
-      assert_equal [:ca_order, :ca_order, :ca_order, :integers, :hashes, :hashes, :methods], device.launches.first(7).map(&:first)
+      assert_equal [:ca_order, :ca_order, :ca_order, :integers, :hashes, :hashes, :extension, :methods], device.launches.first(8).map(&:first)
       assert_equal "none", device.launches[3].last
       assert_match(/\AGMP \d/, opt_in.launches[3].last)
       assert File.file?(File.join(specs, "results.mspec"))

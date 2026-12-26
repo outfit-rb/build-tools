@@ -29,6 +29,7 @@ module RubySpec
   # - +launch(seconds)+, which runs the app once and returns Ruby's exit
   #   status, or nil when the app didn't finish within +seconds+,
   #   ended without writing one, or was never started;
+  # - +extension+, on iOS, the path in the app of a gem's C extension;
   # - +log+, what the device found of how the app's last launch ended,
   #   beginning with where it came from, or nil.
   module Phone
@@ -183,6 +184,50 @@ module RubySpec
       out.puts "#{device.name}: #{first.size} objects have other hashes in a second launch"
     end
 
+    # What the app runs to call a gem's C extension (app_extension.c), given
+    # the path to require it from. A thread of Ruby's writes what the
+    # extension waits for, once Ruby says that the caller sleeps, which it
+    # can do only while the extension has let go of Ruby's lock on its VM;
+    # an extension that keeps the lock waits until the launch runs out of
+    # time. The Ruby of a Ractor moves a thread from one native thread to
+    # another, until the extension locks it to one.
+    EXTENSION_SCRIPT = <<~'RUBY'
+      Warning[:experimental] = false
+      require ARGV.fetch(0)
+
+      reader, writer = IO.pipe
+      caller = Thread.current
+      thread = Thread.new do
+        Thread.pass until caller.status == "sleep"
+        writer.write("x")
+      end
+      read = AppExtension.wait_for_byte(reader.fileno)
+      thread.join
+      abort "an extension read #{read} bytes without Ruby's lock, not 1" unless read == 1
+
+      kept, locked_again = Ractor.new do
+        AppExtension.lock_native_thread
+        first = AppExtension.native_thread
+        others = Array.new(4) { Thread.new { 20.times { sleep 0.001 } } }
+        found = Array.new(20) do
+          sleep 0.001
+          AppExtension.native_thread
+        end
+        others.each(&:join)
+        [found.uniq == [first], AppExtension.lock_native_thread]
+      end.value
+      abort "a Ractor's thread left the native thread that an extension locked it to" unless kept
+      abort "a Ractor's thread that an extension locked to a native thread wasn't" if locked_again
+      puts "a gem's extension loads, waits without Ruby's lock, and keeps a Ractor's thread on one native thread"
+    RUBY
+
+    # Raises unless the gem's C extension in the app on +device+ loads and
+    # works (EXTENSION_SCRIPT), and says on +out+ that it does.
+    def self.check_extension(device, out: $stdout)
+      device.write("extension.rb", EXTENSION_SCRIPT)
+      run_script(device, [File.join(device.folder, "extension.rb"), device.extension], failure: "Ruby can't use a gem's C extension", out:)
+    end
+
     # The MethodList of the app's Ruby on +device+.
     def self.method_list(device)
       device.write("list_methods.rb", File.read(LIST_METHODS))
@@ -227,7 +272,10 @@ module RubySpec
         device.open(ruby, specs, version: sources.fetch("ruby").fetch("version")[/\A\d+\.\d+\.\d+/])
         check_ca_order(platform, device, out:)
         check_integers(platform, device, sources, opt_in:, out:)
-        check_hashes(device, out:) if platform == "ios"
+        if platform == "ios"
+          check_hashes(device, out:)
+          check_extension(device, out:)
+        end
         Run.new(name: device.name, flags: [], method_list: method_list(device), results: run(device), listed: LISTED.fetch(platform), strict: UNLISTED_FAILS)
       ensure
         device.close

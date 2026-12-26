@@ -45,6 +45,12 @@ module RubySpec
       DEVICE_LIBRARY = "SimulatorDevice"
       DEVICE_SOURCE = File.join(__dir__, "simulator_device.c")
 
+      # A gem's C extension (app_extension.c), the framework that holds it
+      # in the app, and the path in the app that Ruby loads it from.
+      EXTENSION_SOURCE = File.join(__dir__, "app_extension.c")
+      EXTENSION_FRAMEWORK = "gem.app_extension.bundle"
+      EXTENSION = File.join("program", "app_extension.bundle")
+
       attr_reader :folder
 
       # What the check calls each system's Simulator in its reports, where
@@ -95,7 +101,7 @@ module RubySpec
         @bundle = container("app")
         @folder = container("data")
         FileUtils.cp_r(specs, File.join(@folder, "spec"))
-        CApi.new(File.join(@folder, "spec"), version:, extension: "bundle").compile { |source, output| compile_extension(source, output) }
+        CApi.new(File.join(@folder, "spec"), version:, extension: "bundle").compile { |source, output| compile_extension(@bundle, source, output) }
         FileUtils.cp(CONFIGURATION, @folder)
         @temporary = Dir.mktmpdir("rs", "/tmp")
       end
@@ -117,6 +123,11 @@ module RubySpec
 
       def ruby
         File.join(@bundle, "bin", "ruby")
+      end
+
+      # The path that the app's Ruby requires its gem's extension from.
+      def extension
+        File.join(@bundle, EXTENSION)
       end
 
       def configuration
@@ -274,6 +285,9 @@ module RubySpec
         FileUtils.cp_r(File.join(slice, "OutfittedRuby.framework"), File.join(app, "Frameworks"))
         %w[lib include libexec].each { |folder| FileUtils.cp_r(File.join(slice, folder), File.join(app, folder)) }
         File.readlines(File.join(slice, RubyBuilder::IOS::LINKS), chomp: true).each { |line| link(app, *line.split("\t")) }
+        FileUtils.mkdir_p(File.dirname(File.join(app, EXTENSION)))
+        compile_extension(app, EXTENSION_SOURCE, File.join(app, EXTENSION))
+        link(app, EXTENSION_FRAMEWORK, EXTENSION)
         device_library = File.join(app, "Frameworks", "lib#{DEVICE_LIBRARY}.dylib")
         @shell.run(*compiler, "-dynamiclib", "-install_name", "@rpath/#{File.basename(device_library)}", DEVICE_SOURCE, "-o", device_library)
         @shell.run(*compiler, "-I#{File.join(slice, 'OutfittedRuby.framework', 'Headers')}", "-F#{File.join(app, 'Frameworks')}", "-framework",
@@ -303,12 +317,12 @@ module RubySpec
         File.symlink(Pathname.new(binary).relative_path_from(Pathname.new(File.dirname(target))).to_s, target)
       end
 
-      # Compiles the C API spec +source+ into the dynamic library +output+,
-      # linked against OutfittedRuby, as configure links each extension on
-      # iOS (RubyBuilder::IOSCrossBuild, target_options).
-      private def compile_extension(source, output)
-        headers = File.join(@bundle, "Frameworks", "OutfittedRuby.framework", "Headers")
-        @shell.run(*compiler, "-dynamiclib", "-I#{headers}", "-I#{File.dirname(source)}", "-F#{File.join(@bundle, 'Frameworks')}", "-framework",
+      # Compiles the C extension +source+ into the dynamic library +output+,
+      # linked against the OutfittedRuby of +app+, as configure links each
+      # extension on iOS (RubyBuilder::IOSCrossBuild, target_options).
+      private def compile_extension(app, source, output)
+        headers = File.join(app, "Frameworks", "OutfittedRuby.framework", "Headers")
+        @shell.run(*compiler, "-dynamiclib", "-I#{headers}", "-I#{File.dirname(source)}", "-F#{File.join(app, 'Frameworks')}", "-framework",
           RubyBuilder::IOS::FRAMEWORK, source, "-o", output)
       end
 
