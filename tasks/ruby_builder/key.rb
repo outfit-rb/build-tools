@@ -59,14 +59,14 @@ class RubyBuilder
     # among them.
     def self.probes(platform, cc:)
       return [] if platform.respond_to?(:windows?) && platform.windows?
-      return ios_probes if platform.name == "ios"
+      return ios_probes(platform.targets) if platform.name == "ios"
       return [["rustc", "--version"]] if platform.name == "android"
 
       [[cc, "--version"], ["rustc", "--version"]]
     end
 
-    def self.ios_probes
-      sdks = %w[iphoneos iphonesimulator].map { |sdk| ["xcrun", "--sdk", sdk, "--show-sdk-build-version"] }
+    def self.ios_probes(targets)
+      sdks = targets.map { |target| ["xcrun", "--sdk", target.sdk, "--show-sdk-build-version"] }
       [["xcodebuild", "-version"], ["xcrun", "clang", "--version"], *sdks, [RbConfig.ruby, "--version"]]
     end
     private_class_method :ios_probes

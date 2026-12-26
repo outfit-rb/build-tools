@@ -29,13 +29,10 @@ class RubyBuilder
   class IOS < Mobile
     include IOSCrossBuild
 
-    # The platform each slice's frameworks are for, as CFBundleSupportedPlatforms
-    # names it.
-    SLICE_PLATFORMS = { "ios-arm64" => "iPhoneOS", "ios-arm64-simulator" => "iPhoneSimulator" }.freeze
-
-    # The Info.plist of the dynamic framework +name+, for +platform+, as
-    # a Hash: what an app's build and the App Store read of a bundle.
-    def self.info(name, version:, platform:)
+    # The Info.plist of the dynamic framework +name+ in the slice of
+    # +target+, as a Hash: what an app's build and the App Store read of a
+    # bundle.
+    def self.info(name, version:, target:)
       {
         "CFBundleDevelopmentRegion" => "en",
         "CFBundleExecutable" => name,
@@ -44,9 +41,9 @@ class RubyBuilder
         "CFBundleName" => name,
         "CFBundlePackageType" => "FMWK",
         "CFBundleShortVersionString" => version,
-        "CFBundleSupportedPlatforms" => [platform],
+        "CFBundleSupportedPlatforms" => [target.bundle_platform],
         "CFBundleVersion" => version,
-        "MinimumOSVersion" => IOS_MINIMUM,
+        "MinimumOSVersion" => target.system.minimum,
       }
     end
 
@@ -215,11 +212,11 @@ class RubyBuilder
 
     # The framework's Info.plist: the keys a dynamic framework's bundle
     # carries, its identifier under IDENTIFIER, the platform of +target+'s
-    # slice, the iOS floor, and Ruby's version (#bundle_version).
+    # slice, its system's floor, and Ruby's version (#bundle_version).
     private def info(target, framework)
       Dir.mktmpdir("outfit-info") do |work|
         json = File.join(work, "Info.json")
-        File.write(json, JSON.generate(IOS.info(FRAMEWORK, version: bundle_version, platform: SLICE_PLATFORMS.fetch(target.slice))))
+        File.write(json, JSON.generate(IOS.info(FRAMEWORK, version: bundle_version, target:)))
         @builder.run("plutil", "-convert", "xml1", "-o", File.join(framework, "Info.plist"), json)
       end
     end

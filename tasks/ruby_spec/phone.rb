@@ -244,9 +244,10 @@ module RubySpec
     def self.devices(platform, root:, work:, shell: Shell.new, env: ENV)
       pins = YAML.safe_load_file(File.join(root, "inputs", "phones.yml")).fetch(platform)
       if platform == "ios"
-        simulator = Simulator.new(shell:, work:, runtime: env.fetch("OUTFIT_IOS_RUNTIME") { pins.fetch("runtime") }, device: pins.fetch("device"),
-          answer_prompts: !env.fetch("CI", "").empty?)
-        [simulator]
+        RubyBuilder.platform(platform).targets.select(&:simulator?).map do |target|
+          Simulator.new(target:, shell:, work:, runtime: env.fetch("OUTFIT_IOS_RUNTIME") { pins.fetch("runtime") }, device: pins.fetch("device"),
+            answer_prompts: !env.fetch("CI", "").empty?)
+        end
       else
         builder = RubyBuilder.new(platform: RubyBuilder.platform(platform))
         pins.fetch("images").map do |image|

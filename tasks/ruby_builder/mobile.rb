@@ -23,13 +23,26 @@ class RubyBuilder
   # packs what they built: an XCFramework for iOS (IOS), an AAR for
   # Android (Android).
   class Mobile < Recipe
+    # A system of Apple's that a ruby runs on: its +name+, as Apple writes
+    # it; the oldest version of it a ruby runs on (+minimum+); and the
+    # variable of the environment that Xcode's tools read that version from
+    # (+deployment_target+).
+    AppleSystem = Data.define(:name, :minimum, :deployment_target)
+
     # One slice of a mobile ruby: the target name Outfit gives it, what
     # Ruby calls its platform there, its
-    # compiler's target triple, OpenSSL's name for it, and for iOS the
-    # SDK and XCFramework slice, or for Android the ABI.
-    class Target < Data.define(:name, :ruby_platform, :triple, :openssl, :sdk, :slice, :abi)
-      def self.new(name:, ruby_platform:, triple:, openssl:, sdk: nil, slice: nil, abi: nil)
+    # compiler's target triple, OpenSSL's name for it, and for Android the
+    # ABI, or for iOS the AppleSystem, the SDK, the XCFramework's slice, and
+    # the platform its bundles are for (+bundle_platform+), as
+    # CFBundleSupportedPlatforms gives it.
+    class Target < Data.define(:name, :ruby_platform, :triple, :openssl, :system, :sdk, :slice, :bundle_platform, :abi)
+      def self.new(name:, ruby_platform:, triple:, openssl:, system: nil, sdk: nil, slice: nil, bundle_platform: nil, abi: nil)
         super
+      end
+
+      # Whether the slice is for Apple's Simulator.
+      def simulator?
+        sdk.to_s.end_with?("simulator")
       end
     end
 
@@ -51,8 +64,8 @@ class RubyBuilder
     # only compiling reads.
     Rubies = Data.define(:build_dir, :outputs)
 
-    # The oldest iOS a ruby runs on, xord/cruby's floor and the spike's.
-    IOS_MINIMUM = "15.0"
+    # iOS and iPadOS, whose oldest version is xord/cruby's floor.
+    IPHONEOS = AppleSystem.new(name: "iOS", minimum: "15.0", deployment_target: "IPHONEOS_DEPLOYMENT_TARGET")
 
     # The oldest Android: API 34, Android 14, the oldest that Google still
     # gave security updates on 2026-12-16 (https://endoflife.date/android),
@@ -62,10 +75,11 @@ class RubyBuilder
 
     PLATFORMS = {
       "ios" => Platform.new(name: "ios", hosts: %w[arm64-darwin], targets: [
-        Target.new(name: "arm64-ios", ruby_platform: "arm64-darwin", triple: "arm64-apple-ios#{IOS_MINIMUM}", openssl: "ios64-xcrun",
-          sdk: "iphoneos", slice: "ios-arm64"),
-        Target.new(name: "arm64-ios-simulator", ruby_platform: "arm64-darwin", triple: "arm64-apple-ios#{IOS_MINIMUM}-simulator",
-          openssl: "iossimulator-arm64-xcrun", sdk: "iphonesimulator", slice: "ios-arm64-simulator"),
+        Target.new(name: "arm64-ios", ruby_platform: "arm64-darwin", triple: "arm64-apple-ios#{IPHONEOS.minimum}", openssl: "ios64-xcrun",
+          system: IPHONEOS, sdk: "iphoneos", slice: "ios-arm64", bundle_platform: "iPhoneOS"),
+        Target.new(name: "arm64-ios-simulator", ruby_platform: "arm64-darwin", triple: "arm64-apple-ios#{IPHONEOS.minimum}-simulator",
+          openssl: "iossimulator-arm64-xcrun", system: IPHONEOS, sdk: "iphonesimulator", slice: "ios-arm64-simulator",
+          bundle_platform: "iPhoneSimulator"),
       ]),
       "android" => Platform.new(name: "android", hosts: %w[x86_64-linux arm64-darwin], targets: [
         Target.new(name: "aarch64-linux-android", ruby_platform: "aarch64-linux-android", triple: "aarch64-linux-android",

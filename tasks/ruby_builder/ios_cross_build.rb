@@ -120,18 +120,18 @@ class RubyBuilder
     end
 
     private def environment(target)
-      { "CC" => compiler(target), "CXX" => compiler(target, "clang++"), "IPHONEOS_DEPLOYMENT_TARGET" => Mobile::IOS_MINIMUM }
+      { "CC" => compiler(target), "CXX" => compiler(target, "clang++"), target.system.deployment_target => target.system.minimum }
     end
 
     # OpenSSL's own iOS targets; the Simulator's needs its own minimum
     # flag, since with -mios-version-min its assembly is tagged for
     # devices and the Simulator's link fails.
-    private def openssl_environment(_target)
-      { "IPHONEOS_DEPLOYMENT_TARGET" => Mobile::IOS_MINIMUM }
+    private def openssl_environment(target)
+      { target.system.deployment_target => target.system.minimum }
     end
 
     private def openssl_options(target)
-      [(target.sdk == "iphonesimulator") ? "-mios-simulator-version-min=#{Mobile::IOS_MINIMUM}" : "-mios-version-min=#{Mobile::IOS_MINIMUM}"]
+      ["#{(target.sdk == 'iphonesimulator') ? '-mios-simulator-version-min' : '-mios-version-min'}=#{target.system.minimum}"]
     end
 
     # Each extension is linked as a dynamic library, which iOS loads from

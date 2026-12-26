@@ -69,9 +69,12 @@ class RubySpecSimulatorTest < Minitest::Test
     }.merge(answers), **)
   end
 
+  # The ruby's slice for the iOS Simulator.
+  TARGET = RubyBuilder::Mobile::PLATFORMS.fetch("ios").targets.find { |target| target.sdk == "iphonesimulator" }
+
   def simulator(shell, runtime: "24.5", answer_prompts: true)
     @out = StringIO.new
-    RubySpec::Phone::Simulator.new(shell:, work: File.join(@root, "work"), runtime:, device: "iPhone 17", answer_prompts:, out: @out)
+    RubySpec::Phone::Simulator.new(target: TARGET, shell:, work: File.join(@root, "work"), runtime:, device: "iPhone 17", answer_prompts:, out: @out)
   end
 
   # What a launch does in the app: each of +launches+ in turn, the last
@@ -421,7 +424,7 @@ class RubySpecSimulatorTest < Minitest::Test
   end
 
   def test_the_apps_info_names_its_program_and_the_simulator
-    info = RubySpec::Phone::Simulator.info
+    info = RubySpec::Phone::Simulator.info(TARGET)
 
     assert_equal ["RubySpec", "org.setdef.outfit.RubySpec", "APPL", ["iPhoneSimulator"], "15.0"],
       info.values_at("CFBundleExecutable", "CFBundleIdentifier", "CFBundlePackageType", "CFBundleSupportedPlatforms", "MinimumOSVersion")

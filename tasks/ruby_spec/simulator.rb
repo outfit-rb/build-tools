@@ -28,12 +28,6 @@ module RubySpec
       NAME = "RubySpec"
       IDENTIFIER = "#{RubyBuilder::Mobile::IDENTIFIER}.#{NAME}".freeze
 
-      # The XCFramework's slice for the Simulator.
-      SLICE = "ios-arm64-simulator"
-
-      # The platform the Simulator's bundles are for (CFBundleSupportedPlatforms).
-      PLATFORM = "iPhoneSimulator"
-
       # How many of the frames of Ruby's thread a launch that didn't finish
       # gives, the innermost: those name the call it waits in.
       FRAMES = 25
@@ -54,11 +48,13 @@ module RubySpec
 
       # A Simulator of the runtime of iOS +runtime+ (a version, such as
       # 26.5) simulating +device+ (such as iPhone 17), whose app is made
-      # in +work+, with commands run by +shell+ (Shell). With
+      # in +work+ of the ruby's slice for +target+
+      # (RubyBuilder::Mobile::Target), with commands run by +shell+ (Shell). With
       # +answer_prompts+, the simulator answers macOS's local network
       # prompt for the app (see #open); without it, whoever is at the Mac
       # does. A launch that is tried again is warned of on +out+.
-      def initialize(shell:, work:, runtime:, device:, answer_prompts:, out: $stdout)
+      def initialize(target:, shell:, work:, runtime:, device:, answer_prompts:, out: $stdout)
+        @target = target
         @out = out
         @shell = shell
         @answer_prompts = answer_prompts
@@ -80,7 +76,7 @@ module RubySpec
       # whenever macOS asks, until the simulator closes
       # (local_network.applescript).
       def open(ruby, specs, version:)
-        app = make_app(File.join(ruby, "OutfittedRuby.xcframework", SLICE))
+        app = make_app(File.join(ruby, "OutfittedRuby.xcframework", @target.slice))
         @udid = @shell.capture("xcrun", "simctl", "create", "outfit-ruby-spec-#{Process.pid}", device_type, runtime_identifier).strip
         @shell.run("xcrun", "simctl", "boot", @udid)
         @shell.run("xcrun", "simctl", "bootstatus", @udid, "-b")
@@ -267,7 +263,7 @@ module RubySpec
         @shell.run(*compiler, "-I#{File.join(slice, 'OutfittedRuby.framework', 'Headers')}", "-F#{File.join(app, 'Frameworks')}", "-framework",
           RubyBuilder::IOS::FRAMEWORK, "-L#{File.dirname(device_library)}", "-Wl,-needed-l#{DEVICE_LIBRARY}", "-Wl,-rpath,@executable_path/Frameworks",
           File.join(__dir__, "app.c"), "-o", File.join(app, NAME))
-        plist(Simulator.info, File.join(app, "Info.plist"))
+        plist(Simulator.info(@target), File.join(app, "Info.plist"))
         [*Dir.glob(File.join(app, "Frameworks", "*.framework")), device_library].each { |library| @shell.run("codesign", "--force", "--sign", "-", library) }
         @shell.run("codesign", "--force", "--sign", "-", app)
         app
@@ -285,7 +281,7 @@ module RubySpec
         else
           FileUtils.mkdir_p(File.dirname(binary))
           FileUtils.mv(target, binary)
-          plist(RubyBuilder::IOS.info(name, version: "1.0", platform: PLATFORM), File.join(File.dirname(binary), "Info.plist"))
+          plist(RubyBuilder::IOS.info(name, version: "1.0", target: @target), File.join(File.dirname(binary), "Info.plist"))
         end
         FileUtils.mkdir_p(File.dirname(target))
         File.symlink(Pathname.new(binary).relative_path_from(Pathname.new(File.dirname(target))).to_s, target)
@@ -301,14 +297,8 @@ module RubySpec
       end
 
       private def compiler
-        sdk = @shell.capture("xcrun", "--sdk", "iphonesimulator", "--show-sdk-path").strip
-        [
-          @shell.capture("xcrun", "--sdk", "iphonesimulator", "--find", "clang").strip,
-          "-target",
-          "arm64-apple-ios#{RubyBuilder::Mobile::IOS_MINIMUM}-simulator",
-          "-isysroot",
-          sdk,
-]
+        path, clang = [%w[--show-sdk-path], %w[--find clang]].map { |asked| @shell.capture("xcrun", "--sdk", @target.sdk, *asked).strip }
+        [clang, "-target", @target.triple, "-isysroot", path]
       end
 
       # Writes the Hash +info+ as the property list +path+, with plutil.
@@ -319,8 +309,9 @@ module RubySpec
         File.delete(json)
       end
 
-      # The app's Info.plist: what installing it on the Simulator reads.
-      def self.info
+      # The Info.plist of the app for +target+: what installing it on the
+      # Simulator reads.
+      def self.info(target)
         {
           "CFBundleExecutable" => NAME,
           "CFBundleIdentifier" => IDENTIFIER,
@@ -328,10 +319,10 @@ module RubySpec
           "CFBundleName" => NAME,
           "CFBundlePackageType" => "APPL",
           "CFBundleShortVersionString" => "1.0",
-          "CFBundleSupportedPlatforms" => [PLATFORM],
+          "CFBundleSupportedPlatforms" => [target.bundle_platform],
           "CFBundleVersion" => "1",
           "LSRequiresIPhoneOS" => true,
-          "MinimumOSVersion" => RubyBuilder::Mobile::IOS_MINIMUM,
+          "MinimumOSVersion" => target.system.minimum,
           "UIDeviceFamily" => [1, 2],
         }
       end
