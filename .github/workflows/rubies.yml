@@ -126,7 +126,8 @@ jobs:
       # its limit fails, so that its failure is recorded and
       # setdef/Cutter's build cop can revert the commit that made it hang.
       # GitHub cancels a job past its limit, which says nothing of a
-      # commit.
+      # commit. ios has twice the time of the other Unix systems, for an
+      # iOS ruby that holds visionOS's slices as well as iOS's.
       matrix:
         include:
           - { platform: x86_64-linux, os: ubuntu-24.04, kind: glibc, minutes: 120, build: 70, check: 40 }
@@ -134,7 +135,7 @@ jobs:
           - { platform: x86_64-linux-musl, os: ubuntu-24.04, kind: musl, minutes: 120, build: 70, check: 40 }
           - { platform: aarch64-linux-musl, os: ubuntu-24.04-arm, kind: musl, minutes: 120, build: 70, check: 40 }
           - { platform: arm64-darwin, os: macos-26, kind: host, minutes: 120, build: 70, check: 40 }
-          - { platform: ios, os: macos-26, kind: host, minutes: 120, build: 70, check: 40 }
+          - { platform: ios, os: macos-26, kind: host, minutes: 240, build: 140, check: 80 }
           - { platform: android, os: ubuntu-24.04, kind: host, minutes: 120, build: 70, check: 40 }
           - { platform: x64-mingw-ucrt, os: windows-latest, kind: host, minutes: 240, build: 150, check: 70 }
           - { platform: aarch64-mingw-ucrt, os: windows-11-arm, kind: host, minutes: 240, build: 150, check: 70 }
