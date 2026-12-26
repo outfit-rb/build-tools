@@ -276,7 +276,7 @@ module RubySpec
           check_hashes(device, out:)
           check_extension(device, out:)
         end
-        Run.new(name: device.name, flags: [], method_list: method_list(device), results: run(device), listed: LISTED.fetch(platform), strict: UNLISTED_FAILS)
+        Run.new(name: device.name, flags: [], method_list: method_list(device), results: run(device), listed: LISTED.fetch(platform))
       ensure
         device.close
       end

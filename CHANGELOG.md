@@ -23,6 +23,8 @@ a caller relies on.
 
 ### Changed
 
+- The check of a platform's rubies fails for an example of ruby/spec that skips itself, and for a method that Ruby defines and the ruby doesn't implement, when neither is listed for the platform. Each was a warning. Such a ruby holds your release or, with `report-failures`, is left out of it, until a version of this repository lists what it skips or lacks.
+- `ruby-issues.yml`'s issue of the lists of ruby/spec no longer has the examples that a ruby skipped and nobody listed, since such a ruby fails.
 - `docs.yml` writes the page of the exceptions, and the regions, of a release that this version or a later one built from another file of this repository, `.config/alibi/ruby-spec-allowed.kdl`. The `docs.yml` of an earlier version leaves the page and the regions of such a release as they are, and updates the rest of the docs. To have them follow the release, move your pin of `docs.yml` to this version or a later one.
 
 ## [1.6.0] - 2026-12-26

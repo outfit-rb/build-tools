@@ -348,8 +348,7 @@ class RubySpecPhoneTest < Minitest::Test
       run = RubySpec::Phone.check("ios", device:, root:, work: File.join(root, "work"), downloads: DownloadCache.new(downloads), out:)
       RubySpec::Phone.check("ios", device: opt_in, root:, work: File.join(root, "work-optin"), downloads: DownloadCache.new(downloads), opt_in: true, out: StringIO.new)
 
-      assert_equal ["not implemented on ios, and not listed in tasks/ruby_spec/allowed.yml: Dir.home"], run.unlisted.fetch(:lacking)
-      assert_equal RubySpec::UNLISTED_FAILS, run.strict
+      assert_equal ["not implemented on ios, and not listed in tasks/ruby_spec/allowed.yml: Dir.home"], run.faults
       assert_equal ["ios", RubySpec::DIRECTORIES, RubySpec::LISTED.fetch("ios")], [run.name, run.results.map(&:directory), run.listed]
       assert_equal RubySpec::MethodList.new(implemented: %w[File.open], unimplemented: %w[Dir.home]), run.method_list
       assert_equal File.read(RubySpec::LIST_METHODS), device.files.fetch("list_methods.rb")
@@ -465,7 +464,7 @@ class RubySpecPhoneTest < Minitest::Test
   # A Run on +name+ of the results +text+, and of methods that are all
   # implemented.
   private def run_of(name, text = NOTHING_FAILED, implemented: %w[File.open])
-    RubySpec::Run.new(name:, flags: [], results: [RubySpec::Result.parse("security", text)], listed: {}, strict: true, method_list: RubySpec::MethodList.new(implemented:, unimplemented: []))
+    RubySpec::Run.new(name:, flags: [], results: [RubySpec::Result.parse("security", text)], listed: {}, method_list: RubySpec::MethodList.new(implemented:, unimplemented: []))
   end
 
   FAILED = NOTHING_FAILED.sub("exceptions:\n", "exceptions:\n- \"Random.rand differs FAILED\\nExpected 1\"\n")
@@ -531,13 +530,12 @@ class RubySpecPhoneTest < Minitest::Test
     assert_nil RubySpec.command([], root: "/r", main:, holds_more: ios)
   end
 
-  # Whoever reads the check learns that an agent mustn't list what it found,
-  # whether that failed the ruby or not.
+  # Whoever reads the check learns that an agent mustn't list what it found.
   def test_the_command_says_who_may_list_what_it_found
-    main = -> (*, **) { [run_of("ios").with(strict: false, method_list: RubySpec::MethodList.new(implemented: %w[File.open], unimplemented: %w[Process.fork]))] }
+    main = -> (*, **) { [run_of("ios").with(method_list: RubySpec::MethodList.new(implemented: %w[File.open], unimplemented: %w[Process.fork]))] }
     out = StringIO.new
 
-    assert_equal 0, RubySpec.command(%w[ios], root: "/r", main:, holds_more: -> (_) { false }, out:)
+    assert_equal 1, RubySpec.command(%w[ios], root: "/r", main:, holds_more: -> (_) { false }, out:)
     assert_equal RubySpec::UNLISTED, out.string
   end
 

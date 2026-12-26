@@ -83,11 +83,10 @@ class RubySpecTest < Minitest::Test
 
   LISTED = { "core: File.lchmod changes the mode" => entry("musl has no lchmod"), "core: Dir.home works" => entry("no home") }.freeze
 
-  # A Run of +results+, each a Result or the text of core's, +strict+ as
-  # it is once UNLISTED_FAILS is true.
-  def run_of(*results, name: "x86_64-linux", flags: [], listed: {}, implemented: [], unimplemented: [], strict: true)
+  # A Run of +results+, each a Result or the text of core's.
+  def run_of(*results, name: "x86_64-linux", flags: [], listed: {}, implemented: [], unimplemented: [])
     results = results.map { |result| result.is_a?(String) ? RubySpec::Result.parse("core", result) : result }
-    RubySpec::Run.new(name:, flags:, results:, listed:, strict:, method_list: RubySpec::MethodList.new(implemented:, unimplemented:))
+    RubySpec::Run.new(name:, flags:, results:, listed:, method_list: RubySpec::MethodList.new(implemented:, unimplemented:))
   end
 
   # Every failure has to be in the platform's list, and an example
@@ -193,7 +192,8 @@ class RubySpecTest < Minitest::Test
   end
 
   # A skipped example checked nothing of the ruby, so the maintainer
-  # decides whether the ruby may be released without it.
+  # decides whether the ruby may be released without it. The file isn't out
+  # of date for it.
   def test_a_skipped_example_that_isnt_listed_fails_the_check_and_says_why_it_skipped
     record = File.join(@folder, "lists", "ios.txt")
     out = StringIO.new
@@ -205,7 +205,7 @@ class RubySpecTest < Minitest::Test
     assert_includes out.string, "  core: 13 files, 34 examples, 0 failures, 1 errors, 2 skipped\n"
     skipped = "skipped on ios, and not listed in tasks/ruby_spec/allowed.yml: core: The -n command line option runs the code (iOS lets no app start a program: ruby -n)\n"
     assert_includes out.string, "::error::#{skipped}"
-    assert_equal skipped, File.read(record)
+    refute_path_exists record
   end
 
   def test_a_method_that_the_ruby_doesnt_implement_and_isnt_listed_fails_the_check
@@ -264,25 +264,6 @@ class RubySpecTest < Minitest::Test
       "on x86_64-linux, only the opt-in ruby runs the example core: String#crypt hashes",
     ], default.differences(opt_in)
     assert_empty default.differences(default)
-  end
-
-  # Until UNLISTED_FAILS is true, a ruby may be released with a skip or a
-  # method that nobody listed, and each is a warning. A skip in one ruby
-  # alone is no difference then, since nobody has said yet which vary.
-  def test_what_isnt_listed_but_didnt_fail_is_a_warning_in_a_run_that_isnt_strict
-    listed = { "core: Process.kill signals" => entry("a"), "core: IO#tty? returns true" => entry("b") }
-    run = run_of(SKIPS, name: "ios", listed:, unimplemented: %w[Process.fork], strict: false)
-    record = File.join(@folder, "lists", "ios.txt")
-    out = StringIO.new
-    run.report(record:, out:)
-
-    assert_predicate run, :passed?
-    refute_includes out.string, "::error::"
-    assert_includes out.string, "::warning::skipped on ios, and not listed in tasks/ruby_spec/allowed.yml: core: The -n command line option runs the code ("
-    assert_includes out.string, "::warning::not implemented on ios, and not listed in tasks/ruby_spec/allowed.yml: Process.fork\n"
-    assert_equal ["skipped on ios"], File.readlines(record).map { |line| line[/\A[^,]+/] }
-    assert_empty run.differences(run_of(passing("core", "The -n command line option runs the code"), name: "ios", listed:, strict: false))
-    refute_predicate run_of(YAML_RESULTS, strict: false), :passed?, "a failure that isn't listed fails every run"
   end
 
   # An example that skips itself in one ruby alone ran in the other alone.

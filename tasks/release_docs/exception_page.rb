@@ -7,8 +7,8 @@ class ReleaseDocs
   # once, or a reader would meet it under each name.
   #
   # Each sentence has to stay true of a later release, whose file may have
-  # methods or not, and of a file that doesn't list every example that
-  # skips itself (RubySpec::UNLISTED_FAILS).
+  # methods or not, and of an earlier one, whose check let an example that
+  # skips itself through though its file didn't list it.
   class ExceptionPage
     # The page's heading for each platform, by the name the file gives it.
     HEADINGS = {
