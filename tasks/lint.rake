@@ -89,11 +89,13 @@ namespace :lint do
   # formatting needs nothing, so it runs in the gate.
   # Alibi fails on each match of a pattern an alibi file bans that has no
   # alibi of its own: the ways to switch a check off, which CONTRIBUTING.md
-  # and AGENTS.md forbid. It checks nothing without alibi, so a missing
-  # alibi fails here, as a missing shellcheck fails lint:workflows. It runs
-  # outside the bundle, which puts the binstubs of its gems first on PATH,
-  # where a gem named alibi would shadow the release mise installs.
-  desc "Check that nothing switches a check off without an alibi, with Alibi (.config/alibi)"
+  # and AGENTS.md forbid, and each group of what the rubies may fail, skip,
+  # or lack (tasks/ruby_spec/allowed.yml). It checks nothing without alibi,
+  # so a missing alibi fails here, as a missing shellcheck fails
+  # lint:workflows. It runs outside the bundle, which puts the binstubs of
+  # its gems first on PATH, where a gem named alibi would shadow the
+  # release mise installs.
+  desc "Check that nothing switches a check off, or lets a ruby fail an example, without an alibi, with Alibi (.config/alibi)"
   task :alibi do
     abort "❌ lint:alibi needs alibi on PATH; mise install puts it there" unless LintFiles.which("alibi")
 

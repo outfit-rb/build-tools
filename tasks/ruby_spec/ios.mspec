@@ -68,11 +68,10 @@ PROGRAMS = Programs.new
 
 # An example whose program was refused, and that then fails for want of
 # it, is a skipped one: what it would have found the program do says
-# nothing of the ruby, and a new Ruby's example that starts a program
-# mustn't hold that Ruby's release. One that passes without its program
-# passes. A program that never ran leaves an expectation unmet, or none
-# reached, or a call that the system refuses or that finds no program at
-# the other end. Any other exception is a failure, as it is elsewhere.
+# nothing of the ruby. One that passes without its program passes. A
+# program that never ran leaves an expectation unmet, or none reached, or
+# a call that the system refuses or that finds no program at the other
+# end. Any other exception is a failure, as it is elsewhere.
 module RefusedProgramSkips
   def actions(action, *arguments)
     return super unless action == :exception && PROGRAMS.refused?
