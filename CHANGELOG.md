@@ -21,6 +21,12 @@ a caller relies on.
 
 ## [Unreleased]
 
+### Changed
+
+- The page that `docs.yml` writes at `page` is titled "Exceptions to Ruby's specs". It says what is listed and what isn't, counts each platform's exceptions, lists what every platform shares once, under "Every platform", shows exceptions in tables, and folds a table of more than 10. The headings of the platforms, and so the links to them, are the same. The page links to `rubies.md`, in the same folder. The regions of other pages have the same tables.
+
+## [1.4.0] - 2026-12-26
+
 ### Added
 
 - The `notices/NOTICES.txt` of each ruby that `rubies.yml` builds lists the copyright lines of the source files that its components are compiled from, under the license each file gives, and has the words of those terms, when your `licenses.yml` has `code` and `terms`. The build of a ruby then fails when a source file speaks of copyright or terms in words that `terms` doesn't list, when it is under a license that its component's entry doesn't give, when the entry's version isn't its pin's, or when a pattern of `files` in `code` matches nothing. A map without them builds as before. To take it, change these in one commit, as this repository's `inputs/` has them:
@@ -28,10 +34,6 @@ a caller relies on.
   - in `sources.yml`, `src` under `ruby-build.rust`, and the pin `alpine-rust`. `pins.yml` moves the first with Rust. When it moves Alpine's Rust to another version, move `alpine-rust` and the licenses in `notices/rust-crates/` by hand;
   - in `notices/`, the folders `gcc`, `glibc-start`, `llvm-runtime`, and `rust-crates`, and the files `rust/unicode.txt` and `bionic/NOTICE`.
 - `pins.yml` moves the entries `gcc-runtime-windows` and `compiler-rt-windows` of your `licenses.yml` with MSYS2's packages, when it has them. They take the place of `gcc-runtime-msys2` and `compiler-rt`, and describe the runtime code of the compilers that build the Windows rubies.
-
-### Changed
-
-- The page that `docs.yml` writes at `page` is titled "Exceptions to Ruby's specs". It says what is listed and what isn't, counts each platform's exceptions, lists what every platform shares once, under "Every platform", shows exceptions in tables, and folds a table of more than 10. The headings of the platforms, and so the links to them, are the same. The page links to `rubies.md`, in the same folder. The regions of other pages have the same tables.
 
 ## [1.3.0] - 2026-12-26
 
@@ -764,7 +766,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/outfit-rb/build-tools/releases/tag/v1.4.0
 [1.3.0]: https://github.com/outfit-rb/build-tools/releases/tag/v1.3.0
 [1.2.0]: https://github.com/outfit-rb/build-tools/releases/tag/v1.2.0
 [1.1.0]: https://github.com/outfit-rb/build-tools/releases/tag/v1.1.0
