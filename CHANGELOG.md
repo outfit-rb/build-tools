@@ -21,6 +21,8 @@ a caller relies on.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-26
+
 ### Added
 
 - The check of `rubies.yml` gives a warning for each method that a ruby defines and doesn't implement, such as `Process.fork` on Windows, when `tasks/ruby_spec/exceptions.yml` doesn't list it for the platform.
@@ -750,7 +752,8 @@ a caller relies on.
 - The input `snapshot` of `rubies.yml`: the path of a record, in the calling repository, of a day's snapshot of Ruby's master, which every ruby is built from.
 - `snapshot.yml`, a reusable workflow that records the day's snapshot of Ruby's master in the calling repository, with an entry in its changelog, in a commit to its `trunk`, and starts its CI workflow on that commit, with the inputs `ref`, `record`, `changelog`, and `workflow`.
 
-[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/outfit-rb/build-tools/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/outfit-rb/build-tools/releases/tag/v1.3.0
 [1.2.0]: https://github.com/outfit-rb/build-tools/releases/tag/v1.2.0
 [1.1.0]: https://github.com/outfit-rb/build-tools/releases/tag/v1.1.0
 [1.0.0]: https://github.com/outfit-rb/build-tools/releases/tag/v1.0.0
