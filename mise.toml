@@ -38,8 +38,8 @@ jq = "1.8.2"
 # The pin watch moves it with ruby-build's Rust (inputs/upstreams.yml,
 # rust). mise installs it with rustup, which checks every component it
 # downloads against the SHA-256 that release's manifest lists
-# (channel-rust-1.100.1.toml).
-rust = { version = "1.100.1", profile = "minimal", targets = "aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-linux-android,x86_64-linux-android", os = ["linux", "macos"] }
+# (channel-rust-1.101.0.toml).
+rust = { version = "1.101.0", profile = "minimal", targets = "aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-linux-android,x86_64-linux-android", os = ["linux", "macos"] }
 
 # The Ruby that the build tasks, their tests, and the gate run on, in
 # every job and on every computer: the ruby that outfit-rb/builds

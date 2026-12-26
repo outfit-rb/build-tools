@@ -210,10 +210,10 @@ components:
   # of its own.
   - id: rust-std-macos-linux
     name: The Rust standard library, compiled into Ruby's YJIT and ZJIT
-    version: 1.100.1
+    version: 1.101.0
     license: MIT AND Apache-2.0 WITH LLVM-exception AND (MIT OR Apache-2.0) AND BSD-2-Clause AND Unicode-3.0
     kind: program
-    download: https://github.com/rust-lang/rust/tree/1.100.1
+    download: https://github.com/rust-lang/rust/tree/1.101.0
     notice: [rust, compiler-builtins]
     pin: ruby-build/rust/src
     code: rust-std
@@ -221,29 +221,29 @@ components:
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
     embedded:
       - files: ["{prefix}lib/libruby{.so.*.*.*,.*.dylib}"]
-        evidence: /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/
+        evidence: /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/
 
   - id: rust-crates-macos-linux
     name: The crates that Rust's standard library is made of beside Rust's code (hashbrown, gimli, and others)
-    version: 1.100.1
+    version: 1.101.0
     license: MIT AND (MIT OR Apache-2.0)
     kind: program
-    download: https://github.com/rust-lang/rust/tree/1.100.1
+    download: https://github.com/rust-lang/rust/tree/1.101.0
     pin: ruby-build/rust/src
     code: rust-crates
     ships: compiled into the shared libruby in lib/
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
     embedded:
       - files: ["{prefix}lib/libruby{.so.*.*.*,.*.dylib}"]
-        evidence: /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/
+        evidence: /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/
 
   # The same Rust compiles YJIT into the Windows rubies (RubyBuilder::Yjit).
   - id: rust-std-windows
     name: The Rust standard library, compiled into Ruby's YJIT
-    version: 1.100.1
+    version: 1.101.0
     license: MIT AND Apache-2.0 WITH LLVM-exception AND (MIT OR Apache-2.0) AND BSD-2-Clause AND Unicode-3.0
     kind: program
-    download: https://github.com/rust-lang/rust/tree/1.100.1
+    download: https://github.com/rust-lang/rust/tree/1.101.0
     notice: [rust, compiler-builtins]
     pin: ruby-build/rust/src
     code: rust-std
@@ -251,21 +251,21 @@ components:
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     embedded:
       - files: ["{prefix}bin/*-ruby*.dll"]
-        evidence: /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/
+        evidence: /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/
 
   - id: rust-crates-windows
     name: The crates that Rust's standard library is made of beside Rust's code (hashbrown, gimli, and others)
-    version: 1.100.1
+    version: 1.101.0
     license: MIT AND (MIT OR Apache-2.0)
     kind: program
-    download: https://github.com/rust-lang/rust/tree/1.100.1
+    download: https://github.com/rust-lang/rust/tree/1.101.0
     pin: ruby-build/rust/src
     code: rust-crates
     ships: compiled into Ruby's DLL in bin/
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     embedded:
       - files: ["{prefix}bin/*-ruby*.dll"]
-        evidence: /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/
+        evidence: /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/
 
   # The glibc rubies link the GCC of the image each is built in
   # (inputs/sources.yml, manylinux and glibc): manylinux_2_28's
@@ -728,10 +728,10 @@ components:
   # its commit names the release.
   - id: rust-std-android
     name: The Rust standard library, compiled into Ruby's YJIT and ZJIT
-    version: 1.100.1
+    version: 1.101.0
     license: MIT AND Apache-2.0 WITH LLVM-exception AND (MIT OR Apache-2.0) AND BSD-2-Clause AND Unicode-3.0
     kind: program
-    download: https://github.com/rust-lang/rust/tree/1.100.1
+    download: https://github.com/rust-lang/rust/tree/1.101.0
     notice: [rust, compiler-builtins]
     pin: ruby-build/rust/src
     code: rust-std
@@ -739,21 +739,21 @@ components:
     platforms: [android]
     embedded:
       - files: [OutfittedRuby.aar!jni/*/libruby.so]
-        evidence: /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/
+        evidence: /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/
 
   - id: rust-crates-android
     name: The crates that Rust's standard library is made of beside Rust's code (hashbrown, gimli, and others)
-    version: 1.100.1
+    version: 1.101.0
     license: MIT AND (MIT OR Apache-2.0)
     kind: program
-    download: https://github.com/rust-lang/rust/tree/1.100.1
+    download: https://github.com/rust-lang/rust/tree/1.101.0
     pin: ruby-build/rust/src
     code: rust-crates
     ships: compiled into libruby.so
     platforms: [android]
     embedded:
       - files: [OutfittedRuby.aar!jni/*/libruby.so]
-        evidence: /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/
+        evidence: /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/
 
   - id: libxcrypt
     name: libxcrypt, which backs String#crypt

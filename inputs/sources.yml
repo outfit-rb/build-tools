@@ -578,49 +578,49 @@ musl-ruby:
 # build: GCC's for x64, and LLVM's for ARM64.
 ruby-build:
   rust:
-    version: 1.100.1
+    version: 1.101.0
     # The source of the standard library, with the crates it is made of,
     # which the license audit reads the notices of (LicenseAudit::Code). No
     # build compiles it.
     src:
-      url: https://static.rust-lang.org/dist/rust-src-1.100.1.tar.gz
-      sha256: 6371047fbdd595fa0df700f45b829d2c26e69b35e8556f8fe43b0c5ac6656e92
+      url: https://static.rust-lang.org/dist/rust-src-1.101.0.tar.gz
+      sha256: c9a17b99241893b2a64df1964c3fff8b833a99365c535844237fccb98c118088
     platforms:
       x86_64-linux:
         rustc:
-          url: https://static.rust-lang.org/dist/rustc-1.100.1-x86_64-unknown-linux-gnu.tar.xz
-          sha256: e8e8f0a79da23a7526aea34f2da59e96ea8f51e4ef5e5a3831f71f41e63a495e
+          url: https://static.rust-lang.org/dist/rustc-1.101.0-x86_64-unknown-linux-gnu.tar.xz
+          sha256: e4b015cbd2cc8abd44ab79e97f813e9f6053069ef1cb3093829d2f25e1a6baed
         rust-std:
-          url: https://static.rust-lang.org/dist/rust-std-1.100.1-x86_64-unknown-linux-gnu.tar.xz
-          sha256: 27c6ff8ce7d6a968dc98c74e0c214a92a1e7b61d7c2b027189040bc649a4bdc1
+          url: https://static.rust-lang.org/dist/rust-std-1.101.0-x86_64-unknown-linux-gnu.tar.xz
+          sha256: 6114df92459b012144a6cdefd7779549344a115cb145d55541a51cba7719b3b4
       aarch64-linux:
         rustc:
-          url: https://static.rust-lang.org/dist/rustc-1.100.1-aarch64-unknown-linux-gnu.tar.xz
-          sha256: 1c195c642704e29d908f784e4df6b3fd90bc792f8ac8a1b222b1dfa36c8f9e40
+          url: https://static.rust-lang.org/dist/rustc-1.101.0-aarch64-unknown-linux-gnu.tar.xz
+          sha256: accc191a7172350b5e14938f3469e56eabd61be07633546dbd7d8191d226a16a
         rust-std:
-          url: https://static.rust-lang.org/dist/rust-std-1.100.1-aarch64-unknown-linux-gnu.tar.xz
-          sha256: 0d3133492cb063e54073458f05dc59d7ec05a944f6942f47854b6aef74b6ec26
+          url: https://static.rust-lang.org/dist/rust-std-1.101.0-aarch64-unknown-linux-gnu.tar.xz
+          sha256: dab6c2ead08407a4c2ab2b28939811caa30d52d5119ef514f38cbef621748926
       arm64-darwin:
         rustc:
-          url: https://static.rust-lang.org/dist/rustc-1.100.1-aarch64-apple-darwin.tar.xz
-          sha256: 48a4996564c1abca4cc127fb6c4a074fa3f30a5a4e28541352410507dd994201
+          url: https://static.rust-lang.org/dist/rustc-1.101.0-aarch64-apple-darwin.tar.xz
+          sha256: 363255fc6383e76914f449499d3262fffa7cedbd1f3141f43a042656372ed1f4
         rust-std:
-          url: https://static.rust-lang.org/dist/rust-std-1.100.1-aarch64-apple-darwin.tar.xz
-          sha256: 8095a1b29a4ea8cc9233515a47aacc7708c2ff79a5b9b914242ce4dff1627b84
+          url: https://static.rust-lang.org/dist/rust-std-1.101.0-aarch64-apple-darwin.tar.xz
+          sha256: 7122678529507c84881fe191fa2be6d28014b9cbf73723853d161680bffe2b0d
       x64-mingw-ucrt:
         rustc:
-          url: https://static.rust-lang.org/dist/rustc-1.100.1-x86_64-pc-windows-gnu.tar.xz
-          sha256: d22d212fae56034ed225dc690816add8c5c66e79ef9b1bf2099487abec7a7e35
+          url: https://static.rust-lang.org/dist/rustc-1.101.0-x86_64-pc-windows-gnu.tar.xz
+          sha256: c6014908d7ac053a3255c2dc84b2e5ca610f025e2e2fde61ee355d207847a790
         rust-std:
-          url: https://static.rust-lang.org/dist/rust-std-1.100.1-x86_64-pc-windows-gnu.tar.xz
-          sha256: 3a0f58898d137dd68c8cfc3533989914420d7f4135cde62fbefec2d9a83058d6
+          url: https://static.rust-lang.org/dist/rust-std-1.101.0-x86_64-pc-windows-gnu.tar.xz
+          sha256: 5ea6ae34ad54afa4a0c1a754777b1158672b4dba4e6f903f50c8e4d4616b306d
       aarch64-mingw-ucrt:
         rustc:
-          url: https://static.rust-lang.org/dist/rustc-1.100.1-aarch64-pc-windows-gnullvm.tar.xz
-          sha256: ba7438b999a3b7e663d6fdb9fade908c1b9fec5d3c2159665bb5ae26f4e429f5
+          url: https://static.rust-lang.org/dist/rustc-1.101.0-aarch64-pc-windows-gnullvm.tar.xz
+          sha256: 8f7ff4018d81a2ace9b8e91c3649624bb141112298ec1b0dfd2d77f027a7d6a8
         rust-std:
-          url: https://static.rust-lang.org/dist/rust-std-1.100.1-aarch64-pc-windows-gnullvm.tar.xz
-          sha256: 5cf0d379646dcbf7bcb21339d93dd97eaad81e7a442120b4b5ce627b52488a83
+          url: https://static.rust-lang.org/dist/rust-std-1.101.0-aarch64-pc-windows-gnullvm.tar.xz
+          sha256: 1a3d3ac52cf85af22512c689b4fff8799892ac83fd7ef9f1ad9f2acd869d2c3c
 
 # What each ruby ships, under which license, and with which notice,
 # is inputs/licenses.yml's: the license audit derives it from each built
