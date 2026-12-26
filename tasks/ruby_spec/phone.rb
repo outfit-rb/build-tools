@@ -4,8 +4,8 @@ require "stringio"
 
 module RubySpec
   # All of ruby/spec on a phone's ruby, which runs only inside a program
-  # that embeds it: in an app (app.c) on the iOS Simulator, and visionOS's
-  # where the ruby holds its slices (Simulator), or on Android's emulator
+  # that embeds it: in an app (app.c) on the Simulator of iOS or of
+  # visionOS (Simulator), or on Android's emulator
   # (Emulator), each a device. MSpec runs each
   # directory in a launch of its own, as a desktop's bin/ruby runs each
   # in a process of its own, with the same arguments and the same YAML
@@ -29,7 +29,7 @@ module RubySpec
   # - +launch(seconds)+, which runs the app once and returns Ruby's exit
   #   status, or nil when the app didn't finish within +seconds+,
   #   ended without writing one, or was never started;
-  # - +extension+, on iOS, the path in the app of a gem's C extension;
+  # - +extension+, on a Simulator, the path in the app of a gem's C extension;
   # - +log+, what the device found of how the app's last launch ended,
   #   beginning with where it came from, or nil.
   module Phone
@@ -136,15 +136,15 @@ module RubySpec
     # takes its CA certificates in the order every ruby's does
     # (RubyBuilder::CaOrder), with one launch of the app for each of the
     # order's runs, and says on +out+ what each found. The ruby's own file is its libexec/cert.pem; on Android the
-    # ruby looks at the computer's files first, and on iOS at none of them,
-    # since an app on an iPhone can't read them and an app in the
+    # ruby looks at the computer's files first, and on iOS and visionOS at none of
+    # them, since an app there can't read them and an app in the
     # Simulator reads the Mac's.
     def self.check_ca_order(platform, device, out: $stdout)
       order = RubyBuilder::CaOrder.new(File.join(device.folder, "ca-order"), script: File.join(device.folder, "ca-order.rb"))
       device.write("ca-order.rb", RubyBuilder::CaOrder::SCRIPT)
       bundle = File.join(File.dirname(File.dirname(device.ruby)), "libexec", "cert.pem")
       RubyBuilder::CaOrder::KINDS.each do |kind|
-        env, arguments = order.launch(kind, bundle:, computer: platform != "ios")
+        env, arguments = order.launch(kind, bundle:, computer: !RubyBuilder::Mobile::APPLE.include?(platform))
         run_script(device, arguments, env:, failure: "OpenSSL takes its CA certificates out of order", out:)
       end
     end
@@ -254,7 +254,7 @@ module RubySpec
 
     # The phones whose rubies run only in an app, and the devices that
     # run them.
-    PLATFORMS = %w[ios android].freeze
+    PLATFORMS = %w[ios visionos android].freeze
 
     # Checks +platform+'s ruby, or with +opt_in+ its opt-in ruby, which
     # the build of the checkout at +root+ left in tmp/ruby, on +device+,
@@ -272,7 +272,7 @@ module RubySpec
         device.open(ruby, specs, version: sources.fetch("ruby").fetch("version")[/\A\d+\.\d+\.\d+/])
         check_ca_order(platform, device, out:)
         check_integers(platform, device, sources, opt_in:, out:)
-        if platform == "ios"
+        if RubyBuilder::Mobile::APPLE.include?(platform)
           check_hashes(device, out:)
           check_extension(device, out:)
         end
@@ -284,8 +284,9 @@ module RubySpec
 
     # The devices that run +platform+'s ruby, as inputs/phones.yml under
     # +root+ pins them, working in +work+, with commands run by +shell+:
-    # the Simulator of each system the iOS ruby has slices for, and for
-    # Android an emulator of each pinned image, the oldest API level first,
+    # the Simulator of each system that an iOS or visionOS ruby has slices
+    # for, named for the system too where it isn't the platform's, whose
+    # list of exceptions judges it; and for Android an emulator of each pinned image, the oldest API level first,
     # each in a folder of its own. On a Mac whose Xcode lacks a pinned
     # Simulator runtime, a person names another in +env+'s
     # OUTFIT_IOS_RUNTIME or OUTFIT_VISIONOS_RUNTIME. A Simulator answers
@@ -294,11 +295,12 @@ module RubySpec
     # (RubyBuilder::Mobile::Platform).
     def self.devices(platform, root:, work:, shell: Shell.new, env: ENV, ruby: RubyBuilder.platform(platform))
       phones = YAML.safe_load_file(File.join(root, "inputs", "phones.yml"))
-      if platform == "ios"
+      if RubyBuilder::Mobile::APPLE.include?(platform)
         ruby.targets.select(&:simulator?).map do |target|
           system = target.system.name
           pins = phones.fetch(system.downcase)
-          Simulator.new(target:, shell:, work: File.join(work, target.slice), runtime: env.fetch("OUTFIT_#{system.upcase}_RUNTIME") { pins.fetch("runtime") },
+          name = (system.downcase == platform) ? platform : "#{platform} (#{system})"
+          Simulator.new(name:, target:, shell:, work: File.join(work, target.slice), runtime: env.fetch("OUTFIT_#{system.upcase}_RUNTIME") { pins.fetch("runtime") },
             device: pins.fetch("device"), answer_prompts: !env.fetch("CI", "").empty?)
         end
       else

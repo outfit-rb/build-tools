@@ -237,6 +237,13 @@ class RubyBuilderKeyTest < Minitest::Test
     assert_equal %w[iphoneos iphonesimulator xros xrsimulator], probes.call(*IosSlices::IOS, *IosSlices::VISIONOS)
   end
 
+  def test_a_visionos_ruby_probes_its_sdks_alone
+    probes = RubyBuilder::Key.probes(RubyBuilder.platform("visionos"), cc: "cc")
+
+    assert_equal ["xcodebuild", "xrsimulator"], [probes.first.first, probes.filter_map { |command| command[2] if command[1] == "--sdk" }.last]
+    assert_empty probes.flatten.grep(/iphone/)
+  end
+
   def test_each_platform_probes_its_own_toolchain
     probes = -> (name) { RubyBuilder::Key.probes(RubyBuilder.platform(name), cc: "cc") }
 

@@ -53,23 +53,23 @@ class RubyBuilder
     # The commands whose first line of output names the toolchain's
     # versions, for the ruby of +platform+ built by +cc+ (the C
     # compiler's name). Windows' toolchain is pinned in sources.yml, and
-    # Android's NDK too. iOS's is Xcode's: its compiler, the build of each
+    # Android's NDK too. iOS's and visionOS's is Xcode's: its compiler, the build of each
     # SDK it links against, and the Ruby that runs the build, which makes
     # Ruby's generated files. Its Ruby has no JIT, so no Rust compiler is
     # among them.
     def self.probes(platform, cc:)
       return [] if platform.respond_to?(:windows?) && platform.windows?
-      return ios_probes(platform.targets) if platform.name == "ios"
+      return xcode_probes(platform.targets) if Mobile::APPLE.include?(platform.name)
       return [["rustc", "--version"]] if platform.name == "android"
 
       [[cc, "--version"], ["rustc", "--version"]]
     end
 
-    def self.ios_probes(targets)
+    def self.xcode_probes(targets)
       sdks = targets.map { |target| ["xcrun", "--sdk", target.sdk, "--show-sdk-build-version"] }
       [["xcodebuild", "-version"], ["xcrun", "clang", "--version"], *sdks, [RbConfig.ruby, "--version"]]
     end
-    private_class_method :ios_probes
+    private_class_method :xcode_probes
 
     # Runs each of +probes+ and returns its first line of output, or
     # "not found", by the command.

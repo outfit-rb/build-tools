@@ -298,6 +298,14 @@ class RubyBuilderGmpTest < Minitest::Test
     assert_includes text.call(*IosSlices::IOS, *IosSlices::VISIONOS), "over the ruby's OutfittedRuby.xcframework/xros-arm64-simulator/lib/libgmp.dylib."
   end
 
+  def test_the_build_text_of_a_visionos_ruby_is_of_visionos_alone
+    text = RubyBuilder::Gmp.build_text("visionos", PIN, origin: "https://example.com/run")
+
+    assert_includes text, "OutfittedRuby.xcframework/xros-arm64/lib/libgmp.dylib in Outfit's visionos opt-in ruby is GMP"
+    assert_includes text, "visionOS loads it only signed"
+    refute_match(/iOS loads|iphone/, text.gsub("visionOS", ""))
+  end
+
   # A phone's GMP is cross-compiled with its target's tools, whose folder
   # the recipe puts on PATH, and its library is finished once installed.
   def test_a_phones_gmp_builds_for_its_target_with_no_test_run

@@ -87,6 +87,8 @@ class RubyBuilderIOSRubiesTest < Minitest::Test
 
     assert_same RubyBuilder::BuiltRuby::INPUTS, desktop
     refute_same desktop, RubyBuilder::BuiltRuby.inputs(RubyBuilder.platform("ios"))
+    assert_same RubyBuilder::BuiltRuby.inputs(RubyBuilder.platform("ios")), RubyBuilder::BuiltRuby.inputs(RubyBuilder.platform("visionos"))
+    assert_equal(*%w[ios visionos].map { |name| RubyBuilder::BuiltRuby.pins(SOURCES, RubyBuilder.platform(name), opt_in: true) })
   end
 
   # What iOS's Ruby is built from: how it is cross-compiled, the options

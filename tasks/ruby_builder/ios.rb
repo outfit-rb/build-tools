@@ -8,8 +8,9 @@ require_relative "mobile"
 require_relative "ios_cross_build"
 
 class RubyBuilder
-  # iOS and iPadOS, and visionOS where the license map lists its slices
-  # (Mobile::Platform#held): Ruby for each system's devices and for its
+  # iOS and iPadOS, and visionOS, each a ruby of its own (Mobile::APPLE)
+  # that holds the slices the license map lists for it
+  # (Mobile::Platform#held): Ruby for the system's devices and for its
   # Simulator, all arm64, built with Xcode's compilers after xord/cruby's
   # Rakefile (at 11d62c4, lines 499 to 724), as a shared library with each
   # extension a dynamic library of its own, and packed with Xcode's own

@@ -22,7 +22,8 @@ require_relative "../lib/outfit/platform"
 # notices of everything it carries. Each builds on its own platform's
 # computer. On Windows, a ruby is Ruby built from source in MSYS2, on
 # Windows, with the notices. On the phones, a ruby is Ruby alone, as
-# OutfittedRuby.xcframework for iOS and OutfittedRuby.aar for Android.
+# OutfittedRuby.xcframework for iOS and for visionOS, and
+# OutfittedRuby.aar for Android.
 #
 # Before it archives a ruby, the builder audits it (LicenseAudit,
 # against inputs/licenses.yml) and refuses to archive one that breaks
@@ -228,7 +229,7 @@ class RubyBuilder
     phone ? phone.held : Outfit::Platform.find(name)
   end
 
-  # Whether this is a phone's ruby (iOS or Android).
+  # Whether this is a phone's ruby, or a headset's (Mobile::PLATFORMS).
   def mobile?
     platform.is_a?(Mobile::Platform)
   end
@@ -258,9 +259,11 @@ class RubyBuilder
 
   # The assets a release publishes for each desktop and phone platform,
   # by the platform's name, each list sorted: the #assets of each ruby
-  # released for it (RubyBuilder.released).
-  def self.platform_assets
-    [*Outfit::Platform.names, *Mobile::PLATFORMS.keys].to_h do |name|
+  # released for it (RubyBuilder.released). Those a release holds only for
+  # a caller that asks for them (ReleaseName::ASKED_FOR) are there when
+  # they are among +asked+.
+  def self.platform_assets(asked: [])
+    ([*Outfit::Platform.names, *Mobile::PLATFORMS.keys] - ReleaseName::ASKED_FOR + asked).to_h do |name|
       [name, released(name).flat_map { |builder| builder.assets.values }.sort]
     end
   end
@@ -504,7 +507,7 @@ class RubyBuilder
 
   private def recipe_class
     if mobile?
-      (platform.name == "ios") ? IOS : Android
+      Mobile::APPLE.include?(platform.name) ? IOS : Android
     elsif platform.windows?
       Windows
     elsif platform.musl?

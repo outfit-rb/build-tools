@@ -1903,6 +1903,21 @@ class LicenseAuditTest < Minitest::Test
     end
   end
 
+  # visionOS's files are the same components' as iOS's, under the names of
+  # its slices, and an iOS slice in its ruby is nobody's.
+  def test_a_visionos_ruby_accounts_for_its_slices_and_no_other
+    Dir.mktmpdir do |folder|
+      reports = [IosSlices::VISIONOS, IosSlices::VISIONOS + %w[ios-arm64]].each_with_index.map do |slices, index|
+        write_ios_tree(tree = File.join(folder, index.to_s), slices:)
+        LicenseAudit.new(platform: "visionos", tree:, outfit: "0.0.0", readers: TestReaders.all).call
+      end
+
+      assert_empty reports.first.violations.map(&:to_s)
+      %w[ruby openssl-mobile libyaml-mobile ca-certificates xord-cruby].each { |id| assert_includes reports.first.present.map(&:id), id }
+      assert_includes rules(reports.last), ["unaccounted", "OutfittedRuby.xcframework/ios-arm64/lib/ruby/4.1.0+5/set.rb"]
+    end
+  end
+
   # The build makes the slices that the map's prefixes list, and the audit
   # accounts for those alone: visionOS's files are the same components' as
   # iOS's, and a map that doesn't list its slices fails a ruby that has

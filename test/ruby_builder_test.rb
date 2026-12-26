@@ -429,6 +429,7 @@ class RubyBuilderTest < Minitest::Test
     assert_equal %W[#{ruby}.macos.notices.txt #{ruby}.macos.spdx.json #{ruby}.macos.tar.gz #{ruby}.macos_optin.notices.txt #{ruby}.macos_optin.sources.tar.gz #{ruby}.macos_optin.spdx.json #{ruby}.macos_optin.tar.gz],
       by_platform.fetch("arm64-darwin")
     assert_equal RubyBuilder.release_assets, by_platform.values.flatten.sort
+    assert_equal by_platform.fetch("ios").map { |name| name.sub(".ios", ".visionos") }, RubyBuilder.platform_assets(asked: ["visionos"]).fetch("visionos")
   end
 
   # glibc Linux's opt-in ruby ships an LGPL library, libxcrypt, so its

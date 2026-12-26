@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 class RubyBuilder
-  # How the iOS ruby's Rubies, for iOS and for visionOS, and the libraries
-  # they link, are cross-compiled with Xcode's compilers (IOS includes it),
+  # How the Rubies of an iOS or a visionOS ruby, and the libraries they
+  # link, are cross-compiled with Xcode's compilers (IOS includes it),
   # kept apart from how the XCFramework is packed so that the Ruby a build
   # keeps (BuiltRuby) depends on this file and not on the packing.
   module IOSCrossBuild

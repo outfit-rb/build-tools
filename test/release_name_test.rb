@@ -42,7 +42,7 @@ class ReleaseNameTest < Minitest::Test
   end
 
   def test_every_platform_has_a_word
-    assert_equal (Outfit::Platform.names + %w[ios android]).sort, ReleaseName::PLATFORMS.keys.sort
+    assert_equal (Outfit::Platform.names + %w[ios visionos android]).sort, ReleaseName::PLATFORMS.keys.sort
   end
 
   def test_the_folder_names_no_version

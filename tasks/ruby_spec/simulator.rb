@@ -7,7 +7,7 @@ require "tmpdir"
 module RubySpec
   module Phone
     # Apple's Simulator, of iOS or of visionOS, as a device Phone runs
-    # ruby/spec on: an app made of the iOS ruby's slice for it, installed on
+    # ruby/spec on: an app made of the ruby's slice for it, installed on
     # a simulated iPhone or Vision Pro that the check creates, boots, and
     # deletes, all with Xcode's simctl.
     #
@@ -51,16 +51,14 @@ module RubySpec
       EXTENSION_FRAMEWORK = "gem.app_extension.bundle"
       EXTENSION = File.join("program", "app_extension.bundle")
 
-      attr_reader :folder
+      attr_reader :name, :folder
 
-      # What the check calls each system's Simulator in its reports, where
-      # visionOS's names iOS too, whose list of exceptions judges it; the
-      # platform simctl gives the system's runtimes; and what the app's
+      # The platform simctl gives each system's runtimes, and what the app's
       # Info.plist says of the system's devices, whose family is 1 for an
       # iPhone, 2 for an iPad, and 7 for a Vision Pro.
       SYSTEMS = {
-        "iOS" => { name: "ios", simctl: "iOS", info: { "LSRequiresIPhoneOS" => true, "UIDeviceFamily" => [1, 2] } },
-        "visionOS" => { name: "ios (visionOS)", simctl: "xrOS", info: { "UIDeviceFamily" => [7] } },
+        "iOS" => { simctl: "iOS", info: { "LSRequiresIPhoneOS" => true, "UIDeviceFamily" => [1, 2] } },
+        "visionOS" => { simctl: "xrOS", info: { "UIDeviceFamily" => [7] } },
       }.freeze
 
       # A Simulator of version +runtime+ (such as 26.5) of the system of
@@ -69,8 +67,9 @@ module RubySpec
       # with commands run by +shell+ (Shell). With +answer_prompts+, the
       # simulator answers macOS's local network
       # prompt for the app (see #open); without it, whoever is at the Mac
-      # does. A launch that is tried again is warned of on +out+.
-      def initialize(target:, shell:, work:, runtime:, device:, answer_prompts:, out: $stdout)
+      # does. Reports call it +name+. A launch that is tried again is warned of on +out+.
+      def initialize(name:, target:, shell:, work:, runtime:, device:, answer_prompts:, out: $stdout)
+        @name = name
         @target = target
         @out = out
         @shell = shell
@@ -78,10 +77,6 @@ module RubySpec
         @work = work
         @runtime = runtime
         @device = device
-      end
-
-      def name
-        facts.fetch(:name)
       end
 
       # Makes the app from the ruby unpacked in the folder +ruby+, boots a

@@ -19,8 +19,14 @@ module ReleaseName
     "x64-mingw-ucrt" => "x86_64_windows",
     "aarch64-mingw-ucrt" => "arm64_windows",
     "ios" => "ios",
+    "visionos" => "visionos",
     "android" => "android",
   }.freeze
+
+  # The platforms whose rubies a release holds only when the repository
+  # that releases them asks for them (rubies.yml's inputs), so that a move
+  # of its pin of this repository gives it no ruby it didn't ask for.
+  ASKED_FOR = %w[visionos].freeze
 
   # What follows a platform's word in the names of its opt-in ruby
   # (docs/contributors/licensing.md, "Two rubies"), which mise's

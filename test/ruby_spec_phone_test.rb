@@ -176,7 +176,7 @@ class RubySpecPhoneTest < Minitest::Test
   # with the ruby's libexec/cert.pem as its own file: on iOS looking at
   # none of the computer's files, and on Android at those first.
   def test_the_app_shows_the_order_its_openssl_takes_ca_certificates_in
-    { "ios" => "bundle", "android" => "computer" }.each do |platform, looks|
+    { "ios" => "bundle", "visionos" => "bundle", "android" => "computer" }.each do |platform, looks|
       device = Device.new(output: "OpenSSL trusts /app/ruby/libexec/cert.pem\n", name: platform)
       out = StringIO.new
 
@@ -418,7 +418,18 @@ class RubySpecPhoneTest < Minitest::Test
     assert_equal [RubySpec::Phone::Emulator], emulators.map(&:class).uniq
   end
 
-  # A ruby that holds visionOS's slices is checked on a Vision Pro too,
+  # A visionOS ruby is judged by visionOS's list, so its device has the
+  # platform's name.
+  def test_a_visionos_ruby_has_a_vision_pro_alone
+    root = File.expand_path("..", __dir__)
+
+    vision, *others = RubySpec::Phone.devices("visionos", root:, work: "/w", env: {})
+
+    assert_empty others
+    assert_equal ["visionos", "Apple Vision Pro", "/w/xros-arm64-simulator"], [vision.name, *%i[@device @work].map { |name| vision.instance_variable_get(name) }]
+  end
+
+  # An iOS ruby that holds visionOS's slices is checked on a Vision Pro too,
   # after the iPhone, as its slice for the Simulator, in a folder of its
   # own.
   def test_an_ios_ruby_with_slices_for_visionos_has_its_simulator_too

@@ -75,7 +75,7 @@ class RubySpecSimulatorTest < Minitest::Test
 
   def simulator(shell, runtime: "24.5", answer_prompts: true, target: TARGET, device: "iPhone 17")
     @out = StringIO.new
-    RubySpec::Phone::Simulator.new(target:, shell:, work: File.join(@root, "work"), runtime:, device:, answer_prompts:, out: @out)
+    RubySpec::Phone::Simulator.new(name: "ios", target:, shell:, work: File.join(@root, "work"), runtime:, device:, answer_prompts:, out: @out)
   end
 
   # What a launch does in the app: each of +launches+ in turn, the last

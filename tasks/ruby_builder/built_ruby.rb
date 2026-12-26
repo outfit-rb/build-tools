@@ -59,7 +59,7 @@ class RubyBuilder
       ],
     }.freeze
 
-    # The files iOS's Ruby's build reads. Packing the XCFramework
+    # The files the build of iOS's Ruby, and of visionOS's, reads. Packing the XCFramework
     # (ios.rb) is not among them, since it changes no byte of the Ruby;
     # IOSCrossBuild keeps for it what it reads of the build.
     IOS_INPUTS = {
@@ -92,8 +92,8 @@ class RubyBuilder
     # and GMP's, where the license map has the ruby hold it (Gmp.held?).
     OPT_IN_PINS = %w[libxcrypt glibc].freeze
 
-    # The pins under mobile in inputs/sources.yml that iOS's Ruby is
-    # built from, besides Ruby's source and an opt-in ruby's GMP: the
+    # The pins under mobile in inputs/sources.yml that iOS's Ruby and
+    # visionOS's are built from, besides Ruby's source and an opt-in ruby's GMP: the
     # libraries it links.
     IOS_LIBRARIES = %w[openssl libyaml libffi].freeze
 
@@ -122,7 +122,7 @@ class RubyBuilder
     # The files the Ruby of +platform+'s ruby is built from, as globs
     # under the repository's root, by input.
     def self.inputs(platform)
-      (platform.name == "ios") ? IOS_INPUTS : INPUTS
+      Mobile::APPLE.include?(platform.name) ? IOS_INPUTS : INPUTS
     end
 
     # The pins of +sources+ (inputs/sources.yml) the Ruby of +platform+'s
@@ -131,7 +131,7 @@ class RubyBuilder
     # has the ruby hold (Gmp.held?, Crypt.held?).
     def self.pins(sources, platform, opt_in: false)
       gmp = opt_in && Gmp.held?(platform.name, opt_in:)
-      return { **sources.slice("ruby", *(Gmp::PIN if gmp)), **sources.fetch("mobile").slice(*IOS_LIBRARIES) } if platform.name == "ios"
+      return { **sources.slice("ruby", *(Gmp::PIN if gmp)), **sources.fetch("mobile").slice(*IOS_LIBRARIES) } if Mobile::APPLE.include?(platform.name)
 
       crypt = Crypt.held?(platform.name, opt_in:)
       [*PINS, *(OPT_IN_PINS if opt_in), *(Gmp::PIN if gmp), *(Crypt::PIN if crypt)].to_h { |name| [name, sources[name]] }

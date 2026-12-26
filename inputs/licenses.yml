@@ -76,20 +76,26 @@ platforms:
   aarch64-linux-musl: {os: linux-musl, arch: aarch64-linux-musl, gem_arch: aarch64-linux-musl, so: so}
   x64-mingw-ucrt: {os: windows, arch: x64-mingw-ucrt, gem_arch: x64-mingw-ucrt, so: so}
   aarch64-mingw-ucrt: {os: windows, arch: aarch64-mingw-ucrt, gem_arch: aarch64-mingw-ucrt, so: so}
-  # iOS's Ruby reports arm64-darwin on devices and in the Simulator, and
-  # each XCFramework slice carries its own. The iOS ruby holds the slices
-  # that prefixes lists, since the build reads them here
-  # (RubyBuilder::Mobile::Platform#held): iOS's two, and visionOS's two,
-  # OutfittedRuby.xcframework/xros-arm64/ and
-  # OutfittedRuby.xcframework/xros-arm64-simulator/, where both are listed.
-  # Android's one tree holds each ABI's arch folder, named for its
-  # platform.
+  # iOS's Ruby reports arm64-darwin on devices and in the Simulator, as
+  # visionOS's does, and each XCFramework slice carries its own: prefixes
+  # lists the slices of the ruby, from which the build reads what to make
+  # (RubyBuilder::Mobile::Platform#held). visionOS has the libraries of
+  # iOS that Ruby needs, at the same paths, so its os is ios. An entry here
+  # builds nothing for visionOS, whose rubies a caller asks for with
+  # rubies.yml's input visionos. Android's one tree holds each ABI's arch
+  # folder, named for its platform.
   ios:
     os: ios
     arch: arm64-darwin
     gem_arch: arm64-darwin
     so: bundle
     prefixes: [OutfittedRuby.xcframework/ios-arm64/, OutfittedRuby.xcframework/ios-arm64-simulator/]
+  visionos:
+    os: ios
+    arch: arm64-darwin
+    gem_arch: arm64-darwin
+    so: bundle
+    prefixes: [OutfittedRuby.xcframework/xros-arm64/, OutfittedRuby.xcframework/xros-arm64-simulator/]
   android: {os: android, arch: "{aarch64,x86_64}-linux-android", gem_arch: "{aarch64,x86_64}-linux-android", so: so}
 
 # Code of copyleft libraries that must never be compiled into another
@@ -187,7 +193,7 @@ components:
     download: https://github.com/outfit-rb/builds
     notice: outfit
     ships: outfit.links and the Info.plist of OutfittedRuby.framework in each slice of OutfittedRuby.xcframework, and outfit.links and the manifest of OutfittedRuby.aar; and on Android compiled into lib/ruby/{abi}/{arch}/openssl.so
-    platforms: [ios, android]
+    platforms: [ios, visionos, android]
     embedded:
       - files: ["lib/ruby/{abi}/{arch}/openssl.{so}"]
     files:
@@ -501,7 +507,7 @@ components:
     pin: mobile/openssl
     code: openssl
     ships: compiled into lib/ruby/{abi}/{arch}/openssl.{so}, with, on iOS, its privacy manifest (os-dep/Apple/PrivacyInfo.xcprivacy in its source) in each slice's privacy folder
-    platforms: [ios, android]
+    platforms: [ios, visionos, android]
     files: ["{prefix}privacy/outfittedrubyext.openssl.bundle.xcprivacy"]
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/openssl.{so}"]
@@ -555,7 +561,7 @@ components:
     pin: mobile/libyaml
     code: libyaml
     ships: compiled into lib/ruby/{abi}/{arch}/psych.{so}
-    platforms: [ios, android]
+    platforms: [ios, visionos, android]
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/psych.{so}"]
         evidence: "0.2.7\0"
@@ -611,7 +617,7 @@ components:
     download: https://github.com/BLAKE3-team/BLAKE3/tree/1.8.5
     notice: blake3
     ships: compiled into lib/ruby/{abi}/{arch}/digest/blake3.{so}
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, aarch64-mingw-ucrt, ios, android]
+    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, aarch64-mingw-ucrt, ios, visionos, android]
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/digest/blake3.{so}"]
         evidence: "1.8.5\0"
@@ -673,7 +679,7 @@ components:
     pin: mobile/libffi
     code: libffi
     ships: compiled into the fiddle gem's extension
-    platforms: [ios, android]
+    platforms: [ios, visionos, android]
     embedded:
       - files: ["{prefix}lib/ruby/gems/{abi}/{extensions/{gem_arch}/*/fiddle-*,gems/fiddle-*/lib}/fiddle.{so}"]
         evidence: "3.8.3\0"
@@ -879,7 +885,7 @@ components:
     notice: gmp
     source: gmp
     ships: lib/libgmp.dylib in each slice, a library that Ruby's framework loads, when the app starts, from the framework OutfittedRubyGMP, which an app's build makes of it
-    platforms: [ios]
+    platforms: [ios, visionos]
     opt_in: true
     files: ["{prefix}lib/libgmp.dylib"]
     binaries: ["{prefix}lib/libgmp.dylib"]
@@ -938,7 +944,7 @@ components:
     download: https://static.crates.io/crates/webpki-root-certs/webpki-root-certs-1.0.12.crate
     notice: ca-certificates
     ships: libexec/cert.pem, each certificate of the crate's src/lib.rs as PEM
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, ios, android]
+    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, ios, visionos, android]
     files: ["{prefix}libexec/cert.pem"]
     # The SHA-256 of the bundle RubyBuilder::CaBundle makes from the
     # pinned crate (musl-ruby and mobile pin one), which a move of the
@@ -984,7 +990,7 @@ components:
     download: https://github.com/jdx/ruby/tree/4.1.0-preview1-1
     notice: jdx-ruby
     ships: "lines of lib/ruby/{abi}/openssl.rb"
-    platforms: [ios, x64-mingw-ucrt, aarch64-mingw-ucrt]
+    platforms: [ios, visionos, x64-mingw-ucrt, aarch64-mingw-ucrt]
     patches: [4.1/openssl-bundled-cert-file.patch, 4.1/openssl-windows-bundled-cert-file.patch]
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/openssl.rb"]
@@ -1006,7 +1012,7 @@ components:
     download: https://github.com/xord/cruby/tree/11d62c4089c37d7ebc5cfd16cca0efd09cab3bcd
     notice: xord-cruby
     ships: compiled into the library of OutfittedRuby.framework, in each slice of OutfittedRuby.xcframework
-    platforms: [ios]
+    platforms: [ios, visionos]
     patches: [4.1/vm-dump-without-system.patch]
     build_files: [tasks/ruby_builder/ios_cross_build.rb]
     embedded:
@@ -1040,7 +1046,7 @@ components:
     notice: gmp
     source: gmp
     ships: notices/sources/gmp/, in every app
-    platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, arm64-darwin, x64-mingw-ucrt, aarch64-mingw-ucrt, ios, android]
+    platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, arm64-darwin, x64-mingw-ucrt, aarch64-mingw-ucrt, ios, visionos, android]
     opt_in: true
     files: ["notices/sources/gmp/**"]
 
@@ -1080,7 +1086,7 @@ components:
     download: https://github.com/unicode-org/icu-data/tree/6eac2f4d349d9f4a0825103bb41845d8e5ab7add/charset/data/ucm
     notice: icu-data
     ships: "compiled into lib/ruby/{abi}/{arch}/enc/trans/big5.{so}"
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, aarch64-mingw-ucrt, ios, android]
+    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, aarch64-mingw-ucrt, ios, visionos, android]
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/enc/trans/big5.{so}"]
 
@@ -1098,7 +1104,7 @@ components:
     pin: ruby
     code: ruby
     ships: "compiled into its shared libruby in lib/ (on iOS, OutfittedRuby.framework, on Android, libruby.so, and on Windows, Ruby's DLL in bin/), with bin/ruby (on Windows, ruby.exe and rubyw.exe; on Android, librubyexe.so), its main.c, beside it, and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries"
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, aarch64-mingw-ucrt, ios, android]
+    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, aarch64-mingw-ucrt, ios, visionos, android]
     fallback: true
     embedded:
       - files: ["{prefix}lib/libruby{.so.*.*.*,.*.dylib}", "{prefix}bin/{x64,aarch64}-ucrt-ruby*.dll", OutfittedRuby.xcframework/*/OutfittedRuby.framework/OutfittedRuby, OutfittedRuby.aar!jni/*/libruby.so]
@@ -1681,7 +1687,7 @@ code:
       - files: ["src/{alpha,arc,arm,avr32,bfin,cris,csky,frv,ia64,kvx,loongarch,m32r,m68k,m88k,metag,microblaze,mips,moxie,or1k,pa,powerpc,riscv,s390,sh,sh64,sparc,tile,vax,wasm,xtensa}/**"]
         why: Processors that no ruby is built for.
       - files: [src/x86/**]
-        platforms: [arm64-darwin, aarch64-linux, aarch64-linux-musl, aarch64-mingw-ucrt, ios]
+        platforms: [arm64-darwin, aarch64-linux, aarch64-linux-musl, aarch64-mingw-ucrt, ios, visionos]
         why: Another processor's.
       - files: [src/aarch64/**]
         platforms: [x86_64-linux, x86_64-linux-musl, x64-mingw-ucrt]
@@ -1763,17 +1769,17 @@ code:
       - files: ["gc/{mmtk,wbcheck}/**"]
         why: Garbage collectors that a build has to ask for.
       - files: ["{win32,ext/win32,coroutine/win32,coroutine/win64}/**", thread_win32.*]
-        platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, ios, android]
+        platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, ios, visionos, android]
         why: Windows'.
       - files: ["win32/{vcpkg-ports,bin}/**", "win32/*.{bat,rb,sub,cmd}", win32/README*]
         why: What builds Ruby with Visual C++.
       - files: ["coroutine/{arm32,asyncify,emscripten,loongarch64,ppc,ppc64,ppc64le,riscv64,x86,win32}/**", sparc.c]
         why: Processors that no ruby is built for.
       - files: ["zjit/**", "zjit.*"]
-        platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt, ios]
+        platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt, ios, visionos]
         why: ZJIT, which these rubies don't have.
       - files: ["yjit/**", "yjit.*", "jit/**"]
-        platforms: [ios]
+        platforms: [ios, visionos]
         why: The JITs, which the iOS ruby doesn't have.
       - files: ["{yjit,zjit}/bindgen/**", "**/tests.rs", "**/*_tests.rs"]
         why: What makes the JITs' bindings, and tests.

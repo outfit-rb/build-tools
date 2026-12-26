@@ -14,12 +14,31 @@ class MobileRubyTest < Minitest::Test
     RubyBuilder.platform(name)
   end
 
-  def test_ios_and_android_are_rubies_of_a_target_for_each_slice_or_abi
-    assert_equal %w[ios android], RubyBuilder::Mobile::PLATFORMS.keys
+  def test_ios_visionos_and_android_are_rubies_of_a_target_for_each_slice_or_abi
+    assert_equal %w[ios visionos android], RubyBuilder::Mobile::PLATFORMS.keys
+    assert_equal %w[arm64-ios arm64-ios-simulator], mobile("ios").targets.map(&:name)
+    assert_equal %w[arm64-visionos arm64-visionos-simulator], mobile("visionos").targets.map(&:name)
     assert_equal %w[arm64-ios arm64-ios-simulator arm64-visionos arm64-visionos-simulator], RubyBuilder::Mobile::PLATFORMS.fetch("ios").targets.map(&:name)
     assert_equal %w[aarch64-linux-android x86_64-linux-android], mobile("android").targets.map(&:name)
     assert_equal "ios", mobile("ios").to_s
     refute_predicate mobile("android"), :windows?
+  end
+
+  # A caller can ask for visionOS with a map from before the platform.
+  def test_a_map_that_lacks_a_platform_that_is_asked_for_says_so
+    error = assert_raises(RuntimeError) { RubyBuilder::Mobile::PLATFORMS.fetch("visionos").held(map: IosSlices.map(*IosSlices::IOS)) }
+
+    assert_equal "inputs/licenses.yml has no visionos among its platforms, which its rubies need", error.message
+  end
+
+  # iOS's rubies come of the same commands, files, and inputs whether or not
+  # there is a visionOS: no target, SDK, or compiler of its is among them.
+  def test_nothing_of_visionos_reaches_an_ios_ruby
+    ios = RubyBuilder.new(platform: mobile("ios"))
+
+    assert_equal ["ios"], mobile("ios").targets.map { |target| target.system.name.downcase }.uniq
+    assert_empty RubyBuilder::Key.probes(mobile("ios"), cc: "cc").flatten.grep(/xr/)
+    assert_equal %w[ios-arm64 ios-arm64-simulator], RubyBuilder::Gmp.build_text("ios", ios.sources.fetch("gmp"), origin: "o").scan(%r{(?<=over the ruby's OutfittedRuby\.xcframework/)[^/]+})
   end
 
   # A caller's license map lists the slices of its iOS ruby, so a caller
@@ -177,6 +196,7 @@ class MobileRubyTest < Minitest::Test
   def test_a_release_publishes_each_mobile_runtime_with_its_sbom_and_notices
     assets = RubyBuilder.release_assets
 
+    refute(assets.any? { |name| name.include?("visionos") })
     %w[ios android].each do |name|
       ruby = "ruby-#{RubyBuilder.new(platform: mobile(name)).ruby_version}.#{name}"
       assert_includes assets, "#{ruby}.tar.gz"
@@ -237,7 +257,7 @@ class MobileRubyTest < Minitest::Test
   def test_each_platforms_series_is_in_the_line_of_its_ruby
     sources = YAML.safe_load_file(File.join(RubyBuilder::ROOT, "inputs", "sources.yml"))
     version = sources.dig("ruby", "version")
-    [*Outfit::Platform::NAMES, "ios", "android"].each do |platform|
+    [*Outfit::Platform::NAMES, "ios", "visionos", "android"].each do |platform|
       line = File.join(RubyBuilder::Patches::FOLDER, version[/\A\d+\.\d+/])
       patches = Series.load(line, platform).patches
 

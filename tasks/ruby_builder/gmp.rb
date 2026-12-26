@@ -91,8 +91,8 @@ class RubyBuilder
       }.freeze
     end
 
-    # What an app's build makes of the iOS ruby's GMP: a framework of this
-    # name, since iOS loads a dynamic library in an app only from a
+    # What an app's build makes of the GMP of an iOS or a visionOS ruby: a
+    # framework of this name, since each system loads a dynamic library in an app only from a
     # framework's binary. The ruby's outfit.links lists it with the path of
     # the library in a slice, as it lists each extension, so an app's build
     # makes the framework as it makes theirs, and Ruby's framework loads it
@@ -124,7 +124,7 @@ class RubyBuilder
             installed: "lib/libgmp.10.dylib", library: "#{phone.prefix}lib/libgmp.dylib",
             finish: [%W[install_name_tool -id #{INSTALL_NAME}], %w[strip -x]], built: "on macOS, with Xcode's clang",
             loads: "An app's build makes the framework #{FRAMEWORK} of it, as the slice's outfit.links lists it, and OutfittedRuby.framework " \
-              "loads it from there as #{INSTALL_NAME}, when the app starts; iOS loads it only signed, as Xcode signs what an app embeds"),
+              "loads it from there as #{INSTALL_NAME}, when the app starts; #{phone.system.name} loads it only signed, as Xcode signs what an app embeds"),
 ]
       end,
       **Mobile::PLATFORMS.fetch("android").targets.to_h do |phone|

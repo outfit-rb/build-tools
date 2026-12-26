@@ -6,8 +6,8 @@ require "rbconfig"
 require_relative "recipe"
 
 class RubyBuilder
-  # iOS and iPadOS, and Android: CRuby built from its own source for a
-  # phone, shared, with each of its extensions a file, and with YJIT and
+  # iOS and iPadOS, visionOS, and Android: CRuby built from its own source
+  # for a phone or a headset, shared, with each of its extensions a file, and with YJIT and
   # ZJIT where the phone lets an app run code it writes (Android;
   # jit_options).
   #
@@ -20,8 +20,8 @@ class RubyBuilder
   # extension a file, and no JIT on iOS. A miniruby built for
   # the build machine from the same source writes the builtin binary a
   # cross build cannot. Each subclass names its targets' toolchains and
-  # packs what they built: an XCFramework for iOS (IOS), an AAR for
-  # Android (Android).
+  # packs what they built: an XCFramework for iOS and for visionOS (IOS),
+  # an AAR for Android (Android).
   class Mobile < Recipe
     # A system of Apple's that a ruby runs on: its +name+, as Apple writes
     # it; the oldest version of it a ruby runs on (+minimum+); and the
@@ -58,13 +58,14 @@ class RubyBuilder
       # The ruby with those of its targets whose slices the license map
       # +map+ lists among the platform's prefixes. The audit fails a slice
       # that the map doesn't list, so the one list also says what to build,
-      # and a caller whose map lists no slice for visionOS builds none.
-      # Raises when the list has a slice that no target is for, or one of a
-      # system's two alone: only the Simulator's is checked, so a device's
-      # alone would ship with no check. Android's ruby has no slices, and
-      # always all of its targets.
+      # and an iOS ruby whose map lists no slice for visionOS holds none.
+      # Raises when the map lacks the platform, and when the list has a slice
+      # that no target is for, or one of a system's two alone: only the
+      # Simulator's is checked, so a device's alone would ship with no
+      # check. Android's ruby has no slices, and always all of its targets.
       def held(map: YAML.safe_load_file(LicenseAudit::MAP))
-        listed = map.fetch("platforms").fetch(name)["prefixes"] or return self
+        facts = map.fetch("platforms").fetch(name) { raise "inputs/licenses.yml has no #{name} among its platforms, which its rubies need" }
+        listed = facts["prefixes"] or return self
         systems = targets.select { |target| listed.include?(target.prefix) }.map(&:system)
         held = targets.select { |target| systems.include?(target.system) }
         return with(targets: held) if held.map(&:prefix).sort == listed.sort
@@ -91,8 +92,7 @@ class RubyBuilder
     # iOS and iPadOS, whose oldest version is xord/cruby's floor.
     IPHONEOS = AppleSystem.new(name: "iOS", minimum: "15.0", deployment_target: "IPHONEOS_DEPLOYMENT_TARGET")
 
-    # visionOS, from its first version, whose Ruby is built as iOS's is, with
-    # iOS's patches.
+    # visionOS, from its first version, whose Ruby is built as iOS's is.
     XROS = AppleSystem.new(name: "visionOS", minimum: "1.0", deployment_target: "XROS_DEPLOYMENT_TARGET")
 
     # The oldest Android: API 34, Android 14, the oldest that Google still
@@ -101,21 +101,34 @@ class RubyBuilder
     # check runs ruby/spec on an emulator of it (inputs/phones.yml).
     ANDROID_API = 34
 
-    # Every target a phone's ruby can hold: which slices the iOS ruby holds
-    # is the license map's to say (Platform#held).
+    IOS_TARGETS = [
+      Target.new(name: "arm64-ios", ruby_platform: "arm64-darwin", triple: "arm64-apple-ios#{IPHONEOS.minimum}", openssl: "ios64-xcrun",
+        system: IPHONEOS, sdk: "iphoneos", slice: "ios-arm64", bundle_platform: "iPhoneOS"),
+      Target.new(name: "arm64-ios-simulator", ruby_platform: "arm64-darwin", triple: "arm64-apple-ios#{IPHONEOS.minimum}-simulator",
+        openssl: "iossimulator-arm64-xcrun", system: IPHONEOS, sdk: "iphonesimulator", slice: "ios-arm64-simulator",
+        bundle_platform: "iPhoneSimulator"),
+    ].freeze
+
+    VISIONOS_TARGETS = [
+      Target.new(name: "arm64-visionos", ruby_platform: "arm64-darwin", triple: "arm64-apple-xros#{XROS.minimum}", openssl: "ios64-xcrun",
+        system: XROS, sdk: "xros", slice: "xros-arm64", bundle_platform: "XROS"),
+      Target.new(name: "arm64-visionos-simulator", ruby_platform: "arm64-darwin", triple: "arm64-apple-xros#{XROS.minimum}-simulator",
+        openssl: "iossimulator-arm64-xcrun", system: XROS, sdk: "xrsimulator", slice: "xros-arm64-simulator",
+        bundle_platform: "XRSimulator"),
+    ].freeze
+
+    # The platforms whose rubies Xcode's compilers build and an XCFramework
+    # holds (IOS).
+    APPLE = %w[ios visionos].freeze
+
+    # Every target a phone's ruby can hold: which slices one of APPLE's
+    # holds is the license map's to say (Platform#held). An iOS ruby can
+    # hold visionOS's too, as build-tools 1.6.0 promised, until a major
+    # version takes that out: a ruby of visionOS's own does the same for an
+    # app, and leaves an app for iPhone alone without slices it can't use.
     PLATFORMS = {
-      "ios" => Platform.new(name: "ios", hosts: %w[arm64-darwin], targets: [
-        Target.new(name: "arm64-ios", ruby_platform: "arm64-darwin", triple: "arm64-apple-ios#{IPHONEOS.minimum}", openssl: "ios64-xcrun",
-          system: IPHONEOS, sdk: "iphoneos", slice: "ios-arm64", bundle_platform: "iPhoneOS"),
-        Target.new(name: "arm64-ios-simulator", ruby_platform: "arm64-darwin", triple: "arm64-apple-ios#{IPHONEOS.minimum}-simulator",
-          openssl: "iossimulator-arm64-xcrun", system: IPHONEOS, sdk: "iphonesimulator", slice: "ios-arm64-simulator",
-          bundle_platform: "iPhoneSimulator"),
-        Target.new(name: "arm64-visionos", ruby_platform: "arm64-darwin", triple: "arm64-apple-xros#{XROS.minimum}", openssl: "ios64-xcrun",
-          system: XROS, sdk: "xros", slice: "xros-arm64", bundle_platform: "XROS"),
-        Target.new(name: "arm64-visionos-simulator", ruby_platform: "arm64-darwin", triple: "arm64-apple-xros#{XROS.minimum}-simulator",
-          openssl: "iossimulator-arm64-xcrun", system: XROS, sdk: "xrsimulator", slice: "xros-arm64-simulator",
-          bundle_platform: "XRSimulator"),
-      ]),
+      "ios" => Platform.new(name: "ios", hosts: %w[arm64-darwin], targets: [*IOS_TARGETS, *VISIONOS_TARGETS]),
+      "visionos" => Platform.new(name: "visionos", hosts: %w[arm64-darwin], targets: VISIONOS_TARGETS),
       "android" => Platform.new(name: "android", hosts: %w[x86_64-linux arm64-darwin], targets: [
         Target.new(name: "aarch64-linux-android", ruby_platform: "aarch64-linux-android", triple: "aarch64-linux-android",
           openssl: "android-arm64", abi: "arm64-v8a"),

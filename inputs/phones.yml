@@ -16,9 +16,8 @@ ios:
   runtime: "26.5"
   device: iPhone 17
 
-# The visionOS Simulator, which checks the slices for visionOS of an iOS
-# ruby that holds them, chosen as iOS's is: the one device that Xcode
-# simulates.
+# The visionOS Simulator, chosen as iOS's is, and the one device that
+# Xcode simulates.
 visionos:
   runtime: "26.5"
   device: Apple Vision Pro

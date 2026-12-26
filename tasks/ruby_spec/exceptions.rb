@@ -30,6 +30,7 @@ module RubySpec
       "x64-mingw-ucrt" => "windows",
       "aarch64-mingw-ucrt" => "windows",
       "ios" => "ios",
+      "visionos" => "visionos",
       "android" => "android",
     }.freeze
 

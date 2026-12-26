@@ -46,11 +46,13 @@ class RubySpecExceptionsTest < Minitest::Test
     assert_equal ["core: IO#tty? is true", "core: IO.popen reads", "IO#pressed?"], Exceptions.on("x86_64-linux", groups).keys
   end
 
-  # ruby/spec's own code skips these on every platform.
+  # ruby/spec's own code skips these on every platform. Nothing is listed
+  # for visionOS, whose rubies no caller has asked for: the maintainer
+  # decides on its exceptions first (outfit-rb/build-tools#152).
   def test_every_platforms_ruby_skips_what_ruby_spec_always_skips
     skipped = "library: BigDecimal#div with precision set to 0 with Object tries to coerce the other operand to self"
 
-    Exceptions::NAMES.each_key { |platform| assert_includes Exceptions.on(platform).keys, skipped, platform }
+    (Exceptions::NAMES.keys - %w[visionos]).each { |platform| assert_includes Exceptions.on(platform).keys, skipped, platform }
   end
 
   def test_the_file_says_who_may_edit_it_as_the_licensing_rulings_do
